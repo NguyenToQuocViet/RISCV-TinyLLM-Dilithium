@@ -11,6 +11,8 @@ Cố định nguồn model → Chạy bằng FP32 để lấy kết quả chuẩ
                               ↓
    Thử fake-quant → Contract số học: biểu diễn, độ rộng bit, phép tính nền
                               ↓
+        Chốt ranh giới lõi và giả định hệ thống với SoC
+                              ↓
         Đặc tả thiết kế chi tiết ↔ Chọn thuật toán phi tuyến, cập nhật contract
         Golden số học từng khối  ↔ RTL đại diện để đo DDR, timing và đối chứng
                               ↓
@@ -87,12 +89,15 @@ Chặng này chốt phần contract mà mọi khối phần cứng dựa vào. T
 
 ### 4. Đặc tả thiết kế chi tiết và golden số học
 
-Đặc tả mô tả toàn bộ accelerator đủ chi tiết để viết golden số học và RTL mà không phải đoán. Đặc tả được xây dần từ đầu; nội dung có trong đặc tả là nội dung đã quyết. Contract được cập nhật trong chặng này khi chốt thuật toán phi tuyến.
+Đặc tả mô tả lõi tính toán của accelerator, từ embedding lookup tới chọn token và gồm cả bộ điều phối, đủ chi tiết để viết golden số học và RTL mà không phải đoán. Đặc tả được xây dần từ đầu; chỉ các phần có trạng thái đã chốt là nội dung đã quyết. Contract được cập nhật trong chặng này khi chốt thuật toán phi tuyến. Sườn đặc tả nằm tại [compute_core_spec_outline.md](notes/compute_core_spec_outline.md); đặc tả được viết tại [design/compute_core/](design/compute_core/README.md), mỗi phần một file. Phần vỏ `tinyllm_top` và tích hợp SoC được làm ở chặng 7, trong khuôn khổ ranh giới lõi chốt ở chặng này.
 
 **Công việc:**
 
-- **Mục tiêu và ngân sách.** Từ khảo sát sơ bộ ở chặng 2, xác định mục tiêu tốc độ, clock, ngân sách DSP/URAM/BRAM, số kênh DDR, phân bố trên các SLR và các miền clock. Thống nhất ngân sách với kiến trúc sư SoC.
-- **Đo thông số nền bằng RTL đại diện.** Đo băng thông DDR4 duy trì trên VCU118 qua bộ điều khiển DDR4 (MIG). Viết một nhóm PE có drain/requant, kiểm tra clock mục tiêu sau place-and-route. RTL đại diện phục vụ đo và đối chứng, không bắt buộc giữ lại.
+- **Ranh giới lõi và giả định hệ thống (làm trước).** Theo phần 0 của sườn đặc tả, chốt:
+  - Phạm vi và giao diện của lõi; mức tự chủ của bộ điều phối; ngữ nghĩa lệnh và KV; dữ liệu xuất ra cho gỡ lỗi; phạm vi tham số hóa; quy ước RTL chung.
+  - Từ khảo sát sơ bộ ở chặng 2: mục tiêu tốc độ, clock, ngân sách DSP/URAM/BRAM, số kênh DDR dành cho TinyLLM, phân bố trên các SLR và các miền clock.
+  - Thống nhất các giả định hệ thống và giao diện dùng chung với kiến trúc sư SoC. Đại lượng chưa đo được thì chốt theo khoảng và đưa thành tham số. Lõi phải tính đúng với mọi độ trễ và băng thông bộ nhớ; chỉ hiệu năng được phụ thuộc vào chúng.
+- **Đo thông số nền bằng RTL đại diện.** Đo băng thông DDR4 duy trì và độ trễ đọc trên VCU118 qua bộ điều khiển DDR4 (MIG); kết quả dùng để thu hẹp các khoảng ở phần 0. Viết một nhóm PE có drain/requant, kiểm tra clock mục tiêu sau place-and-route. Có thể dùng RTL đại diện này để dựng sớm một lát cắt đầu–cuối mỏng (phần vỏ tối thiểu, lõi giả, mô hình bus và DDR) nhằm kiểm tra ranh giới lõi trước khi có lõi thật. RTL đại diện phục vụ đo và đối chứng, không bắt buộc giữ lại.
 - **Datapath và matmul engine.** Cách chia phép nhân ma trận/vector thành tile; ánh xạ Linear, QK, PV và LM head cho prefill và decode; tile lẻ, mask và causal skip; lịch dùng lại khối tính toán qua 30 layer.
 - **Bộ nhớ và dữ liệu.**
   - Phân cấp DDR → bộ đệm nạp trước → bộ nhớ nội bộ → thanh ghi.
@@ -104,9 +109,9 @@ Chặng này chốt phần contract mà mọi khối phần cứng dựa vào. T
   - Thứ tự tính các ma trận và hàm phi tuyến.
   - Chỗ gộp phép và các điểm chắn (barrier) giữa nhân ma trận và phi tuyến, nhằm giảm đọc/ghi bộ nhớ.
   - Phụ thuộc dữ liệu, ví dụ K/V của token hiện tại vào cache trước khi QK đọc.
-- **DMA và giao diện SoC.** AXI (độ rộng, burst, số yêu cầu chờ), thanh ghi điều khiển, ngắt, memory map, coherence với Rocket, chia băng thông với RISC-V/Dilithium, cách nạp trọng số lên board, cách báo hoàn tất và báo lỗi.
+- **DMA.** Các luồng đọc/ghi của lõi, phân xử, số yêu cầu chờ, bộ đệm nạp trước và xử lý lỗi phản hồi, đi qua cổng bộ nhớ trừu tượng đã chốt ở phần 0. Chi tiết giao diện SoC (AXI, thanh ghi, ngắt, memory map, nạp trọng số) thuộc chặng 7.
 - **Bộ điều phối.**
-  - Cách điều khiển toàn bộ suy luận và định dạng lệnh/descriptor.
+  - Cách điều khiển toàn bộ suy luận và định dạng lệnh/descriptor, theo mức tự chủ đã chốt ở phần 0.
   - Kích thước model là dữ liệu cấu hình, ưu tiên hoàn thành SmolLM2-135M trước.
   - Quy ước giao diện chung giữa các khối: handshake, cấu hình, báo xong, báo lỗi.
 - **Hệ số, LUT và đóng gói.** Định dạng đóng gói phần cứng suy ra từ định dạng trao đổi của contract; công cụ đóng gói có version. Quyết định nạp hệ số/LUT sẵn trên chip hay stream theo layer.
@@ -118,7 +123,7 @@ Chặng này chốt phần contract mà mọi khối phần cứng dựa vào. T
 
 **Tiêu chí hoàn thành:**
 
-- Đặc tả mô tả đủ các khối, kết nối, bộ nhớ, pipeline, lịch thực thi và điều khiển để viết RTL không phải đoán. Giao diện giữa các khối và với SoC đã thống nhất.
+- Đặc tả mô tả đủ các khối, kết nối, bộ nhớ, pipeline, lịch thực thi và điều khiển để viết RTL không phải đoán. Giao diện giữa các khối đã thống nhất; ranh giới lõi và giả định hệ thống ở phần 0 đã được kiến trúc sư SoC chấp nhận.
 - Ước lượng thời gian chạy và số đo RTL đại diện cho thấy có thể đáp ứng mục tiêu tốc độ và giới hạn tài nguyên.
 - Có kết quả đối chứng sơ bộ giữa cơ chế kiến trúc và baseline.
 - Mọi khối có golden số học. Golden toàn model ghép từ các khối chạy được prefill và decode, cho cùng mã với runtime contract.
@@ -150,6 +155,7 @@ RTL đầy đủ bắt đầu sau khi chốt đặc tả. Khối thỏa điều 
 - Chạy đầy đủ từ prefill đến nhiều lượt decode, dùng trọng số và KV cache thật cùng cách chọn token đã thống nhất.
 - So token, logits và các giá trị số nguyên quan sát được với golden số học toàn model.
 - Kiểm tra nạp model, nhiều độ dài prompt, chuỗi gần giới hạn, token kết thúc (EOS), giới hạn số token sinh, reset và chạy lặp.
+- Kiểm tra lõi qua giao diện ranh giới, với mô hình bộ nhớ có độ trễ và băng thông thay đổi, có lúc dừng và có lỗi phản hồi.
 - Đo thời gian chạy, tốc độ xử lý token, lượng dữ liệu truyền và tài nguyên sử dụng.
 - Đánh giá lợi ích của cơ chế kiến trúc trên toàn TinyLLM so với baseline và kiểm tra riêng đóng góp của cơ chế đã chọn.
 - Nếu sửa quy tắc số học sau khi chốt, cập nhật phiên bản contract, golden và dữ liệu kiểm tra; đánh giá lại chất lượng trên selection trước khi chốt lại. Không dùng tập kiểm tra cuối để chọn hoặc điều chỉnh phương án.
@@ -162,17 +168,37 @@ RTL đầy đủ bắt đầu sau khi chốt đặc tả. Khối thỏa điều 
 
 ### 7. Chuẩn bị phần mềm và tích hợp vào SoC
 
+Chặng này thiết kế phần vỏ `tinyllm_top` và làm các việc tích hợp, trong khuôn khổ ranh giới lõi đã chốt ở [phần 0 của đặc tả](design/compute_core/00-ranh-gioi.md). Nếu một mục tích hợp cần đổi ranh giới đó thì cập nhật phần 0 và đánh giá ảnh hưởng tới lõi. Thay đổi chạm tới giao diện giữa `tinyllm_top` và SoC phải được kiến trúc sư SoC chấp nhận lại; thay đổi chỉ nằm trong TinyLLM, ví dụ chuyển một khối giữa lõi và phần vỏ, do owner TinyLLM quyết.
+
 **Công việc:**
 
+- Thiết kế, viết RTL và kiểm tra phần vỏ `tinyllm_top` theo các mục tích hợp dưới đây.
 - Hoàn thiện công cụ chạy trên máy tính để đóng gói trọng số, scale và bảng tra theo định dạng đóng gói trong đặc tả.
 - Phối hợp với phần RISC-V để chuẩn bị phần mềm điều khiển, tokenizer/detokenizer, nạp dữ liệu và điều khiển các lượt prefill/decode.
 - Kết nối TinyLLM với bộ nhớ, liên kết truyền dữ liệu (interconnect), clock/reset và ngắt qua giao diện đã thống nhất.
 - Kiểm tra TinyLLM khi hoạt động cùng các phần khác của SoC.
 
+**Các mục tích hợp cần quyết:**
+
+| Mục | Thuộc về | Ghi chú và đề xuất hiện có |
+| --- | --- | --- |
+| CPU điều khiển TinyLLM bằng MMIO hay lệnh tùy biến (CI) | Giao diện dùng chung; kiến trúc sư quyết | Đề xuất MMIO. Mỗi lượt chỉ trao đổi vài chục lần đọc/ghi thanh ghi. Lõi RISC-V cơ sở không có phần mở rộng ISA. CI buộc TinyLLM theo timing của pipeline CPU. |
+| Bản đồ thanh ghi, kiểu bus slave, địa chỉ trong memory map | Phần vỏ TinyLLM; memory map do kiến trúc sư | Các thanh ghi ánh xạ thẳng tới trường lệnh, trạng thái và bộ đếm của lõi. |
+| Báo hoàn tất bằng ngắt hay hỏi vòng | Phần vỏ TinyLLM, RISC-V | Lõi RISC-V cơ sở chưa có ngắt, nên trước mắt hỏi vòng; vẫn đưa sẵn chân ngắt ra ngoài. |
+| Trao đổi token với CPU | Phần vỏ TinyLLM | Đề xuất qua bộ đệm trên chip trong phần vỏ, CPU đọc/ghi bằng MMIO, không đi qua DDR. Như vậy không có vấn đề nhất quán dữ liệu, kể cả khi CPU có cache về sau. |
+| Cổng DDR: bộ chuyển sang AXI, chia burst không vượt ranh giới 4 KiB, CDC | Phần vỏ TinyLLM | Theo số cổng, độ rộng và số yêu cầu chờ ở phần 0. |
+| Interconnect, phân xử, instance MIG, clock/reset hệ thống | SoC; kiến trúc sư | Phải giữ đúng kênh và băng thông đã cam kết ở phần 0. |
+| Đường nạp trọng số từ máy tính vào DDR | SoC, board | DDR mất dữ liệu khi tắt nguồn. 128,25 MiB qua UART 115200 baud mất hơn 3 giờ mỗi lần, nên cần đường nhanh hơn. Bố trí dữ liệu trong DDR do đặc tả lõi quy định. |
+| Firmware: tokenizer, gửi lệnh, vòng sinh token, điều kiện dừng, detokenizer, xuất kết quả | Phần mềm; phối hợp RISC-V | Theo phân chia ở [PROJECT §5](PROJECT.md#5-phân-chia-firmwarecpu-rv32i-và-rtl) và mức tự chủ của lõi ở phần 0. |
+| Luồng demo chung với Dilithium | Dự án | Đi qua CPU và bộ nhớ, không chạm lõi; cần định nghĩa luồng demo. |
+
+Mục thuộc giao diện dùng chung, sau khi được chấp nhận, được ghi tại `docs/architecture/` hoặc `docs/decisions/` ở gốc repository theo [PROJECT_MANAGEMENT](../../../docs/PROJECT_MANAGEMENT.md); bảng trên chỉ để theo dõi.
+
 **Tiêu chí hoàn thành:**
 
 - Có bài kiểm tra SoC từ prompt hoặc token đầu vào đến token đầu ra.
 - Dữ liệu truyền và lệnh điều khiển đúng giao diện, kết quả đúng quy tắc số học.
+- Mọi mục tích hợp ở bảng trên đã được quyết và ghi vào tài liệu tương ứng.
 - Không còn lỗi tích hợp ngăn việc chạy demo.
 
 ### 8. Triển khai, đo và chạy demo trên VCU118
@@ -196,5 +222,5 @@ RTL đầy đủ bắt đầu sau khi chốt đặc tả. Khối thỏa điều 
 
 1. Mục tiêu tốc độ; mức giảm chất lượng cho phép và độ dài chuỗi hỗ trợ giữ theo quality gate hiện có, trừ khi được thống nhất lại.
 2. Thuật toán và kiến trúc của RMSNorm, RoPE, Softmax và SiLU, cùng phần contract tương ứng.
-3. Giới hạn tài nguyên, băng thông DDR đo được và cách lưu trọng số/KV trên VCU118.
-4. Giao diện TinyLLM–SoC và phần việc của phần mềm/phần cứng, được ghi trong tài liệu quyết định tương ứng.
+3. Ranh giới lõi và giả định hệ thống theo phần 0 của [sườn đặc tả](notes/compute_core_spec_outline.md), gồm giới hạn tài nguyên, số kênh và băng thông DDR đo được, cách lưu trọng số/KV trên VCU118.
+4. Phân chia việc giữa phần mềm và phần cứng ở mức ranh giới lõi: mức tự chủ của lõi và chính sách chọn token. Chi tiết giao diện TinyLLM–SoC được quyết ở chặng 7; các mục dùng chung được ghi trong tài liệu quyết định tương ứng.

@@ -1,0 +1,30 @@
+---
+trang_thai: nháp
+ngay_chot:
+---
+
+# Phụ lục. Thuật ngữ
+
+Mỗi thuật ngữ được giải thích ở lần đầu xuất hiện trong một phần và được ghi
+tại đây. Phần khác trỏ về đây thay vì giải thích lại.
+
+| Thuật ngữ | Nghĩa trong đặc tả này | Xuất hiện lần đầu |
+|---|---|---|
+| Lõi tính toán (lõi) | Khối RTL thực hiện một lượt suy luận, từ embedding lookup tới chọn token, gồm cả bộ điều phối | 0.1 |
+| Phần vỏ (`tinyllm_top`) | Khối bao quanh lõi, nối lõi với CPU và bộ nhớ của SoC; không thuộc đặc tả này | 0.1 |
+| DMA | Khối tự chép dữ liệu giữa bộ nhớ ngoài và bộ nhớ trên chip, không cần CPU điều khiển từng lần chép | 0.1.1 |
+| Dump | Bản chép một tensor trung gian từ bộ nhớ trên chip ra DDR, để so với golden khi gỡ lỗi | 0.1.1 |
+| MMIO | Cách CPU đọc/ghi thanh ghi của một khối như đọc/ghi một địa chỉ bộ nhớ | 0.1.2 |
+| AXI4, AXI master | Giao thức bus của AMD/Arm; AXI master là bên phát yêu cầu đọc/ghi trên bus này | 0.1.2 |
+| Burst | Một lần gửi địa chỉ trên AXI kèm một chuỗi nhịp dữ liệu liên tiếp | 0.1.2 |
+| CDC | Chuyển tín hiệu an toàn giữa hai miền xung nhịp | 0.1.2 |
+| Interconnect | Mạng nối các khối của SoC với nhau và với bộ điều khiển bộ nhớ | 0.1.2 |
+| MIG | Bộ điều khiển DDR4 do AMD cung cấp | 0.1.2 |
+| Bắt tay valid/ready | Cách truyền dữ liệu: một lần chuyển xảy ra ở cạnh lên có `valid = 1` và `ready = 1`; bên phát giữ dữ liệu cho tới lúc đó | 0.2.1 |
+| Lệnh | Một lần chuyển trên cổng lệnh của lõi, yêu cầu chạy một lượt; không phải lệnh máy của CPU | 0.2.2 |
+| Lượt | Một lần lõi chạy cho $T$ token liên tiếp, bắt đầu từ vị trí $L_{prev}$, theo một lệnh | 0.2.2 |
+| Độ dài cache (`cache_len`) | Số vị trí đầu của KV cache đang chứa dữ liệu hợp lệ | 0.2.2 |
+| Từ (cổng bộ nhớ) | Đơn vị dữ liệu `MEM_DW` bit truyền trong một lần chuyển của cổng bộ nhớ | 0.2.4 |
+| Yêu cầu bộ nhớ trừu tượng | Yêu cầu đọc/ghi gồm địa chỉ byte và độ dài, không gắn với giao thức bus | 0.1.3 |
+
+> **Mở:** Bổ sung thuật ngữ khi viết các phần.

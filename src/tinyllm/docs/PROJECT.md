@@ -13,7 +13,7 @@ TinyLLM là subsystem accelerator mô hình ngôn ngữ trong dự án RISCV-Tin
 
 Mục tiêu ban đầu là hiện thực RTL cho đầy đủ phần tính toán của luồng suy luận SmolLM2-135M, làm nền tảng cho quá trình phát triển tiếp theo.
 
-Hệ thống cần thực hiện được cả prefill và decode để sinh văn bản. Phần tính toán model do accelerator RTL thực hiện; phần xử lý văn bản và điều khiển ở mức ứng dụng được phân chia với firmware/Rocket như đề xuất tại mục 5.
+Hệ thống cần thực hiện được cả prefill và decode để sinh văn bản. Phần tính toán model do accelerator RTL thực hiện; phần xử lý văn bản và điều khiển ở mức ứng dụng được phân chia với firmware chạy trên CPU RISC-V RV32I tự hiện thực, như đề xuất tại mục 5.
 
 ## 3. Parameterize và mở rộng model
 
@@ -33,16 +33,16 @@ Trước mắt sử dụng model và ứng dụng có sẵn, ưu tiên những l
 
 **Đề xuất demo khởi đầu:** sinh văn bản hoặc tiếp tục một đoạn văn từ prompt với checkpoint có sẵn của SmolLM2-135M. [Model card chính thức](https://huggingface.co/HuggingFaceTB/SmolLM2-135M) có ví dụ nạp trọng số, tokenize prompt, sinh token và chuyển token thành văn bản; đây là căn cứ để xem xét demo này trước.
 
-## 5. Phân chia firmware/Rocket và RTL
+## 5. Phân chia firmware/CPU RV32I và RTL
 
 Bảng dưới đây là **đề xuất phân chia ở mức chức năng**, dựa trên [luồng dữ liệu SmolLM2 hiện có](design/SmolLM2.drawio).
 
 | Bước trong luồng xử lý                           | Nơi thực hiện đề xuất                               | Phạm vi công việc                                                                                                         |
 | ----------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Chuẩn bị model và trọng số trước khi chạy     | Công cụ trên host, ngoài luồng suy luận trên board | Lấy checkpoint có sẵn và chuẩn bị dữ liệu để nạp vào hệ thống.                                                 |
-| Tiếp nhận prompt                                    | Firmware/Rocket                                           | Nhận văn bản đầu vào của ứng dụng demo.                                                                             |
-| Tokenizer                                             | Firmware/Rocket                                           | Chuyển văn bản thành token IDs bằng tokenizer tương ứng với checkpoint.                                             |
-| Khởi tạo tác vụ suy luận                         | Firmware/Rocket                                           | Cấu hình tác vụ và cung cấp dữ liệu, địa chỉ bộ nhớ, độ dài và vị trí token cần xử lý cho accelerator. |
+| Tiếp nhận prompt                                    | Firmware/CPU RV32I                                        | Nhận văn bản đầu vào của ứng dụng demo.                                                                             |
+| Tokenizer                                             | Firmware/CPU RV32I                                        | Chuyển văn bản thành token IDs bằng tokenizer tương ứng với checkpoint.                                             |
+| Khởi tạo tác vụ suy luận                         | Firmware/CPU RV32I                                        | Cấu hình tác vụ và cung cấp dữ liệu, địa chỉ bộ nhớ, độ dài và vị trí token cần xử lý cho accelerator. |
 | Embedding lookup                                      | RTL TinyLLM                                               | Tra trọng số embedding để tạo vector đầu vào cho model.                                                              |
 | RMSNorm trước attention                             | RTL TinyLLM                                               | Thực hiện normalization đầu vào nhánh attention.                                                                       |
 | Q/K/V projection                                      | RTL TinyLLM                                               | Thực hiện các phép nhân ma trận tạo query, key và value.                                                             |
@@ -54,10 +54,10 @@ Bảng dưới đây là **đề xuất phân chia ở mức chức năng**, d�
 | Thực thi các decoder layer                          | RTL TinyLLM                                               | Điều phối chuỗi tính toán qua các layer của model.                                                                   |
 | Final RMSNorm và LM head                             | RTL TinyLLM                                               | Tạo logits từ trạng thái đầu ra decoder.                                                                               |
 | Chọn token kế tiếp                                 | Đề xuất RTL cho greedy argmax                          | Chọn token từ logits; chính sách chọn token cụ thể sẽ được xác định theo ứng dụng demo.                      |
-| Điều khiển vòng sinh token và điều kiện dừng | Firmware/Rocket                                           | Yêu cầu lượt decode tiếp theo, kiểm tra EOS hoặc giới hạn số token sinh và kết thúc tác vụ.                   |
-| Detokenizer và trình diễn kết quả                | Firmware/Rocket                                           | Chuyển token IDs thành văn bản và trả kết quả cho ứng dụng demo.                                                   |
+| Điều khiển vòng sinh token và điều kiện dừng | Firmware/CPU RV32I                                        | Yêu cầu lượt decode tiếp theo, kiểm tra EOS hoặc giới hạn số token sinh và kết thúc tác vụ.                   |
+| Detokenizer và trình diễn kết quả                | Firmware/CPU RV32I                                        | Chuyển token IDs thành văn bản và trả kết quả cho ứng dụng demo.                                                   |
 
-Theo phân chia đề xuất này, RTL đảm nhiệm đường tính toán suy luận của model; firmware/Rocket đảm nhiệm xử lý văn bản và điều khiển ứng dụng. Công cụ trên host phục vụ chuẩn bị model và dữ liệu trước khi chạy.
+Theo phân chia đề xuất này, RTL đảm nhiệm đường tính toán suy luận của model; firmware trên CPU RV32I đảm nhiệm xử lý văn bản và điều khiển ứng dụng. Công cụ trên host phục vụ chuẩn bị model và dữ liệu trước khi chạy.
 
 ## 6. Triển khai và demo trên VCU118
 
