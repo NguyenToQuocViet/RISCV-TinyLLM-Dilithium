@@ -81,9 +81,8 @@ Lõi chỉ có bốn giao diện, cộng xung nhịp và reset. Mọi chi tiết
 | B2 | Ngữ nghĩa lệnh và KV | Bộ điều phối, KV cache, kiểm tra lỗi | KV giữ lại giữa các lệnh; lõi từ chối $L_{prev} + T > 512$. Còn mở: có cho prefill chia đoạn không ($L_{prev} > 0$, $T > 1$; contract §5 cho phép) |
 | B3 | Chính sách chọn token | Dữ liệu lõi xuất ra | Greedy argmax, hòa thì chọn ID nhỏ nhất (contract §11). Muốn lấy mẫu kiểu khác thì lõi phải xuất logits |
 | B4 | Dữ liệu xuất ngoài token | Cổng ghi, các điểm dump trong lịch chạy | Logits của token cuối, dump tensor theo tên boundary, bộ đếm. Cần để so kết quả trên board với golden (PLAN chặng 8) |
-| B5 | Phạm vi tham số hóa | Kích thước bộ nhớ, độ rộng accumulator và địa chỉ | Đích: 135M, mở rộng sang 360M. Theo config Hugging Face (cần đối chiếu): 360M có KV ở 512 token ≈ 10 MiB, vừa URAM; 1.7B có 32 head KV, KV ≈ 48 MiB, không vừa 33,75 MiB URAM, và down có 8192 phép cộng, cận tổng $8192 \cdot 262144 = 2^{31}$ vượt INT32 |
-| B6 | Bảng mô tả model trong DDR | DMA, bộ điều phối | Đề xuất: CPU chỉ đưa địa chỉ gốc; lõi tự đọc kích thước và địa chỉ từng tensor (mục 3.1) |
-| B7 | Báo lỗi và dừng | Bộ điều phối, DMA | Danh sách lỗi: cấu hình sai, lỗi phản hồi bộ nhớ, vượt context. Lõi dừng và giữ mã lỗi tới khi được xóa |
+| B5 | Bảng mô tả model trong DDR | DMA, bộ điều phối | Đề xuất: CPU chỉ đưa địa chỉ gốc; lõi tự đọc kích thước và địa chỉ từng tensor (mục 3.1) |
+| B6 | Báo lỗi và dừng | Bộ điều phối, DMA | Danh sách lỗi: cấu hình sai, lỗi phản hồi bộ nhớ, vượt context. Lõi dừng và giữ mã lỗi tới khi được xóa |
 
 ## 0.5. Quy ước RTL chung
 
@@ -118,7 +117,7 @@ Phải xác định:
 - Bảng ánh xạ từ mỗi boundary trong `config.formats` sang module tạo ra và module nhận; độ rộng logic lớn nhất ở từng cổng datapath.
 - Các phép tính nền dùng chung (RNE, `rshift_RNE`, saturation, requant theo cặp $M$, shift): cổng, độ rộng tích, số tầng pipeline, độ trễ, số bản sao theo throughput ở phần 6.
 - Mọi chỗ phần cứng làm khác contract hiện hành, ví dụ softmax ghép $E$ và $1/S$ của OS-G: phải có phiên bản contract mới trước khi hiện thực (D05), chấm trên selection (D06).
-- Accumulator: 48 bit trong DSP, 32 bit khi xả (contract §4.1); điều kiện phải mở rộng theo B5.
+- Accumulator: 48 bit trong DSP, 32 bit khi xả (contract §4.1).
 - Danh sách cận overflow cần assertion (contract §4.1, §6.1, §8).
 
 Phụ thuộc: thuật toán phi tuyến chốt ở chặng 4 (D03).
@@ -140,7 +139,7 @@ Có sẵn: contract §12–13; OS-G mục "Chữ G và cơ chế đuổi kịp" 
 
 ## 3.2. Bộ nhớ trên chip
 
-Danh sách bộ nhớ và dung lượng suy ra từ bảng gộp phép ở mục 7.2: tensor nào được tính on-the-fly thì không cần bộ nhớ. Với mỗi bộ nhớ, phải xác định: mục đích; dung lượng (công thức, giá trị cho 135M và cho cấu hình tối đa ở B5); độ rộng và số cổng; cách chia bank; loại tài nguyên (URAM, BRAM, LUTRAM, FF); ai đọc, ai ghi và vào lúc nào; có đệm đôi không.
+Danh sách bộ nhớ và dung lượng suy ra từ bảng gộp phép ở mục 7.2: tensor nào được tính on-the-fly thì không cần bộ nhớ. Với mỗi bộ nhớ, phải xác định: mục đích; dung lượng (công thức và giá trị cho 135M); độ rộng và số cổng; cách chia bank; loại tài nguyên (URAM, BRAM, LUTRAM, FF); ai đọc, ai ghi và vào lúc nào; có đệm đôi không.
 
 Danh sách tối thiểu:
 
@@ -287,7 +286,7 @@ Phải xác định:
 - Cấu hình cho từng phép gửi tới các khối: kích thước, địa chỉ, hệ số, chế độ.
 - Quan hệ với DMA: ai ra lệnh cho DMA (bộ điều phối ra lệnh theo từng đoạn, hay DMA có chương trình riêng chạy trước); DMA được đọc trước bao xa; đồng bộ bằng gì (mức đầy bộ đệm, credit); phụ thuộc nào chặn việc đọc trước (ví dụ KV của token hiện tại chưa ghi xong).
 - Bắt tay bắt đầu/xong giữa bộ điều phối và các khối; cách bắt đầu phép kế tiếp chồng lên phép đang chạy.
-- Phát hiện lỗi, hủy lệnh, trạng thái sau lỗi, điều kiện nhận lệnh mới (B7).
+- Phát hiện lỗi, hủy lệnh, trạng thái sau lỗi, điều kiện nhận lệnh mới (B6).
 - Chế độ gỡ lỗi: dừng sau một layer hoặc một phép, chép tensor ra.
 - Trạng thái giữ qua các lệnh: cache length, KV.
 
@@ -300,7 +299,6 @@ Phải xác định:
 # Phần 10. Tham số hóa và mở rộng model
 
 - Phân loại tham số lúc tổng hợp và lúc chạy; giới hạn của từng tham số; các kiểm tra khi đọc bảng mô tả.
-- Bảng so sánh 135M với cấu hình mở rộng chọn ở B5: kích thước bộ nhớ, accumulator, KV.
 - Những gì nằm ngoài phạm vi (ví dụ KV trong DDR, accumulator rộng hơn 32 bit) và các điểm để mở rộng sau.
 
 # Phần 11. Quan sát, gỡ lỗi và hiệu năng

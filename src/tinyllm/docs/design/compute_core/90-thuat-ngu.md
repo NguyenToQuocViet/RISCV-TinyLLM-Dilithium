@@ -26,5 +26,12 @@ tại đây. Phần khác trỏ về đây thay vì giải thích lại.
 | Độ dài cache (`cache_len`) | Số vị trí đầu của KV cache đang chứa dữ liệu hợp lệ | 0.2.2 |
 | Từ (cổng bộ nhớ) | Đơn vị dữ liệu `MEM_DW` bit truyền trong một lần chuyển của cổng bộ nhớ | 0.2.4 |
 | Yêu cầu bộ nhớ trừu tượng | Yêu cầu đọc/ghi gồm địa chỉ byte và độ dài, không gắn với giao thức bus | 0.1.3 |
+| SLR | Một mảnh silicon của FPGA; XCVU9P ghép ba SLR, tín hiệu qua ranh giới SLR chậm hơn | 0.3 |
+| Bảng mô tả model | Bảng trong DDR ghi kích thước model, địa chỉ và kích thước từng tensor; lõi đọc khi lệnh yêu cầu | 0.1.1 |
+| Prefill, decode | Lượt có $T > 1$ token; lượt có $T = 1$ token | 0.2.2 |
+| `ui_clk` | Xung nhịp ở giao diện người dùng của MIG | 0.3 |
+| Băng thông duy trì | Băng thông đo trên một lần đọc dài, đã trừ thời gian DRAM refresh, đổi hàng, đổi chiều đọc/ghi | 0.3 |
+| Độ trễ đọc | Thời gian từ lúc phát yêu cầu đọc tới lúc nhận từ dữ liệu đầu tiên | 0.3 |
+| FMAX | Tần số tối đa của một khối phần cứng riêng lẻ | 0.3 |
 
 > **Mở:** Bổ sung thuật ngữ khi viết các phần.
