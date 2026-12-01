@@ -105,10 +105,44 @@ Phía người dùng:   512 bit  ×  300 MHz  / 8 = 19,2 GB/s
 
 Băng thông duy trì thấp hơn đỉnh vì refresh, đổi hàng khi truy cập nhảy cóc, và chuyển hướng giữa đọc và ghi. Dự án đang giả định khoảng 85% (16,3 GB/s) cho đọc tuần tự dài; con số thật phải đo trên board.
 
+### Băng thông qua ba chặng: chip DDR, MIG, lõi
+
+Băng thông = độ rộng × tần số. Dữ liệu đi qua ba chặng nối tiếp: chip DDR → MIG → lõi. Chặng hẹp nhất quyết định tốc độ.
+
+- **Chip DDR:** 64 bit × 2400 MT/s = 19,2 GB/s. Đây là giới hạn trên.
+- **MIG:** chạy chậm hơn chip 4 lần (300 MHz so với 1200 MHz). Chip truyền 2 lần mỗi chu kỳ của nó, nên MIG đưa ra bus rộng hơn 4 × 2 = 8 lần (512 bit) để giữ nguyên 19,2 GB/s.
+- **Lõi:** nhận `MEM_DW` bit mỗi chu kỳ ở tần số `f_lõi`. Phải có `MEM_DW × f_lõi ≥ băng thông duy trì`, tức phần DDR thực sự cấp được, khoảng 70–90% của 19,2 GB/s.
+
+Nếu `f_lõi` bằng tần số MIG thì `MEM_DW = 512` khớp hoàn toàn, không cần CDC. Nếu `f_lõi` thấp hơn thì phải thêm CDC, và chọn một trong hai cách: tăng `MEM_DW` (ví dụ 1024 bit), hoặc giữ 512 bit và chấp nhận trần thấp hơn (512 bit × 250 MHz = 16,0 GB/s).
+
 Hệ quả cho lõi TinyLLM:
 
 - `ui_clk` của MIG (300 MHz) khác xung nhịp lõi (mục tiêu 250 MHz), nên giữa MIG và lõi cần CDC. Việc này nằm ngoài lõi.
 - Cổng 512 bit ở 250 MHz chỉ cho 16,0 GB/s, thấp hơn một chút so với 16,3 GB/s nói trên. Vì vậy độ rộng cổng bộ nhớ của lõi hoặc xung nhịp lõi phải được chọn theo băng thông đo được.
+
+## Chia prefill thành đợt để giảm bộ đệm activation
+
+Nguồn: *ước tính* từ dung lượng trọng số ở contract §13; xung nhịp 300 MHz, một kênh DDR4 đạt 16,3 GB/s; mảng $M \times 64$ PE. Chưa có số đo.
+
+Để mỗi trọng số chỉ đọc từ DDR một lần cho mỗi layer, lõi phải giữ activation của **mọi** token trong lượt. Ở $T = 512$, bộ đệm activation cần khoảng 3 MiB (≈ 90 khối URAM). Cách giảm: chia prompt thành các đợt $C$ token. Mỗi đợt đọc lại trọng số, và bộ đệm chỉ cần chứa $C$ token.
+
+| Đại lượng | Phép tính | Kết quả |
+| --- | --- | --- |
+| Đọc trọng số decoder một lần | 106.168.320 B / 16,3 GB/s | ≈ 6,5 ms |
+| Tính một token qua mọi Linear | 106,17 M MAC / ($M \cdot 64 \cdot 300$ MHz) | ≈ 0,23 ms ($M = 24$); ≈ 0,17 ms ($M = 32$) |
+| Số token tối thiểu mỗi đợt để tính lâu hơn đọc | 6,5 / 0,23; 6,5 / 0,17 | ≈ 28 ($M = 24$); ≈ 38 ($M = 32$) |
+| Bộ đệm activation với $C = 64$ | 3 MiB × 64 / 512 | ≈ 0,4 MiB (≈ 11 khối URAM) |
+| Byte DDR đọc thêm với $C = 64$ | (512 / 64 − 1) × 106 MB | ≈ 0,74 GB mỗi prompt 512 token |
+
+: Cái giá của việc chia prefill thành đợt.
+
+Kết luận:
+
+- Khi $C \ge 40$, thời gian tính một đợt dài hơn thời gian đọc trọng số của đợt đó. DMA đọc trước trong lúc mảng tính, nên **thời gian prefill gần như không đổi**.
+- Cái giá thật là **năng lượng**: DDR đọc lại trọng số $512 / C$ lần thay vì một lần.
+- Nên chọn $C$ là bội của $M$ để không có tile lẻ, ví dụ $C = 72$ với $M = 24$, hoặc $C = 64$ với $M = 32$.
+- Attention của đợt sau dùng K/V của các đợt trước đã nằm trong KV cache trên chip, giống như một lệnh có $L_{prev} > 0$, nên không cần thêm bộ nhớ.
+- LM head chỉ tính cho token cuối, tức chỉ ở đợt cuối.
 
 ## Burst và nhịp trong AXI4
 
@@ -129,6 +163,15 @@ Hai giới hạn cùng áp dụng. Số nhịp tối đa trong một khối 4 Ki
 | 512 bit | 64 | 64 | Có |
 
 Đặc tả lõi TinyLLM dùng điều này như sau: lõi chỉ phát yêu cầu nằm trọn trong một khối 4 KiB và bus rộng ít nhất 128 bit. Khi đó mỗi yêu cầu của lõi ứng với đúng một burst AXI4, nên AXI master không phải chia yêu cầu.
+
+### Độ rộng trường độ dài `MEM_LEN_W`
+
+- `len` là trường độ dài của một yêu cầu bộ nhớ của lõi, mang giá trị **số từ trừ 1** (giống `AxLEN`). `MEM_LEN_W` là số bit của trường này.
+- Một yêu cầu dài nhất 4 KiB, vì burst AXI4 không được vượt ranh giới 4 KiB. 4 KiB = 4096 byte × 8 = **32768 bit**.
+- Số từ tối đa trong một yêu cầu là `32768 / MEM_DW`, nên `MEM_LEN_W = log2(32768 / MEM_DW)`.
+- Ví dụ `MEM_DW = 512`: tối đa 64 từ, `len` chạy từ 0 tới 63, cần `log2(64) = 6` bit.
+
+Con số 32768 không phải tùy chọn: nó chính là 4 KiB tính bằng bit.
 
 ### Chia một vùng dài thành các yêu cầu không vượt 4 KiB
 
