@@ -19,8 +19,7 @@ Quy trình viết, rà soát, chốt và dựng PDF theo skill
 | `build/dac_ta_loi_tinh_toan.pdf` | Bản PDF ghép các phần đã chốt |
 
 Trạng thái của mỗi phần (`nháp`, `rà soát`, `đã chốt`) nằm trong front matter
-của chính file đó. Xem nhanh bằng lệnh `--check` bên dưới, hoặc ở bảng
-"Trạng thái các phần" đầu bản PDF.
+của chính file đó. Xem nhanh bằng lệnh `--check` bên dưới.
 
 ## Rà soát và sửa
 

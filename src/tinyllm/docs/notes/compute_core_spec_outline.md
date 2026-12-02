@@ -121,7 +121,6 @@ Lõi chỉ có bốn giao diện, cộng xung nhịp và reset. Mọi chi tiết
 - Reset (theo 0.2), bắt tay valid/ready: dữ liệu giữ ổn định khi valid = 1 và ready = 0.
 - Little-endian (contract §12); thứ tự byte và phần tử trong một từ rộng.
 - Cách đặt tên, package tham số, cách viết DSP48E2 (để công cụ tự suy ra hay khởi tạo trực tiếp).
-- Cách viết assertion cho các cận overflow trong contract.
 
 ## 0.6. Điều kiện chốt phần 0
 
@@ -148,7 +147,7 @@ Phải xác định:
 - Các phép tính nền dùng chung (RNE, `rshift_RNE`, saturation, requant theo cặp $M$, shift): cổng, độ rộng tích, số tầng pipeline, độ trễ, số bản sao theo throughput ở phần 6.
 - Mọi chỗ phần cứng làm khác contract v1, ví dụ softmax ghép $E$ và $1/S$ của OS-G: phải được ghi vào contract v2 trước khi hiện thực và chấm riêng trên selection (D03, D05, D06).
 - Accumulator: 48 bit trong DSP, 32 bit khi xả (contract §4.1).
-- Danh sách cận overflow cần assertion (contract §4.1, §6.1, §8).
+- Cận dùng để chọn từng độ rộng, ghi cạnh độ rộng đó (contract §4.1, §6.1, §8). Hành vi khi dữ liệu nạp từ DDR vi phạm cận: lõi không phát hiện tràn số lúc chạy. Danh sách assertion cho các cận thuộc phần 11.
 
 Phụ thuộc: thuật toán phi tuyến chốt ở chặng 4 (D03).
 
@@ -332,7 +331,7 @@ Phải xác định:
 
 - Các điểm dump, ánh xạ tới tên boundary trong `config.formats` (D05).
 - Bộ đếm hiệu năng: chu kỳ theo phép và theo layer, chu kỳ mảng chờ trọng số, số byte đọc/ghi, số chu kỳ DDR rảnh.
-- Assertion: cận overflow trong contract; giao thức valid/ready; bộ đệm tràn hoặc cạn.
+- Assertion: giao thức valid/ready; bộ đệm tràn hoặc cạn.
 - Cách đọc dữ liệu quan sát ra ngoài: qua cổng ghi bộ nhớ hay qua phần vỏ.
 
 # Phần 11. Kiểm chứng
@@ -341,6 +340,7 @@ Phải xác định:
 - Dữ liệu kiểm tra chọn theo phần cứng (PLAN chặng 5).
 - Kiểm tra ranh giới: mô hình bộ nhớ có độ trễ và băng thông thay đổi, dừng ngẫu nhiên, lỗi phản hồi; lệnh không hợp lệ.
 - Kiểm tra hiệu năng: so với mô hình chu kỳ ở phần 7.
+- Danh sách assertion cho các cận tràn số: mỗi cận ở phần 2 và cận của biến bên trong khối phi tuyến (phần 6) là một assertion trong mô phỏng. Danh sách trỏ về nơi định nghĩa cận, không chép lại giá trị.
 - Môi trường testbench và simulator.
 
 # Phần 12. Ước lượng tài nguyên và timing

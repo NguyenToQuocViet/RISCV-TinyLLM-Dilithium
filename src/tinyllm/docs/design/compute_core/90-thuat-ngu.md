@@ -43,5 +43,13 @@ tại đây. Phần khác trỏ về đây thay vì giải thích lại.
 | Mảng nhân–cộng | Lưới $M \times N$ phần tử nhân–cộng trong matmul engine | 1.3.1 |
 | Tham số lúc tổng hợp | Tham số cố định khi tổng hợp mạch; đổi giá trị phải tổng hợp lại | 1.3.1 |
 | Tham số model | Kích thước model mà lõi đọc từ bảng mô tả model lúc chạy | 1.3.2 |
+| Golden số học | Phần mềm tính đúng số học nguyên của bộ tham số và xuất mã của từng boundary; RTL phải khớp từng bit với nó | 2.1 |
+| Mã, scale | Giá trị thực $v$ được biểu diễn bằng mã nguyên $q$ và scale $\delta > 0$: $v = \delta \cdot q$ | 2.2 |
+| Boundary | Tensor mà một phép xuất ra và phép kế tiếp nhận vào; có tên, định dạng và scale cố định | 2.2 |
+| Smoothing | Chia mỗi kênh activation vào Linear cho một hệ số riêng, bù bằng trọng số đã nhân trước; trong lõi nằm sẵn trong hệ số nhân–dịch | 2.2 |
+| RNE | Làm tròn tới số nguyên gần nhất; khi đúng nửa thì chọn số chẵn | 2.3.1 |
+| Bão hòa | Đưa giá trị ngoài miền mã về cận gần nhất của miền | 2.3.2 |
+| Nhân–dịch (requant) | Đổi mã sang scale khác: nhân với hệ số nguyên $M$ rồi dịch $s$ bit có làm tròn RNE | 2.3.3 |
+| Phép tính nền | Module con dùng chung: RNE, bão hòa, nhân–dịch; pipeline độ trễ cố định, không có clock enable và bắt tay | 2.3.4 |
 
 > **Mở:** Bổ sung thuật ngữ khi viết các phần.
