@@ -33,5 +33,15 @@ tại đây. Phần khác trỏ về đây thay vì giải thích lại.
 | Băng thông duy trì | Băng thông đo trên một lần đọc dài, đã trừ thời gian DRAM refresh, đổi hàng, đổi chiều đọc/ghi | 0.3 |
 | Độ trễ đọc | Thời gian từ lúc phát yêu cầu đọc tới lúc nhận từ dữ liệu đầu tiên | 0.3 |
 | FMAX | Tần số tối đa của một khối phần cứng riêng lẻ | 0.3 |
+| Matmul engine | Khối thực hiện mọi phép nhân ma trận của lõi: Linear, LM head, QK, PV | 0.1.1 |
+| Bộ đệm nạp trước | Bộ nhớ trên chip giữ trọng số mà DMA đã đọc từ DDR, chờ matmul engine dùng | 0.1.1 |
+| Bộ đệm activation | Nhóm bộ nhớ trên chip giữ các tensor trung gian của một lượt, trừ K và V | 0.1.1 |
+| KV cache | Bộ nhớ trên chip giữ K và V của mọi vị trí đã tính, giữ lại giữa các lượt | 0.1.1 |
+| Bảng tra (LUT) | Bảng giá trị tính trước trên máy tính; phần cứng đọc giá trị theo chỉ số thay vì tính hàm | 0.1.1 |
+| Toán hạng trọng số, toán hạng activation | Hai đầu vào của mỗi phép nhân ma trận: W, K hoặc V; và đầu vào Linear, Q hoặc xác suất softmax | 1.1 |
+| Xả | Đưa các tổng đã cộng xong ra khỏi matmul engine | 1.1 |
+| Mảng nhân–cộng | Lưới $M \times N$ phần tử nhân–cộng trong matmul engine | 1.3.1 |
+| Tham số lúc tổng hợp | Tham số cố định khi tổng hợp mạch; đổi giá trị phải tổng hợp lại | 1.3.1 |
+| Tham số model | Kích thước model mà lõi đọc từ bảng mô tả model lúc chạy | 1.3.2 |
 
 > **Mở:** Bổ sung thuật ngữ khi viết các phần.

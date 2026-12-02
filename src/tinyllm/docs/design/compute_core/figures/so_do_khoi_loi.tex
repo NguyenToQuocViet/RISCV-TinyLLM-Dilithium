@@ -1,0 +1,61 @@
+% Sơ đồ khối mức lõi (phần 1, mục 1.1): năm khối, bốn nhóm bộ nhớ trên chip,
+% các đường dữ liệu chính (nét liền) và đường điều khiển (nét đứt).
+\begin{tikzpicture}[x=1cm, y=1cm]
+  % Các khối của lõi
+  \node[blk, minimum width=18mm, minimum height=9mm] (dma) at (1.4,0) {Bộ máy\\DMA};
+  \node[mem, minimum width=20mm, minimum height=9mm] (pf) at (4.6,1.7) {Bộ đệm\\nạp trước};
+  \node[mem, minimum width=20mm, minimum height=9mm] (act) at (4.6,0) {Bộ đệm\\activation};
+  \node[mem, minimum width=20mm, minimum height=9mm] (coef) at (4.6,-2.2) {Hệ số và\\bảng tra};
+  \node[mem, minimum width=18mm, minimum height=9mm] (kv) at (10.4,1.7) {KV cache};
+  \node[blk, minimum width=24mm, minimum height=12mm] (mm) at (8.6,0) {Matmul engine\\OS-G};
+  \node[blk, minimum width=20mm, minimum height=12mm] (pp) at (12.7,0) {Khối\\hậu xử lý};
+  \node[blk, minimum width=40mm, minimum height=9mm] (ctrl) at (6.4,3.4) {Bộ điều phối};
+
+  % Ranh giới lõi
+  \begin{scope}[on background layer]
+    \node[grp, fit=(dma)(pf)(coef)(kv)(mm)(pp)(ctrl), inner sep=4mm] (core) {};
+  \end{scope}
+  \node[sub, anchor=north west] at ($(core.north west)+(0.1,-0.1)$) {Lõi tính toán};
+
+  % Bốn cổng của lõi
+  \node[lbl, font=\footnotesize\bfseries] (mport) at (-0.65,0) {Cổng\\bộ nhớ};
+  \node[lbl, font=\footnotesize\bfseries] (cmd) at (5.2,5.0) {Cổng lệnh};
+  \node[lbl, font=\footnotesize\bfseries] (stat) at (7.6,5.0) {Cổng trạng thái};
+  \node[lbl, font=\footnotesize\bfseries] (tok) at (12.7,5.0) {Cổng token};
+
+  % Cổng bộ nhớ và DMA
+  \draw[arr, {Stealth[length=2mm,width=1.6mm]}-{Stealth[length=2mm,width=1.6mm]}]
+    (mport) -- (dma);
+  \draw[arr] ($(dma.north)+(0.5,0)$) |- node[lbl, pos=0.75, above] {trọng số} (pf.west);
+  \draw[arr] (dma.south) |- node[lbl, pos=0.75, above] {hệ số, LUT} (coef.west);
+  \draw[arr] (dma.north) |- node[lbl, pos=0.75, above] {bảng mô tả} ($(ctrl.west)+(0,-0.2)$);
+  \draw[arr] (act.west) -- node[lbl, above] {logits,\\dump} (dma.east);
+
+  % Toán hạng vào matmul engine và kết quả ra khối hậu xử lý
+  \draw[arr] (pf.east) -| node[lbl, pos=0.25, above] {W} ($(mm.north)+(-0.9,0)$);
+  \draw[arr] (kv.west) -| node[lbl, pos=0.75, left] {K, V} ($(mm.north)+(0.7,0)$);
+  \draw[arr] (act.east) -- node[lbl, above] {activation} (mm.west);
+  \draw[arr] (mm.east) -- node[lbl, above] {kết quả} (pp.west);
+
+  % Khối hậu xử lý ghi lại bộ nhớ trên chip
+  \draw[arr] ($(pp.north)+(-0.5,0)$) |- node[lbl, pos=0.75, above] {K, V\\mới} (kv.east);
+  \draw[arr, {Stealth[length=2mm,width=1.6mm]}-{Stealth[length=2mm,width=1.6mm]}]
+    ($(pp.south)+(-0.5,0)$) -- ++(0,-0.6) -| node[lbl, pos=0.25, below] {activation, residual} (act.south);
+  \draw[arr] (coef.east) -| node[lbl, pos=0.25, below] {hệ số, LUT} ($(pp.south)+(0.5,0)$);
+
+  % Token
+  \draw[arr] ($(tok.south)+(-0.6,0)$) |- node[lbl, pos=0.15, left] {vào} ($(ctrl.east)+(0,0.2)$);
+  \draw[arr] ($(pp.north)+(0.6,0)$) -- node[lbl, pos=0.9, right] {ra} ($(tok.south)+(0.6,0)$);
+
+  % Lệnh và trạng thái
+  \draw[arr] (cmd.south) -- ($(ctrl.north)+(-1.2,0)$);
+  \draw[arr] ($(ctrl.north)+(1.2,0)$) -- (stat.south);
+
+  % Điều khiển: cấu hình, bắt đầu; báo xong, báo lỗi
+  \draw[ctl, {Stealth[length=2mm,width=1.6mm]}-{Stealth[length=2mm,width=1.6mm]}]
+    ($(ctrl.west)+(0,0.2)$) -| ($(dma.north)+(-0.5,0)$);
+  \draw[ctl, {Stealth[length=2mm,width=1.6mm]}-{Stealth[length=2mm,width=1.6mm]}]
+    ($(ctrl.south)+(1.8,0)$) -- ($(mm.north)+(-0.4,0)$);
+  \draw[ctl, {Stealth[length=2mm,width=1.6mm]}-{Stealth[length=2mm,width=1.6mm]}]
+    ($(ctrl.east)+(0,-0.2)$) -| (pp.north);
+\end{tikzpicture}
