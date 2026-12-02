@@ -7,10 +7,41 @@ date: 2026-11-28
 
 - Sườn này liệt kê mọi nội dung mà đặc tả lõi tính toán phải có để viết RTL không phải đoán. Khi mọi mục đã có giá trị đã quyết, hoặc là tham số kèm khoảng hợp lệ đã kiểm chứng, đặc tả đủ điều kiện cho [chặng 5 của PLAN](../PLAN.md#5-viết-rtl-và-kiểm-tra-từng-khối).
 - Đây là **sườn, chưa phải đặc tả**. Giá trị ghi ở đây là đề xuất hoặc trỏ tới nguồn hiện có, không phải quyết định. Đặc tả được viết tại [design/compute_core/](../design/compute_core/README.md), mỗi phần ở đây ứng với một file cùng số; sườn là danh sách câu hỏi mà file đó phải trả lời.
-- **Phần 0 chốt trước.** Một phần trong số 1–13 chỉ đi vào chi tiết khi các mục phần 0 mà nó phụ thuộc đã chốt.
 - Phần vỏ `tinyllm_top`, tích hợp SoC và firmware không thuộc đặc tả này; các mục của chúng được theo dõi ở [PLAN chặng 7](../PLAN.md#7-chuẩn-bị-phần-mềm-và-tích-hợp-vào-soc).
 
 Nguồn được trích: *contract §x* là [numerical contract v1](../design/numerical_contract_v1.md); *OS-G* là [os_g_matmul_engine.md](os_g_matmul_engine.md); *dataflow* là [os_g_dataflow.md](os_g_dataflow.md); D0x là [DECISIONS.md](../DECISIONS.md).
+
+## Thứ tự làm các phần
+
+Các phần phụ thuộc lẫn nhau, nên không viết và chốt lần lượt theo số. Một phần chỉ đi vào chi tiết khi các mục phần 0 mà nó phụ thuộc đã chốt. Thứ tự làm:
+
+1. **Phần 0** chốt trước.
+2. **Phần 1 và phần nền của phần 2.** Phần 1 chỉ mô tả ở mức khối lớn nên chốt được sớm. Phần 2 viết trước các phép tính nền (RNE, `rshift_RNE`, saturation, requant nhân–dịch, accumulator), vì chúng đã cố định theo contract. Bảng boundary → module, số bản sao theo throughput và các chỗ khác contract v1 để mở; chúng được điền trong bước 3 và đóng ở cuối bước 3.
+3. **Vòng thiết kế chung của phần 3, 4, 5, 6 và mục 7.2.** Các phần này quyết định lẫn nhau. Thứ tự xả của mảng (phần 4) quyết định layout và chuyển vị (phần 3). Layout và chỗ gộp phép (mục 7.2) quyết định có cần khối chuyển vị không, cần những bộ nhớ nào (mục 3.2) và khối phi tuyến đặt ở đâu (phần 6). Thuật toán và cách hiện thực hàm phi tuyến được chọn trong vòng này (D03). Trong nhóm, phần 4 đi trước vì đã có OS-G và dataflow; phần 5 ít phụ thuộc hàm phi tuyến nhất (chỉ ở chỗ nạp hệ số và LUT) nên đi sau.
+4. **Mục 7.1**, sau khi bước 3 đã chốt: thứ tự vòng lặp đầy đủ, dòng thời gian, điểm chắn và mô hình chu kỳ. Phần 7 không gộp vào phần 6: phần 6 đặc tả từng khối, phần 7 là lịch chạy của cả lõi.
+5. **Phần 8, 9, 10, 11, 12.**
+
+**Bước 3 đi theo từng đoạn tính toán, không theo từng phần.** Mỗi đoạn đi qua lần lượt:
+
+1. Ánh xạ lên mảng (phần 4).
+2. Layout, chuyển vị và bộ nhớ (phần 3).
+3. Khối phi tuyến và chỗ gộp phép (phần 6, mục 7.2).
+4. Nếu số học thay đổi: cập nhật runtime contract, chấm riêng trên selection, ghi vào contract v2 và phần 2 (D03, D06).
+
+Thứ tự các đoạn:
+
+1. Linear cơ sở: requant khi xả, quantize A12 khi cấp, layout W. Dựng phần khung chung, chưa có hàm phi tuyến.
+2. Attention: RoPE, quantize KV8, chuyển vị K, QK, softmax, PV. Đoạn này dính chặt nhất và rủi ro nhất nên làm sớm.
+3. RMSNorm và residual.
+4. FFN: gate/up, SiLU, nhân hai nhánh.
+5. Embedding, LM head, argmax.
+
+Một phần trong bước 3 chỉ chốt khi mọi đoạn đã đi qua nó. Hết bước 3, contract v2 đóng băng (D03).
+
+Hai tiêu chí của các phần viết sau được dùng ngay trong bước 3:
+
+- **Quan sát (phần 10):** tensor bị gộp không còn được lưu thì phải ghi cách so khớp với golden.
+- **Ước lượng (mục 7.1, phần 12):** số chu kỳ và tài nguyên ước tính dùng để so các phương án, ví dụ có đáng làm khối chuyển vị riêng không, cần mấy bản sao một khối phi tuyến.
 
 # Phần 0. Ranh giới lõi và các mục chốt trước
 
@@ -52,7 +83,7 @@ Lõi chỉ có bốn giao diện, cộng xung nhịp và reset. Mọi chi tiết
 
 **Trạng thái, lỗi và quan sát**
 
-- Tín hiệu bận/xong (xung hay mức), mã lỗi kèm vị trí lỗi (layer, phép), token cuối, bộ đếm hiệu năng (phần 11), cổng đọc phục vụ gỡ lỗi.
+- Tín hiệu bận/xong (xung hay mức), mã lỗi kèm vị trí lỗi (layer, phép), token cuối, bộ đếm hiệu năng (phần 10), cổng đọc phục vụ gỡ lỗi.
 
 **Xung nhịp và reset**
 
@@ -95,19 +126,18 @@ Lõi chỉ có bốn giao diện, cộng xung nhịp và reset. Mọi chi tiết
 ## 0.6. Điều kiện chốt phần 0
 
 - Mọi mục từ 0.1 đến 0.5 có giá trị đã quyết hoặc khoảng hợp lệ. Đại lượng chưa đo được thì thành tham số kèm khoảng.
-- Kiến trúc sư SoC chấp nhận 0.3 và các phần thuộc giao diện dùng chung (0.2, 0.5).
 - Quyết định có ảnh hưởng lâu dài được ghi vào DECISIONS.md; quyết định thuộc giao diện dùng chung ghi theo [PROJECT_MANAGEMENT](../../../../docs/PROJECT_MANAGEMENT.md).
 
 # Phần 1. Tổng quan kiến trúc lõi
 
 Phải xác định:
 
-- Sơ đồ khối, danh sách module và trách nhiệm từng module, các đường dữ liệu chính: activation, trọng số, KV, kết quả.
-- Bảng tham số toàn cục: tham số lúc tổng hợp ($M$, $N$, $G$, kích thước model tối đa, độ sâu bộ đệm, số cổng bộ nhớ) và tham số lúc chạy (đọc từ bảng mô tả).
-- Hiệu năng mục tiêu theo B0 và cấu hình S1–S4.
-- Ý đồ bố trí: module nào nằm ở SLR nào, đường nào đi qua ranh giới SLR, thanh ghi đặt ở ranh giới.
-
-Có sẵn: OS-G mục "Bức tranh tổng thể"; dataflow hình chuỗi phép của một layer.
+- Sơ đồ khối mức lõi: năm khối ở mục 0.1.1 và kết nối giữa chúng. Không chép lại bảng vai trò ở phần 0; cấu trúc bên trong mỗi khối thuộc phần của khối đó.
+- Các đường dữ liệu chính: trọng số, activation, KV, kết quả, hệ số và LUT, dump và logits; mỗi đường đi qua những khối nào. Độ rộng và băng thông ở mục 3.5.
+- Bảng tham số toàn cục. Đây là nơi định nghĩa duy nhất của các tham số. Mỗi tham số ghi: tên, ký hiệu, ý nghĩa, loại (đặt lúc tổng hợp hay đọc từ bảng mô tả lúc chạy), giá trị cho SmolLM2-135M, khoảng hợp lệ, phần chốt giá trị.
+  - Lúc tổng hợp: $M$, $N$, $G$, kích thước model tối đa (gồm context length), độ sâu bộ đệm. Tham số cổng bộ nhớ đã định nghĩa ở mục 0.2.4 thì trỏ về, không lặp lại.
+  - Lúc chạy: số layer, hidden size, kích thước FFN, số head Q và KV, chiều mỗi head, vocabulary size.
+- Phạm vi mở rộng: những gì nằm ngoài phạm vi (ví dụ KV trong DDR, accumulator rộng hơn 32 bit) và các điểm để mở rộng sang model lớn hơn.
 
 # Phần 2. Số học
 
@@ -116,7 +146,7 @@ Phải xác định:
 - Phiên bản contract và candidate áp dụng (hiện tại: v1, `combined_min_1pct_residual16_m16`).
 - Bảng ánh xạ từ mỗi boundary trong `config.formats` sang module tạo ra và module nhận; độ rộng logic lớn nhất ở từng cổng datapath.
 - Các phép tính nền dùng chung (RNE, `rshift_RNE`, saturation, requant theo cặp $M$, shift): cổng, độ rộng tích, số tầng pipeline, độ trễ, số bản sao theo throughput ở phần 6.
-- Mọi chỗ phần cứng làm khác contract hiện hành, ví dụ softmax ghép $E$ và $1/S$ của OS-G: phải có phiên bản contract mới trước khi hiện thực (D05), chấm trên selection (D06).
+- Mọi chỗ phần cứng làm khác contract v1, ví dụ softmax ghép $E$ và $1/S$ của OS-G: phải được ghi vào contract v2 trước khi hiện thực và chấm riêng trên selection (D03, D05, D06).
 - Accumulator: 48 bit trong DSP, 32 bit khi xả (contract §4.1).
 - Danh sách cận overflow cần assertion (contract §4.1, §6.1, §8).
 
@@ -128,7 +158,7 @@ Phụ thuộc: thuật toán phi tuyến chốt ở chặng 4 (D03).
 
 Phải xác định:
 
-- Bảng mô tả model: mã nhận dạng, phiên bản định dạng, phiên bản contract, kích thước model, địa chỉ tương đối và độ dài của từng tensor và bảng; các kiểm tra lõi thực hiện khi đọc bảng.
+- Bảng mô tả model: mã nhận dạng, phiên bản định dạng, phiên bản contract, kích thước model, địa chỉ tương đối và độ dài của từng tensor và bảng. Các kiểm tra khi đọc bảng thuộc phần 8.
 - Layout trọng số từng ma trận theo đúng thứ tự mảng tiêu thụ: tile 64 đầu ra, 4 nhóm khi decode, chia giữa các kênh nếu S1 là 2 kênh, căn lề, đệm 0.
 - Embedding và LM head dùng chung một bản (contract §3, §11): layout phải phục vụ được cả đọc từng hàng (embedding) lẫn đọc luồng (LM head).
 - Hệ số $M$/shift, gamma đã gộp, ROM RoPE, LUT softmax và RMSNorm, bảng PWL SiLU: layout theo layer.
@@ -222,7 +252,7 @@ Với mỗi khối, phải xác định: thuật toán (mục contract); định
 | RMSNorm: tổng bình phương (cần đủ vector trước khi xuất), LOD, LUT seed, một bước Newton, gamma | §6 |
 | RoPE: ROM $512 \times 32$, cặp $j$ và $j+32$, chia $D_C$ có RNE | §7 |
 | Quantize KV8 và ghi cache | §5 |
-| Softmax: max theo hàng trên key hợp lệ, chỉ số LUT, $E$, $S$, chuẩn hóa (P12 theo v1 hoặc $E$ ghép theo OS-G, cần contract mới) | §8 |
+| Softmax: max theo hàng trên key hợp lệ, chỉ số LUT, $E$, $S$, chuẩn hóa (P12 theo v1 hoặc $E$ ghép theo OS-G, cần ghi vào contract v2) | §8 |
 | Causal mask và mặt nạ tile lẻ | §5, §8 |
 | SiLU PWL, nhân hai nhánh, requant | §9 |
 | Embedding: đọc hàng, đổi scale | §11 |
@@ -262,6 +292,7 @@ Mục tiêu là giảm đọc/ghi bộ nhớ. Phải có bảng ghi, cho mỗi b
 
 - Tensor được tính on-the-fly rồi dùng ngay không lưu, lưu trên chip, hay ghi DDR.
 - Nếu được gộp thì gộp vào đường xả của phép trước hay đường cấp của phép sau, ở khối nào.
+- Nếu tensor không còn được lưu: so khớp với golden ở đâu (phần 10).
 
 Ứng viên cần xét:
 
@@ -275,7 +306,7 @@ Mục tiêu là giảm đọc/ghi bộ nhớ. Phải có bảng ghi, cho mỗi b
 | Tính $E$ từ điểm QK lúc cấp cho PV | Cần max của hàng trước |
 | Argmax ngay khi xả LM head, không lưu logits | Trừ khi B4 yêu cầu xuất logits |
 
-Quy tắc: gộp mà vẫn giữ đủ mọi bước làm tròn của contract thì số học không đổi. Gộp mà bỏ bớt hoặc đổi chỗ một bước làm tròn là đổi contract, phải có phiên bản contract mới (D05, D06).
+Quy tắc: gộp mà vẫn giữ đủ mọi bước làm tròn của contract thì số học không đổi. Gộp mà bỏ bớt hoặc đổi chỗ một bước làm tròn là đổi contract: ghi vào contract v2 và chấm riêng trên selection (D03, D06).
 
 # Phần 8. Bộ điều phối
 
@@ -284,6 +315,7 @@ Phải xác định:
 - Phân cấp điều khiển: lệnh → lượt tính → layer → phép → tile.
 - Cách hiện thực: máy trạng thái cố định, hay chương trình gồm các lệnh vi mô đọc từ bảng mô tả; nếu là chương trình thì định dạng lệnh vi mô.
 - Cấu hình cho từng phép gửi tới các khối: kích thước, địa chỉ, hệ số, chế độ.
+- Đọc và kiểm tra bảng mô tả model khi lệnh yêu cầu (B5): danh sách kiểm tra, đối chiếu với khoảng hợp lệ của tham số ở phần 1, hành vi khi bảng không hợp lệ.
 - Quan hệ với DMA: ai ra lệnh cho DMA (bộ điều phối ra lệnh theo từng đoạn, hay DMA có chương trình riêng chạy trước); DMA được đọc trước bao xa; đồng bộ bằng gì (mức đầy bộ đệm, credit); phụ thuộc nào chặn việc đọc trước (ví dụ KV của token hiện tại chưa ghi xong).
 - Bắt tay bắt đầu/xong giữa bộ điều phối và các khối; cách bắt đầu phép kế tiếp chồng lên phép đang chạy.
 - Phát hiện lỗi, hủy lệnh, trạng thái sau lỗi, điều kiện nhận lệnh mới (B6).
@@ -296,19 +328,14 @@ Phải xác định:
 - Với mỗi module: danh sách cổng (tên, hướng, độ rộng, ý nghĩa), tham số, độ trễ.
 - Tuân theo quy ước ở 0.5.
 
-# Phần 10. Tham số hóa và mở rộng model
-
-- Phân loại tham số lúc tổng hợp và lúc chạy; giới hạn của từng tham số; các kiểm tra khi đọc bảng mô tả.
-- Những gì nằm ngoài phạm vi (ví dụ KV trong DDR, accumulator rộng hơn 32 bit) và các điểm để mở rộng sau.
-
-# Phần 11. Quan sát, gỡ lỗi và hiệu năng
+# Phần 10. Quan sát, gỡ lỗi và hiệu năng
 
 - Các điểm dump, ánh xạ tới tên boundary trong `config.formats` (D05).
 - Bộ đếm hiệu năng: chu kỳ theo phép và theo layer, chu kỳ mảng chờ trọng số, số byte đọc/ghi, số chu kỳ DDR rảnh.
 - Assertion: cận overflow trong contract; giao thức valid/ready; bộ đệm tràn hoặc cạn.
 - Cách đọc dữ liệu quan sát ra ngoài: qua cổng ghi bộ nhớ hay qua phần vỏ.
 
-# Phần 12. Kiểm chứng
+# Phần 11. Kiểm chứng
 
 - Golden theo khối và toàn model (D05); các điểm so khớp.
 - Dữ liệu kiểm tra chọn theo phần cứng (PLAN chặng 5).
@@ -316,15 +343,15 @@ Phải xác định:
 - Kiểm tra hiệu năng: so với mô hình chu kỳ ở phần 7.
 - Môi trường testbench và simulator.
 
-# Phần 13. Ước lượng tài nguyên và timing
+# Phần 12. Ước lượng tài nguyên và timing
 
 - DSP, URAM, BRAM, LUT, FF theo từng module; so với S4.
-- Các đường dự kiến là critical; các ranh giới SLR; kết quả timing của RTL đại diện.
+- Các đường dự kiến là critical; kết quả timing của RTL đại diện.
 
 # Điều kiện đặc tả đủ để viết RTL
 
 - Phần 0 đã chốt và được chấp nhận theo 0.6.
 - Mỗi module trong phần 9 có đủ: cổng, tham số, bắt tay, độ trễ và throughput, máy trạng thái, bộ nhớ, thuật toán kèm tham chiếu contract, hành vi khi reset và khi lỗi, điểm quan sát, kế hoạch kiểm tra.
 - Không còn mục chưa xác định. Đại lượng chưa đo được đã thành tham số kèm khoảng đã kiểm chứng.
-- Mọi khác biệt số học so với contract hiện hành đã có phiên bản contract mới, chấm trên selection.
+- Mọi khác biệt số học so với contract v1 đã được ghi vào contract v2 và chấm trên selection; contract v2 đã đóng băng (D03).
 - Mô hình chu kỳ và ước lượng tài nguyên đáp ứng B0 và S4.

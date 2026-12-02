@@ -1,6 +1,6 @@
 ---
 trang_thai: đã chốt
-ngay_chot: 2026-12-01
+ngay_chot: 2026-12-02
 ---
 
 # Phần 0. Ranh giới lõi và các mục chốt trước
@@ -21,9 +21,6 @@ chốt trước khi viết các phần sau.
 - Lõi dùng riêng một kênh DDR4 khi bận, chạy bằng xung nhịp 300 MHz của MIG, và
   dùng khoảng một SLR (một trong ba mảnh silicon của FPGA) tài nguyên.
 - Mục tiêu: decode 7,8–10,0 ms/token; prefill 512 token 100–134 ms.
-
-**Phụ thuộc:** contract §5 (miền của token, vị trí và độ dài cache), §11 (chọn
-token), §12 (thứ tự byte), §13 (dung lượng trọng số và KV).
 
 ## 0.1. Phạm vi lõi
 
@@ -174,7 +171,7 @@ không quy định CPU tạo lệnh bằng cách nào; phần vỏ tạo lệnh 
 
 Lệnh còn mang các trường cho dữ liệu xuất (B4): địa chỉ vùng ghi trong DDR (căn
 theo `MEM_DW/8`), có ghi logits của token cuối hay không, và chọn tensor nào để
-dump. Tên và độ rộng của các trường này chốt ở [phần 11](11-quan-sat.md).
+dump. Tên và độ rộng của các trường này chốt ở [phần 10](10-quan-sat.md).
 
 **Bảng mô tả model** (B5). Bảng nằm trong DDR, cạnh trọng số. Bảng ghi kích
 thước model, địa chỉ và kích thước từng tensor; định dạng ở
@@ -184,11 +181,10 @@ bảng, rồi giữ bảng trên chip cho các lệnh sau. Sau reset, lõi chưa
 **Độ dài cache.** Lõi giữ thanh ghi `cache_len` (unsigned 10 bit): số vị trí đầu
 của KV cache đang chứa dữ liệu hợp lệ. Sau reset, `cache_len = 0`.
 
-**Kiểm tra khi nhận lệnh.** Lệnh hợp lệ khi thỏa cả bốn điều kiện sau (miền giá
-trị theo [contract §5](../numerical_contract_v1.md#5-kv-cache-gqa-và-vị-trí)):
+**Kiểm tra khi nhận lệnh.** Lệnh hợp lệ khi thỏa cả bốn điều kiện sau:
 
 1. $T \ge 1$.
-2. $L_{prev} + T \le 512$.
+2. $L_{prev} + T \le 512$, độ dài context lớn nhất (numerical contract).
 3. $L_{prev} \le$ `cache_len`. Lệnh không được đọc vị trí KV chưa được ghi.
 4. Nếu `cmd_load_desc = 0` thì lõi đang giữ một bảng mô tả hợp lệ. Nếu
    `cmd_load_desc = 1` thì $L_{prev} = 0$, vì KV cũ có thể thuộc model khác.
@@ -260,7 +256,7 @@ cổng 0.
 
 - Địa chỉ là địa chỉ byte trong không gian mà TinyLLM truy cập (S6).
 - Một từ gồm `MEM_DW/8` byte. Byte tại địa chỉ $a + i$ nằm ở bit
-  $[8i+7 : 8i]$ của từ có địa chỉ $a$ (little-endian, [contract §12](../numerical_contract_v1.md#12-định-dạng-lưunạp)).
+  $[8i+7 : 8i]$ của từ có địa chỉ $a$ (little-endian).
   Ví dụ với `MEM_DW = 512`: trong từ tại địa chỉ `0x40`, byte ở `0x41` là bit
   $[15:8]$.
 - Mọi yêu cầu có địa chỉ căn theo `MEM_DW/8` và gồm `len + 1` từ, với `len` là
@@ -360,7 +356,7 @@ và độ rộng chốt ở phần nêu trong ngoặc:
   của trường layer phụ thuộc số layer của model.
 - **Bộ đếm hiệu năng.** Lõi cho đọc từng bộ đếm qua một cổng đọc chọn theo chỉ
   số, để phần vỏ tự đặt các bộ đếm vào bản đồ thanh ghi
-  ([phần 11](11-quan-sat.md), nơi định nghĩa danh sách bộ đếm). Bộ đếm về 0 khi
+  ([phần 10](10-quan-sat.md), nơi định nghĩa danh sách bộ đếm). Bộ đếm về 0 khi
   reset và khi nhận lệnh, để mỗi bộ đếm đo đúng một lượt.
 
 **Các loại lỗi** (B6):
@@ -501,14 +497,13 @@ tạo MIG.
 
 **B0.** Decode bị giới hạn bởi băng thông DDR; prefill bị giới hạn bởi số DSP.
 
-- Decode: 134.479.872 byte trọng số mỗi token
-  ([contract §13](../numerical_contract_v1.md#13-dung-lượng-dữ-liệu-cố-định))
-  chia cho 17,3–13,4 GB/s (S2).
+- Decode: 134.479.872 byte trọng số mỗi token (numerical contract) chia cho
+  17,3–13,4 GB/s (S2).
 - Prefill: 58,9 G MAC chia cho $M \cdot 64 \cdot 300$ MHz với $M$ = 32 tới 24,
   cộng khoảng 5% cho tile lẻ. Số MAC là tổng của 512 × 106,17 M (Linear của
   decoder), 28,3 M (LM head cho token cuối) và 4,54 G (QK và PV có causal mask).
 - Hai con số chưa tính thời gian mảng chờ DDR; mô hình chu kỳ đầy đủ ở
-  [phần 13](13-uoc-luong.md). Ở 250 MHz, prefill chậm hơn 1,2 lần.
+  [mục 7.1](07-lich-thuc-thi.md). Ở 250 MHz, prefill chậm hơn 1,2 lần.
 
 **B2.** Cho $L_{prev} > 0$ với $T > 1$ để nối thêm câu hỏi mới vào hội thoại mà
 không tính lại cả prompt. Phần cứng chỉ thêm việc dịch causal mask đi $L_{prev}$
@@ -516,8 +511,6 @@ vị trí. Lõi giữ activation của cả $T$ token trên chip, để mỗi tr
 một lần cho mỗi layer (khoảng 3 MiB ở $T = 512$, S4). Nếu
 [phần 3](03-du-lieu-bo-nho.md) cho thấy không đủ chỗ, lõi tự chia lượt thành các
 đợt nhỏ hơn bên trong; giao diện không đổi.
-
-**B3.** Theo [contract §11](../numerical_contract_v1.md#11-embedding-logits-và-chọn-token).
 
 **B5.** Lõi đọc bảng vì bộ điều phối và DMA cần địa chỉ từng tensor để phát yêu
 cầu đúng. Phần vỏ chỉ đổi yêu cầu trừu tượng sang AXI và không cần hiểu định dạng
@@ -533,8 +526,6 @@ lần, nên đi qua DDR không làm chậm lõi.
 - **Bắt tay valid/ready:** dùng cho mọi luồng dữ liệu, ở cổng của lõi và giữa
   các khối bên trong, theo quy tắc ở mục 0.2.1. Khi `valid = 1` và `ready = 0`,
   bên phát giữ nguyên dữ liệu.
-- **Thứ tự byte:** little-endian
-  ([contract §12](../numerical_contract_v1.md#12-định-dạng-lưunạp)). Trong một từ
-  rộng, phần tử có chỉ số nhỏ nằm ở bit thấp: phần tử thứ $i$ rộng $w$ bit nằm ở
+- **Thứ tự byte:** little-endian. Trong một từ rộng, phần tử có chỉ số nhỏ nằm ở bit thấp: phần tử thứ $i$ rộng $w$ bit nằm ở
   bit $[w(i+1)-1 : wi]$.
 - **Đặt tên và package tham số:** chốt khi bắt đầu viết RTL.

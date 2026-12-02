@@ -11,7 +11,7 @@ Quy trình viết, rà soát, chốt và dựng PDF theo skill
 
 | File | Nội dung |
 |---|---|
-| `00-ranh-gioi.md` … `13-uoc-luong.md` | Phần 0–13, cùng số với sườn đặc tả |
+| `00-ranh-gioi.md` … `12-uoc-luong.md` | Phần 0–12, cùng số với sườn đặc tả |
 | `90-thuat-ngu.md` | Phụ lục thuật ngữ |
 | `meta.yaml` | Trang bìa và tên file PDF |
 | `figures/<ten>.tex` | Nguồn TikZ của hình; `figures/build/` do script sinh ra |
