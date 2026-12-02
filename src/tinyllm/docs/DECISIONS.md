@@ -37,15 +37,19 @@
 
 - [Numerical contract v1](design/numerical_contract_v1.md) chốt biểu diễn, độ rộng bit, scale và các phép tính nền: MAC, requantization, smoothing, residual và các bước thu hẹp.
 - Thuật toán phi tuyến trong v1 (RMSNorm, RoPE, Softmax, SiLU) chỉ là tạm thời, dùng để đánh giá contract hoàn chỉnh.
-- Thuật toán và kiến trúc của các hàm phi tuyến được chọn ở chặng 4, sau khi đã thiết kế các thành phần xung quanh, để phù hợp với thiết kế đó. Sàng lọc có thể dùng fake-quant. Phương án được chọn được cập nhật vào contract và chấm bằng runtime contract.
-- Độ rộng vào/ra của khối phi tuyến có thể thay đổi theo kiến trúc được chọn. Mỗi thay đổi tạo một phiên bản contract mới.
+- Thuật toán và kiến trúc của các hàm phi tuyến được chọn dần ở chặng 4, cùng lúc với việc thiết kế các thành phần xung quanh (matmul engine, bộ nhớ, dataflow), để phù hợp với các thành phần đó. Sàng lọc có thể dùng fake-quant. Phương án được chọn được ghi vào contract v2 và chấm bằng runtime contract.
+- Tối ưu hàm phi tuyến xét cả đường tính quanh hàm đó, không chỉ chọn một thuật toán xấp xỉ cho từng hàm rồi chạy tuần tự từng bước. Các hướng cần xét gồm: tính on-the-fly/online trong lúc dữ liệu đi qua; gộp phép affine hoặc hệ số vào hệ số requant hay trọng số của phép nhân ma trận kề; đặt phép trên đường xả hoặc đường cấp của mảng thay vì chạy một lượt riêng. Đây là các hướng ban đầu, chưa chốt kỹ thuật nào; mỗi kỹ thuật được chọn theo thiết kế xung quanh và chi phí đo hoặc ước tính.
+- **Contract v2** là bản mở, tích lũy dần các thay đổi so với v1 trong chặng 4: thuật toán phi tuyến, độ rộng vào/ra của khối phi tuyến, các bước làm tròn bị gộp hoặc đổi chỗ. Mỗi thay đổi có tên riêng và được chấm riêng trên selection trước khi gộp với các thay đổi khác; sau mỗi lần gộp, chấm lại và ghi khoảng dư so với ngưỡng gate.
+- Contract v2 đóng băng khi mọi hàm phi tuyến và chỗ gộp phép đã chốt; heldout chạy sau đó theo D06. Thay đổi số học sau khi đóng băng tạo phiên bản tiếp theo.
 
-**Lý do:** Tìm kiến trúc tối ưu cho từng hàm phi tuyến tốn nhiều thời gian. Chọn sau khi đã có thiết kế xung quanh giúp không chặn các phần việc khác, đồng thời bảo đảm kiến trúc được chọn phù hợp với dataflow.
+**Lý do:** Tìm kiến trúc tối ưu cho từng hàm phi tuyến tốn nhiều thời gian. Chọn trong lúc thiết kế phần xung quanh giúp không chặn các phần việc khác, đồng thời bảo đảm kiến trúc được chọn phù hợp với dataflow. Chi phí của hàm phi tuyến phụ thuộc cả vào đọc/ghi bộ nhớ, điểm chắn và số lần làm tròn giữa các phép, không chỉ vào mạch tính hàm. Chấm riêng từng thay đổi giúp biết thay đổi nào làm giảm chất lượng: `combined_guarded_fused` đổi nhiều thứ cùng lúc và trượt PPL mà không tách được nguyên nhân.
 
 **Giới hạn:**
 
 - Fake-quant không mô phỏng đúng rounding, saturation và cách gộp hệ số, nên không thay được việc chấm trên runtime contract.
 - Khi thiết kế phần xung quanh, cần dành chỗ cho khối phi tuyến: vị trí trong pipeline, throughput, độ trễ và dung lượng bảng. Nếu không, phạm vi thuật toán có thể chọn sẽ bị thu hẹp.
+- Gộp phép có thể làm mất tensor boundary dùng để so khớp với golden (D05). Mỗi lần gộp phải ghi cách so khớp thay thế.
+- Gộp vào trọng số bị ràng buộc bởi các quy tắc của contract, ví dụ trọng số embedding và LM head dùng chung một bộ mã.
 
 ## D04. Hoàn thành đặc tả thiết kế trước khi viết RTL đầy đủ
 
