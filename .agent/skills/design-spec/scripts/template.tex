@@ -1,0 +1,110 @@
+% Khung PDF của đặc tả thiết kế, theo template báo cáo HCMUT của dự án.
+% build_spec.py tạo meta.tex, body.tex rồi biên dịch file này bằng XeLaTeX.
+\documentclass[a4paper,11pt]{article}
+\usepackage{fontspec}
+\usepackage[a4paper,top=2.6cm,bottom=2.4cm,left=2.3cm,right=2.3cm,headheight=40pt]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{longtable,booktabs,array,calc,multirow}
+\usepackage{fancyhdr,lastpage}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{parskip}
+\usepackage{setspace}
+\usepackage{enumitem}
+\usepackage{fvextra}
+\usepackage{xurl}
+\input{spec_style.tex}
+\usepackage[hidelinks=false]{hyperref}
+\usepackage{bookmark}
+\hypersetup{colorlinks=true,linkcolor=hcmutdark,urlcolor=hcmutblue,citecolor=hcmutblue}
+
+\input{meta.tex}
+\hypersetup{pdftitle={\SpecTitle},pdfauthor={\SpecAuthor}}
+
+% Đề mục đã đánh số bằng tay trong Markdown, nên LaTeX không đánh số lại.
+\setcounter{secnumdepth}{-1}
+\setcounter{tocdepth}{2}
+\titleformat{\section}{\Large\bfseries\color{hcmutdark}}{}{0pt}{}[{\color{hcmutblue}\titlerule[0.8pt]}]
+\titleformat{\subsection}{\large\bfseries\color{hcmutdark}}{}{0pt}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{hcmutdark}}{}{0pt}{}
+\newcommand{\sectionbreak}{\clearpage}
+
+\setstretch{1.08}
+\setlist{itemsep=2pt,topsep=3pt}
+\captionsetup{skip=8pt,labelfont={bf,color=hcmutdark},font=small}
+\everymath{\color{hcmutblue!70!black}}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\fvset{breaklines,breakanywhere,fontsize=\small}
+\RecustomVerbatimEnvironment{verbatim}{Verbatim}{frame=single,rulecolor=\color{hcmutblue!40},breaklines}
+
+% Các macro mà đầu ra LaTeX của pandoc cần.
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\newcounter{none} % bảng không chú thích dùng \LTcaptype{none} để không tăng số bảng
+\makeatletter
+\newsavebox\pandoc@box
+\newcommand*\pandocbounded[1]{%
+  \sbox\pandoc@box{#1}%
+  \Gscale@div\@tempa{\textheight}{\dimexpr\ht\pandoc@box+\dp\pandoc@box\relax}%
+  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%
+  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi
+  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}%
+  \else\usebox{\pandoc@box}\fi}
+\def\fps@figure{htbp}
+\makeatother
+
+% Header và footer theo template báo cáo HCMUT.
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{%
+  \begin{tabular}{@{}c@{\hspace{2mm}}l@{}}
+    \raisebox{-0.45\height}{\includegraphics[width=8mm,height=8mm]{hcmut.png}} &
+    \begin{tabular}{@{}l@{}}
+      \small\bfseries\color{hcmutdark}Trường Đại học Bách Khoa\\
+      \small\bfseries\color{hcmutdark}Khoa Khoa học và Kỹ thuật Máy tính
+    \end{tabular}
+  \end{tabular}}
+\fancyhead[R]{\small\color{hcmutdark}\SpecShortTitle}
+\fancyfoot[L]{\scriptsize\color{neutralgray}\SpecProject}
+\fancyfoot[R]{\scriptsize Trang \thepage/\pageref*{LastPage}}
+\renewcommand{\headrule}{{\color{hcmutblue}\hrule height 0.4pt}}
+\renewcommand{\footrule}{{\color{hcmutblue}\hrule height 0.4pt}}
+
+\begin{document}
+
+\begin{titlepage}
+\begin{center}
+{\Large\color{hcmutdark} ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH\\
+TRƯỜNG ĐẠI HỌC BÁCH KHOA\\
+KHOA KHOA HỌC VÀ KỸ THUẬT MÁY TÍNH\par}
+\vspace{1.2cm}
+\includegraphics[width=4cm]{hcmut.png}\par
+\vspace{1.2cm}
+{\Large\bfseries\color{hcmutdark} ĐẶC TẢ THIẾT KẾ\par}
+\vspace{0.6cm}
+{\color{hcmutblue}\rule{0.92\textwidth}{0.8pt}}\par\vspace{0.4cm}
+{\LARGE\bfseries\color{hcmutdark}\SpecTitle\par}
+\vspace{0.3cm}
+{\Large\SpecSubtitle\par}
+\vspace{0.4cm}
+{\color{hcmutblue}\rule{0.92\textwidth}{0.8pt}}\par
+\vspace{1cm}
+\begin{tabular}{@{}ll@{}}
+Người thực hiện: & \SpecAuthor \\
+Dự án: & \SpecProject \\
+Phân hệ: & \SpecSubsystem \\
+\end{tabular}
+\vfill
+{\footnotesize Thành phố Hồ Chí Minh, \SpecBuildDate\par}
+\end{center}
+\end{titlepage}
+
+{\small\tableofcontents}
+\clearpage
+
+\input{body.tex}
+
+\end{document}

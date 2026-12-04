@@ -1,6 +1,6 @@
 ---
-trang_thai: đã chốt
-ngay_chot: 2026-12-02
+trang_thai: rà soát
+ngay_chot:
 ---
 
 # Phần 1. Tổng quan kiến trúc lõi
@@ -93,9 +93,10 @@ Tham số lúc tổng hợp cố định khi tổng hợp mạch; đổi giá tr
 
 | Tên | Ký hiệu | Ý nghĩa | Giá trị | Khoảng hợp lệ |
 |---|---|---|---|---|
-| `ARR_ROWS` | $M$ | Số hàng của mảng nhân–cộng trong matmul engine | Chốt ở phần 4 | 24–32 ([mục 0.3](00-ranh-gioi.md#03-giả-định-hệ-thống-cần-kiến-trúc-sư-soc-chốt), S4) |
-| `ARR_COLS` | $N$ | Số cột của mảng nhân–cộng | 64 (S4) | Chốt ở phần 4 |
-| `ARR_GROUPS` | $G$ | Số nhóm hàng của mảng nhận luồng trọng số riêng khi decode | Chốt ở phần 4 | Chốt ở phần 4 |
+| `ARR_ROWS` | $M$ | Số hàng của mảng nhân–cộng trong matmul engine | 9 | $G \cdot R$ ([mục 4.1](04-matmul-os-g.md#41-kích-thước-và-tham-số)) |
+| `ARR_COLS` | $N$ | Số cột của mảng nhân–cộng | 64 | $d_h$ |
+| `ARR_GROUPS` | $G$ | Số nhóm hàng của mảng nhận luồng trọng số riêng khi decode | 3 | $n_{kv}$ |
+| `ARR_GROUP_ROWS` | $R$ | Số hàng mỗi nhóm | 3 | $n_h / n_{kv}$ |
 | `L_MAX` | $L_{max}$ | Số vị trí của KV cache; giới hạn của $L_{prev} + T$ | 512 | 512 |
 | `PREFETCH_BYTES` | — | Dung lượng bộ đệm nạp trước, byte | 262.144 (256 KiB, S2) | Không nhỏ hơn cận ở S2 |
 
@@ -172,3 +173,6 @@ Khi chốt, phải kiểm tra ít nhất:
 - Thời gian decode, xấp xỉ tổng byte trọng số chia băng thông DDR duy trì
   ([mục 0.4](00-ranh-gioi.md#04-quyết-định-ranh-giới-do-tinyllm-chốt), B0).
 - Phép cộng dồn dài nhất, so với giới hạn 8.191 tích.
+- Kích thước mảng nhân–cộng: chọn lại $N$, $G$, $R$ theo ràng buộc ở
+  [mục 4.1](04-matmul-os-g.md#41-kích-thước-và-tham-số). Nếu $G \ne n_{kv}$,
+  matmul engine cần thêm mạch cộng tổng con PV giữa các nhóm.

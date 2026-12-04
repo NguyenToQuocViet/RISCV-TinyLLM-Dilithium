@@ -23,18 +23,20 @@ Các phần phụ thuộc lẫn nhau, nên không viết và chốt lần lượ
 
 **Bước 3 đi theo từng đoạn tính toán, không theo từng phần.** Mỗi đoạn đi qua lần lượt:
 
-1. Ánh xạ lên mảng (phần 4).
+1. Ánh xạ lên mảng (phần 4). Đoạn 1 đưa mọi phép nhân ma trận lên mảng; từ đoạn 2 trở đi chỉ điền các chỗ phần 4 đã chừa cho hàm phi tuyến.
 2. Layout, chuyển vị và bộ nhớ (phần 3).
 3. Khối phi tuyến và chỗ gộp phép (phần 6, mục 7.2).
 4. Nếu số học thay đổi: cập nhật runtime contract, chấm riêng trên selection, ghi vào contract v2 và phần 2 (D03, D06).
 
 Thứ tự các đoạn:
 
-1. Linear cơ sở: requant khi xả, quantize A12 khi cấp, layout W. Dựng phần khung chung, chưa có hàm phi tuyến.
-2. Attention: RoPE, quantize KV8, chuyển vị K, QK, softmax, PV. Đoạn này dính chặt nhất và rủi ro nhất nên làm sớm.
+1. Matmul engine cho mọi phép: đưa Linear (Q/K/V/O, gate/up/down), LM head, QK và PV lên mảng ở cả prefill và decode; bộ cấp và đường xả cho mọi phép; requant khi xả, quantize A12 khi cấp, layout W. Chừa chỗ cho phần phụ thuộc hàm phi tuyến. Các đợt viết phần 4 của đoạn này ở [compute_core_part4_batches.md](compute_core_part4_batches.md).
+2. Attention: RoPE, quantize KV8, chuyển vị K và layout KV cache, softmax ($E$ hay P12), causal mask. Đoạn này dính chặt nhất và rủi ro nhất nên làm sớm.
 3. RMSNorm và residual.
-4. FFN: gate/up, SiLU, nhân hai nhánh.
-5. Embedding, LM head, argmax.
+4. FFN: SiLU, nhân hai nhánh, xả gate và up theo cặp.
+5. Embedding và argmax.
+
+Lý do gộp mọi phép nhân ma trận vào đoạn 1: yêu cầu lên bộ cấp, đường xả và cách chuyển chế độ của matmul engine đến từ mọi phép (ví dụ QK khi prefill cần xả nhiều kết quả mỗi chu kỳ hơn Linear; cách xếp hàng của prefill attention quyết định độ rộng đọc KV cache). Chỉ xét Linear rồi mới thêm các phép khác thì dễ phải sửa matmul engine ở các đoạn sau.
 
 Một phần trong bước 3 chỉ chốt khi mọi đoạn đã đi qua nó. Hết bước 3, contract v2 đóng băng (D03).
 

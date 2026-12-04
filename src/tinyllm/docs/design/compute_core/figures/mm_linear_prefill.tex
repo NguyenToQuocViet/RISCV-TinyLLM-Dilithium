@@ -1,0 +1,83 @@
+% Linear khi prefill, chế độ chung (phần 4, mục 4.2.3).
+% (a) Chia ma trận: khối 9 token của X, tile 64 đầu ra của W^T, tile kết quả.
+% (b) Một tile trên mảng 9 x 64 (vẽ 8 cột thay cho 64): một luồng trọng số
+%     chung đi qua cả ba nhóm; mỗi hàng nhận activation của một token.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  mmpe/.style={draw=hcmutdark!55, fill=hcmutblue!10, line width=0.4pt},
+  mmmat/.style={draw=hcmutdark, line width=0.5pt},
+  mmlbl/.style={font=\footnotesize, text=hcmutdark, align=center, inner sep=1pt},
+  mmsub/.style={font=\footnotesize, text=neutralgray, align=center, inner sep=1pt},
+  mmttl/.style={font=\footnotesize\bfseries, text=hcmutdark, align=center},
+  mmwarr/.style={-{Stealth[length=1.7mm,width=1.4mm]}, draw=hcmutblue, line width=0.8pt},
+  mmaarr/.style={-{Stealth[length=1.7mm,width=1.4mm]}, draw=accentteal!85!black, line width=0.8pt},
+  mmoarr/.style={-{Stealth[length=1.7mm,width=1.4mm]}, draw=accentamber!85!black, line width=0.8pt},
+  mmmux/.style={draw=neutralgray, fill=white, rounded corners=1pt, font=\scriptsize, text=neutralgray, inner sep=1.5pt},
+]
+  % ---------------- (a) chia ma trận
+  \node[mmttl] at (1.9,3.55) {(a) Chia ma trận};
+  % W^T: K x n_out, phía trên Y
+  \draw[mmmat] (1.4,0.4) rectangle (4.2,3.0);
+  \fill[hcmutblue!10, draw=hcmutblue, line width=0.6pt] (2.6,0.4) rectangle (3.0,3.0);
+  \node[mmlbl] at (2.8,3.2) {$W^{\mathsf T}$};
+  \node[mmsub, anchor=west] at (4.35,1.7) {$K \times n_{out}$};
+  \node[mmlbl, text=hcmutblue] at (2.8,1.7) {\rotatebox{90}{tile $j$}};
+  % X: T x K, bên trái Y
+  \draw[mmmat] (-1.4,-2.6) rectangle (1.2,0.2);
+  \fill[accentteal!12, draw=accentteal!85!black, line width=0.6pt] (-1.4,-1.2) rectangle (1.2,-0.85);
+  \node[mmlbl] at (-0.1,0.4) {$X$};
+  \node[mmsub] at (-0.1,-2.8) {$T \times K$};
+  \node[mmlbl, text=accentteal!85!black, anchor=east] at (-1.45,-1.025) {khối 9 token};
+  % Y: T x n_out
+  \draw[mmmat] (1.4,-2.6) rectangle (4.2,0.2);
+  \fill[accentamber!20, draw=accentamber!85!black, line width=0.6pt] (2.6,-1.2) rectangle (3.0,-0.85);
+  \node[mmlbl] at (2.8,-2.8) {$Y = X W^{\mathsf T}$};
+  \draw[accentamber!85!black, line width=0.5pt] (3.0,-1.025) -- (4.4,-1.025);
+  \node[mmlbl, text=accentamber!85!black, anchor=west] at (4.45,-1.025) {tile kết quả\\$9 \times 64$};
+
+  % ---------------- (b) một tile trên mảng
+  \begin{scope}[xshift=7.6cm, yshift=2.4cm]
+    \node[mmttl] at (1.7,1.15) {(b) Một tile trên mảng, chế độ chung};
+    % PE: 9 hàng, 3 nhóm, 8 cột vẽ thay 64 cột
+    \foreach \g in {0,1,2} {
+      \foreach \r in {0,1,2} {
+        \pgfmathsetmacro{\yy}{-(\g*3+\r)*0.42-\g*0.34}
+        \foreach \n in {0,...,7} {
+          \draw[mmpe] (\n*0.42,\yy) rectangle ++(0.36,-0.36);
+        }
+      }
+    }
+    % luồng trọng số chung
+    \foreach \n in {0,...,7} {
+      \draw[mmwarr] (\n*0.42+0.18,0.55) -- (\n*0.42+0.18,0.04);
+    }
+    \node[mmlbl, text=hcmutblue, anchor=south] at (1.6,0.55)
+      {$W[64j + n,\ k]$ ở chu kỳ $k$: một luồng, 64 byte mỗi chu kỳ};
+    % bộ chọn nhóm: lấy từ nhóm trên
+    \foreach \g in {1,2} {
+      \pgfmathsetmacro{\yy}{-(\g*3)*0.42-\g*0.34+0.17}
+      \node[mmmux, anchor=west] at (3.55,\yy) {bộ chọn nhóm $\g$: lấy từ nhóm trên};
+    }
+    % nhãn nhóm
+    \foreach \g in {0,1,2} {
+      \pgfmathsetmacro{\yy}{-(\g*3+1)*0.42-\g*0.34-0.18}
+      \draw[neutralgray, line width=0.5pt] (3.45,\yy+0.55) -- (3.45,\yy-0.55);
+      \node[mmsub, anchor=west] at (3.55,\yy) {nhóm \g};
+    }
+    % activation vào từng hàng
+    \foreach \m in {0,...,8} {
+      \pgfmathtruncatemacro{\g}{floor(\m/3)}
+      \pgfmathsetmacro{\yy}{-\m*0.42-\g*0.34-0.18}
+      \draw[mmaarr] (-0.55,\yy) -- (-0.06,\yy);
+    }
+    \node[mmlbl, text=accentteal!85!black, anchor=east] at (-0.6,-0.18) {$X[t_0,\ k]$};
+    \node[mmlbl, text=accentteal!85!black, anchor=east] at (-0.6,{-8*0.42-2*0.34-0.18}) {$X[t_0 + 8,\ k]$};
+    \node[mmlbl, text=accentteal!85!black, anchor=east] at (-0.6,{-4*0.42-0.34-0.18}) {$X[t_0 + m,\ k]$};
+    % nhãn cột
+    \node[mmsub] at (0.18,{-9*0.42-2*0.34-0.25}) {$n = 0$};
+    \node[mmsub] at (2.96,{-9*0.42-2*0.34-0.25}) {63};
+    % xả
+    \draw[mmoarr] (1.6,{-9*0.42-2*0.34-0.5}) -- (1.6,{-9*0.42-2*0.34-0.95});
+    \node[mmlbl, text=accentamber!85!black, anchor=north] at (1.6,{-9*0.42-2*0.34-0.95})
+      {sau $K$ chu kỳ: xả tile $9 \times 64$, $Y[t_0 + m,\ 64j + n]$};
+  \end{scope}
+\end{tikzpicture}

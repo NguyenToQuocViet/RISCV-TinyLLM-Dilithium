@@ -1,0 +1,70 @@
+% Linear khi decode, chế độ tách (phần 4, mục 4.2.3).
+% (a) Chia ma trận: vector x của token duy nhất; ba tile 64 đầu ra, mỗi nhóm một tile.
+% (b) Mảng 9 x 64 (vẽ 8 cột thay cho 64): mỗi nhóm nhận luồng trọng số riêng;
+%     chỉ hàng đầu của mỗi nhóm làm việc, hai hàng còn lại bị tắt.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  mmpe/.style={draw=hcmutdark!55, fill=hcmutblue!10, line width=0.4pt},
+  mmoff/.style={draw=neutralgray!70, fill=white, dashed, line width=0.4pt},
+  mmmat/.style={draw=hcmutdark, line width=0.5pt},
+  mmlbl/.style={font=\footnotesize, text=hcmutdark, align=center, inner sep=1pt},
+  mmsub/.style={font=\footnotesize, text=neutralgray, align=center, inner sep=1pt},
+  mmttl/.style={font=\footnotesize\bfseries, text=hcmutdark, align=center},
+  mmwarr/.style={-{Stealth[length=1.7mm,width=1.4mm]}, draw=hcmutblue, line width=0.8pt},
+  mmaarr/.style={-{Stealth[length=1.7mm,width=1.4mm]}, draw=accentteal!85!black, line width=0.8pt},
+  mmoarr/.style={-{Stealth[length=1.7mm,width=1.4mm]}, draw=accentamber!85!black, line width=0.8pt},
+]
+  % ---------------- (a) chia ma trận
+  \node[mmttl] at (1.9,3.55) {(a) Chia ma trận};
+  % W^T: K x n_out
+  \draw[mmmat] (1.4,0.4) rectangle (4.2,3.0);
+  \foreach \i/\x in {0/1.8, 1/2.35, 2/2.9} {
+    \fill[hcmutblue!10, draw=hcmutblue, line width=0.6pt] (\x,0.4) rectangle ++(0.4,2.6);
+    \node[mmlbl, text=hcmutblue] at (\x+0.2,1.7) {\rotatebox{90}{nhóm \i}};
+  }
+  \node[mmlbl] at (2.8,3.2) {$W^{\mathsf T}$};
+  \node[mmsub, anchor=west] at (4.35,1.7) {$K \times n_{out}$};
+  % x: 1 x K
+  \fill[accentteal!12, draw=accentteal!85!black, line width=0.6pt] (-1.4,-0.35) rectangle (1.2,0.0);
+  \node[mmlbl] at (-0.1,0.25) {$x$};
+  \node[mmsub] at (-0.1,-0.6) {$1 \times K$};
+  % y: 1 x n_out
+  \draw[mmmat] (1.4,-0.35) rectangle (4.2,0.0);
+  \foreach \x in {1.8, 2.35, 2.9} {
+    \fill[accentamber!20, draw=accentamber!85!black, line width=0.6pt] (\x,-0.35) rectangle ++(0.4,0.35);
+  }
+  \node[mmlbl] at (2.8,-0.6) {$y = x W^{\mathsf T}$};
+  \node[mmlbl, text=accentamber!85!black, anchor=north] at (2.8,-0.95) {3 tile kết quả, mỗi nhóm\\$1 \times 64$ phần tử};
+
+  % ---------------- (b) mảng
+  \begin{scope}[xshift=7.6cm, yshift=2.6cm]
+    \node[mmttl] at (1.7,0.95) {(b) Mảng, chế độ tách};
+    \foreach \g in {0,1,2} {
+      \pgfmathsetmacro{\ytop}{-\g*(3*0.42+0.8)}
+      % hàng r = 0 làm việc, r = 1, 2 bị tắt
+      \foreach \r in {0,1,2} {
+        \pgfmathsetmacro{\yy}{\ytop-\r*0.42}
+        \foreach \n in {0,...,7} {
+          \ifnum\r=0
+            \draw[mmpe] (\n*0.42,\yy) rectangle ++(0.36,-0.36);
+          \else
+            \draw[mmoff] (\n*0.42,\yy) rectangle ++(0.36,-0.36);
+          \fi
+        }
+      }
+      % luồng trọng số riêng của nhóm
+      \foreach \n in {0,...,7} {
+        \draw[mmwarr] (\n*0.42+0.18,\ytop+0.42) -- (\n*0.42+0.18,\ytop+0.04);
+      }
+      \node[mmlbl, text=hcmutblue, anchor=west] at (3.45,\ytop+0.25)
+        {luồng riêng của nhóm $\g$: $W[64 j_{\g} + n,\ k]$};
+      % activation chỉ vào hàng đầu của nhóm
+      \draw[mmaarr] (-0.55,\ytop-0.18) -- (-0.06,\ytop-0.18);
+      \node[mmlbl, text=accentteal!85!black, anchor=east] at (-0.6,\ytop-0.18) {$x[k]$};
+      \node[mmsub, anchor=west] at (3.45,\ytop-0.6) {nhóm $\g$: hàng 0 làm việc,\\hàng 1 và 2 tắt};
+    }
+    \node[mmsub] at (0.18,{-2*(3*0.42+0.8)-3*0.42-0.25}) {$n = 0$};
+    \node[mmsub] at (2.96,{-2*(3*0.42+0.8)-3*0.42-0.25}) {63};
+    \node[mmlbl, text=accentamber!85!black, anchor=north] at (1.6,{-2*(3*0.42+0.8)-3*0.42-0.55})
+      {sau $K$ chu kỳ: mỗi nhóm xả 64 kết quả $y[64 j_g + n]$};
+  \end{scope}
+\end{tikzpicture}

@@ -1,6 +1,6 @@
 ---
-trang_thai: đã chốt
-ngay_chot: 2026-12-02
+trang_thai: rà soát
+ngay_chot:
 ---
 
 # Phần 0. Ranh giới lõi và các mục chốt trước
@@ -20,7 +20,8 @@ chốt trước khi viết các phần sau.
   Kết quả của lõi không phụ thuộc độ trễ trên các cổng.
 - Lõi dùng riêng một kênh DDR4 khi bận, chạy bằng xung nhịp 300 MHz của MIG, và
   dùng khoảng một SLR (một trong ba mảnh silicon của FPGA) tài nguyên.
-- Mục tiêu: decode 7,8–10,0 ms/token; prefill 512 token 100–134 ms.
+- Mục tiêu: decode 7,8–10,0 ms/token; prefill 512 token khoảng 344 ms (ước
+  tính).
 
 ## 0.1. Phạm vi lõi
 
@@ -423,7 +424,7 @@ giá trị trong khoảng; số đo trên board chỉ thu hẹp khoảng hiệu 
 | S1 | Kênh DDR4 cho TinyLLM | Một kênh DDR4-2400, 64 bit dữ liệu, đỉnh 19,2 GB/s. TinyLLM dùng riêng kênh này khi lõi bận. Khi lõi rỗi, phần vỏ cho bộ nạp trọng số và CPU truy cập kênh này | `MEM_PORTS` = 1 |
 | S2 | Băng thông duy trì và độ trễ đọc | Băng thông 70–90% của đỉnh, tức 13,4–17,3 GB/s; danh định 85%. Độ trễ đọc 100 ns – 1 µs, kể cả lúc DRAM refresh | `RD_OUTSTANDING` = 8; bộ đệm nạp trước 256 KiB |
 | S3 | Xung nhịp lõi | `ui_clk` của MIG trên kênh S1: 300 MHz. Khoảng hợp lệ 250–300 MHz | `MEM_DW` = 512; đường dữ liệu bộ nhớ không cần CDC |
-| S4 | Ngân sách tài nguyên | Khoảng một SLR của XCVU9P: $\approx$ 2.280 DSP, $\approx$ 320 khối URAM (11,25 MiB) | $M$ = 24–32; không giữ LM head trên chip |
+| S4 | Ngân sách tài nguyên | Khoảng một SLR của XCVU9P: $\approx$ 2.280 DSP, $\approx$ 320 khối URAM (11,25 MiB) | Mảng nhân–cộng 576 DSP; không giữ LM head trên chip |
 | S5 | Chỗ đặt code, dữ liệu của CPU và bảng tokenizer | Kênh DDR4 còn lại, kèm cache BRAM của CPU | CPU không tranh băng thông kênh S1 khi lõi bận |
 | S6 | Không gian địa chỉ của TinyLLM | Toàn bộ kênh S1, bắt đầu từ địa chỉ 0; 2 GiB khi MIG dùng 64 bit dữ liệu | `MEM_AW` = 31 |
 
@@ -467,8 +468,9 @@ kiểm tra board trước khi tin vào 300 MHz.
 **S4.** SLR là một mảnh silicon; XCVU9P ghép ba SLR, và tín hiệu đi qua ranh giới
 SLR chậm hơn. Ngân sách là tổng của AMD DS890 chia đều cho 3 (ước tính).
 
-- DSP: mảng $M \times 64$ PE. $M$ = 24–32 dùng 1.536–2.048 DSP; phần còn lại cho
-  khối hậu xử lý. $M$ chốt ở [phần 4](04-matmul-os-g.md).
+- DSP: mảng nhân–cộng $9 \times 64$ PE dùng 576 DSP
+  ([mục 4.1](04-matmul-os-g.md#41-kích-thước-và-tham-số)); phần còn lại, khoảng
+  1.700 DSP, cho khối hậu xử lý.
 - URAM (mỗi khối 36 KiB, ước tính thô): KV cache 5,625 MiB $\approx$ 160 khối; bộ đệm
   activation cho prefill 512 token khoảng 3 MiB $\approx$ 90 khối (B2); bộ đệm nạp trước
   256 KiB $\approx$ 8 khối. Tổng khoảng 260 khối, dưới 320.
@@ -485,7 +487,7 @@ tạo MIG.
 
 | # | Quyết định | Giá trị |
 |--|----------|------------------------------|
-| B0 | Mục tiêu hiệu năng | Decode 7,8–10,0 ms/token. Prefill $T = 512$: 100–134 ms. Cả hai ở 300 MHz, một kênh DDR4 |
+| B0 | Mục tiêu hiệu năng | Decode 7,8–10,0 ms/token. Prefill $T = 512$: khoảng 344 ms (ước tính); cận trên chốt cùng mô hình chu kỳ ở mục 7.1. Cả hai ở 300 MHz, một kênh DDR4 |
 | B1 | Mức tự chủ của lõi | Một lệnh chạy đúng một lượt, từ embedding tới argmax. Không có chế độ tự sinh nhiều token; firmware lặp lệnh |
 | B2 | Ngữ nghĩa lệnh và KV | KV giữ lại giữa các lệnh. Lệnh nhận mọi $L_{prev}$, $T$ thỏa mục 0.2.2, kể cả $L_{prev} > 0$ với $T > 1$. Lõi xử lý cả $T$ token trong một lượt |
 | B3 | Chọn token | Greedy argmax; hòa thì chọn ID nhỏ nhất. Cách chọn khác chạy ngoài lõi, trên logits |
@@ -499,9 +501,11 @@ tạo MIG.
 
 - Decode: 134.479.872 byte trọng số mỗi token (numerical contract) chia cho
   17,3–13,4 GB/s (S2).
-- Prefill: 58,9 G MAC chia cho $M \cdot 64 \cdot 300$ MHz với $M$ = 32 tới 24,
-  cộng khoảng 5% cho tile lẻ. Số MAC là tổng của 512 × 106,17 M (Linear của
-  decoder), 28,3 M (LM head cho token cuối) và 4,54 G (QK và PV có causal mask).
+- Prefill: 58,9 G MAC chia cho $576 \cdot 300$ MHz là 341 ms; tính theo từng
+  tile, kể cả tile lẻ, là 344 ms
+  ([mục 4.1.4](04-matmul-os-g.md#414-hệ-quả)). Số MAC là tổng của
+  512 × 106,17 M (Linear của decoder), 28,3 M (LM head cho token cuối) và
+  4,54 G (QK và PV có causal mask).
 - Hai con số chưa tính thời gian mảng chờ DDR; mô hình chu kỳ đầy đủ ở
   [mục 7.1](07-lich-thuc-thi.md). Ở 250 MHz, prefill chậm hơn 1,2 lần.
 

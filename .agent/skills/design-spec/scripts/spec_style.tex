@@ -1,0 +1,44 @@
+% Kiểu dùng chung cho hình vẽ và bản PDF của đặc tả thiết kế.
+% Được nạp bởi template.tex và bởi khung biên dịch từng hình (build_spec.py).
+% Bảng màu: xanh HCMUT làm chủ đạo, cùng mã màu với skill technical-note-pdf.
+\usepackage{xcolor}
+\definecolor{hcmutdark}{HTML}{032B91}   % viền, chữ, mũi tên chính
+\definecolor{hcmutblue}{HTML}{1488DB}   % khối chính, nhấn
+\definecolor{accentteal}{HTML}{1FA39A}  % dữ liệu, bộ nhớ
+\definecolor{accentamber}{HTML}{F2A33A} % một điểm cần chú ý
+\definecolor{accentred}{HTML}{D6453D}   % lỗi, cảnh báo
+\definecolor{neutralgray}{HTML}{6B7280} % nhãn phụ, nét đứt
+
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,
+  shapes.geometric,automata,decorations.pathreplacing,matrix}
+\usepackage{tikz-timing}   % giản đồ thời gian: bắt tay, pipeline
+\usepackage{bytefield}     % trường bit, bố trí bộ nhớ, định dạng lệnh
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\tikzset{
+  % Khối phần cứng (module).
+  blk/.style={draw=hcmutdark, fill=hcmutblue!10, rounded corners=2pt,
+    line width=0.6pt, align=center, font=\footnotesize, text=hcmutdark,
+    inner sep=3pt, minimum height=8mm},
+  % Bộ nhớ: SRAM, URAM, FIFO, DDR.
+  mem/.style={blk, draw=accentteal!80!black, fill=accentteal!12},
+  % Khối được nhấn mạnh trong hình (tối đa một loại mỗi hình).
+  hot/.style={blk, draw=accentamber!85!black, fill=accentamber!20},
+  % Khối nằm ngoài phạm vi đang mô tả.
+  ext/.style={blk, draw=neutralgray, fill=white, dashed, text=neutralgray},
+  % Vùng nhóm các khối.
+  grp/.style={draw=hcmutblue!60, fill=hcmutblue!4, rounded corners=3pt,
+    dashed, inner sep=4mm},
+  % Đường dữ liệu, đường điều khiển, bus rộng.
+  arr/.style={-{Stealth[length=2mm,width=1.6mm]}, draw=hcmutdark, line width=0.7pt},
+  ctl/.style={arr, dashed, draw=neutralgray},
+  bus/.style={arr, line width=1.6pt, draw=hcmutblue},
+  % Nhãn trên hình.
+  lbl/.style={font=\footnotesize, text=hcmutdark, align=center, inner sep=1pt},
+  sub/.style={font=\footnotesize, text=neutralgray, align=center, inner sep=1pt},
+  % Máy trạng thái (thư viện automata).
+  st/.style={state, draw=hcmutdark, fill=hcmutblue!10, text=hcmutdark,
+    font=\footnotesize, minimum size=11mm, line width=0.6pt},
+}

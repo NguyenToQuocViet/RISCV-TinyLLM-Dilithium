@@ -1,0 +1,40 @@
+% QK và PV khi decode, chế độ tách (phần 4, mục 4.2.3).
+% Nhóm g làm KV head g; ba hàng của nhóm là ba head câu hỏi h = 3g + r dùng
+% chung K hoặc V của KV head đó. Vẽ 8 cột thay cho 64 cột.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  mmpe/.style={draw=hcmutdark!55, fill=hcmutblue!10, line width=0.4pt},
+  mmlbl/.style={font=\footnotesize, text=hcmutdark, align=center, inner sep=1pt},
+  mmsub/.style={font=\footnotesize, text=neutralgray, align=center, inner sep=1pt},
+  mmttl/.style={font=\footnotesize\bfseries, text=hcmutdark, align=center},
+  mmwarr/.style={-{Stealth[length=1.5mm,width=1.2mm]}, draw=hcmutblue, line width=0.7pt},
+  mmaarr/.style={-{Stealth[length=1.5mm,width=1.2mm]}, draw=accentteal!85!black, line width=0.7pt},
+]
+  \foreach \p/\xs/\ttl/\top/\left/\out/\colw in {%
+      0/0/{(a) QK: điểm của khối 64 key thứ $b$}/{$K[64b + n,\ d]$ ở chu kỳ $d$}/{$Q[h,\ d]$}/{điểm $s[h,\ 64b + n]$}/{cột $n$: key $64b + n$},%
+      1/8.2/{(b) PV: cộng qua mọi key}/{$V[l,\ n]$ ở chu kỳ $l$}/{$p[h,\ l]$}/{$\mathrm{out}[h,\ n]$}/{cột $n$: chiều $n$ của head}} {
+    \begin{scope}[xshift=\xs cm]
+      \node[mmttl] at (1.6,1.35) {\ttl};
+      \node[mmlbl, text=hcmutblue] at (1.6,0.85) {nhóm $g$ nhận \top\ của KV head $g$};
+      \foreach \g in {0,1,2} {
+        \pgfmathsetmacro{\ytop}{-\g*(3*0.42+0.55)}
+        \foreach \r in {0,1,2} {
+          \pgfmathsetmacro{\yy}{\ytop-\r*0.42}
+          \pgfmathtruncatemacro{\h}{3*\g+\r}
+          \foreach \n in {0,...,7} {
+            \draw[mmpe] (\n*0.42,\yy) rectangle ++(0.36,-0.36);
+          }
+          \draw[mmaarr] (-0.45,\yy-0.18) -- (-0.06,\yy-0.18);
+          \node[mmsub, anchor=east] at (-0.5,\yy-0.18) {$h = \h$};
+        }
+        \foreach \n in {0,...,7} {
+          \draw[mmwarr] (\n*0.42+0.18,\ytop+0.4) -- (\n*0.42+0.18,\ytop+0.04);
+        }
+        \node[mmsub, anchor=west] at (3.45,\ytop-0.6) {KV head \g};
+      }
+      \node[mmlbl, text=accentteal!85!black, anchor=south] at (-0.75,0.1) {\left};
+      \pgfmathsetmacro{\ybot}{-2*(3*0.42+0.55)-3*0.42}
+      \node[mmsub] at (1.6,\ybot-0.25) {\colw};
+      \node[mmlbl, text=accentamber!85!black] at (1.6,\ybot-0.7) {xả: \out, 9 hàng $\times$ 64 cột};
+    \end{scope}
+  }
+\end{tikzpicture}

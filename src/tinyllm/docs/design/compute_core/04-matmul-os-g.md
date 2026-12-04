@@ -20,24 +20,18 @@ liệu, cách đưa từng phép nhân ma trận lên mảng và số chu kỳ c
 Mảng nhân–cộng gồm $M \times N$ PE, mỗi PE là một khối DSP48E2. $M$ hàng được
 chia thành $G$ nhóm, mỗi nhóm $R$ hàng liền nhau.
 
-| Tên | Ký hiệu | Ý nghĩa | Giá trị | Ràng buộc |
-|---|---|---|---|---|
-| `ARR_COLS` | $N$ | Số cột | 64 | $N = d_h$ |
-| `ARR_GROUPS` | $G$ | Số nhóm | 3 | $G = n_{kv}$ |
-| `ARR_GROUP_ROWS` | $R$ | Số hàng mỗi nhóm | 3 | $R = n_h / n_{kv}$ |
-| `ARR_ROWS` | $M$ | Số hàng | 9 | $M = G \cdot R$ |
+| Ký hiệu | Giá trị | Ràng buộc |
+|---|---|---|
+| $N$ | 64 | $N = d_h$ |
+| $G$ | 3 | $G = n_{kv}$ |
+| $R$ | 3 | $R = n_h / n_{kv}$ |
+| $M$ | 9 | $M = G \cdot R$ |
 
-: Kích thước mảng. Cả bốn tham số cố định lúc tổng hợp. $d_h$, $n_h$, $n_{kv}$
+: Kích thước mảng. Tên và ý nghĩa của các tham số ở
+[mục 1.3.1](01-tong-quan.md#131-tham-số-lúc-tổng-hợp); $d_h$, $n_h$, $n_{kv}$
 là tham số model ở [mục 1.3.2](01-tong-quan.md#132-tham-số-model).
 
 Mảng dùng $M \cdot N$ = 576 DSP48E2.
-
-> **Mở:** Bảng tham số lúc tổng hợp ở mục 1.3.1 phải được cập nhật theo bảng
-> trên: giá trị $M = 9$, $G = 3$, thêm $R$. Mục 1.4.2 phải ghi rằng khi đổi
-> model, $N$, $G$ và $R$ được chọn lại theo ba ràng buộc ở bảng trên. Mục tiêu
-> prefill ở B0 và hệ quả "$M$ = 24–32" ở S4 của phần 0 phải được sửa theo mục
-> 4.1.4
-> ([kế hoạch phần 4, đợt 1](../../notes/compute_core_part4_batches.md#đợt-1-kích-thước-mảng)).
 
 ### 4.1.2. Lý do chọn $N = 64$
 
@@ -51,7 +45,7 @@ $N$ bằng số chiều của một head, $d_h = 64$. Khi đó:
 - Mọi số đầu ra của Linear và LM head đều chia hết cho 64: 576, 192, 1.536 và
   49.152.
 
-Với cùng số DSP, $N$ nhỏ hơn làm $M$ lớn hơn. Khi đó bộ cấp cạnh trái phải cấp
+Với cùng số DSP, $N$ nhỏ hơn làm $M$ lớn hơn. Khi đó bộ cấp dữ liệu cạnh trái phải cấp
 nhiều giá trị hơn mỗi chu kỳ và cần nhiều bản quantize A12 hơn. $N = 128$ bỏ
 phí một phần tư số cột ở K và V (192 đầu ra).
 
@@ -92,11 +86,11 @@ mảng rút bộ đệm nạp trước xuống, và DDR không phải dừng vì
 
 **Prefill** (ước tính, 300 MHz). Mỗi tile mất $K$ chu kỳ, với $K$ là số tích
 cộng dồn của mỗi kết quả. Chưa tính độ trễ nạp và xả mảng, các điểm chắn và độ
-trễ của khối phi tuyến. Thời gian các Linear của decoder:
+trễ của khối phi tuyến. Số chu kỳ của các Linear của decoder:
 
 $$
 n_L \left\lceil \frac{T}{M} \right\rceil \sum_{\text{Linear}} \frac{n_{out}}{64}\, K
-= 30 \left\lceil \frac{T}{9} \right\rceil \cdot 55.296 \text{ chu kỳ}
+= 30 \left\lceil \frac{T}{9} \right\rceil \cdot 55.296
 $$
 
 Trong đó $n_{out}$ là số đầu ra của Linear, và
@@ -110,9 +104,6 @@ $55.296 = (9 + 3 + 3 + 9 + 24 + 24) \cdot 576 + 9 \cdot 1.536$.
 : Thời gian prefill ước tính. QK và PV giả định mỗi tile hàng gồm 3 token × 3
 head câu hỏi và bỏ các khối key bị causal mask che hết. LM head chỉ tính cho
 token cuối, 3 nhóm tính song song.
-
-> **Mở:** Kiểm tra lại cách xếp 3 token × 3 head câu hỏi vào 9 hàng khi prefill
-> attention (đoạn Attention).
 
 ## 4.2. Cấu trúc mảng
 
@@ -129,10 +120,7 @@ token cuối, 3 nhóm tính song song.
   cả 64 cột của nhóm từ một trong hai nguồn:
   - Từ hàng cuối của nhóm $g - 1$.
   - Từ luồng riêng của nhóm $g$, do bộ cấp cạnh trên đưa tới.
-- Nhóm 0 luôn nhận luồng riêng của nó.
-
-Cách dữ liệu đi qua từng PE, độ lệch thời gian và thanh ghi trên đường qua bộ
-chọn nhóm được xác định ở mục 4.4.
+  - Nhóm 0 luôn nhận luồng riêng của nó.
 
 ### 4.2.2. Hai chế độ
 
@@ -147,18 +135,48 @@ chọn nhóm được xác định ở mục 4.4.
   đặt chế độ khi giao phép cho matmul engine.
 - Ba bộ chọn nhóm luôn cùng một chế độ.
 
-| Phép | Chế độ | Hàng là | Cột là | Hàng dùng |
-|---|---|---|---|---|
-| Linear, prefill | Chung | Token | Đầu ra | Cả 9 hàng |
-| Linear, decode | Tách | Token duy nhất của lượt | Đầu ra | Hàng $r = 0$ của mỗi nhóm |
-| QK, PV, prefill | Chung | Cặp (token, head câu hỏi) | Key (QK), chiều (PV) | Cả 9 hàng |
-| QK, PV, decode | Tách | Head câu hỏi; nhóm $g$ là KV head $g$ | Key (QK), chiều (PV) | Cả 9 hàng |
+**Tile đầu ra** thứ $j$ của một Linear là 64 phần tử đầu ra liền nhau
+$o = 64j \ldots 64j + 63$. Phần tử đầu ra $o$ được tính từ hàng $o$ của W.
+Trong QK, **khối key** thứ $b$ là 64 key $64b \ldots 64b + 63$. Head câu hỏi $h$
+dùng KV head $\lfloor h / 3 \rfloor$.
 
-: Vai trò của hàng và cột. Cách chia tile, thứ tự vòng lặp và tile lẻ ở mục 4.8.
+| Phép | Chế độ | Hàng $m$ tính cho | Cột $n$ tính cho | Hàng dùng |
+|---|---|---|---|---|
+| Linear, prefill | Chung | Token thứ $m$ của khối 9 token | Phần tử đầu ra $64j + n$ | Cả 9 hàng |
+| Linear, decode | Tách | Hàng $r = 0$ của nhóm $g$: token của lượt | Phần tử đầu ra $64 j_g + n$; $j_g$ là tile của nhóm $g$ | Hàng $r = 0$ của mỗi nhóm |
+| QK, decode | Tách | Head câu hỏi $h = 3g + r$ | Key $64b + n$ của khối key $b$ | Cả 9 hàng |
+| PV, decode | Tách | Head câu hỏi $h = 3g + r$ | Chiều $n$ của head | Cả 9 hàng |
+
+: Vai trò của hàng và cột. Cách chọn tile, thứ tự vòng lặp và tile lẻ ở mục 4.8.
+
+> **Mở:** Chế độ và vai trò của hàng khi prefill QK và PV. Hai phương án: chế độ
+> chung, 9 hàng là 3 token × 3 head câu hỏi của cùng một KV head; hoặc chế độ
+> tách như decode, mỗi nhóm một KV head, 3 hàng là 3 head câu hỏi của cùng một
+> token (đoạn Attention).
 
 > **Mở:** Chế độ của LM head (đoạn Embedding, LM head, argmax).
 
-### 4.2.3. Tắt hàng
+### 4.2.3. Luồng dữ liệu của từng phép
+
+Các hình dưới vẽ một tile của từng phép trên mảng, theo bảng ở mục 4.2.2.
+
+- Toán hạng trọng số (xanh dương) vào từ trên; toán hạng activation (xanh ngọc)
+  vào từ trái; kết quả và đường xả màu cam. PE nét đứt thuộc hàng bị tắt.
+- Mảng được vẽ 8 cột thay cho 64 cột.
+- Ở mỗi chu kỳ, PE ở hàng $m$, cột $n$ nhân toán hạng trọng số của cột $n$ với
+  toán hạng activation của hàng $m$, rồi cộng vào tổng của nó. Sau đủ số chu kỳ
+  cộng dồn, mảng xả cả tile kết quả.
+
+![Linear khi prefill, chế độ chung. (a) Khối 9 token của $X$ nhân với tile đầu ra $j$ của $W^{\mathsf T}$ cho một tile kết quả $9 \times 64$. (b) Ở chu kỳ $k$, cột $n$ nhận byte $W[64j + n, k]$ từ một luồng chung, đi qua cả ba nhóm; hàng $m$ nhận $X[t_0 + m, k]$. Mỗi byte trọng số được dùng cho 9 token.](figures/build/mm_linear_prefill.svg)
+
+![Linear khi decode, chế độ tách. (a) Vector $x$ của token duy nhất nhân với ba tile đầu ra, mỗi nhóm một tile $j_g$. (b) Ở chu kỳ $k$, nhóm $g$ nhận luồng trọng số riêng $W[64 j_g + n, k]$; hàng đầu của mỗi nhóm nhận activation kênh $k$ của token. Hai hàng còn lại của mỗi nhóm bị tắt. Mỗi chu kỳ mảng dùng $3 \times 64$ byte trọng số.](figures/build/mm_linear_decode.svg)
+
+![QK và PV khi decode, chế độ tách. Nhóm $g$ nhận K hoặc V của KV head $g$; hàng $r$ của nhóm $g$ là head câu hỏi $h = 3g + r$. (a) QK: ở chu kỳ $d$, cột $n$ nhận $K[64b + n, d]$, hàng nhận $Q[h, d]$; sau 64 chu kỳ, mảng có điểm của 64 key trong khối $b$ cho cả 9 head. (b) PV: ở chu kỳ $l$, cột $n$ nhận $V[l, n]$, hàng nhận trọng số softmax $p[h, l]$ của key $l$; mỗi nhóm cộng qua mọi key của KV head của nó.](figures/build/mm_attention_decode.svg)
+
+> **Mở:** $p[h, l]$ trong PV là xác suất P12 hay giá trị mũ $E$ (đoạn
+> Attention).
+
+### 4.2.4. Tắt hàng
 
 Hàng không dùng trong một phép được tắt suốt phép đó:
 
@@ -237,14 +255,14 @@ trên đường critical theo từng chu kỳ.
 
 > **Mở:** Prefill: thứ tự vòng lặp, giữ và dùng lại tile W, tile lẻ. Decode:
 > cách chia tile cho các nhóm, Linear có số tile không chia hết cho số nhóm
-> ([kế hoạch phần 4, đợt 2](../../notes/compute_core_part4_batches.md#đợt-2-ánh-xạ-linear-lên-mảng)).
+> ([kế hoạch phần 4, đợt 2a](../../notes/compute_core_part4_batches.md#đợt-2a-ánh-xạ-linear-và-lm-head)).
 
 > **Mở:** Thứ tự tile của gate và up (đoạn FFN).
 
 ### 4.8.2. QK
 
-> **Mở:** Prefill và decode, tile lẻ, bỏ khối key bị causal mask che hết (đoạn
-> Attention).
+> **Mở:** Prefill và decode, tile lẻ, bỏ khối key bị causal mask che hết; cách
+> xếp hàng khi prefill theo mục 4.2.2 (đoạn Attention).
 
 ### 4.8.3. PV
 
@@ -259,7 +277,7 @@ trên đường critical theo từng chu kỳ.
 ### 4.8.5. Chọn chế độ theo $T$
 
 > **Mở:** Ngưỡng $T$ để chọn chế độ prefill hay decode cho Linear
-> ([kế hoạch phần 4, đợt 2](../../notes/compute_core_part4_batches.md#đợt-2-ánh-xạ-linear-lên-mảng)).
+> ([kế hoạch phần 4, đợt 2a](../../notes/compute_core_part4_batches.md#đợt-2a-ánh-xạ-linear-và-lm-head)).
 
 > **Mở:** Xác nhận ngưỡng cho attention (đoạn Attention).
 
