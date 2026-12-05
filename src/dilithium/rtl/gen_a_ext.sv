@@ -33,6 +33,8 @@ module gen_a_ext #(
     input  logic [SAMPLER_NUM-1:0]                dst_write,
     output logic [SAMPLER_NUM-1:0]                dst_ready
 );
+    import mldsa_params_pkg::*;
+
     logic [3:0] k_index [0:SAMPLER_NUM-1];
     logic [3:0] l_index [0:SAMPLER_NUM-1];
     logic [SAMPLER_NUM-1:0] ready_i, done, re_sample, done_latch;
@@ -57,11 +59,8 @@ module gen_a_ext #(
     endgenerate
 
     always_comb begin
-        case (sec_lvl)
-            3'd2: begin matrix_l = 4; final_state = 14; end
-            3'd3: begin matrix_l = 5; final_state = 28; end
-            default: begin matrix_l = 7; final_state = 54; end
-        endcase
+        matrix_l = profile_l(sec_lvl);
+        final_state = profile_k(sec_lvl) * profile_l(sec_lvl) - SAMPLER_NUM;
         for (int i = 0; i < SAMPLER_NUM; i++) begin
             k_index[i] = (sample_state + i) / matrix_l;
             l_index[i] = (sample_state + i) % matrix_l;

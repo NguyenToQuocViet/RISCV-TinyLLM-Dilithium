@@ -1,6 +1,6 @@
 //------------------------------------------------------------------------------
 // Module      : encoder
-// Description : Packs Dilithium polynomial data.
+// Description : Packs ML-DSA polynomial data.
 // Author      : Nguyen Van Hung
 // Date        : 2026-09-03
 //------------------------------------------------------------------------------
@@ -22,7 +22,8 @@ module encoder #(
     output logic                        valid_o,
     input  logic                        ready_o
 );
-    localparam logic [22:0] DILITHIUM_Q = 23'd8380417;
+    import mldsa_params_pkg::*;
+
     localparam logic [2:0] ENCODE_T0 = 3'd0;
     localparam logic [2:0] ENCODE_T1 = 3'd1;
     localparam logic [2:0] ENCODE_S1 = 3'd2;
@@ -81,31 +82,31 @@ module encoder #(
                 encode_lvl = 5'd10;
                 mode = T1;
             end
-            {3'd2, ENCODE_S2},
-            {3'd5, ENCODE_S2},
-            {3'd2, ENCODE_S1},
-            {3'd5, ENCODE_S1}: begin
+            {ML_DSA_44, ENCODE_S2},
+            {ML_DSA_87, ENCODE_S2},
+            {ML_DSA_44, ENCODE_S1},
+            {ML_DSA_87, ENCODE_S1}: begin
                 encode_lvl = 5'd3;
                 mode = ETA;
             end
-            {3'd3, ENCODE_S2},
-            {3'd3, ENCODE_S1}: begin
+            {ML_DSA_65, ENCODE_S2},
+            {ML_DSA_65, ENCODE_S1}: begin
                 encode_lvl = 5'd4;
                 mode = ETA;
             end
-            {3'd3, ENCODE_W1},
-            {3'd5, ENCODE_W1}: begin
+            {ML_DSA_65, ENCODE_W1},
+            {ML_DSA_87, ENCODE_W1}: begin
                 encode_lvl = 5'd4;
             end
-            {3'd2, ENCODE_W1}: begin
+            {ML_DSA_44, ENCODE_W1}: begin
                 encode_lvl = 5'd6;
             end
-            {3'd2, ENCODE_Z}: begin
+            {ML_DSA_44, ENCODE_Z}: begin
                 encode_lvl = 5'd18;
                 mode = GAMMA1;
             end
-            {3'd3, ENCODE_Z},
-            {3'd5, ENCODE_Z}: begin
+            {ML_DSA_65, ENCODE_Z},
+            {ML_DSA_87, ENCODE_Z}: begin
                 encode_lvl = 5'd20;
                 mode = GAMMA1;
             end

@@ -34,6 +34,11 @@ module expandmask_ext #(
     input  logic                         dst_write,
     output logic                         dst_ready
 );
+    import mldsa_params_pkg::*;
+
+    // Transaction input order on seed_i:
+    //   tr[511:0], M' (msg_len bytes), then K[255:0] || rnd[255:0].
+    // The module emits mu followed by rho' to the y sampler.
     typedef enum logic [3:0] { HOLD, INIT, ABSORB_TR, ABSORB_M, HASH_MU, INIT_K,
                                ABSORB_K, ABSORB_MU, HASH_RHO_P, LOAD_SAMPLERS,
                                RUN_SAMPLERS, WAIT_STATE } state_t;
@@ -56,11 +61,7 @@ module expandmask_ext #(
     );
 
     always_comb begin
-        case (sec_lvl)
-            3'd2: l_count = 4;
-            3'd3: l_count = 5;
-            default: l_count = 7;
-        endcase
+        l_count = profile_l(sec_lvl);
         state_next = state;
         ready_for_seed = 1'b0;
         din = '0;
@@ -75,29 +76,38 @@ module expandmask_ext #(
             HOLD: begin rst_k = 1'b1; if (start) state_next = INIT; end
             INIT: begin
                 src_ready = 1'b0;
-                ctrl_len = {msg_bytes, 3'd0} + 32'h100;
+                // mu = H(tr || M'); FIPS 204 fixes tr at 512 bits.
+                ctrl_len = {msg_bytes, 3'd0} + MLDSA_TR_BITS;
                 din = {32'he0000200, ctrl_len};
                 if (src_read) state_next = ABSORB_TR;
             end
             ABSORB_TR: begin
                 din = seed_i; src_ready = !valid_seed; ready_for_seed = src_read;
                 ctr_next = src_read ? ctr+1 : ctr;
-                if (ctr_next == 4) state_next = ABSORB_M;
+                if (ctr_next == MLDSA_TR_BITS / 64) state_next = ABSORB_M;
             end
             ABSORB_M: begin
-                din = seed_i; src_ready = !valid_seed; ready_for_seed = src_read;
-                ctr_next = src_read ? ctr+1 : ctr;
-                if ({ctr_next, 3'd0} >= msg_bytes) state_next = HASH_MU;
+                if (msg_bytes == 0) begin
+                    // Do not consume a phantom message word for an empty M'.
+                    src_ready = 1'b0;
+                    state_next = HASH_MU;
+                end else begin
+                    din = seed_i; src_ready = !valid_seed; ready_for_seed = src_read;
+                    ctr_next = src_read ? ctr+1 : ctr;
+                    if ({ctr_next, 3'd0} >= msg_bytes) state_next = HASH_MU;
+                end
             end
             HASH_MU: begin dst_ready = 1'b1; if (dst_write && sipo_status[6]) state_next = INIT_K; end
             INIT_K: begin
-                src_ready = 1'b0; din = {32'he0000200, 32'h300};
+                // rho' = H(K || rnd || mu).  The caller supplies K || rnd
+                // as eight 64-bit words, then this block appends mu.
+                src_ready = 1'b0; din = {32'he0000200, 32'h400};
                 if (src_read) state_next = ABSORB_K;
             end
             ABSORB_K: begin
                 din = seed_i; src_ready = !valid_seed; ready_for_seed = src_read;
                 ctr_next = src_read ? ctr+1 : ctr;
-                if (ctr_next == 4) state_next = ABSORB_MU;
+                if (ctr_next == MLDSA_K_RND_BITS / 64) state_next = ABSORB_MU;
             end
             ABSORB_MU: begin
                 din = seed_sipo[511:448]; src_ready = 1'b0;
@@ -146,13 +156,13 @@ module expandmask_ext #(
             start_y <= 1'b0;
             case (state)
                 HOLD: begin nonce <= '0; offset <= '0; sipo_status <= '0; ctr <= '0; end
-                ABSORB_TR: ctr <= (ctr_next == 4) ? '0 : ctr_next;
+                ABSORB_TR: ctr <= (ctr_next == MLDSA_TR_BITS / 64) ? '0 : ctr_next;
                 ABSORB_M: ctr <= ({ctr_next,3'd0} >= msg_bytes) ? '0 : ctr_next;
                 HASH_MU: if (dst_write) begin
                     mu_valid <= 1'b1; mu_out <= dout;
                     sipo_status <= {sipo_status[6:0],1'b1}; seed_sipo <= {seed_sipo[447:0],dout};
                 end
-                ABSORB_K: ctr <= (ctr_next == 4) ? '0 : ctr_next;
+                ABSORB_K: ctr <= (ctr_next == MLDSA_K_RND_BITS / 64) ? '0 : ctr_next;
                 ABSORB_MU: if (src_read) begin
                     sipo_status <= {1'b0,sipo_status[7:1]}; seed_sipo <= {seed_sipo[447:0],64'd0};
                 end

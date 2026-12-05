@@ -1,6 +1,6 @@
 //------------------------------------------------------------------------------
 // Module      : decoder
-// Description : Unpacks encoded Dilithium polynomial data.
+// Description : Unpacks encoded ML-DSA polynomial data.
 // Author      : Nguyen Van Hung
 // Date        : 2026-10-19
 //------------------------------------------------------------------------------
@@ -21,15 +21,14 @@ module decoder #(
     output logic                        valid_o,
     input  logic                        ready_o
 );
-    localparam logic [22:0] DILITHIUM_Q = 23'd8380417;
+    import mldsa_params_pkg::*;
+
     localparam logic [2:0] ENCODE_T0 = 3'd0;
     localparam logic [2:0] ENCODE_T1 = 3'd1;
     localparam logic [2:0] ENCODE_S1 = 3'd2;
     localparam logic [2:0] ENCODE_S2 = 3'd3;
     localparam logic [2:0] ENCODE_W1 = 3'd4;
     localparam logic [2:0] ENCODE_Z = 3'd5;
-    localparam logic [22:0] GAMMA1_2 = 23'd131072;
-    localparam logic [22:0] GAMMA1_35 = 23'd524288;
 
     logic [2:0] encode_mode;
     logic [3*W-1:0] sipo_in;
@@ -56,7 +55,7 @@ module decoder #(
                 for (int i = 0; i < OUTPUT_W; i++)
                     sipo_out_in[COEFF_W*i +: COEFF_W] =
                         (sipo_in[13*i +: 13] > 13'd4096) ?
-                        DILITHIUM_Q - sipo_in[13*i +: 13] + 13'd4096 :
+                        MLDSA_Q - sipo_in[13*i +: 13] + 13'd4096 :
                         13'd4096 - sipo_in[13*i +: 13];
             end
             {3'b???, ENCODE_T1}: begin
@@ -64,56 +63,56 @@ module decoder #(
                 for (int i = 0; i < OUTPUT_W; i++)
                     sipo_out_in[COEFF_W*i +: COEFF_W] = {sipo_in[10*i +: 10], 13'd0};
             end
-            {3'd2, ENCODE_S2},
-            {3'd5, ENCODE_S2},
-            {3'd2, ENCODE_S1},
-            {3'd5, ENCODE_S1}: begin
+            {ML_DSA_44, ENCODE_S2},
+            {ML_DSA_87, ENCODE_S2},
+            {ML_DSA_44, ENCODE_S1},
+            {ML_DSA_87, ENCODE_S1}: begin
                 encode_lvl = 6'd3;
                 eta = 4'd2;
                 for (int i = 0; i < OUTPUT_W; i++)
                     sipo_out_in[COEFF_W*i +: COEFF_W] =
-                        (sipo_in[3*i +: 3] > eta) ? DILITHIUM_Q - sipo_in[3*i +: 3] + eta :
+                        (sipo_in[3*i +: 3] > eta) ? MLDSA_Q - sipo_in[3*i +: 3] + eta :
                                                      eta - sipo_in[3*i +: 3];
             end
-            {3'd3, ENCODE_S2},
-            {3'd3, ENCODE_S1}: begin
+            {ML_DSA_65, ENCODE_S2},
+            {ML_DSA_65, ENCODE_S1}: begin
                 encode_lvl = 6'd4;
                 eta = 4'd4;
                 for (int i = 0; i < OUTPUT_W; i++)
                     sipo_out_in[COEFF_W*i +: COEFF_W] =
-                        (sipo_in[4*i +: 4] > eta) ? DILITHIUM_Q - sipo_in[4*i +: 4] + eta :
+                        (sipo_in[4*i +: 4] > eta) ? MLDSA_Q - sipo_in[4*i +: 4] + eta :
                                                      eta - sipo_in[4*i +: 4];
             end
-            {3'd3, ENCODE_W1},
-            {3'd5, ENCODE_W1}: begin
+            {ML_DSA_65, ENCODE_W1},
+            {ML_DSA_87, ENCODE_W1}: begin
                 encode_lvl = 6'd4;
                 for (int i = 0; i < OUTPUT_W; i++)
                     sipo_out_in[COEFF_W*i +: COEFF_W] = sipo_in[4*i +: 4];
             end
-            {3'd2, ENCODE_W1}: begin
+            {ML_DSA_44, ENCODE_W1}: begin
                 encode_lvl = 6'd6;
                 for (int i = 0; i < OUTPUT_W; i++)
                     sipo_out_in[COEFF_W*i +: COEFF_W] = sipo_in[6*i +: 6];
             end
-            {3'd2, ENCODE_Z}: begin
+            {ML_DSA_44, ENCODE_Z}: begin
                 encode_lvl = 6'd18;
                 for (int i = 0; i < OUTPUT_W; i++) begin
                     if (sipo_in_len >= (i + 1) * 18)
                         sipo_out_in[COEFF_W*i +: COEFF_W] =
-                            (sipo_in[18*i +: 18] > GAMMA1_2) ?
-                            GAMMA1_2 + (DILITHIUM_Q - sipo_in[18*i +: 18]) :
-                            GAMMA1_2 - sipo_in[18*i +: 18];
+                            (sipo_in[18*i +: 18] > profile_gamma1(sec_lvl)) ?
+                            profile_gamma1(sec_lvl) + (MLDSA_Q - sipo_in[18*i +: 18]) :
+                            profile_gamma1(sec_lvl) - sipo_in[18*i +: 18];
                 end
             end
-            {3'd3, ENCODE_Z},
-            {3'd5, ENCODE_Z}: begin
+            {ML_DSA_65, ENCODE_Z},
+            {ML_DSA_87, ENCODE_Z}: begin
                 encode_lvl = 6'd20;
                 for (int i = 0; i < OUTPUT_W; i++) begin
                     if (sipo_in_len >= (i + 1) * 20)
                         sipo_out_in[COEFF_W*i +: COEFF_W] =
-                            (sipo_in[20*i +: 20] > GAMMA1_35) ?
-                            GAMMA1_35 + DILITHIUM_Q - sipo_in[20*i +: 20] :
-                            GAMMA1_35 - sipo_in[20*i +: 20];
+                            (sipo_in[20*i +: 20] > profile_gamma1(sec_lvl)) ?
+                            profile_gamma1(sec_lvl) + MLDSA_Q - sipo_in[20*i +: 20] :
+                            profile_gamma1(sec_lvl) - sipo_in[20*i +: 20];
                 end
             end
             default: begin end

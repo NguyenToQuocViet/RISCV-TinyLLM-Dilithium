@@ -17,7 +17,7 @@ module coeff_decomposer (
     output logic        valid_o,
     input  logic        ready_o
 );
-    localparam logic [22:0] Q = 23'd8380417;
+    import mldsa_params_pkg::*;
 
     logic [4:0] valid_sr = '0;
     logic [23:0] di_buffer;
@@ -31,7 +31,7 @@ module coeff_decomposer (
     logic [5:0] map1_out;
 
     assign ready_i = ready_o;
-    assign sub_val = ((((Q - 1) / 2 - a0_1) >> 31) & Q);
+    assign sub_val = ((((MLDSA_Q - 1) / 2 - a0_1) >> 31) & MLDSA_Q);
     assign valid_o = valid_sr[4];
 
     decomp_map1 map1 (
@@ -51,9 +51,9 @@ module coeff_decomposer (
 
             a0_0 <= di_buffer;
             a0_2 <= a0_1 - sub_val;
-            doa <= (a0_2 < 0) ? a0_2 + Q : a0_2;
+            doa <= (a0_2 < 0) ? a0_2 + MLDSA_Q : a0_2;
 
-            if (sec_lvl == 3'd2)
+            if (sec_lvl == ML_DSA_44)
                 a0_1 <= a0_0 - ((a1_0 << 17) + (a1_0 << 16) -
                                  (a1_0 << 12) - (a1_0 << 11));
             else

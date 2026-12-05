@@ -33,6 +33,8 @@ module gen_s #(
     input  logic                                  dst_write,
     output logic                                  dst_ready
 );
+    import mldsa_params_pkg::*;
+
     logic [15:0] nonce [0:SAMPLER_NUM-1];
     logic [SAMPLER_NUM-1:0] ready_i, done, re_sample, done_latch;
     logic [SAMPLER_NUM-1:0] valid_seed_bus;
@@ -55,11 +57,8 @@ module gen_s #(
     endgenerate
 
     always_comb begin
-        case (sec_lvl)
-            3'd2: begin l_count = 4; k_count = 4; end
-            3'd3: begin l_count = 5; k_count = 6; end
-            default: begin l_count = 7; k_count = 8; end
-        endcase
+        l_count = profile_l(sec_lvl);
+        k_count = profile_k(sec_lvl);
         for (int i = 0; i < SAMPLER_NUM; i++)
             nonce[i] = mode ? sample_state + l_count : sample_state;
     end

@@ -1,6 +1,6 @@
 //------------------------------------------------------------------------------
 // Module      : gen_c
-// Description : Generates sparse challenge polynomial coefficients.
+// Description : Generates ML-DSA sparse challenge coefficients.
 // Author      : Nguyen Van Hung
 // Date        : 2026-10-02
 //------------------------------------------------------------------------------
@@ -34,10 +34,14 @@ module gen_c #(
     input  logic                             dst_write,
     output logic                             dst_ready
 );
+    import mldsa_params_pkg::*;
+
+    // mode=0 hashes mu || w1 into c-tilde; mode=1 accepts profile_ctilde_bits
+    // of c-tilde and expands it into the sparse challenge polynomial.
     typedef enum logic [3:0] { HOLD, STORE_MU, INIT, ABSORB_MU, ABSORB_W1,
                                HASH_CHAT, INIT2, ABSORB_CHAT, STORE_SIGN,
                                SAMPLEC, UNLOAD_C, STORE_CHAT, STALL } state_t;
-    localparam logic [22:0] NEG_ONE = 23'd8380416;
+    localparam logic [22:0] NEG_ONE = MLDSA_Q - 1;
 
     state_t state, state_next;
     logic [31:0] ctrl_len, ctr, ctr_next;
@@ -45,19 +49,19 @@ module gen_c #(
     logic [7:0] sample_addr, tau;
     logic [5:0] sample_byte_offset;
     logic [10:0] w1_len;
+    logic [3:0] ctilde_words;
     logic [63:0] dout_buffer, sign;
     logic [511:0] mu_sipo;
-    logic [255:0] c_sipo;
+    // FIPS 204 uses c-tilde lengths of 256, 384 and 512 bits.  Store the
+    // largest form and use ctilde_words to bound every transfer.
+    logic [511:0] c_sipo;
     logic [1:0] c_poly [0:255];
 
     always_comb begin
-        ch = c_sipo[255 -: 64];
-        case (sec_lvl)
-            3'd2: begin w1_len = 11'd96;  tau = 8'd39; end
-            3'd3: begin w1_len = 11'd96;  tau = 8'd49; end
-            3'd5: begin w1_len = 11'd128; tau = 8'd60; end
-            default: begin w1_len = '0; tau = '0; end
-        endcase
+        ch = c_sipo[511 -: W];
+        w1_len = profile_w1_words(sec_lvl);
+        tau = profile_tau(sec_lvl);
+        ctilde_words = profile_ctilde_bits(sec_lvl) / 64;
 
         state_next = state;
         ready_i = 1'b0;
@@ -66,7 +70,7 @@ module gen_c #(
         din = '0;
         src_ready = 1'b1;
         dst_ready = 1'b1;
-        ctrl_len = w1_len * 64 + 512;
+        ctrl_len = w1_len * 64 + MLDSA_MU_BITS;
         ctr_next = ctr;
         done_sampler = 1'b0;
         samples = '0;
@@ -87,7 +91,7 @@ module gen_c #(
             STORE_CHAT: begin
                 ready_i = valid_i;
                 ctr_next = (valid_i && ready_i) ? ctr + 1'b1 : ctr;
-                if (ctr == 3 && valid_i)
+                if (ctr == ctilde_words - 1 && valid_i)
                     state_next = INIT2;
             end
             INIT: begin
@@ -114,21 +118,21 @@ module gen_c #(
             HASH_CHAT: begin
                 ctr_next = dst_write ? ctr + 1'b1 : ctr;
                 dst_ready = 1'b0;
-                if (ctr == 3 && dst_write)
+                if (ctr == ctilde_words - 1 && dst_write)
                     state_next = INIT2;
-                rst_k = ctr == 3 && dst_write;
+                rst_k = ctr == ctilde_words - 1 && dst_write;
             end
             INIT2: begin
                 src_ready = 1'b0;
-                din = {32'he0008000, 32'd256};
+                din = {32'he0008000, profile_ctilde_bits(sec_lvl)};
                 if (src_read)
                     state_next = ABSORB_CHAT;
             end
             ABSORB_CHAT: begin
-                din = c_sipo[255 -: 64];
+                din = c_sipo[511 -: 64];
                 src_ready = 1'b0;
                 ctr_next = src_read ? ctr + 1'b1 : ctr;
-                if (ctr == 3 && src_read)
+                if (ctr == ctilde_words - 1 && src_read)
                     state_next = STORE_SIGN;
             end
             STORE_SIGN: begin
@@ -192,7 +196,7 @@ module gen_c #(
             state <= state_next;
             dout_buffer <= dout;
             if (ch_read)
-                c_sipo <= {c_sipo[191:0], c_sipo[255 -: 64]};
+                c_sipo <= {c_sipo[447:0], c_sipo[511 -: 64]};
 
             case (state)
                 HOLD: ctr <= '0;
@@ -201,9 +205,9 @@ module gen_c #(
                     mu_sipo <= {mu_sipo[447:0], seed_i};
                 end
                 STORE_CHAT: begin
-                    ctr <= (ctr == 3 && valid_i && ready_i) ? '0 : ctr_next;
+                    ctr <= (ctr == ctilde_words - 1 && valid_i && ready_i) ? '0 : ctr_next;
                     if (valid_i && ready_i)
-                        c_sipo <= {c_sipo[191:0], seed_i};
+                        c_sipo <= {c_sipo[447:0], seed_i};
                 end
                 INIT: ctr <= '0;
                 ABSORB_MU: begin
@@ -213,14 +217,14 @@ module gen_c #(
                 end
                 ABSORB_W1: ctr <= (ctr == ({21'd0, w1_len} - 32'd1) && src_read) ? '0 : ctr_next;
                 HASH_CHAT: begin
-                    ctr <= (ctr == 3 && dst_write) ? '0 : ctr_next;
+                    ctr <= (ctr == ctilde_words - 1 && dst_write) ? '0 : ctr_next;
                     if (dst_write)
-                        c_sipo <= {c_sipo[191:0], dout};
+                        c_sipo <= {c_sipo[447:0], dout};
                 end
                 ABSORB_CHAT: begin
-                    ctr <= (ctr == 3 && src_read) ? '0 : ctr_next;
+                    ctr <= (ctr == ctilde_words - 1 && src_read) ? '0 : ctr_next;
                     if (src_read)
-                        c_sipo <= {c_sipo[191:0], c_sipo[255 -: 64]};
+                        c_sipo <= {c_sipo[447:0], c_sipo[511 -: 64]};
                 end
                 STORE_SIGN: begin
                     sample_no <= 256 - tau;

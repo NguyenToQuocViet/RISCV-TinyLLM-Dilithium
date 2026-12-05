@@ -23,7 +23,8 @@ module rejection_s #(
     output logic                       valid_o,
     input  logic                       ready_o
 );
-    localparam logic [22:0] DILITHIUM_Q = 23'd8380417;
+    import mldsa_params_pkg::*;
+
     localparam logic [4:0] ETA2_LIMIT = 5'd15;
     localparam logic [4:0] ETA4_LIMIT = 5'd9;
     localparam logic [6:0] INPUT_CAPACITY = 7'(3 * RDI_SAMPLE_W);
@@ -54,19 +55,19 @@ module rejection_s #(
         input logic [3:0] lane,
         input logic [3:0] eta
     );
-        centered_sample = (lane > eta) ? DILITHIUM_Q + {19'd0, eta} - {19'd0, lane} :
+        centered_sample = (lane > eta) ? MLDSA_Q + {19'd0, eta} - {19'd0, lane} :
                                          {19'd0, eta} - {19'd0, lane};
     endfunction
 
     always_comb begin
-        eta_limit = (sec_lvl == 3'd3) ? ETA4_LIMIT : ETA2_LIMIT;
+        eta_limit = (sec_lvl == ML_DSA_65) ? ETA4_LIMIT : ETA2_LIMIT;
         ready_i = sipo_in_len < INPUT_CAPACITY;
         valid_o = sipo_out_len >= OUTPUT_CAPACITY;
         rej_lane0 = sipo_in[3:0];
         rej_lane1 = sipo_in[7:4];
         rej_lane2 = sipo_in[11:8];
 
-        if (sec_lvl == 3'd3) begin
+        if (sec_lvl == ML_DSA_65) begin
             rej_lane0_map = rej_lane0;
             rej_lane1_map = rej_lane1;
             rej_lane2_map = rej_lane2;

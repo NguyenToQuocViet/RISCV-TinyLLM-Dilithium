@@ -22,7 +22,8 @@ module rejection_a #(
     output logic                        valid_o,
     input  logic                        ready_o
 );
-    localparam logic [22:0] DILITHIUM_Q = 23'd8380417;
+    import mldsa_params_pkg::*;
+
     localparam logic [6:0] INPUT_CAPACITY = 7'(3 * RDI_SAMPLE_W);
     localparam logic [6:0] TWO_INPUT_SAMPLES = 7'(2 * RDI_SAMPLE_W);
     localparam logic [7:0] OUTPUT_CAPACITY = 8'(SAMPLE_W * BUS_W);
@@ -48,9 +49,9 @@ module rejection_a #(
         rej_lane0 = sipo_in[22:0];
         rej_lane1 = sipo_in[46:24];
         rej_lane2 = sipo_in[70:48];
-        rej_lane0_valid = rej_lane0 < DILITHIUM_Q && sipo_in_len >= RDI_SAMPLE_W[6:0];
-        rej_lane1_valid = rej_lane1 < DILITHIUM_Q && sipo_in_len >= TWO_INPUT_SAMPLES;
-        rej_lane2_valid = rej_lane2 < DILITHIUM_Q && sipo_in_len >= INPUT_CAPACITY;
+        rej_lane0_valid = rej_lane0 < MLDSA_Q && sipo_in_len >= RDI_SAMPLE_W[6:0];
+        rej_lane1_valid = rej_lane1 < MLDSA_Q && sipo_in_len >= TWO_INPUT_SAMPLES;
+        rej_lane2_valid = rej_lane2 < MLDSA_Q && sipo_in_len >= INPUT_CAPACITY;
         num_valid = rej_lane0_valid + rej_lane1_valid + rej_lane2_valid;
 
         if (!rej_lane0_valid) rej_lane0 = '0;

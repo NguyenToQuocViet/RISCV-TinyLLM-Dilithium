@@ -1,6 +1,6 @@
 //------------------------------------------------------------------------------
 // Module      : makehint
-// Description : Generates Dilithium hint vectors.
+// Description : Generates ML-DSA hint vectors.
 // Author      : Nguyen Van Hung
 // Date        : 2026-10-09
 //------------------------------------------------------------------------------
@@ -24,7 +24,8 @@ module makehint #(
     output logic                         hint_valid_o,
     input  logic                         hint_ready_o
 );
-    localparam logic [22:0] Q = 23'd8380417;
+    import mldsa_params_pkg::*;
+
     typedef enum logic { MAKE_HINT, UNLOAD_HINT } state_t;
     state_t state;
     logic [OUTPUT_W*COEFF_W-1:0] poly0_i, poly1_i;
@@ -39,15 +40,12 @@ module makehint #(
     logic [2:0] poly_num;
 
     always_comb begin
-        gamma2 = (sec_lvl == 3'd2) ? 18'd95232 : 18'd261888;
-        case (sec_lvl)
-            3'd2: begin k_count = 4; omega = 80; end
-            3'd3: begin k_count = 6; omega = 55; end
-            default: begin k_count = 8; omega = 75; end
-        endcase
+        gamma2 = profile_gamma2(sec_lvl);
+        k_count = profile_k(sec_lvl);
+        omega = profile_omega(sec_lvl);
         for (int i = 0; i < OUTPUT_W; i++)
-            hint_needed[i] = !((poly0_i[24*i +: 24] <= gamma2) || (poly0_i[24*i +: 24] > Q - gamma2)) ||
-                             ((poly0_i[24*i +: 24] == Q - gamma2) && (poly1_i[24*i +: 24] != 0));
+            hint_needed[i] = !((poly0_i[24*i +: 24] <= gamma2) || (poly0_i[24*i +: 24] > MLDSA_Q - gamma2)) ||
+                             ((poly0_i[24*i +: 24] == MLDSA_Q - gamma2) && (poly1_i[24*i +: 24] != 0));
 
         reject_hint = reject_latched;
         poly_ready_i = !reject_latched && state == MAKE_HINT;
@@ -55,13 +53,13 @@ module makehint #(
         hint_valid_o = !reject_latched && state == UNLOAD_HINT;
         if (!reject_latched && state == UNLOAD_HINT) begin
             case (sec_lvl)
-                3'd2: begin
+                ML_DSA_44: begin
                     if (8*ctr < omega)
                         for (int i = 0; i < 8; i++) hint_o[8*i +: 8] = hint_addr[ctr*8+i];
                     else
                         for (int i = 0; i < 8; i++) hint_o[8*i +: 8] = poly_hint_cnt[i];
                 end
-                3'd3: begin
+                ML_DSA_65: begin
                     if (8*(ctr+1) < omega)
                         for (int i = 0; i < 8; i++) hint_o[8*i +: 8] = hint_addr[ctr*8+i];
                     else if (8*ctr < omega) begin

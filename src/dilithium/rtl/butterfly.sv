@@ -16,7 +16,9 @@ module butterfly (
     output logic [23:0]       bjlen,
     output logic              valido
 );
-    localparam logic [23:0] DILITHIUM_Q = 24'd8380417;
+    import mldsa_params_pkg::*;
+
+    localparam logic [23:0] DILITHIUM_Q = MLDSA_Q;
     localparam logic [2:0] FORWARD_NTT_MODE = 3'd0;
     localparam logic [2:0] INVERSE_NTT_MODE = 3'd1;
     localparam logic [2:0] PWMACC_MODE      = 3'd2;

@@ -29,8 +29,7 @@ module operation_module #(
 );
     localparam logic [2:0] FORWARD_NTT_MODE = 3'd0;
     localparam logic [2:0] INVERSE_NTT_MODE = 3'd1;
-    // The legacy MULT_MODE is an accumulate operation.  Retain encoding 2 so
-    // combined_top remains compatible, and reserve encoding 5 for PQC.PWM.
+    // Mode 2 is PWMACC and mode 5 is PWM, matching the CI contract.
     localparam logic [2:0] PWMACC_MODE = 3'd2;
     localparam logic [2:0] ADD_MODE = 3'd3;
     localparam logic [2:0] SUB_MODE = 3'd4;

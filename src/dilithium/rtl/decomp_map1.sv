@@ -10,6 +10,8 @@ module decomp_map1 (
     input  logic [22:0] din,
     output logic [5:0]  dout
 );
+    import mldsa_params_pkg::*;
+
     logic [16:0] dout_32;
     logic [44:0] dout_88;
 
@@ -79,7 +81,7 @@ module decomp_map1 (
         dout_88[44] = (din >= 23'd8285185);
 
         dout = '0;
-        if (sec_lvl == 3'd2) begin
+        if (sec_lvl == ML_DSA_44) begin
             case (1'b1)
                 dout_88[44]: dout = 6'd0;
                 dout_88[43]: dout = 6'd43;

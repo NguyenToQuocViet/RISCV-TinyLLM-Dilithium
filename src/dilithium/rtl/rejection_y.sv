@@ -22,9 +22,8 @@ module rejection_y #(
     output logic                       valid_o,
     input  logic                       ready_o
 );
-    localparam logic [22:0] DILITHIUM_Q = 23'd8380417;
-    localparam logic [19:0] GAMMA2_LIMIT = 20'd131072;
-    localparam logic [19:0] GAMMA35_LIMIT = 20'd524288;
+    import mldsa_params_pkg::*;
+
     localparam logic [7:0] OUTPUT_CAPACITY = 8'(SAMPLE_W * BUS_W);
     localparam logic [7:0] SAMPLE_BITS = 8'(SAMPLE_W);
 
@@ -42,12 +41,12 @@ module rejection_y #(
     logic [10:0] shift_in_amt;
 
     always_comb begin
-        rdi_sample_w = (sec_lvl == 3'd2) ? 5'd18 : 5'd20;
-        gamma_limit = (sec_lvl == 3'd2) ? GAMMA2_LIMIT : GAMMA35_LIMIT;
+        rdi_sample_w = (sec_lvl == ML_DSA_44) ? 5'd18 : 5'd20;
+        gamma_limit = profile_gamma1(sec_lvl);
         ready_i = sipo_in_len < 3 * rdi_sample_w;
         valid_o = sipo_out_len >= OUTPUT_CAPACITY;
 
-        if (sec_lvl == 3'd2) begin
+        if (sec_lvl == ML_DSA_44) begin
             rej_lane0 = {2'd0, sipo_in[17:0]};
             rej_lane1 = {2'd0, sipo_in[35:18]};
             rej_lane2 = {2'd0, sipo_in[53:36]};
@@ -66,9 +65,9 @@ module rejection_y #(
         else
             shift_in_amt = '0;
 
-        sample0 = (rej_lane0 > gamma_limit) ? {3'd0, gamma_limit} + DILITHIUM_Q - {3'd0, rej_lane0} : {3'd0, gamma_limit} - {3'd0, rej_lane0};
-        sample1 = (rej_lane1 > gamma_limit) ? {3'd0, gamma_limit} + DILITHIUM_Q - {3'd0, rej_lane1} : {3'd0, gamma_limit} - {3'd0, rej_lane1};
-        sample2 = (rej_lane2 > gamma_limit) ? {3'd0, gamma_limit} + DILITHIUM_Q - {3'd0, rej_lane2} : {3'd0, gamma_limit} - {3'd0, rej_lane2};
+        sample0 = (rej_lane0 > gamma_limit) ? {3'd0, gamma_limit} + MLDSA_Q - {3'd0, rej_lane0} : {3'd0, gamma_limit} - {3'd0, rej_lane0};
+        sample1 = (rej_lane1 > gamma_limit) ? {3'd0, gamma_limit} + MLDSA_Q - {3'd0, rej_lane1} : {3'd0, gamma_limit} - {3'd0, rej_lane1};
+        sample2 = (rej_lane2 > gamma_limit) ? {3'd0, gamma_limit} + MLDSA_Q - {3'd0, rej_lane2} : {3'd0, gamma_limit} - {3'd0, rej_lane2};
         rej_lane0_valid = sipo_in_len >= {2'd0, rdi_sample_w};
         rej_lane1_valid = sipo_in_len >= 2 * rdi_sample_w;
         rej_lane2_valid = sipo_in_len >= 3 * rdi_sample_w;
