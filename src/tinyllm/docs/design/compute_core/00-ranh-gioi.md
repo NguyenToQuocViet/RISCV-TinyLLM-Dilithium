@@ -1,6 +1,6 @@
 ---
-trang_thai: rà soát
-ngay_chot:
+trang_thai: đã chốt
+ngay_chot: 2026-12-08
 ---
 
 # Phần 0. Ranh giới lõi và các mục chốt trước
@@ -106,7 +106,7 @@ Các giao diện trong bảng được định nghĩa ở mục 0.2.
 | Chọn token | Greedy argmax | Cách lấy mẫu khác, chạy trên logits do lõi xuất | Cổng bộ nhớ (ghi logits) |
 | Dump, logits, bộ đếm | Tạo dữ liệu, ghi dump và logits qua cổng bộ nhớ, giữ bộ đếm | Thanh ghi để CPU đọc bộ đếm; so với golden bằng phần mềm | Cổng bộ nhớ, cổng trạng thái |
 | Reset | Nhận reset đã đồng bộ với xung nhịp lõi | Bộ đồng bộ reset | Tín hiệu reset |
-| Xung nhịp | Một miền xung nhịp; tắt hàng không dùng khi decode | Tạo xung nhịp; mọi phần tử trên mạng xung nhịp | Tín hiệu xung nhịp |
+| Xung nhịp | Một miền xung nhịp; tắt hàng mảng không dùng trong một phép | Tạo xung nhịp; mọi phần tử trên mạng xung nhịp | Tín hiệu xung nhịp |
 
 : Các việc ở ranh giới lõi.
 
@@ -409,7 +409,7 @@ dump.
 - Mọi khối trên đường bộ nhớ giữa lõi và DDR, kể cả AXI master, phải được reset
   cùng lúc với lõi. Nếu không, phản hồi của yêu cầu phát trước reset có thể tới
   lõi sau reset.
-- Lõi chỉ có một miền xung nhịp. Hàng mảng không dùng khi decode được tắt bằng
+- Lõi chỉ có một miền xung nhịp. Hàng mảng không dùng trong một phép được tắt bằng
   clock enable của DSP48E2 và flip-flop, không chặn xung nhịp trên mạng xung nhịp.
   Lý do: không cần bộ đệm xung nhịp có cổng chặn và không thêm miền xung nhịp.
 
@@ -424,7 +424,7 @@ giá trị trong khoảng; số đo trên board chỉ thu hẹp khoảng hiệu 
 | S1 | Kênh DDR4 cho TinyLLM | Một kênh DDR4-2400, 64 bit dữ liệu, đỉnh 19,2 GB/s. TinyLLM dùng riêng kênh này khi lõi bận. Khi lõi rỗi, phần vỏ cho bộ nạp trọng số và CPU truy cập kênh này | `MEM_PORTS` = 1 |
 | S2 | Băng thông duy trì và độ trễ đọc | Băng thông 70–90% của đỉnh, tức 13,4–17,3 GB/s; danh định 85%. Độ trễ đọc 100 ns – 1 µs, kể cả lúc DRAM refresh | `RD_OUTSTANDING` = 8; bộ đệm nạp trước 256 KiB |
 | S3 | Xung nhịp lõi | `ui_clk` của MIG trên kênh S1: 300 MHz. Khoảng hợp lệ 250–300 MHz | `MEM_DW` = 512; đường dữ liệu bộ nhớ không cần CDC |
-| S4 | Ngân sách tài nguyên | Khoảng một SLR của XCVU9P: $\approx$ 2.280 DSP, $\approx$ 320 khối URAM (11,25 MiB) | Mảng nhân–cộng 576 DSP; không giữ LM head trên chip |
+| S4 | Ngân sách tài nguyên | Khoảng một SLR của XCVU9P: $\approx$ 2.280 DSP, $\approx$ 320 khối URAM (11,25 MiB), $\approx$ 720 khối BRAM36 | Mảng nhân–cộng 576 DSP; không giữ LM head trên chip |
 | S5 | Chỗ đặt code, dữ liệu của CPU và bảng tokenizer | Kênh DDR4 còn lại, kèm cache BRAM của CPU | CPU không tranh băng thông kênh S1 khi lõi bận |
 | S6 | Không gian địa chỉ của TinyLLM | Toàn bộ kênh S1, bắt đầu từ địa chỉ 0; 2 GiB khi MIG dùng 64 bit dữ liệu | `MEM_AW` = 31 |
 
@@ -472,8 +472,13 @@ SLR chậm hơn. Ngân sách là tổng của AMD DS890 chia đều cho 3 (ướ
   ([mục 4.1](04-matmul-os-g.md#41-kích-thước-và-tham-số)); phần còn lại, khoảng
   1.700 DSP, cho khối hậu xử lý.
 - URAM (mỗi khối 36 KiB, ước tính thô): KV cache 5,625 MiB $\approx$ 160 khối; bộ đệm
-  activation cho prefill 512 token khoảng 3 MiB $\approx$ 90 khối (B2); bộ đệm nạp trước
-  256 KiB $\approx$ 8 khối. Tổng khoảng 260 khối, dưới 320.
+  activation cho prefill 512 token khoảng 3 MiB $\approx$ 90 khối (B2). Tổng khoảng
+  250 khối, dưới 320.
+- BRAM: bộ đệm nạp trước 256 KiB đặt trong BRAM, khoảng 64 khối BRAM36 (mỗi khối
+  4 KiB dữ liệu, rộng 64 bit), trên khoảng 720 khối mỗi SLR (ước tính). Lý do:
+  khi decode, bộ đệm phải cấp 1.536 bit mỗi chu kỳ
+  ([mục 4.6.1](04-matmul-os-g.md#461-nguồn-và-thứ-tự-đọc)), mà 256 KiB URAM
+  chỉ là 8 khối, rộng tổng cộng 576 bit. 64 khối BRAM36 rộng 4.096 bit.
 - LM head (27 MiB) không vừa ngân sách, nên được đọc từ DDR ở mỗi token.
 - Chọn kênh DDR4 nào và đặt lõi ở SLR nào: chốt khi đặt thiết kế lên board.
   Ghi chú: đặt lõi cùng SLR với các bank I/O của kênh S1 giúp đường bộ nhớ không

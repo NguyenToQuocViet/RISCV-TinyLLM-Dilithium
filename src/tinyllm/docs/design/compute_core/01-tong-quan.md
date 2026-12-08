@@ -1,6 +1,6 @@
 ---
-trang_thai: rà soát
-ngay_chot:
+trang_thai: đã chốt
+ngay_chot: 2026-12-05
 ---
 
 # Phần 1. Tổng quan kiến trúc lõi
