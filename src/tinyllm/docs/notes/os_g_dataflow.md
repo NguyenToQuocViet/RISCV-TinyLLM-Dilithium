@@ -54,7 +54,7 @@ Trọng số theo contract lưu dạng $W[o, k]$: hàng $o$ là một đầu ra,
 Hình \ref{fig:flow} là chuỗi phép của một decoder layer. Ô xanh đậm chạy trên mảng OS-G; ô viền xám chạy ở khối hậu xử lý. Kết quả của phép trước, sau khi requant (đổi sang cách biểu diễn của phép sau), là đầu vào cạnh trái của phép sau.
 
 ```{=latex}
-\begin{figure}[htbp]\centering\everymath{}
+\par\medskip\noindent\begin{minipage}{\linewidth}\centering\everymath{}
 \begin{tikzpicture}[x=1cm,y=1cm, bx/.style={minimum width=13mm, minimum height=8.5mm}]
 \def\dx{1.85}
 \node[lbl] (in) at (0,0) {vào\\layer};
@@ -97,8 +97,8 @@ Hình \ref{fig:flow} là chuỗi phép của một decoder layer. Ô xanh đậm
 \node[post, minimum width=7mm, minimum height=4mm] (lg2) at (9.6,-4.2) {};
 \node[lbl, anchor=west] at (lg2.east) {chạy ở khối hậu xử lý};
 \end{tikzpicture}
-\caption{Một decoder layer đi qua engine. Dòng trên: nhánh attention; dòng giữa (đọc từ phải sang trái): nhánh FFN; dòng dưới: phần cuối model. Số hình dưới mỗi ô xanh trỏ tới hình vẽ dòng dữ liệu của phép đó.}\label{fig:flow}
-\end{figure}
+\captionof{figure}{Một decoder layer đi qua engine. Dòng trên: nhánh attention; dòng giữa (đọc từ phải sang trái): nhánh FFN; dòng dưới: phần cuối model. Số hình dưới mỗi ô xanh trỏ tới hình vẽ dòng dữ liệu của phép đó.}\label{fig:flow}
+\end{minipage}\par\medskip
 ```
 
 # Ví dụ $2 \times 2$ theo từng chu kỳ
@@ -106,7 +106,7 @@ Hình \ref{fig:flow} là chuỗi phép của một decoder layer. Ô xanh đậm
 Mảng output-stationary nhỏ nhất đủ thấy mọi chuyển động: 2 token, 2 kênh vào, 2 đầu ra. Mỗi chu kỳ, một ô nhận $x$ từ trái và $w$ từ trên, cộng $x \cdot w$ vào tổng $S$ của mình, rồi chuyển $x$ sang phải và $w$ xuống dưới. Vì dữ liệu đi qua từng ô một, ô $(m, n)$ nhận cặp thứ $k$ ở chu kỳ $k + m + n + 1$: hàng dưới vào trễ hơn hàng trên một chu kỳ, cột phải trễ hơn cột trái một chu kỳ. Đó là hình bậc thang ở mép trái và mép trên (kiến thức chung về mảng systolic).
 
 ```{=latex}
-\begin{figure}[htbp]\centering\everymath{}
+\par\medskip\noindent\begin{minipage}{\linewidth}\centering\everymath{}
 \newcommand{\cA}[1]{\textcolor{accentteal!65!black}{#1}}
 \newcommand{\cW}[1]{\textcolor{hcmutblue!75!black}{#1}}
 \newcommand{\cS}[1]{\textcolor{accentamber!65!black}{#1}}
@@ -179,8 +179,8 @@ Mảng output-stationary nhỏ nhất đủ thấy mọi chuyển động: 2 tok
 \node[otxt, anchor=north] at (1.8,-2.9) {$Y$ ra khối hậu xử lý};
 \end{scope}
 \end{tikzpicture}
-\caption{Mảng OS $2 \times 2$ tính $Y = X W^{\mathsf T}$. Chấm đặc: giá trị đang vào ô trong chu kỳ đó (trên mép hoặc đang chuyển giữa hai ô); chấm nhạt: giá trị còn chờ, xếp bậc thang. Ô viền vàng cam: đang cộng trong chu kỳ đó; ô tô vàng cam: đã xong. Mỗi ô xong thì chép $S$ sang thanh ghi đệm và nhận ngay tile mới; thanh ghi đệm xả kết quả ra ngoài.}\label{fig:toy}
-\end{figure}
+\captionof{figure}{Mảng OS $2 \times 2$ tính $Y = X W^{\mathsf T}$. Chấm đặc: giá trị đang vào ô trong chu kỳ đó (trên mép hoặc đang chuyển giữa hai ô); chấm nhạt: giá trị còn chờ, xếp bậc thang. Ô viền vàng cam: đang cộng trong chu kỳ đó; ô tô vàng cam: đã xong. Mỗi ô xong thì chép $S$ sang thanh ghi đệm và nhận ngay tile mới; thanh ghi đệm xả kết quả ra ngoài.}\label{fig:toy}
+\end{minipage}\par\medskip
 ```
 
 Mảng thật làm y hệt với 9 hàng, 64 cột và $k$ chạy tới 576 hoặc 1536. Khi xả, mỗi chu kỳ ra 64 giá trị (một giá trị mỗi cột), nên một tile 9 hàng xả hết trong 9 chu kỳ. Nếu bỏ thanh ghi đệm, QK (64 chu kỳ mỗi tile) phải dừng $9 / (64 + 9) \approx 12\%$ thời gian; ghi chú chính tính 27% cho 24 hàng (*suy ra*).
@@ -199,8 +199,10 @@ Mảng thật làm y hệt với 9 hàng, 64 cột và $k$ chạy tới 576 ho�
 
 ## Prefill: 9 token dùng chung một luồng trọng số
 
+Hình \ref{fig:linpre} đọc như sau. Mỗi hàng của mảng là một token, mỗi cột là một đầu ra. Trong $K$ chu kỳ, cạnh trái nhận lần lượt các kênh của 9 token, cạnh trên nhận lần lượt 64 byte trọng số của 64 đầu ra. Mỗi byte trọng số được dùng cho 9 token nên prefill dùng lại trọng số 9 lần trong một tile. Xong tile, kết quả $9 \times 64$ được xả, requant rồi ghi vào bộ đệm activation làm đầu vào cho phép sau. Mảng tính tiếp tile kế ngay. Tile lẻ 8 token chỉ dùng 8 hàng; các hàng còn lại được che bằng mặt nạ.
+
 ```{=latex}
-\begin{figure}[htbp]\centering\everymath{}
+\par\medskip\noindent\begin{minipage}{\linewidth}\centering\everymath{}
 \begin{tikzpicture}[x=1cm,y=1cm]
 % ---- (a) chia ma trận
 \foreach \ri in {1,...,21} \draw[thin] (0,-\ri*0.2) -- (2.0,-\ri*0.2);
@@ -250,18 +252,16 @@ Mảng thật làm y hệt với 9 hàng, 64 cột và $k$ chạy tới 576 ho�
 \node[ttl] at (3.36,-5.55) {(b) Một tile trên mảng $9 \times 64$};
 \end{scope}
 \end{tikzpicture}
-\caption{Linear khi prefill (ví dụ $N = 576$: 9 tile cột). (a) Đầu ra $Y$ chia thành tile $9 \times 64$; tile $(i, j)$ cần dải 9 hàng của $X$ và dải 64 cột của $W^{\mathsf T}$. (b) Ở chu kỳ $k$, hàng $m$ nhận $X[9i{+}m,\,k]$, cột $n$ nhận $W[64j{+}n,\,k]$; cả 9 hàng dùng chung 64 byte trọng số đó. Vẽ đủ 9 hàng (3 nhóm, mỗi nhóm 3 hàng), 8 cột thay cho 64.}\label{fig:linpre}
-\end{figure}
+\captionof{figure}{Linear khi prefill (ví dụ $N = 576$: 9 tile cột). (a) Đầu ra $Y$ chia thành tile $9 \times 64$; tile $(i, j)$ cần dải 9 hàng của $X$ và dải 64 cột của $W^{\mathsf T}$. (b) Ở chu kỳ $k$, hàng $m$ nhận $X[9i{+}m,\,k]$, cột $n$ nhận $W[64j{+}n,\,k]$; cả 9 hàng dùng chung 64 byte trọng số đó. Vẽ đủ 9 hàng (3 nhóm, mỗi nhóm 3 hàng), 8 cột thay cho 64.}\label{fig:linpre}
+\end{minipage}\par\medskip
 ```
-
-Hình \ref{fig:linpre} đọc như sau. Mỗi hàng của mảng là một token, mỗi cột là một đầu ra. Trong $K$ chu kỳ, cạnh trái nhận lần lượt các kênh của 9 token, cạnh trên nhận lần lượt 64 byte trọng số của 64 đầu ra. Mỗi byte trọng số được dùng cho 9 token nên prefill dùng lại trọng số 9 lần trong một tile. Xong tile, kết quả $9 \times 64$ được xả, requant rồi ghi vào bộ đệm activation làm đầu vào cho phép sau. Mảng tính tiếp tile kế ngay. Tile lẻ 8 token chỉ dùng 8 hàng; các hàng còn lại được che bằng mặt nạ.
 
 ## Decode: 3 nhóm tính 3 tile đầu ra cùng lúc
 
 Khi decode chỉ có một token nên mỗi nhóm chỉ cần một hàng. Ba nhóm nhận activation của cùng token nhưng ba luồng trọng số khác nhau, nên một lượt $K$ chu kỳ cho 192 đầu ra (hình \ref{fig:lindec}). Trọng số mỗi lượt là $3 \times 64 \times K$ byte và mỗi byte chỉ dùng một lần. Ở 300 MHz DDR chỉ cấp khoảng 45--58 byte mỗi chu kỳ nên bình thường mảng chờ dữ liệu; khi bộ đệm đã đầy lên trong lúc mảng làm attention, mảng chạy hết tốc độ để rút bộ đệm xuống.
 
 ```{=latex}
-\begin{figure}[!hbp]\centering\everymath{}
+\par\medskip\noindent\begin{minipage}{\linewidth}\centering\everymath{}
 \begin{tikzpicture}[x=1cm,y=1cm]
 % ---- (a) chia ma trận
 \fill[accentteal!40] (0,0) rectangle (2.0,-0.3);
@@ -310,8 +310,8 @@ Khi decode chỉ có một token nên mỗi nhóm chỉ cần một hàng. Ba nh
 \node[ttl] at (3.3,-5.6) {(b) Mảng ở chế độ tách};
 \end{scope}
 \end{tikzpicture}
-\caption{Linear và LM head khi decode. (a) Một token $x$ nhân với 3 tile 64 cột của $W^{\mathsf T}$ cùng lúc. (b) $x[k]$ vào hàng đầu của 3 nhóm; nhóm $g$ nhận luồng trọng số riêng gồm 64 hàng của $W$ thuộc tile $g$. Hai hàng còn lại của mỗi nhóm bị tắt. Mảng ăn được tới 192 byte mỗi chu kỳ, gấp hơn 3 lần DDR ở 300 MHz, nên đuổi kịp sau lúc phải chờ (hình 3 ghi chú chính).}\label{fig:lindec}
-\end{figure}
+\captionof{figure}{Linear và LM head khi decode. (a) Một token $x$ nhân với 3 tile 64 cột của $W^{\mathsf T}$ cùng lúc. (b) $x[k]$ vào hàng đầu của 3 nhóm; nhóm $g$ nhận luồng trọng số riêng gồm 64 hàng của $W$ thuộc tile $g$. Hai hàng còn lại của mỗi nhóm bị tắt. Mảng ăn được tới 192 byte mỗi chu kỳ, gấp hơn 3 lần DDR ở 300 MHz, nên đuổi kịp sau lúc phải chờ (hình 3 ghi chú chính).}\label{fig:lindec}
+\end{minipage}\par\medskip
 ```
 
 **LM head** dùng chính bộ mã $W$ của embedding (contract §11), $N = 49.152$ đầu ra nên có 768 tile. Kết quả xả ra là logits, đi thẳng vào argmax; 768 tile chia đều cho 3 nhóm thành 256 lượt. Khi prefill, LM head chỉ tính cho token cuối nên cũng là phép nhân vector như hình \ref{fig:lindec}.
@@ -328,7 +328,7 @@ Attention chạy riêng cho từng head K/V (3 head). Mỗi head K/V phục vụ
 Khi decode chỉ có một token, nhưng 3 head câu hỏi dùng chung một head K/V, nên mỗi nhóm có đúng 3 hàng: hàng $r$ của nhóm $g$ là head câu hỏi $h = 3g + r$. Nhóm $g$ làm head K/V $g$, nên 3 head K/V chạy cùng lúc và cả 9 hàng đều làm việc. Cột là key: ở mỗi khối, nhóm $g$ nhận khối 64 key thứ $b$ của head K/V $g$. Một khối mất 64 chu kỳ ($d = 0 \ldots 63$); $L = 512$ cần 8 khối, tức 512 chu kỳ. Mỗi nhóm cho ra điểm của head riêng nên không cần cộng gì thêm (hình \ref{fig:qkdec}).
 
 ```{=latex}
-\begin{figure}[htbp]\centering\everymath{}
+\par\medskip\noindent\begin{minipage}{\linewidth}\centering\everymath{}
 \begin{tikzpicture}[x=1cm,y=1cm]
 \def\cw{0.3}
 \foreach \gi in {0,1,2}{
@@ -358,8 +358,8 @@ Khi decode chỉ có một token, nhưng 3 head câu hỏi dùng chung một hea
 \node[sub, anchor=west] at (12.0,-1.1) {64 chu kỳ\\mỗi khối};
 \node[otxt, anchor=north] at (6.6,-2.65) {$\rightarrow$ bộ đệm điểm: tìm max của hàng trong lúc xả};
 \end{tikzpicture}
-\caption{QK khi decode, $L = 512$. Nhóm $g$ làm head K/V $g$: nhận khối 64 key thứ $b$ của head K/V $g$ từ KV cache, và $Q$ của 3 head câu hỏi $3g \ldots 3g{+}2$. Ở chu kỳ $d$, hàng $r$ nhận $Q[3g{+}r,\,d]$, cột $n$ nhận $K[64b{+}n,\,d]$ của head K/V $g$ (dải đậm trong khối). K cache lưu theo từng chiều trong mỗi khối 64 key nên dải đó là một lần đọc 64 byte. Cả 9 hàng làm việc; 3 head K/V chạy cùng lúc, mỗi head 8 khối.}\label{fig:qkdec}
-\end{figure}
+\captionof{figure}{QK khi decode, $L = 512$. Nhóm $g$ làm head K/V $g$: nhận khối 64 key thứ $b$ của head K/V $g$ từ KV cache, và $Q$ của 3 head câu hỏi $3g \ldots 3g{+}2$. Ở chu kỳ $d$, hàng $r$ nhận $Q[3g{+}r,\,d]$, cột $n$ nhận $K[64b{+}n,\,d]$ của head K/V $g$ (dải đậm trong khối). K cache lưu theo từng chiều trong mỗi khối 64 key nên dải đó là một lần đọc 64 byte. Cả 9 hàng làm việc; 3 head K/V chạy cùng lúc, mỗi head 8 khối.}\label{fig:qkdec}
+\end{minipage}\par\medskip
 ```
 
 ## Decode: PV, mỗi nhóm cộng trọn một head K/V
@@ -367,7 +367,7 @@ Khi decode chỉ có một token, nhưng 3 head câu hỏi dùng chung một hea
 PV đổi vai: cột là 64 chiều của $V$, còn key trở thành chiều cộng dồn chạy theo thời gian. Nhóm $g$ nhận $V$ của head K/V $g$, mỗi chu kỳ một key $l$: hàng $h$ nhận $E[h, l]$, cột $n$ nhận $V[l, n]$. Mỗi nhóm cộng qua mọi key của head K/V của nó, nên tổng nằm trọn trong nhóm; chỉ cần nhân $1/S$ khi xả, không cần cộng giữa các nhóm (hình \ref{fig:pvdec}). $L = 512$ mất 512 chu kỳ.
 
 ```{=latex}
-\begin{figure}[htbp]\centering\everymath{}
+\par\medskip\noindent\begin{minipage}{\linewidth}\centering\everymath{}
 \begin{tikzpicture}[x=1cm,y=1cm]
 \def\cw{0.3}
 \foreach \gi in {0,1,2}{
@@ -396,8 +396,8 @@ PV đổi vai: cột là 64 chiều của $V$, còn key trở thành chiều c�
 \draw[karr, neutralgray] (1.12,0.98) -- (1.12,0.2);
 \node[sub, anchor=west] at (12.0,-0.6) {$L$ chu kỳ\\(512 khi\\$L = 512$)};
 \end{tikzpicture}
-\caption{PV khi decode. Nhóm $g$ nhận $V$ của head K/V $g$, mỗi chu kỳ một key $l$: hàng $r$ nhận $E[3g{+}r,\,l]$, cột $n$ nhận $V[l, n]$ (dải đậm: một key), với $l = 0 \ldots L{-}1$. V cache lưu theo từng token nên dải đó là một lần đọc 64 byte. Mỗi nhóm cộng qua mọi key của head K/V của nó, nên tổng nằm trọn trong nhóm; khi xả chỉ nhân $1/S$, không cộng giữa các nhóm.}\label{fig:pvdec}
-\end{figure}
+\captionof{figure}{PV khi decode. Nhóm $g$ nhận $V$ của head K/V $g$, mỗi chu kỳ một key $l$: hàng $r$ nhận $E[3g{+}r,\,l]$, cột $n$ nhận $V[l, n]$ (dải đậm: một key), với $l = 0 \ldots L{-}1$. V cache lưu theo từng token nên dải đó là một lần đọc 64 byte. Mỗi nhóm cộng qua mọi key của head K/V của nó, nên tổng nằm trọn trong nhóm; khi xả chỉ nhân $1/S$, không cộng giữa các nhóm.}\label{fig:pvdec}
+\end{minipage}\par\medskip
 ```
 
 Giữa hai phép, điểm QK nằm trong bộ đệm để tìm max của hàng, rồi tra bảng mũ ra $E$ (mục 3.5 ghi chú chính). Ba head K/V chạy cùng lúc; xong thì ghép 9 head thành vector 576 phần tử cho Linear O.
@@ -410,7 +410,7 @@ Giữa hai phép, điểm QK nằm trong bộ đệm để tìm max của hàng,
 - **Cách B, chế độ tách như decode.** Nhóm $g$ làm head K/V $g$; 9 hàng là 9 head câu hỏi của **một** token $t$. Mỗi token chạy đúng như một lượt decode attention với $L = t + 1$ key; các token chạy lần lượt.
 
 ```{=latex}
-\begin{figure}[htbp]\centering\everymath{}
+\par\medskip\noindent\begin{minipage}{\linewidth}\centering\everymath{}
 \begin{tikzpicture}[x=1cm,y=1cm]
 \def\cw{0.3}\def\rh{0.26}
 % ---- (a) cách A: chế độ chung
@@ -489,8 +489,8 @@ Giữa hai phép, điểm QK nằm trong bộ đệm để tìm max của hàng,
 \node[ttl] at (3.6,-4.3) {(c) Causal mask của một head, prompt 256 token};
 \end{scope}
 \end{tikzpicture}
-\caption{Attention khi prefill, hai cách xếp hàng. (a) Cách A: nhóm $i$ là token $t_0{+}i$, 3 hàng của nhóm là 3 head câu hỏi của head K/V $j$; cả mảng nhận chung một khối $K$ (QK) hoặc một key $V$ mỗi chu kỳ (PV); 3 head K/V chạy lần lượt. (b) Cách B: như decode, nhóm $g$ làm head K/V $g$ với luồng riêng, 9 hàng là 9 head câu hỏi của token $t$; các token chạy lần lượt. (c) Điểm QK của một head; mỗi cột là một khối 64 key. Khối nằm hoàn toàn bên phải đường chéo bị bỏ qua ở cả hai cách; khối chứa đường chéo vẫn tính đủ, phần key sau token được che khi tính softmax. PV quét key từ 0 tới token cuối của tile (cách A: $t_0{+}2$) hoặc tới đúng token $t$ (cách B).}\label{fig:attpre}
-\end{figure}
+\captionof{figure}{Attention khi prefill, hai cách xếp hàng. (a) Cách A: nhóm $i$ là token $t_0{+}i$, 3 hàng của nhóm là 3 head câu hỏi của head K/V $j$; cả mảng nhận chung một khối $K$ (QK) hoặc một key $V$ mỗi chu kỳ (PV); 3 head K/V chạy lần lượt. (b) Cách B: như decode, nhóm $g$ làm head K/V $g$ với luồng riêng, 9 hàng là 9 head câu hỏi của token $t$; các token chạy lần lượt. (c) Điểm QK của một head; mỗi cột là một khối 64 key. Khối nằm hoàn toàn bên phải đường chéo bị bỏ qua ở cả hai cách; khối chứa đường chéo vẫn tính đủ, phần key sau token được che khi tính softmax. PV quét key từ 0 tới token cuối của tile (cách A: $t_0{+}2$) hoặc tới đúng token $t$ (cách B).}\label{fig:attpre}
+\end{minipage}\par\medskip
 ```
 
 Cách A, với một tile hàng gồm token $t_0 \ldots t_0{+}2$: QK chạy 64 chu kỳ cho mỗi khối key từ khối 0 tới khối chứa $t_0{+}2$; PV chạy $t_0 + 3$ chu kỳ, mỗi chu kỳ một key. Ở PV, hàng của token $t$ nhận $E = 0$ cho các key sau $t$, nên mặt nạ không làm sai tổng.

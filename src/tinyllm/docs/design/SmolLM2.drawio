@@ -91,11 +91,8 @@
         <mxCell id="b_P_eq" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="122" width="270" x="94" y="844" as="geometry" />
         </mxCell>
-        <mxCell id="b_P_eq_h" parent="b_P_eq" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;Q proj &lt;/b&gt;-&lt;b&gt;&amp;nbsp;&lt;/b&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;GEMM&lt;/font&gt;" vertex="1">
-          <mxGeometry height="58" width="270" as="geometry" />
-        </mxCell>
-        <mxCell id="b_P_eq_s00" parent="b_P_eq" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E0E0E0;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="Wq [576, 576]" vertex="1">
-          <mxGeometry height="32" width="270" y="58" as="geometry" />
+        <mxCell id="b_P_eq_h" parent="b_P_eq" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;Q proj&amp;nbsp;&lt;/b&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;- GEMM&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;&lt;b&gt;xn [T, 576]&lt;/b&gt; ×&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;&lt;b&gt;Wq [576, 576]&lt;/b&gt;&lt;/font&gt;" vertex="1">
+          <mxGeometry height="90" width="270" as="geometry" />
         </mxCell>
         <mxCell id="b_P_eq_s10" parent="b_P_eq" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="Q [T, 576]" vertex="1">
           <mxGeometry height="32" width="270" y="90" as="geometry" />
@@ -103,11 +100,8 @@
         <mxCell id="b_P_ek" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="122" width="270" x="379" y="844" as="geometry" />
         </mxCell>
-        <mxCell id="b_P_ek_h" parent="b_P_ek" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;K proj&amp;nbsp;&lt;/b&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;- GEMM&lt;/font&gt;" vertex="1">
-          <mxGeometry height="58" width="270" as="geometry" />
-        </mxCell>
-        <mxCell id="b_P_ek_s00" parent="b_P_ek" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E0E0E0;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="Wk [576, 192]" vertex="1">
-          <mxGeometry height="32" width="270" y="58" as="geometry" />
+        <mxCell id="b_P_ek_h" parent="b_P_ek" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;K proj&amp;nbsp;&lt;/b&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;- GEMM&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;&lt;b&gt;xn [T, 576]&lt;/b&gt; ×&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;&lt;b&gt;Wk [576, 192]&lt;/b&gt;&lt;/font&gt;" vertex="1">
+          <mxGeometry height="90" width="270" as="geometry" />
         </mxCell>
         <mxCell id="b_P_ek_s10" parent="b_P_ek" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="K [T, 192]" vertex="1">
           <mxGeometry height="32" width="270" y="90" as="geometry" />
@@ -115,11 +109,8 @@
         <mxCell id="b_P_ev" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="122" width="270" x="664" y="844" as="geometry" />
         </mxCell>
-        <mxCell id="b_P_ev_h" parent="b_P_ev" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;V proj&amp;nbsp;&lt;/b&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;- GEMM&lt;/font&gt;" vertex="1">
-          <mxGeometry height="58" width="270" as="geometry" />
-        </mxCell>
-        <mxCell id="b_P_ev_s00" parent="b_P_ev" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E0E0E0;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="Wv [576, 192]" vertex="1">
-          <mxGeometry height="32" width="270" y="58" as="geometry" />
+        <mxCell id="b_P_ev_h" parent="b_P_ev" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;V proj&amp;nbsp;&lt;/b&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;- GEMM&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;&lt;b&gt;xn [T, 576]&lt;/b&gt; ×&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;&lt;b&gt;Wv [576, 192]&lt;/b&gt;&lt;/font&gt;" vertex="1">
+          <mxGeometry height="90" width="270" as="geometry" />
         </mxCell>
         <mxCell id="b_P_ev_s10" parent="b_P_ev" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="V [T, 192]" vertex="1">
           <mxGeometry height="32" width="270" y="90" as="geometry" />
@@ -187,7 +178,7 @@
         <mxCell id="b_P_i" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="60" width="840" x="94" y="1420" as="geometry" />
         </mxCell>
-        <mxCell id="b_P_i_h" parent="b_P_i" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;GQA scores = Q × Kᵀ / √64&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;Q0-2→KV0, Q3-5→KV1, Q6-8→KV2&lt;/font&gt;" vertex="1">
+        <mxCell id="b_P_i_h" parent="b_P_i" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;GQA scores = Q × Kᵀ / √64&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;&lt;b&gt;[9, T, 64]&lt;/b&gt; × &lt;b&gt;[3, 64, T]&lt;/b&gt; · Q0-2→KV0, Q3-5→KV1, Q6-8→KV2&lt;/font&gt;" vertex="1">
           <mxGeometry height="60" width="608" as="geometry" />
         </mxCell>
         <mxCell id="b_P_i_s0" parent="b_P_i" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="S [9, T, T]" vertex="1">
@@ -214,7 +205,7 @@
         <mxCell id="b_P_l" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="60" width="840" x="94" y="1690" as="geometry" />
         </mxCell>
-        <mxCell id="b_P_l_h" parent="b_P_l" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;Attention × V&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;Ctx = P × V_all (weighted sum của V)&lt;/font&gt;" vertex="1">
+        <mxCell id="b_P_l_h" parent="b_P_l" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;Attention × V&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;Ctx = &lt;b&gt;P [9, T, T]&lt;/b&gt; × &lt;b&gt;V_all [3, T, 64]&lt;/b&gt; (weighted sum của V)&lt;/font&gt;" vertex="1">
           <mxGeometry height="60" width="608" as="geometry" />
         </mxCell>
         <mxCell id="b_P_l_s0" parent="b_P_l" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="Ctx [9, T, 64]" vertex="1">
@@ -232,11 +223,8 @@
         <mxCell id="b_P_n" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="60" width="840" x="94" y="1870" as="geometry" />
         </mxCell>
-        <mxCell id="b_P_n_h" parent="b_P_n" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;O proj&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;attn_out = C × Wo&lt;/font&gt;" vertex="1">
-          <mxGeometry height="60" width="376" as="geometry" />
-        </mxCell>
-        <mxCell id="b_P_n_s0" parent="b_P_n" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E0E0E0;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="Wo [576, 576]" vertex="1">
-          <mxGeometry height="60" width="232" x="376" as="geometry" />
+        <mxCell id="b_P_n_h" parent="b_P_n" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;O proj&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;attn_out = &lt;b&gt;C [T, 576]&lt;/b&gt; × &lt;b&gt;Wo [576, 576]&lt;/b&gt;&lt;/font&gt;" vertex="1">
+          <mxGeometry height="60" width="608" as="geometry" />
         </mxCell>
         <mxCell id="b_P_n_s1" parent="b_P_n" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="A [T, 576]" vertex="1">
           <mxGeometry height="60" width="232" x="608" as="geometry" />
@@ -265,26 +253,20 @@
         <mxCell id="b_P_qg" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="90" width="410" x="94" y="2140" as="geometry" />
         </mxCell>
-        <mxCell id="b_P_qg_h" parent="b_P_qg" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;gate_proj&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;GEMM - matrix×matrix&lt;/font&gt;" vertex="1">
+        <mxCell id="b_P_qg_h" parent="b_P_qg" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;gate_proj - GEMM&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;&lt;b&gt;xn2 [T, 576]&lt;/b&gt; × &lt;b&gt;Wg [576, 1536]&lt;/b&gt;&lt;/font&gt;" vertex="1">
           <mxGeometry height="58" width="410" as="geometry" />
         </mxCell>
-        <mxCell id="b_P_qg_s00" parent="b_P_qg" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E0E0E0;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="Wg [576, 1536]" vertex="1">
-          <mxGeometry height="32" width="205" y="58" as="geometry" />
-        </mxCell>
         <mxCell id="b_P_qg_s01" parent="b_P_qg" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="G [T, 1536]" vertex="1">
-          <mxGeometry height="32" width="205" x="205" y="58" as="geometry" />
+          <mxGeometry height="32" width="410" x="0" y="58" as="geometry" />
         </mxCell>
         <mxCell id="b_P_qu" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="90" width="410" x="524" y="2140" as="geometry" />
         </mxCell>
-        <mxCell id="b_P_qu_h" parent="b_P_qu" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;up_proj&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;GEMM - matrix×matrix&lt;/font&gt;" vertex="1">
+        <mxCell id="b_P_qu_h" parent="b_P_qu" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;up_proj - GEMM&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;&lt;b&gt;xn2 [T, 576]&lt;/b&gt; × &lt;b&gt;Wu [576, 1536]&lt;/b&gt;&lt;/font&gt;" vertex="1">
           <mxGeometry height="58" width="410" as="geometry" />
         </mxCell>
-        <mxCell id="b_P_qu_s00" parent="b_P_qu" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E0E0E0;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="Wu [576, 1536]" vertex="1">
-          <mxGeometry height="32" width="205" y="58" as="geometry" />
-        </mxCell>
         <mxCell id="b_P_qu_s01" parent="b_P_qu" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="U [T, 1536]" vertex="1">
-          <mxGeometry height="32" width="205" x="205" y="58" as="geometry" />
+          <mxGeometry height="32" width="410" x="0" y="58" as="geometry" />
         </mxCell>
         <mxCell id="b_P_r" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="90" width="410" x="94" y="2260" as="geometry" />
@@ -307,11 +289,8 @@
         <mxCell id="b_P_t" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="60" width="840" x="94" y="2470" as="geometry" />
         </mxCell>
-        <mxCell id="b_P_t_h" parent="b_P_t" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;down_proj&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;F = H × Wd&lt;/font&gt;" vertex="1">
-          <mxGeometry height="60" width="376" as="geometry" />
-        </mxCell>
-        <mxCell id="b_P_t_s0" parent="b_P_t" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E0E0E0;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="Wd [1536, 576]" vertex="1">
-          <mxGeometry height="60" width="232" x="376" as="geometry" />
+        <mxCell id="b_P_t_h" parent="b_P_t" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;down_proj&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;F = &lt;b&gt;H [T, 1536]&lt;/b&gt; × &lt;b&gt;Wd [1536, 576]&lt;/b&gt;&lt;/font&gt;" vertex="1">
+          <mxGeometry height="60" width="608" as="geometry" />
         </mxCell>
         <mxCell id="b_P_t_s1" parent="b_P_t" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="F [T, 576]" vertex="1">
           <mxGeometry height="60" width="232" x="608" as="geometry" />
@@ -340,11 +319,8 @@
         <mxCell id="b_P_w" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="60" width="840" x="94" y="2764" as="geometry" />
         </mxCell>
-        <mxCell id="b_P_w_h" parent="b_P_w" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;LM Head&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;logits = h × W_lm (tied với E)&lt;/font&gt;" vertex="1">
-          <mxGeometry height="60" width="376" as="geometry" />
-        </mxCell>
-        <mxCell id="b_P_w_s0" parent="b_P_w" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E0E0E0;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="W_lm [576, 49152]" vertex="1">
-          <mxGeometry height="60" width="232" x="376" as="geometry" />
+        <mxCell id="b_P_w_h" parent="b_P_w" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;LM Head&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;logits = &lt;b&gt;h [T, 576]&lt;/b&gt; × &lt;b&gt;W_lm [576, 49152]&lt;/b&gt; (tied với E)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="60" width="608" as="geometry" />
         </mxCell>
         <mxCell id="b_P_w_s1" parent="b_P_w" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="logits [T, 49152]" vertex="1">
           <mxGeometry height="60" width="232" x="608" as="geometry" />
@@ -403,11 +379,8 @@
         <mxCell id="b_D_eq" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="122" width="270" x="1578" y="844" as="geometry" />
         </mxCell>
-        <mxCell id="b_D_eq_h" parent="b_D_eq" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;Q proj&amp;nbsp;&lt;/b&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;- GEMV&lt;/font&gt;" vertex="1">
-          <mxGeometry height="58" width="270" as="geometry" />
-        </mxCell>
-        <mxCell id="b_D_eq_s00" parent="b_D_eq" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E0E0E0;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="Wq [576, 576]" vertex="1">
-          <mxGeometry height="32" width="270" y="58" as="geometry" />
+        <mxCell id="b_D_eq_h" parent="b_D_eq" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;Q proj&amp;nbsp;&lt;/b&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;- GEMV&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;&lt;b&gt;xn [1, 576]&lt;/b&gt; ×&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;&lt;b&gt;Wq [576, 576]&lt;/b&gt;&lt;/font&gt;" vertex="1">
+          <mxGeometry height="90" width="270" as="geometry" />
         </mxCell>
         <mxCell id="b_D_eq_s10" parent="b_D_eq" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="Q [1, 576]" vertex="1">
           <mxGeometry height="32" width="270" y="90" as="geometry" />
@@ -415,11 +388,8 @@
         <mxCell id="b_D_ek" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="122" width="270" x="1863" y="844" as="geometry" />
         </mxCell>
-        <mxCell id="b_D_ek_h" parent="b_D_ek" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;K proj&amp;nbsp;&lt;/b&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;- GEMV&lt;/font&gt;" vertex="1">
-          <mxGeometry height="58" width="270" as="geometry" />
-        </mxCell>
-        <mxCell id="b_D_ek_s00" parent="b_D_ek" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E0E0E0;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="Wk [576, 192]" vertex="1">
-          <mxGeometry height="32" width="270" y="58" as="geometry" />
+        <mxCell id="b_D_ek_h" parent="b_D_ek" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;K proj&amp;nbsp;&lt;/b&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;- GEMV&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;&lt;b&gt;xn [1, 576]&lt;/b&gt; ×&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;&lt;b&gt;Wk [576, 192]&lt;/b&gt;&lt;/font&gt;" vertex="1">
+          <mxGeometry height="90" width="270" as="geometry" />
         </mxCell>
         <mxCell id="b_D_ek_s10" parent="b_D_ek" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="K [1, 192]" vertex="1">
           <mxGeometry height="32" width="270" y="90" as="geometry" />
@@ -427,11 +397,8 @@
         <mxCell id="b_D_ev" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="122" width="270" x="2148" y="844" as="geometry" />
         </mxCell>
-        <mxCell id="b_D_ev_h" parent="b_D_ev" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;V proj&amp;nbsp;&lt;/b&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;- GEMV&lt;/font&gt;" vertex="1">
-          <mxGeometry height="58" width="270" as="geometry" />
-        </mxCell>
-        <mxCell id="b_D_ev_s00" parent="b_D_ev" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E0E0E0;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="Wv [576, 192]" vertex="1">
-          <mxGeometry height="32" width="270" y="58" as="geometry" />
+        <mxCell id="b_D_ev_h" parent="b_D_ev" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;V proj&amp;nbsp;&lt;/b&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;- GEMV&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;&lt;b&gt;xn [1, 576]&lt;/b&gt; ×&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;&lt;b&gt;Wv [576, 192]&lt;/b&gt;&lt;/font&gt;" vertex="1">
+          <mxGeometry height="90" width="270" as="geometry" />
         </mxCell>
         <mxCell id="b_D_ev_s10" parent="b_D_ev" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="V [1, 192]" vertex="1">
           <mxGeometry height="32" width="270" y="90" as="geometry" />
@@ -499,7 +466,7 @@
         <mxCell id="b_D_i" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="60" width="840" x="1578" y="1420" as="geometry" />
         </mxCell>
-        <mxCell id="b_D_i_h" parent="b_D_i" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;GQA scores = Q × Kᵀ / √64&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;Q0-2→KV0, Q3-5→KV1, Q6-8→KV2&lt;/font&gt;" vertex="1">
+        <mxCell id="b_D_i_h" parent="b_D_i" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;GQA scores = Q × Kᵀ / √64&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;&lt;b&gt;[9, 1, 64]&lt;/b&gt; × &lt;b&gt;[3, 64, Skv]&lt;/b&gt; · Q0-2→KV0, Q3-5→KV1, Q6-8→KV2&lt;/font&gt;" vertex="1">
           <mxGeometry height="60" width="608" as="geometry" />
         </mxCell>
         <mxCell id="b_D_i_s0" parent="b_D_i" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="S [9, 1, Skv]" vertex="1">
@@ -526,7 +493,7 @@
         <mxCell id="b_D_l" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="60" width="840" x="1578" y="1690" as="geometry" />
         </mxCell>
-        <mxCell id="b_D_l_h" parent="b_D_l" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;Attention × V&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;Ctx = P × V_all (weighted sum của V)&lt;/font&gt;" vertex="1">
+        <mxCell id="b_D_l_h" parent="b_D_l" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;Attention × V&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;Ctx = &lt;b&gt;P [9, 1, Skv]&lt;/b&gt; × &lt;b&gt;V_all [3, Skv, 64]&lt;/b&gt; (weighted sum của V)&lt;/font&gt;" vertex="1">
           <mxGeometry height="60" width="608" as="geometry" />
         </mxCell>
         <mxCell id="b_D_l_s0" parent="b_D_l" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="Ctx [9, 1, 64]" vertex="1">
@@ -544,11 +511,8 @@
         <mxCell id="b_D_n" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="60" width="840" x="1578" y="1870" as="geometry" />
         </mxCell>
-        <mxCell id="b_D_n_h" parent="b_D_n" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;O proj&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;attn_out = C × Wo&lt;/font&gt;" vertex="1">
-          <mxGeometry height="60" width="376" as="geometry" />
-        </mxCell>
-        <mxCell id="b_D_n_s0" parent="b_D_n" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E0E0E0;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="Wo [576, 576]" vertex="1">
-          <mxGeometry height="60" width="232" x="376" as="geometry" />
+        <mxCell id="b_D_n_h" parent="b_D_n" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;O proj&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;attn_out = &lt;b&gt;C [1, 576]&lt;/b&gt; × &lt;b&gt;Wo [576, 576]&lt;/b&gt;&lt;/font&gt;" vertex="1">
+          <mxGeometry height="60" width="608" as="geometry" />
         </mxCell>
         <mxCell id="b_D_n_s1" parent="b_D_n" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="A [1, 576]" vertex="1">
           <mxGeometry height="60" width="232" x="608" as="geometry" />
@@ -577,26 +541,20 @@
         <mxCell id="b_D_qg" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="90" width="410" x="1578" y="2140" as="geometry" />
         </mxCell>
-        <mxCell id="b_D_qg_h" parent="b_D_qg" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;gate_proj&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;GEMV - matrix×vector&lt;/font&gt;" vertex="1">
+        <mxCell id="b_D_qg_h" parent="b_D_qg" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;gate_proj - GEMV&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;&lt;b&gt;xn2 [1, 576]&lt;/b&gt; × &lt;b&gt;Wg [576, 1536]&lt;/b&gt;&lt;/font&gt;" vertex="1">
           <mxGeometry height="58" width="410" as="geometry" />
         </mxCell>
-        <mxCell id="b_D_qg_s00" parent="b_D_qg" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E0E0E0;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="Wg [576, 1536]" vertex="1">
-          <mxGeometry height="32" width="205" y="58" as="geometry" />
-        </mxCell>
         <mxCell id="b_D_qg_s01" parent="b_D_qg" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="G [1, 1536]" vertex="1">
-          <mxGeometry height="32" width="205" x="205" y="58" as="geometry" />
+          <mxGeometry height="32" width="410" x="0" y="58" as="geometry" />
         </mxCell>
         <mxCell id="b_D_qu" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="90" width="410" x="2008" y="2140" as="geometry" />
         </mxCell>
-        <mxCell id="b_D_qu_h" parent="b_D_qu" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;up_proj&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;GEMV - matrix×vector&lt;/font&gt;" vertex="1">
+        <mxCell id="b_D_qu_h" parent="b_D_qu" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=center;verticalAlign=middle;spacingLeft=2;spacingRight=2;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;up_proj - GEMV&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;&lt;b&gt;xn2 [1, 576]&lt;/b&gt; × &lt;b&gt;Wu [576, 1536]&lt;/b&gt;&lt;/font&gt;" vertex="1">
           <mxGeometry height="58" width="410" as="geometry" />
         </mxCell>
-        <mxCell id="b_D_qu_s00" parent="b_D_qu" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E0E0E0;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="Wu [576, 1536]" vertex="1">
-          <mxGeometry height="32" width="205" y="58" as="geometry" />
-        </mxCell>
         <mxCell id="b_D_qu_s01" parent="b_D_qu" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="U [1, 1536]" vertex="1">
-          <mxGeometry height="32" width="205" x="205" y="58" as="geometry" />
+          <mxGeometry height="32" width="410" x="0" y="58" as="geometry" />
         </mxCell>
         <mxCell id="b_D_r" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="90" width="410" x="1578" y="2260" as="geometry" />
@@ -619,11 +577,8 @@
         <mxCell id="b_D_t" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="60" width="840" x="1578" y="2470" as="geometry" />
         </mxCell>
-        <mxCell id="b_D_t_h" parent="b_D_t" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;down_proj&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;F = H × Wd&lt;/font&gt;" vertex="1">
-          <mxGeometry height="60" width="376" as="geometry" />
-        </mxCell>
-        <mxCell id="b_D_t_s0" parent="b_D_t" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E0E0E0;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="Wd [1536, 576]" vertex="1">
-          <mxGeometry height="60" width="232" x="376" as="geometry" />
+        <mxCell id="b_D_t_h" parent="b_D_t" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;down_proj&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;F = &lt;b&gt;H [1, 1536]&lt;/b&gt; × &lt;b&gt;Wd [1536, 576]&lt;/b&gt;&lt;/font&gt;" vertex="1">
+          <mxGeometry height="60" width="608" as="geometry" />
         </mxCell>
         <mxCell id="b_D_t_s1" parent="b_D_t" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="F [1, 576]" vertex="1">
           <mxGeometry height="60" width="232" x="608" as="geometry" />
@@ -652,11 +607,8 @@
         <mxCell id="b_D_w" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="" vertex="1">
           <mxGeometry height="60" width="840" x="1578" y="2764" as="geometry" />
         </mxCell>
-        <mxCell id="b_D_w_h" parent="b_D_w" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;LM Head&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;logits = h × W_lm (tied với E)&lt;/font&gt;" vertex="1">
-          <mxGeometry height="60" width="376" as="geometry" />
-        </mxCell>
-        <mxCell id="b_D_w_s0" parent="b_D_w" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E0E0E0;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="W_lm [576, 49152]" vertex="1">
-          <mxGeometry height="60" width="232" x="376" as="geometry" />
+        <mxCell id="b_D_w_h" parent="b_D_w" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=22;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;spacingTop=0;spacingBottom=0;" value="&lt;b&gt;LM Head&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px;color:#000000;&quot;&gt;logits = &lt;b&gt;h [1, 576]&lt;/b&gt; × &lt;b&gt;W_lm [576, 49152]&lt;/b&gt; (tied với E)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="60" width="608" as="geometry" />
         </mxCell>
         <mxCell id="b_D_w_s1" parent="b_D_w" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;dashed=1;dashPattern=4 3;fontFamily=Courier New;fontSize=20;fontStyle=1;fontColor=#000000;align=left;spacingLeft=6;verticalAlign=middle;" value="logits [1, 49152]" vertex="1">
           <mxGeometry height="60" width="232" x="608" as="geometry" />

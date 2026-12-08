@@ -30,7 +30,7 @@ Các phần phụ thuộc lẫn nhau, nên không viết và chốt lần lượ
 
 Thứ tự các đoạn:
 
-1. Matmul engine cho mọi phép: đưa Linear (Q/K/V/O, gate/up/down), LM head, QK và PV lên mảng ở cả prefill và decode; bộ cấp và đường xả cho mọi phép; requant khi xả, quantize A12 khi cấp, layout W. Chừa chỗ cho phần phụ thuộc hàm phi tuyến. Các đợt viết phần 4 của đoạn này ở [compute_core_part4_batches.md](compute_core_part4_batches.md).
+1. Matmul engine cho mọi phép: đưa Linear (Q/K/V/O, gate/up/down), LM head, QK và PV lên mảng ở cả prefill và decode; bộ cấp và đường xả cho mọi phép; requant khi xả (đã gộp smoothing theo numerical contract v1.1), layout W. Chừa chỗ cho phần phụ thuộc hàm phi tuyến. Các đợt viết phần 4 của đoạn này ở [compute_core_part4_batches.md](compute_core_part4_batches.md).
 2. Attention: RoPE, quantize KV8, chuyển vị K và layout KV cache, softmax ($E$ hay P12), causal mask. Đoạn này dính chặt nhất và rủi ro nhất nên làm sớm.
 3. RMSNorm và residual.
 4. FFN: SiLU, nhân hai nhánh, xả gate và up theo cặp.
@@ -248,7 +248,7 @@ Với mỗi khối, phải xác định: thuật toán (mục contract); định
 | Khối | Contract |
 |---|---|
 | Requant khi xả: theo cột (W) hoặc theo hàng (head, $1/S$) | §4.2 |
-| Smoothing và quantize A12 trước Linear | §4.2 |
+| Smoothing gộp vào hệ số requant của khối tạo đầu vào Linear | v1.1 §4 |
 | Cộng residual với 20 guard bit | §10 |
 | RMSNorm: tổng bình phương (cần đủ vector trước khi xuất), LOD, LUT seed, một bước Newton, gamma | §6 |
 | RoPE: ROM $512 \times 32$, cặp $j$ và $j+32$, chia $D_C$ có RNE | §7 |
@@ -299,7 +299,7 @@ Mục tiêu là giảm đọc/ghi bộ nhớ. Phải có bảng ghi, cho mỗi b
 
 | Gộp | Ghi chú |
 |---|---|
-| Requant kèm quantize A12 ngay khi xả | |
+| Requant kèm quantize A12 ngay khi xả | Đã quyết bởi numerical contract v1.1 |
 | RoPE và quantize KV8 khi xả Q/K, ghi thẳng vào cache | Cần tile = một head (mục 7.1) |
 | Gate và up xả cùng lúc để nhân ngay | Đòi xếp trọng số gate/up xen kẽ, hoặc đệm một tile gate |
 | Cộng residual khi xả O/down, cộng dồn luôn tổng bình phương cho RMSNorm kế tiếp | Tổng bình phương xong khi tile cuối xả xong |

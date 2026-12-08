@@ -59,14 +59,34 @@ Ràng buộc đoạn 1 phải tôn trọng để các đoạn sau không phải 
 | Đợt | Nội dung | Mục điền | Phụ thuộc | Trạng thái |
 |---|---|---|---|---|
 | 1 | Kích thước mảng | 4.1, 4.2 | Phần 0, phần 1 | Xong 2026-12-03 |
-| 2a | Ánh xạ Linear và LM head | 4.8.1, 4.8.4, 4.8.5 | Đợt 1 | Chưa làm |
-| 2b | Ánh xạ QK và PV | 4.8.2, 4.8.3, 4.8.5, vai trò hàng ở 4.2.2 | Đợt 1 | Chưa làm |
-| 3 | PE, truyền dữ liệu và cách dừng | 4.3, 4.4 | Đợt 2a, 2b | Chưa làm |
-| 4 | Bộ cấp cạnh trái và cạnh trên | 4.5, 4.6 | Đợt 2a, 2b, 3 | Chưa làm |
-| 5 | Xả kết quả | 4.7 | Đợt 2a, 2b, 3 | Chưa làm |
-| 6 | Tổng hợp | 4.0, 4.9, 4.10 | Đợt 1–5 | Chưa làm |
+| 2a | Ánh xạ Linear và LM head | 4.8.1, 4.8.4, 4.8.5 | Đợt 1 | Xong 2026-12-08 |
+| 2b | Ánh xạ QK và PV | 4.8.2, 4.8.3, 4.8.5, vai trò hàng ở 4.2.2 | Đợt 1 | Xong 2026-12-08 (cách B) |
+| 3 | PE, truyền dữ liệu và cách dừng | 4.3, 4.4 | Đợt 2a, 2b | Xong 2026-12-08 (phát chung, `A_TREE_LAT` = 1 theo timing) |
+| 4 | Bộ cấp cạnh trái và cạnh trên | 4.5, 4.6 | Đợt 2a, 2b, 3 | Xong 2026-12-08 (bỏ quantize A12 khi cấp theo contract v1.1) |
+| 5 | Xả kết quả | 4.7 | Đợt 2a, 2b, 3 | Xong 2026-12-08 (xả theo cột) |
+| 6 | Tổng hợp | 4.0, 4.9, 4.10 | Đợt 1–5 | Xong 2026-12-08 |
 
 : Tóm tắt các đợt.
+
+Người dùng chốt cách B cho prefill attention và xả theo cột (2026-12-05), rồi
+yêu cầu viết trọn phần 4 của đoạn 1. Các lựa chọn còn lại của đợt 2a–6 do agent
+đề xuất và viết thẳng vào phần 4; người dùng đã rà và chấp nhận (2026-12-08).
+Phần 4 vẫn ở trạng thái nháp vì còn 4 dòng `Mở` thuộc các đoạn sau (P12 hay $E$,
+RMSNorm trên đường cấp, mã hóa `drn_tag`, thứ tự tile gate/up):
+
+- Activation phát chung tới 64 cột qua cây thanh ghi; trọng số phát chung trong
+  nhóm; các nhóm lệch 1 chu kỳ (4.4). Người dùng chốt phát chung sau khi RTL đại
+  diện đạt 400 MHz trên XCKU5P với cây một tầng
+  ([exp_osg_timing](../../rtl/exp_osg_timing/README.md)).
+- Dừng bằng chu kỳ trống (`acc = 0`), không có clock enable chung; 3 nhóm chạy
+  cùng chỉ số $k$ ở chế độ tách (4.4.4).
+- Mã điều khiển `acc`, `first`, `cap`; chu kỳ kết thúc ở cuối mỗi phép (4.3.2).
+- Chuỗi xả đẩy về cột 0 mỗi chu kỳ, không dừng giữa tile; FIFO xả 128 mục; tile
+  mới có `cap = 1` cách ít nhất 64 chu kỳ và cần 64 mục trống (4.7).
+- Chế độ tách cho Linear khi $T \le 3$ (hàng $r < T$), chế độ chung khi
+  $T \ge 4$ (4.8.5); mỗi vòng chỉ chứa tile của một Linear (4.8.1).
+- Thứ tự kênh vào của O là $k' = 9d + h$ (4.8.1); cột key không hợp lệ được đưa
+  0 ở bộ cấp cạnh trên (4.6.2).
 
 ## Đợt 1. Kích thước mảng
 
@@ -171,6 +191,10 @@ RTL đại diện (một nhóm PE có xả và nhân–dịch).
 - Cạnh trên: thứ tự đọc 64 byte mỗi nhóm; nguồn bộ đệm nạp trước hoặc KV cache
   cho từng nhóm; 1.536 bit mỗi chu kỳ khi decode.
 
+**Đã thay thế (2026-12-08):** numerical contract v1.1 dùng smoothing chung cho
+Q/K/V và gate/up, gộp smoothing vào khối tạo đầu vào Linear; mục 4.5.2 (quantize
+A12 khi cấp) đã bị xóa. Số liệu dưới đây là của v1, giữ lại làm lịch sử.
+
 **Số liệu đã kiểm tra** (2026-12-02, đọc header và dữ liệu của
 `quantize/results/numerical/contract_improvement/artifacts/combined_min_1pct_residual16_m16/coefficients.safetensors`):
 
@@ -230,6 +254,6 @@ Lưu ý chung:
   $24 \times 64$, 4 nhóm; [os_g_dataflow.md](os_g_dataflow.md) đã theo kích thước
   hiện tại.
 - Sau phần 4, đoạn 1 tiếp tục ở phần 3 (layout W theo tile, bộ đệm activation,
-  KV cache), rồi phần 6 và mục 7.2 (nhân–dịch khi xả, quantize A12 khi cấp).
-  Golden của khối Linear viết được ngay, vì số học của nó đã cố định theo
-  numerical contract v1.
+  KV cache), rồi phần 6 và mục 7.2 (nhân–dịch khi xả, đã gộp smoothing theo
+  numerical contract v1.1). Golden của khối Linear viết được ngay, vì số học của
+  nó đã cố định theo numerical contract v1.1.
