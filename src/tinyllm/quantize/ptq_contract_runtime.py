@@ -171,6 +171,10 @@ class ContractRuntime:
     @staticmethod
     def _shaped_pair(pair, tensor, axis):
         multiplier, shift = pair
+        if multiplier.ndim == 2:  # [axis, chiều cuối], ví dụ PV → context theo [head, chiều head]
+            shape = [1] * tensor.ndim
+            shape[axis], shape[-1] = multiplier.shape
+            return multiplier.reshape(shape), shift.reshape(shape)
         if multiplier.ndim == 1 and multiplier.numel() != 1:
             shape = [1] * tensor.ndim
             shape[axis] = multiplier.numel()

@@ -715,7 +715,7 @@ class ArtifactCompiler:
                 delta = float(aligned.scale)
                 ft = rms_options.get("t_fractional_bits", 40)
                 coefficient(name+".to_t", delta*delta*(1 << ft)/int(self.model.config.hidden_size))
-                coefficient(name+".gamma_output", module.weight.detach().double()*delta/float(self.adapter.formats[name+".output"].scale))
+                coefficient(name+".gamma_output", module.weight.detach().double()*delta/torch.as_tensor(self.adapter.formats[name+".output"].scale, dtype=torch.float64))
                 epsilon = max(1, round(module.variance_epsilon*(1 << ft)))
                 bundle[name+".epsilon"] = torch.tensor(epsilon, dtype=torch.int32)
         embedding_scale = self.baseline.points["shared_embedding_lm_head.weight"].fq.scale.double()
@@ -748,7 +748,7 @@ class ArtifactCompiler:
                         else torch.tensor(value, dtype=torch.int32))
                 coefficient(positive_prefix, float(gate_format.scale)/float(silu_format.scale))
                 recompiled_silu_layers += 1
-            coefficient(prefix+".product", float(silu_format.scale)*float(self.adapter.formats[prefix+".up_proj.output"].scale)/float(self.adapter.formats[prefix+".gate_product"].scale))
+            coefficient(prefix+".product", float(silu_format.scale)*float(self.adapter.formats[prefix+".up_proj.output"].scale)/torch.as_tensor(self.adapter.formats[prefix+".gate_product"].scale, dtype=torch.float64))
             attention = f"model.layers.{index}.self_attn"
             qpre = torch.as_tensor(self.adapter.formats[attention+".q_proj.output"].scale, dtype=torch.float64).reshape(int(self.model.config.num_attention_heads), -1)[:, 0]
             kpre = torch.as_tensor(self.adapter.formats[attention+".k_proj.output"].scale, dtype=torch.float64).reshape(3, -1)[:, 0]
@@ -761,7 +761,11 @@ class ArtifactCompiler:
             coefficient(attention+".qk_to_score", qpost*kcache.repeat_interleave(3)/8/score)
             coefficient(attention+".score_to_index", score*(softmax["entries"]-1)/softmax["c"])
             probability_denominator = (1 << softmax["probability_bits"])-1
-            coefficient(attention+".pv_to_context", vcache.repeat_interleave(3)/probability_denominator/float(self.adapter.formats[attention+".context"].scale))
+            context_scale = torch.as_tensor(self.adapter.formats[attention+".context"].scale, dtype=torch.float64)
+            pv_scale = vcache.repeat_interleave(3)/probability_denominator
+            # Context theo kênh (smoothing của O gộp vào PV): hệ số [query head, chiều head].
+            coefficient(attention+".pv_to_context", pv_scale[:, None]/context_scale.reshape(len(pv_scale), -1)
+                        if context_scale.ndim else pv_scale/context_scale)
             layer = f"model.layers.{index}"
             for target, left, right in (
                 (layer+".residual_after_attention", "model.embed_tokens.output" if index == 0 else f"model.layers.{index-1}.residual_after_ffn", attention+".o_proj.output"),
