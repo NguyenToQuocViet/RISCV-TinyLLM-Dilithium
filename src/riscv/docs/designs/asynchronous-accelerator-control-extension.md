@@ -1,6 +1,6 @@
 # Asynchronous Accelerator Control Extension — Contract and Roadmap
 
-**Status:** Proposed — R2 freeze candidate; owner-selected CPU/ABI decisions, final text/snapshot review pending.
+**Status:** Superseded by the [Dilithium compute extension](dilithium-compute-extension.md) and [CI-A1](../decisions/dilithium-core-integration.md) (accepted by Việt on 2026-12-08): `BASE_CI` no longer carries ABI v1. Kept as history; previously Proposed — R2 freeze candidate, never accepted.
 **CPU owner:** Nguyễn Tô Quốc Việt — RISC-V subsystem owner.
 **Contract revision:** R2 / 2026-10-21 (reset-only amendment; ABI v1 unchanged).
 **Parent:** [BASE and profile matrix](5-stage-baseline-core.md#build-profiles-and-contract-composition).

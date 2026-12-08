@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Description | Polynomial-level compute instructions that the RV32I core uses to drive the Dilithium accelerator. |
-| Last modified | 2026-12-05 |
-| Status | Accepted by Việt on 2026-12-05. Open items are in section 11. |
+| Last modified | 2026-12-08 |
+| Status | Accepted by Việt on 2026-12-05; amendment CI-A1 (sections 1, 9, 11) accepted by Việt on 2026-12-08. Open items are in section 11. |
 | Owner | Nguyễn Tô Quốc Việt (CPU side); Hùng (accelerator side) |
-| Related | [Core top](core-top.md); FIPS 204<sup>[10]</sup> |
+| Related | [Core top](core-top.md); [CI-A1](../decisions/dilithium-core-integration.md); FIPS 204<sup>[10]</sup> |
 
 ## 1. Overview
 
@@ -30,9 +30,9 @@
   polynomials and SHAKE data.
 - Out of scope: KeyGen, Sign and Verify sequencing (firmware); samplers
   (hardware when ready, firmware fallback, section 10); Decompose, hints, norm
-  checks and byte encoding (firmware or later extensions); the job-control
-  instructions of ABI v1.
-- ABI v1 is unchanged: compute CI uses custom-1, and ABI v1 keeps custom-0.
+  checks and byte encoding (firmware or later extensions).
+- These instructions form the `BASE_CI` build profile and replace CI ABI v1
+  (custom-0), which is superseded ([CI-A1](../decisions/dilithium-core-integration.md)).
 
 ## 2. Accelerator state
 
@@ -444,9 +444,13 @@ from outside the accelerator:
 
 - The CI waits in MEM, like a load waiting for its data<sup>[6]</sup>. While it
   waits, the whole pipeline stalls through the existing `mem_wait` path of the
-  hazard control unit; forwarding and the HCU need no new case.
-- A new port, `dil_*`, connects the core and the wrapper. `ci_cmd_*` is not
-  reused, because its fields do not match.
+  hazard control unit.
+- Its result exists only after MEM, so, like a load, a CI in EX is a load-use
+  producer: an instruction right behind it that reads its `rd` waits one bubble.
+  The hazard control unit takes a new `ex_ci` input for this
+  ([CI-A1](../decisions/dilithium-core-integration.md)).
+- The `dil_*` port connects the core and the wrapper, and replaces the
+  `ci_cmd_*` port of CI ABI v1.
 
 ```
 dil_req_valid          core -> acc   high from the cycle the CI enters MEM until ready
@@ -467,14 +471,9 @@ dil_rsp_result[31:0]   acc -> core   status word (section 8), valid with ready
 - The CPU makes no MMIO access while a CI runs. This holds by construction,
   because the pipeline is stalled until `ready`.
 
-Amendments this needs, each reviewed by Việt before RTL:
-
-| Contract | Change |
-|---|---|
-| [core-top](core-top.md) | Add the `dil_*` port; the CI profile elaborates |
-| `memory-stage.md` | Add "CI not done" to `mem_wait`; drive the `dil_*` port |
-| Decoder / control unit | Custom-1 class: reads `rs1`, `rs2`, writes `rd` from the CI result |
-| EX/MEM register | Carry `funct3`, `funct7` and both operand values |
+The core side is specified in [CI-A1](../decisions/dilithium-core-integration.md),
+which amends BASE, core top, control unit, decode stage, execute stage, memory
+stage and hazard control unit.
 
 ## 10. Samplers and extensions
 
@@ -511,6 +510,7 @@ Amendments this needs, each reviewed by Việt before RTL:
 | O3 | Time to port `gen_a` to FIPS 204 | Hùng | 10 |
 | O4 | Internal NTT-domain layout: document it, and confirm by simulation that `STANDARD` everywhere gives correct NTT, PWM/PWMACC and INTT results | Hùng | 3.1 |
 | O5 | Values of `SHAKE_BUF_BYTES` and `SHAKE_DESC_NUM` | Hùng | 6.2 |
+| O6 | The IRQ extension has `BASE_CI` as parent and reuses the serialized-control protocol of the superseded ABI v1; it must define that protocol itself before IRQ is implemented | Việt | 1, 9 |
 
 ## 12. References
 

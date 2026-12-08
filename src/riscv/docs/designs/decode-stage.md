@@ -3,11 +3,11 @@
 | Field | Value |
 | --- | --- |
 | Description | Structural ID stage: register file, immediate generator and control unit driven from one instruction word. |
-| Last modified | 2026-11-07 |
-| Status | Accepted by Việt on 2026-11-07 |
+| Last modified | 2026-12-08 |
+| Status | Accepted by Việt on 2026-11-07; amendment CI-A1 accepted by Việt on 2026-12-08 |
 | Owner | Nguyễn Tô Quốc Việt |
 | RTL | `rtl/decode_stage.sv`, module `decode_stage`, instance name `id_stage` |
-| Parent | [Five-stage BASE core](5-stage-baseline-core.md) (ID decode contract, instruction semantic table, ID/EX boundary, register-file timing and WB-to-ID bypass, reset architecture); [Hazard control unit](hazard-control-unit.md); [Writeback stage](writeback-stage.md); the three leaves ([register file](register-file.md), [immediate generator](immediate-generator.md), [control unit](control-unit.md)) |
+| Parent | [Five-stage BASE core](5-stage-baseline-core.md) (ID decode contract, instruction semantic table, ID/EX boundary, build profiles, register-file timing and WB-to-ID bypass, reset architecture); [Hazard control unit](hazard-control-unit.md); [Writeback stage](writeback-stage.md); the three leaves ([register file](register-file.md), [immediate generator](immediate-generator.md), [control unit](control-unit.md)) |
 
 ## 1. Overview
 
@@ -20,7 +20,7 @@
 - It does no hazard detection, because load-use affects IF and ID and belongs to the [hazard control unit](hazard-control-unit.md). The stage exports `rs1_id`, `rs2_id`, `rs1_used` and `rs2_used` for it ([ID-D2](#10-decisions-and-open-items)).
 - It holds no pipeline storage, because IF/ID and ID/EX, with their valid, stall, flush and reset, belong to the core ([pipeline-register.md](pipeline-register.md)).
 - It has no trap, illegal-instruction flag, error port or recovery for an unsupported encoding ([ID-D4](#10-decisions-and-open-items)).
-- CSR, CI, IRQ and other extension decode are outside it, and it decodes the BASE profile only.
+- In `BASE_CI` it also decodes the custom-1 CI class and outputs `ci`, `ci_funct3` and `ci_funct7` ([CI-A1](../decisions/dilithium-core-integration.md)). CSR, IRQ and other extension decode are outside it.
 
 ## 2. Block Design
 
@@ -32,6 +32,7 @@ instruction <- IF/ID register              |                       | -> rs1_id, 
 rf_write_fire <- writeback_stage           |                       | -> rd, rs1_value, rs2_value, imm (ID/EX register)
 wb_rd <- MEM/WB register                   |     decode_stage      | -> reg_write, mem_en, control_flow, mem_write, mem_type, wb_src (ID/EX register)
 wb_data <- writeback_stage                 |                       | -> alu_op, alu_src_a, alu_src_b, branch_kind, result_src (ID/EX register)
+                                           |                       | -> ci, ci_funct3, ci_funct7 (ID/EX register)
                                            |                       | -> rs1_used, rs2_used (hazard_control_unit)
                                            +-----------------------+
 ```
@@ -64,6 +65,9 @@ wb_data <- writeback_stage                 |                       | -> alu_op, 
 | `alu_src_b` | Output | `alu_src_b_t` (1) | ID/EX register | Source of the second ALU operand. |
 | `branch_kind` | Output | `branch_kind_t` (3) | ID/EX register | Branch comparison. |
 | `result_src` | Output | `result_src_t` (1) | ID/EX register | ALU result or link selection. |
+| `ci` | Output | 1 | ID/EX register | The word is a CI. Constant 0 in BASE. |
+| `ci_funct3` | Output | 3 | ID/EX register | `instruction` bits 14 to 12, the opaque CI operation. Meaningful when `ci` is 1. |
+| `ci_funct7` | Output | 7 | ID/EX register | `instruction` bits 31 to 25, the opaque CI group. Meaningful when `ci` is 1. |
 
 - The ports are individual signals, and the stage defines no packed payload type.
 - The enum types come from `riscv_pkg`.
@@ -73,7 +77,7 @@ wb_data <- writeback_stage                 |                       | -> alu_op, 
 - `wb_src` stays a one-bit signal, because no shared enum exists.
 - `rs1_used` and `rs2_used` qualify the sources for hazard detection and are not ID/EX state ([BASE ID decode contract](5-stage-baseline-core.md#id-decode-contract)).
 - Neither `pc` nor the IF/ID valid is a port ([ID-D8](#10-decisions-and-open-items)).
-- The stage has no parameter, and the supported configuration is `DATA_WIDTH` 32.
+- The parameter `CORE_PROFILE` passes unchanged to `id_control_unit`, and the supported configuration is `DATA_WIDTH` 32.
 
 ### Width domains
 
@@ -100,10 +104,10 @@ wb_data <- writeback_stage                 |                       | -> alu_op, 
 | --- | --- | --- |
 | `id_register_file` | `clk`, `rs1_id`, `rs2_id`, `rf_write_fire`, `wb_rd`, `wb_data` | `rs1_value`, `rs2_value` |
 | `id_immediate_generator` | `instruction` | `imm` |
-| `id_control_unit` | `instruction` | `rs1_used`, `rs2_used`, `alu_src_a`, `alu_src_b`, `alu_op`, `branch_kind`, `result_src`, `control_flow`, `mem_type`, `mem_write`, `mem_en`, `reg_write`, `wb_src` |
+| `id_control_unit` | `instruction`, `CORE_PROFILE` | `rs1_used`, `rs2_used`, `alu_src_a`, `alu_src_b`, `alu_op`, `branch_kind`, `result_src`, `control_flow`, `mem_type`, `mem_write`, `mem_en`, `reg_write`, `wb_src`, `ci` |
 
 - The stage has no internal net, because every leaf port connects to the stage port of the same name. The outputs `rs1_id` and `rs2_id` also feed `id_register_file`.
-- The stage instantiates the three leaves, one each. Its only other logic is the extraction of `rs1_id`, `rs2_id` and `rd`, which is wiring and not a leaf ([ID-D1](#10-decisions-and-open-items)).
+- The stage instantiates the three leaves, one each. Its only other logic is the extraction of `rs1_id`, `rs2_id`, `rd`, `ci_funct3` and `ci_funct7`, which is wiring and not a leaf ([ID-D1](#10-decisions-and-open-items)).
 
 ## 5. State
 
@@ -120,13 +124,14 @@ wb_data <- writeback_stage                 |                       | -> alu_op, 
 | `rs1_id` | `instruction` bits 19 to 15 | Same | This spec |
 | `rs2_id` | `instruction` bits 24 to 20 | Same | This spec |
 | `rd` | `instruction` bits 11 to 7 | Same | This spec |
+| `ci_funct3`, `ci_funct7` | `instruction` bits 14 to 12 and 31 to 25 | Same | This spec |
 | `rs1_value`, `rs2_value` | The register file read with the WB-to-ID bypass | Same | [register-file.md](register-file.md), [BASE register-file timing](5-stage-baseline-core.md#register-file-timing-and-wb-to-id-bypass) |
 | `imm` | The canonical immediate of the class, and any for a class without one | Any | [immediate-generator.md](immediate-generator.md) |
-| `reg_write`, `mem_en`, `control_flow` | The BASE semantic values | 0, 0 and `CF_NONE` | [control-unit.md](control-unit.md#class-table), [BASE instruction semantic table](5-stage-baseline-core.md#instruction-semantic-table) |
+| `reg_write`, `mem_en`, `control_flow`, `ci` | The BASE semantic values, and the CUSTOM-1 row in `BASE_CI` | 0, 0, `CF_NONE` and 0 | [control-unit.md](control-unit.md#class-table), [BASE instruction semantic table](5-stage-baseline-core.md#instruction-semantic-table) |
 | `rs1_used`, `rs2_used`, `mem_write`, `mem_type`, `wb_src`, `alu_op`, `alu_src_a`, `alu_src_b`, `branch_kind`, `result_src` | The BASE values, and any for a cell that the class table marks any | Any | [control-unit.md](control-unit.md#class-table), [BASE ID decode contract](5-stage-baseline-core.md#id-decode-contract), [execute-stage.md](execute-stage.md#class-to-operand-table) |
 
 - A word is supported when the control unit recognizes it from its complete RV32I encoding, and the [legality table](control-unit.md#legality-table) decides it ([ID-D7](#10-decisions-and-open-items)).
-- Only the three forced outputs can start a register write, a memory access or a redirect, so forcing them blocks every side effect ([ID-D5](#10-decisions-and-open-items)).
+- Only the four forced outputs can start a register write, a memory access, a redirect or a CI request, so forcing them blocks every side effect ([ID-D5](#10-decisions-and-open-items)).
 - A forced word is not reported, replaced or retired differently, so it travels through EX, MEM and WB with inactive enables.
 - FENCE is a live non-writing instruction: `reg_write` 0, `mem_en` 0, `control_flow` `CF_NONE` and `alu_op` ADD ([CU-D4](control-unit.md#10-decisions-and-open-items)).
 - Every value that BASE assigns to a supported instruction binds, for example `wb_src` 0 for a store and `rs1_used`, `rs2_used` of every class ([ID-D5](#10-decisions-and-open-items)).
@@ -134,7 +139,7 @@ wb_data <- writeback_stage                 |                       | -> alu_op, 
   - It applies to the non-enable outputs of an unsupported word.
   - It applies to fields that BASE leaves unspecified for a class, such as `mem_write` and `mem_type` of a non-memory instruction.
   - It also covers `wb_src` of a branch and FENCE, and `imm` of a class without an immediate.
-- `rs1_id`, `rs2_id` and `rd` are never any, because they are raw extraction.
+- `rs1_id`, `rs2_id`, `rd`, `ci_funct3` and `ci_funct7` are never any, because they are raw extraction. Only MEM consumes `ci_funct3` and `ci_funct7`, and only for a live CI ([BASE ID decode contract](5-stage-baseline-core.md#id-decode-contract)).
 - An any output may carry a reserved `alu_op` or operand-select code, and the stage adds no logic to avoid it ([ID-D10](#10-decisions-and-open-items)). The EX leaf specs own the fallback of those codes.
 
 ## 7. Timing and Control
@@ -214,15 +219,15 @@ wb_data <- writeback_stage                 |                       | -> alu_op, 
 | ID-D2 | ID has no load-use detector. It exports `rs1_id`, `rs2_id`, `rs1_used` and `rs2_used`. | Load-use affects IF and ID, so the [hazard control unit](hazard-control-unit.md) owns it. |
 | ID-D3 | `register_file` sits inside `decode_stage`. The stage ports are `clk` and the register-file write inputs, with no `rst_n`. The write destination input is `wb_rd`, the name of the EX producer port. | The hierarchy is logical, the register file has no reset, and `wb_rd` is the same net as the EX producer port. |
 | ID-D4 | An unsupported encoding stays unsupported: no trap, flag or port. | BASE has no illegal-instruction handling. |
-| ID-D5 | The stage forces `reg_write`, `mem_en` and `control_flow` inactive for an unsupported encoding. Every value that BASE assigns to a supported instruction binds, and the other outputs are any where BASE assigns nothing. | The forcing blocks side effects with the minimum logic, and BASE stays the single source for instruction semantics, with no BASE edit. |
+| ID-D5 | The stage forces `reg_write`, `mem_en`, `control_flow` and, in `BASE_CI`, `ci` inactive for an unsupported encoding. Every value that BASE assigns to a supported instruction binds, and the other outputs are any where BASE assigns nothing. | The forcing blocks side effects with the minimum logic, and BASE stays the single source for instruction semantics, with no BASE edit. |
 | ID-D6 | ID is safe with no added logic, or the minimum needed for safety. The guard of section 6 is that minimum, and ID adds no default vector, legality flag or output cleanup. | None recorded. |
 | ID-D7 | The control unit recognizes an operation only by its complete RV32I encoding, and the exact table is the [legality table](control-unit.md#legality-table). | None recorded. |
 | ID-D8 | Neither `pc` nor the IF/ID valid is a port of `decode_stage`. | No block inside ID consumes them. The register-file write is authorized by `rf_write_fire`. An invalid decode is discarded through the ID/EX valid, so gating the outputs with valid adds logic without a safety gain (ID-D6). |
-| ID-D9 | `rd`, `reg_write`, `mem_en`, `mem_write`, `mem_type` and `wb_src` are outputs of `decode_stage`. | They originate in ID. |
+| ID-D9 | `rd`, `reg_write`, `mem_en`, `mem_write`, `mem_type`, `wb_src`, `ci`, `ci_funct3` and `ci_funct7` are outputs of `decode_stage`. | They originate in ID. |
 | ID-D10 | A reserved `alu_op` or operand-select code may appear for an unsupported encoding, and the stage adds no logic to avoid it. EX checkers apply to supported instructions only. | ID-D6 applies, and an unsupported encoding is outside BASE. |
 | ID-D11 | `riscv_pkg` holds `INSTR_WIDTH`, 32, in the style of `DATA_WIDTH` and `ADDR_WIDTH`, and `instruction` has that width. `INSTR_WIDTH` names the width of the 32-bit base encoding (`IALIGN=32`), not ILEN. It is not a configuration point, because the bit positions in [immediate-generator.md](immediate-generator.md) fix the value at 32. | The names stay consistent, and the instruction and data widths stay separate domains. |
 
-- History: 2026-10-29 the Owner stated D1 to D7 and the resolutions O1 to O7 and accepted the spec at composition level. The same day the Owner amended O7 to O7-R (`INSTR_WIDTH`), under the revision label ID D2.
+- History: 2026-10-29 the Owner stated D1 to D7 and the resolutions O1 to O7 and accepted the spec at composition level. The same day the Owner amended O7 to O7-R (`INSTR_WIDTH`), under the revision label ID D2. 2026-12-06 CI-A1 added `CORE_PROFILE`, `ci`, `ci_funct3` and `ci_funct7`, accepted by Việt on 2026-12-08.
 - 2026-11-07 rewritten in the block spec format, with IDs renumbered. The "future Hazard Control Unit" wording became a link, and the readiness remarks went.
 
 | Old ID | New ID | Status |
@@ -244,5 +249,5 @@ wb_data <- writeback_stage                 |                       | -> alu_op, 
 | O7-R | ID-D11 | Kept |
 | ID D2 (revision label, 2026-10-29) | none | Retired as a label: History carries the date. It is not the decision D2. No spec cites it. |
 
-- Length: 7 pages, above the 2-4 limit, because the spec has 24 ports, 8 check rows, 11 decisions and a 16-row map.
+- Length: 7 pages, above the 2-4 limit, because the spec has 27 ports, 8 check rows, 11 decisions and a 16-row map.
 - Open items: none.

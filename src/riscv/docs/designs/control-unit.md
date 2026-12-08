@@ -2,21 +2,22 @@
 
 | Field | Value |
 | --- | --- |
-| Description | Recognize the 38 RV32I operations and produce ID control values. |
-| Last modified | 2026-11-07 |
-| Status | Accepted by Việt on 2026-11-07 |
+| Description | Recognize the 38 RV32I operations, and the custom-1 CI class in `BASE_CI`, and produce ID control values. |
+| Last modified | 2026-12-08 |
+| Status | Accepted by Việt on 2026-11-07; amendment CI-A1 accepted by Việt on 2026-12-08 |
 | Owner | Nguyễn Tô Quốc Việt |
 | RTL | `rtl/control_unit.sv`, module `control_unit`, instance `id_control_unit` in `decode_stage` |
-| Parent | [Decode stage](decode-stage.md); [Five-stage BASE core](5-stage-baseline-core.md) (ID decode contract, instruction semantic table); [Execute stage](execute-stage.md) (operand mux); [ALU](alu.md) (input validity) |
+| Parent | [Decode stage](decode-stage.md); [Five-stage BASE core](5-stage-baseline-core.md) (ID decode contract, instruction semantic table, build profiles); [CI-A1](../decisions/dilithium-core-integration.md); [Execute stage](execute-stage.md) (operand mux); [ALU](alu.md) (input validity) |
 
 ## 1. Overview
 
 - `control_unit` recognizes the 38 RV32I operations from the IF/ID `instruction`.
 - It drives the control values and source-use qualifiers that `decode_stage` sends to the core, EX, MEM and WB.
 - For each supported operation, the outputs equal the class and funct tables of section 6.
-- An unsupported word produces no register write, memory access or control flow.
+- In `BASE_CI` it also recognizes every custom-1 word as a CI and drives `ci` ([CI-A1](../decisions/dilithium-core-integration.md)). The parameter `CORE_PROFILE` selects this; in BASE a custom-1 word is unsupported.
+- An unsupported word produces no register write, memory access, control flow or CI.
 - It is purely combinational, with no clock, reset or state.
-- It has no trap, error flag, legality output or extra port, because BASE has no illegal-instruction handling ([decode-stage D4](decode-stage.md#9-rationale-and-open-decisions)).
+- It has no trap, error flag or legality output, because BASE has no illegal-instruction handling ([decode-stage D4](decode-stage.md#9-rationale-and-open-decisions)).
 - It does not extract `rs1_id`, `rs2_id` or `rd`, because `decode_stage` wires them.
 - It does not build `imm`, because [immediate-generator.md](immediate-generator.md) owns it.
 - It does not detect hazards, and `rs1_used` and `rs2_used` only qualify the sources for the [hazard control unit](hazard-control-unit.md).
@@ -38,6 +39,7 @@ instruction <- decode_stage    |     control_unit     | -> mem_type (decode_stag
                                |                      | -> alu_src_b (decode_stage)
                                |                      | -> branch_kind (decode_stage)
                                |                      | -> result_src (decode_stage)
+                               |                      | -> ci (decode_stage)
                                +----------------------+
 ```
 
@@ -59,8 +61,10 @@ instruction <- decode_stage    |     control_unit     | -> mem_type (decode_stag
 | `alu_src_b` | Output | `alu_src_b_t` (1) | `decode_stage` | Source of the second ALU operand. |
 | `branch_kind` | Output | `branch_kind_t` (3) | `decode_stage` | Branch comparison. |
 | `result_src` | Output | `result_src_t` (1) | `decode_stage` | ALU result or link selection. |
+| `ci` | Output | 1 | `decode_stage` | The word is a CI. Constant 0 in BASE. |
 
 - `INSTR_WIDTH` is 32, and the enum types come from `riscv_pkg` ([decode-stage O7-R](decode-stage.md#9-rationale-and-open-decisions)).
+- The parameter `CORE_PROFILE` takes the values of the [build profiles](5-stage-baseline-core.md#build-profiles-and-contract-composition), default BASE.
 - The port names and types equal the `decode_stage` port table, so `decode_stage` only wires them ([decode-stage section 2](decode-stage.md#2-interface-contract)).
 
 ## 4. Internal Structure
@@ -85,7 +89,7 @@ instruction <- decode_stage    |     control_unit     | -> mem_type (decode_stag
 | Rule | Applies to | Accept condition |
 | --- | --- | --- |
 | L1 | Every word | `instruction[1:0]` is `11` |
-| L2 | Every word | `instruction[6:2]` is one of LUI `01101`, AUIPC `00101`, JAL `11011`, JALR `11001`, BRANCH `11000`, LOAD `00000`, STORE `01000`, OP-IMM `00100`, OP `01100`, MISC-MEM `00011`. SYSTEM and every other opcode are unsupported. |
+| L2 | Every word | `instruction[6:2]` is one of LUI `01101`, AUIPC `00101`, JAL `11011`, JALR `11001`, BRANCH `11000`, LOAD `00000`, STORE `01000`, OP-IMM `00100`, OP `01100`, MISC-MEM `00011`, and, in `BASE_CI` only, CUSTOM-1 `01010`. SYSTEM and every other opcode are unsupported. |
 | L3 | JALR | `funct3` is `000` |
 | L4 | BRANCH | `funct3` is not `010` and not `011` |
 | L5 | LOAD | `funct3` is one of `000`, `001`, `010`, `100`, `101` |
@@ -93,19 +97,21 @@ instruction <- decode_stage    |     control_unit     | -> mem_type (decode_stag
 | L7 | OP-IMM | `funct3` `001` requires `funct7` `0000000`; `funct3` `101` requires `funct7` `0000000` or `0100000`; other `funct3` values have no further check |
 | L8 | OP | `funct7` `0000000` with any `funct3`; `funct7` `0100000` only with `funct3` `000` or `101`; every other `funct7` is unsupported |
 | L9 | MISC-MEM | `funct3` is `000` (FENCE); `funct3` `001` (FENCE.I) is unsupported |
+| L10 | CUSTOM-1 | No further check: every `funct3` and `funct7` is a CI, and the accelerator wrapper rejects an unknown operation ([Dilithium compute extension](dilithium-compute-extension.md#42-opcode-map)) |
 
-- LUI, AUIPC and JAL have no check beyond L1 and L2.
+- LUI, AUIPC, JAL and CUSTOM-1 have no check beyond L1 and L2.
 - The rules do not check the `rd`, `rs1` and `rs2` fields, the FENCE fields `fm`, `pred` and `succ`, or HINT encodings.
 - They do not check the immediate bits other than the `funct7` bits that L7 uses, or target and address alignment.
-- For an unsupported word, `reg_write` is 0, `mem_en` is 0 and `control_flow` is `CF_NONE` ([decode-stage D5](decode-stage.md#9-rationale-and-open-decisions)).
-- These three outputs are the guarded enables.
+- For an unsupported word, `reg_write` is 0, `mem_en` is 0, `control_flow` is `CF_NONE` and `ci` is 0 ([decode-stage D5](decode-stage.md#9-rationale-and-open-decisions)).
+- These four outputs are the guarded enables.
+- `ci` is 1 for CUSTOM-1 and 0 for every other class.
 - Every other output of an unsupported word is `any`.
 - An `any` output may carry a reserved enum code, and the block adds no logic to avoid it ([decode-stage O6 and D6](decode-stage.md#9-rationale-and-open-decisions)).
 - A cell `by funct` takes its value from the funct table of the same output.
 - The values come from the [BASE ID decode contract](5-stage-baseline-core.md#id-decode-contract), the [BASE instruction semantic table](5-stage-baseline-core.md#instruction-semantic-table) and the [EX operand mux](execute-stage.md#42-operand-mux).
 - `alu_op` is ADD for a branch, JAL and JALR, because the ALU computes the redirect target (EX operand mux).
   - It binds for a branch although a branch writes no register.
-- Every binding output and the three guarded enables depend only on `instruction[31:25]`, `instruction[14:12]` and `instruction[6:0]`.
+- Every binding output and the four guarded enables depend only on `instruction[31:25]`, `instruction[14:12]` and `instruction[6:0]`.
 - No output depends on `rd`, `rs1` or `rs2`.
 
 ### Class table
@@ -122,6 +128,9 @@ instruction <- decode_stage    |     control_unit     | -> mem_type (decode_stag
 | OP-IMM | 1 | 0 | 1 | 0 | `CF_NONE` | 0 | by funct | `ALU_A_RS1` | `ALU_B_IMM` | `RESULT_ALU` | any | any | any |
 | OP | 1 | 1 | 1 | 0 | `CF_NONE` | 0 | by funct | `ALU_A_RS1` | `ALU_B_RS2` | `RESULT_ALU` | any | any | any |
 | MISC-MEM | 0 | 0 | 0 | 0 | `CF_NONE` | any | `ALU_ADD` | any | any | any | any | any | any |
+| CUSTOM-1 (`BASE_CI`) | 1 | 1 | 1 | 0 | `CF_NONE` | 1 | `ALU_ADD` | `ALU_A_RS1` | `ALU_B_RS2` | `RESULT_ALU` | any | any | any |
+
+- The CUSTOM-1 ALU controls are defined so that the ALU and operand-mux checkers see a valid supported instruction; `ex_result` is unused, because `wb_src` is 1.
 
 ### alu_op table
 
@@ -180,7 +189,7 @@ instruction <- decode_stage    |     control_unit     | -> mem_type (decode_stag
 
 | Signal group | When valid |
 | --- | --- |
-| `reg_write`, `mem_en`, `control_flow` | Every cycle, for every `instruction` value |
+| `reg_write`, `mem_en`, `control_flow`, `ci` | Every cycle, for every `instruction` value |
 | All other outputs | For a supported operation, except the cells marked `any` in the class and funct tables |
 
 ### Reset, stall, flush
@@ -210,23 +219,23 @@ instruction <- decode_stage    |     control_unit     | -> mem_type (decode_stag
 ## 9. Verification
 
 - A directed leaf test exists: runner `tb/runners/test_control_unit.py` and cocotb module `tb/testcases/control_unit_cocotb.py`.
-- It drives the 38 operation words and the 15 rejecting words.
+- It drives the 38 operation words and the 15 rejecting words, in BASE. It has no CUSTOM-1 word yet.
 - The exhaustive sweep of CU-D2 has no test, because the Owner deferred it.
 - A pass shows only the checked vectors, not decode integration, hazards or whole-core behavior.
-- The word `FENCE.I` cannot fail the enable check, because FENCE and an unsupported word give the same three enables.
+- The word `FENCE.I` cannot fail the enable check, because FENCE and an unsupported word give the same four enables.
   - So L9 rejection is not observable at the ports, and the row stays for completeness of CU-D3.
-- The legality table accepts 5901 of the 2^17 combinations of `instruction[31:25]`, `instruction[14:12]` and `instruction[6:0]`.
+- The legality table accepts 5901 of the 2^17 combinations of `instruction[31:25]`, `instruction[14:12]` and `instruction[6:0]` in BASE, and 6925 in `BASE_CI`, which adds the 1024 CUSTOM-1 combinations.
   - The count is 3 x 1024 (LUI, AUIPC, JAL), 128 (JALR), 768 (BRANCH), 640 (LOAD), 384 (STORE), 771 (OP-IMM), 10 (OP) and 128 (MISC-MEM).
 
 ### Planned checks
 
 | Requirement | Stimulus | Expected observation |
 | --- | --- | --- |
-| Guarded enables (CU-D2) | All 2^17 combinations of `instruction[31:25]`, `instruction[14:12]` and `instruction[6:0]`; the other 15 bits at any fixed value | `reg_write`, `mem_en` and `control_flow` equal the class table when the word passes the legality table, and 0, 0 and `CF_NONE` otherwise |
+| Guarded enables (CU-D2) | All 2^17 combinations of `instruction[31:25]`, `instruction[14:12]` and `instruction[6:0]`; the other 15 bits at any fixed value; once in BASE and once in `BASE_CI` | `reg_write`, `mem_en`, `control_flow` and `ci` equal the class table when the word passes the legality table of that profile, and 0, 0, `CF_NONE` and 0 otherwise |
 | Oracle source (CU-D2) | The expected values come from a predicate written from the legality table and the class table | The predicate does not read the DUT or its RTL |
 | Binding outputs (CU-D2) | For each of the 38 operations, one word built from the legality and funct tables | Every output that is not `any` equals the class and funct tables |
-| Accepting words (CU-D3) | The 10 words of Accepting words | The rows of the class and funct tables named in the Expected cell |
-| Rejecting words (CU-D3) | The 15 words of Rejecting words | `reg_write` 0, `mem_en` 0, `control_flow` `CF_NONE`; no other output is an oracle |
+| Accepting words (CU-D3) | The 11 words of Accepting words | The rows of the class and funct tables named in the Expected cell |
+| Rejecting words (CU-D3) | The 16 words of Rejecting words | `reg_write` 0, `mem_en` 0, `control_flow` `CF_NONE`, `ci` 0; no other output is an oracle |
 | Unsupported words and `any` cells | Any unsupported word, and any `any` cell of a supported operation | Never an oracle for a non-guarded output |
 
 ### Accepting words
@@ -243,6 +252,7 @@ instruction <- decode_stage    |     control_unit     | -> mem_type (decode_stag
 | OP-IMM | `srai x1, x2, 3` | `0x4031_5093` | Class table, row OP-IMM; `alu_op` table, row SRAI |
 | OP | `sub x3, x4, x5` | `0x4052_01B3` | Class table, row OP; `alu_op` table, row SUB |
 | MISC-MEM | `fence` | `0x0FF0_000F` | Class table, row MISC-MEM |
+| CUSTOM-1 (`BASE_CI`) | `dil.add a0, t0, t1` | `0x0062_C52B` | Class table, row CUSTOM-1 |
 
 ### Rejecting words
 
@@ -263,17 +273,19 @@ instruction <- decode_stage    |     control_unit     | -> mem_type (decode_stag
 | L8 | `MUL x3, x4, x5` | `0x0252_01B3` | `funct7` is `0000001`, `funct3` is `000` |
 | L8 | none, a reserved OP encoding | `0x4052_11B3` | `funct7` is `0100000`, `funct3` is `001` |
 | L9 | `FENCE.I` | `0x0000_100F` | `funct3` is `001` |
+| L2 (BASE) | `dil.add a0, t0, t1` | `0x0062_C52B` | `instruction[6:2]` is `01010`, unsupported in BASE |
 
 ## 10. Decisions and Open Items
 
 | ID | Decision | Reason |
 | --- | --- | --- |
-| CU-D1 | The legality table L1 to L9 decides recognition, with its list of unchecked fields. | Recognition uses the complete RV32I encoding ([decode-stage D7](decode-stage.md#9-rationale-and-open-decisions)). |
-| CU-D2 | Verification requires the exhaustive 2^17 check of the three guarded enables against a predicate written from the legality table. It also requires a directed check of every binding output of the 38 operations. Unsupported words and `any` cells are never an oracle for a non-guarded output. | The guard is the only safety behavior, and the oracle must be independent of the RTL. |
-| CU-D3 | Section 9 gives one accepting word per opcode class (10) and one rejecting near-miss word per rule or sub-rule (15). | The stimulus and the expected values stay visible. |
+| CU-D1 | The legality table L1 to L10 decides recognition, with its list of unchecked fields. | Recognition uses the complete RV32I encoding ([decode-stage D7](decode-stage.md#9-rationale-and-open-decisions)). |
+| CU-D2 | Verification requires the exhaustive 2^17 check of the four guarded enables, in each implemented profile, against a predicate written from the legality table. It also requires a directed check of every binding output of the 38 operations and of the CUSTOM-1 class. Unsupported words and `any` cells are never an oracle for a non-guarded output. | The guard is the only safety behavior, and the oracle must be independent of the RTL. |
+| CU-D3 | Section 9 gives one accepting word per opcode class (11) and one rejecting near-miss word per rule or sub-rule (16). | The stimulus and the expected values stay visible. |
 | CU-D4 | FENCE decodes `alu_op` ADD. `alu_src_a`, `alu_src_b`, `result_src`, `wb_src`, `branch_kind`, `mem_write` and `mem_type` are `any` for FENCE. | The ALU live-control rule ([alu.md section 4](alu.md#4-input-validity-and-exceptional-conditions)) requires a defined operation for every live instruction, and ADD is the fixed choice. |
+| CU-D5 | In `BASE_CI`, every CUSTOM-1 word is a CI with the class-table row CUSTOM-1, and `ci` is a fourth guarded enable. In BASE, CUSTOM-1 is unsupported. The parameter `CORE_PROFILE` selects the profile ([CI-A1](../decisions/dilithium-core-integration.md)). | The accelerator wrapper decodes the operation, and a disabled profile must not decode its instructions. |
 
-- History: 2026-10-29 the Owner stated the legality table; 2026-10-30 the Owner stated C1 to C4 and accepted the spec; 2026-11-07 rewritten in the block spec format, with IDs renumbered, the 38-row table split and the vectors moved to section 9.
+- History: 2026-10-29 the Owner stated the legality table; 2026-10-30 the Owner stated C1 to C4 and accepted the spec; 2026-11-07 rewritten in the block spec format, with IDs renumbered, the 38-row table split and the vectors moved to section 9. 2026-12-06 CI-A1 added L10, the CUSTOM-1 row, `ci` and CU-D5, accepted by Việt on 2026-12-08.
 
 | Old ID | New ID | Status |
 | --- | --- | --- |

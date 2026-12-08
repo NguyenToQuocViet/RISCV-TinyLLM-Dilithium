@@ -45,6 +45,13 @@ in its response cycle. IF-A4 supersedes the cost statement of IF-A2 and the earl
 Recorded in [Instruction fetch capacity and transaction states](#instruction-fetch-capacity-and-transaction-states),
 justified in [Fetch redirect latency](../decisions/fetch-redirect-latency.md), and refined by
 [Fetch Controller Unit](fetch-controller-unit.md) and [Fetch Buffer](fetch-buffer.md).
+**Extension amendment:** CI-A1, accepted by Việt on 2026-12-08. `BASE_CI` becomes the Dilithium CI profile: the
+12 custom-1 instructions of the [Dilithium compute extension](dilithium-compute-extension.md) replace CI
+ABI v1, and the `dil_*` port replaces the `ci_cmd_*` port on the common top. A CI waits in MEM like a load:
+it is a load-use producer, it raises the MEM wait until `dil_rsp_ready`, and its status returns through
+`load_result` with `wb_src = 1`. Recorded in [Build profiles and contract composition](#build-profiles-and-contract-composition),
+justified in [Dilithium CI in the core pipeline](../decisions/dilithium-core-integration.md), and refined by
+the stage specs it lists.
 
 **Decision record:** Việt approved `BASE → BASE_CI → BASE_CI_IRQ`, BASE with
 37 integer operations plus FENCE, and one common elaboration-selected top.
@@ -95,43 +102,46 @@ Any other value must fail configuration/elaboration checks.
 | `CORE_PROFILE` | Parent | Added behavior | Operation count | Owner document |
 | --- | --- | --- | ---: | --- |
 | `BASE = 0` | None | 37 integer operations + FENCE | 38 | This document |
-| `BASE_CI = 1` | BASE | ACC_SUBMIT, ACC_QUERY, ACC_ACK | 41 | [CI extension](asynchronous-accelerator-control-extension.md) |
-| `BASE_CI_IRQ = 2` | BASE_CI | Six CSR operations, MRET, external IRQ handling | 48 | [IRQ extension](external-interrupt-extension.md) |
+| `BASE_CI = 1` | BASE | 12 Dilithium CI instructions (custom-1): NTT, INTT, PWM, PWMACC, ADD, SUB, five SHAKE operations, SETCFG | 50 | [Dilithium compute extension](dilithium-compute-extension.md) (CI-A1) |
+| `BASE_CI_IRQ = 2` | BASE_CI | Six CSR operations, MRET, external IRQ handling | 57 | [IRQ extension](external-interrupt-extension.md) |
 
 IRQ is an architectural capability separate from CI; an IRQ-only build is not
 in the supported set. Firmware and test selection must match the hardware
 profile. There is no runtime feature discovery or hardware-profile toggle.
 
 One common top keeps the same port names, widths and directions in all builds:
-`clk`, active-low `rst_n` under the [reset contract](#reset-architecture), both OBI ports, the [CI command port](asynchronous-accelerator-control-extension.md#7-native-cpumanager-control-port)
+`clk`, active-low `rst_n` under the [reset contract](#reset-architecture), both OBI ports, the [Dilithium CI port](dilithium-compute-extension.md#9-core-interface)
 and `irq_external`. Disabled feature logic must not be instantiated; a filelist
 or a masked/tied-low IRQ alone does not prove hardware absence. In BASE,
-`ci_cmd_valid`, `ci_cmd_op`, `ci_cmd_target` and `ci_cmd_desc` are tied to zero;
-`ci_cmd_ready`/`ci_cmd_result` are ignored. BASE and BASE_CI ignore
+`dil_req_valid`, `dil_req_funct3`, `dil_req_funct7`, `dil_req_rs1` and `dil_req_rs2` are tied to zero;
+`dil_rsp_ready`/`dil_rsp_result` are ignored. BASE and BASE_CI ignore
 `irq_external`; it cannot affect PC, admission or retirement. They contain no
 IRQ CSR bank, drain/return ownership or `resume_pc` storage. Enabled port
 behavior is defined in its owning extension.
 
 | Behavior | BASE | BASE_CI override | BASE_CI_IRQ override |
 | --- | --- | --- | --- |
-| Decode / source use | Integer operations and FENCE | CI op/operands/use qualifiers | CSR intents/operands and MRET |
-| Pipeline metadata | BASE data/control | Prepared CI op/target/pointer through WB | CSR address/intents/operand through WB |
-| WB result | ALU/link or formatted load | CI result on command handshake | CSR old value at retirement |
-| WB hold / retirement | Unresolved MEM wait holds WB | CI-only WB wait; sole-live instruction, no data outstanding | Same CI rule; CSR/MRET WB effects |
-| Redirect / admission | EX branch/jump and ordinary hazards | Serialized CI excludes younger admission | Trap/return redirect, drain/recheck, serialized CSR/MRET |
-| Reset | BASE valid/control/OBI ownership | Also CI serialization/command ownership | Also IRQ/CSR-control ownership and interrupt enables |
+| Decode / source use | Integer operations and FENCE | Every custom-1 word is a CI: `ci = 1`, `rs1_used = rs2_used = 1`, `reg_write = 1`, `mem_en = 0`, no redirect, `wb_src = 1`; `funct3`/`funct7` pass as the opaque `ci_funct3`/`ci_funct7` | CSR intents/operands and MRET |
+| Pipeline metadata | BASE data/control | ID/EX adds `ci`, `ci_funct3`, `ci_funct7`; EX/MEM adds those and `ci_rs1` (forwarded `rs1`); `store_data` carries `rs2`. Nothing new crosses MEM/WB | CSR address/intents/operand through WB |
+| WB result | ALU/link or formatted load | CI status, placed in `load_result` by MEM | CSR old value at retirement |
+| WB hold / retirement | Unresolved MEM wait holds WB | A CI in MEM is an unresolved MEM wait until `dil_rsp_ready` | CSR/MRET WB effects |
+| Redirect / admission | EX branch/jump and ordinary hazards | A valid CI in EX is a load-use producer; no serialization | Trap/return redirect, drain/recheck, serialized CSR/MRET |
+| Reset | BASE valid/control/OBI ownership | `dil_req_valid` is 0 through the reset EX/MEM valid | Also IRQ/CSR-control ownership and interrupt enables |
 
-The [serialized-control protocol](asynchronous-accelerator-control-extension.md#61-serialized-control-protocol)
-is defined once in the CI contract and reused for CSR/MRET by the IRQ contract.
-It is inactive in BASE. Each extension overrides only its stated cases;
-ordinary instructions and every unspecified parent requirement are inherited.
+`BASE_CI` has no serialized-control protocol: a CI is an ordinary in-order
+instruction that blocks in MEM ([CI-A1](../decisions/dilithium-core-integration.md)).
+The IRQ column predates CI-A1 and reuses the serialized-control protocol of the
+superseded ABI v1 for CSR/MRET; the IRQ contract must define that protocol
+itself before `BASE_CI_IRQ` is implemented. Each extension overrides only its
+stated cases; ordinary instructions and every unspecified parent requirement are
+inherited.
 
-Polling and interrupt are firmware completion modes, not hardware profiles.
-BASE_CI uses polling. BASE_CI_IRQ permits either mode, selected once when the
+A CI completes when it leaves MEM, so `BASE_CI` needs neither polling nor an
+interrupt to observe completion. Polling and interrupt remain firmware completion
+modes, not hardware profiles: BASE_CI_IRQ permits either mode, selected once when the
 driver initializes after coordinated reset before any job/record is live.
-Polling-versus-IRQ comparisons use the same BASE_CI_IRQ hardware build.
-The accelerator-manager MMIO comparison frontend is deferred and is not a
-prerequisite for any profile above.
+Polling-versus-IRQ comparisons use the same BASE_CI_IRQ hardware build. The accelerator-manager MMIO comparison
+frontend is deferred and is not a prerequisite for any profile above.
 
 ## Reset architecture
 
@@ -222,7 +232,7 @@ Derived or redundant fields such as `pc_plus_4` or predecode bits are not requir
 
 ### ID decode contract
 
-ID and its Control Unit are the sole owners of architectural instruction decode. Raw `instruction` terminates at ID and is not propagated into ID/EX, EX/MEM, or MEM/WB. Downstream stages act only on semantic datapath and control produced by ID; they must not independently decode opcode, `funct3`, `funct7`, or other raw instruction fields. Raw instruction is not carried downstream as either functional state or an alternate control source.
+ID and its Control Unit are the sole owners of architectural instruction decode. Raw `instruction` terminates at ID and is not propagated into ID/EX, EX/MEM, or MEM/WB. Downstream stages act only on semantic datapath and control produced by ID; they must not independently decode opcode, `funct3`, `funct7`, or other raw instruction fields. Raw instruction is not carried downstream as either functional state or an alternate control source. In `BASE_CI`, the `funct3` and `funct7` of a CI cross to MEM as `ci_funct3` and `ci_funct7`, an opaque operation code for the accelerator; no core stage interprets them ([CI-A1](../decisions/dilithium-core-integration.md)).
 
 ID interprets the encoding fields needed to identify the instruction, register sources and destination, and immediate. It produces one canonical 32-bit immediate; encoding formats are private decode concerns and no `immediate_kind` crosses ID/EX. I-, S-, B-, U-, and J-format immediates are reconstructed according to RV32I, with I/S/B/J values sign-extended and U values placed in bits `[31:12]` with twelve low zeros. B and J immediates have a zero low bit. For an immediate shift, decoded execution control distinguishes the shift operation and EX uses the canonical immediate's low five-bit shift amount; EX does not inspect raw instruction or function bits.
 
@@ -353,6 +363,8 @@ Control flow:          compact branch/jump control sufficient for EX resolution
 Memory control:        mem_en, mem_write, mem_type
 ```
 
+`BASE_CI` adds `ci`, `ci_funct3` and `ci_funct7` ([build profiles](#build-profiles-and-contract-composition)).
+
 Exact signal names, enum encodings, and physical grouping are not part of the contract. Separate fields such as `branch_kind`, `jump_kind`, `redirect_capable`, `is_load`, `is_store`, or `wb_source` are not mandatory merely because those semantics can be described independently; a compact Control Unit encoding is valid if it preserves every required behavior through the stage where that behavior is consumed.
 
 `rs1_value` and `rs2_value` are the register-file values observed in ID after the required same-cycle WB-to-ID visibility. EX forwarding may replace either base value with a newer eligible producer using the carried source identifier. `rs1_used` and `rs2_used` remain available to ID hazard logic but need not cross ID/EX. `rs2_value` becomes final store data only after EX forwarding. The immediate is the canonical 32-bit value from ID. Raw instruction, opcode, function fields, and immediate-format information do not cross the boundary.
@@ -391,7 +403,7 @@ rd, reg_write, wb_src
 mem_en, mem_write, mem_type
 ```
 
-`ex_result` is the architectural ALU, `LUI`, or `AUIPC` result for the corresponding instruction, the `pc + 4` link value for `JAL` or `JALR`, and the effective byte address for a load or store. `store_data` is the final forwarded `rs2` value. `pc`, `imm`, source identifiers and values, operand selectors, `alu_op`, branch or jump control, and EX redirect target have completed their required role in EX and need not cross EX/MEM.
+`ex_result` is the architectural ALU, `LUI`, or `AUIPC` result for the corresponding instruction, the `pc + 4` link value for `JAL` or `JALR`, and the effective byte address for a load or store. `store_data` is the final forwarded `rs2` value. `BASE_CI` adds `ci`, `ci_funct3`, `ci_funct7` and `ci_rs1`, the final forwarded `rs1` value ([build profiles](#build-profiles-and-contract-composition)). `pc`, `imm`, source identifiers and values, operand selectors, `alu_op`, branch or jump control, and EX redirect target have completed their required role in EX and need not cross EX/MEM.
 
 MEM may combinationally derive `addr`, `be`, `wdata`, `we`, and `req` from the held EX/MEM state and separate data-port protocol state. Conceptually, a request is presented only for a valid memory instruction whose address phase has not yet been accepted. It is not simply `valid && mem_en`: after `data_request_fire`, the accepted instruction must not issue a duplicate request. Request-accepted and outstanding ownership are control-plane state separate from the semantic `mem_en`, `mem_write`, and `mem_type` fields.
 
@@ -417,7 +429,7 @@ On a redirect edge, the control-flow instruction advances normally and every old
 
 ### Forwarding and load-use hazards
 
-Every architectural source operand consumed by an instruction observes the youngest older producer whose result is available. The forwarding priority is `EX/MEM ready result > MEM/WB writeback result > register-file value`. A producer is ineligible when its pipeline state is invalid, it does not write a register, or its destination is `x0`. A load is not an EX/MEM forwarding source because its data does not exist until its memory response completes; it becomes eligible from MEM/WB after that response. Forwarding and WB-to-ID selection always use the selected architectural `wb_data`, as defined by the selected profile.
+Every architectural source operand consumed by an instruction observes the youngest older producer whose result is available. The forwarding priority is `EX/MEM ready result > MEM/WB writeback result > register-file value`. A producer is ineligible when its pipeline state is invalid, it does not write a register, or its destination is `x0`. A load is not an EX/MEM forwarding source because its data does not exist until its memory response completes; it becomes eligible from MEM/WB after that response. A CI in `BASE_CI` follows the same rule through its `wb_src = 1`. Forwarding and WB-to-ID selection always use the selected architectural `wb_data`, as defined by the selected profile.
 
 Forwarded source values cover ALU `rs1`, ALU `rs2` when the instruction does not select an immediate, both branch-comparison operands, the `JALR` base, the load/store effective-address base, and store write data. If ID reads a register that WB retires on the same cycle, ID observes the selected `wb_data` through the explicit WB-to-ID bypass defined below.
 
@@ -451,7 +463,7 @@ else:
 
 This is an explicit combinational WB-to-ID bypass. Correctness does not depend on read-during-write or write-first behavior of the register-file implementation, and the baseline does not use a falling-edge write. When an unresolved MEM wait holds the pipeline, `wb_retire_fire=0`, so the register file does not write and ID/EX does not advance. On the release cycle, the same selected `wb_data` may feed EX forwarding and either ID read bypass while the WB instruction retires exactly once at the rising edge.
 
-A load-use hazard exists when EX contains a valid load with a nonzero destination and the valid younger instruction in ID actually consumes that destination as a source. The load advances to MEM, the dependent instruction and IF/ID are held, Fetch Buffer delivery is not consumed, and invalid state is inserted into ID/EX for one cycle. Source-use qualification prevents dependencies on encoded register fields that the consumer does not semantically read.
+A load-use hazard exists when EX contains a valid load with a nonzero destination and the valid younger instruction in ID actually consumes that destination as a source. The load advances to MEM, the dependent instruction and IF/ID are held, Fetch Buffer delivery is not consumed, and invalid state is inserted into ID/EX for one cycle. Source-use qualification prevents dependencies on encoded register fields that the consumer does not semantically read. In `BASE_CI`, a valid CI in EX is a load-use producer in the same way, because its result exists only after MEM.
 
 The load-use bubble and variable memory wait are separate mechanisms. After the initial bubble, a load that lacks an expected response holds MEM and the dependent ordinary instruction remains held by the MEM-wait rule. On the `data_response_fire` edge, the load advances into MEM/WB, the dependent instruction may advance into EX, and its operand is supplied by MEM/WB forwarding.
 
@@ -465,7 +477,7 @@ Next-state arbitration follows this BASE priority:
 4. Load-use hazard.
 5. Normal advance and qualified IF availability.
 
-Reset invalidates pipeline, Fetch Controller Unit ownership/control, and OBI ownership state and suppresses every architectural side effect. An unresolved MEM wait exists when a valid load or store owns MEM and its data transaction has not completed with `data_response_fire`. It holds IF/ID, ID/EX, EX/MEM, and MEM/WB; suppresses new fetch consumption and every pipeline retirement; and prevents any pipeline instruction from advancing. If `data_response_fire` occurs in the current cycle, the MEM wait is resolved for that edge's next-state arbitration. The held WB instruction may then retire, the completed memory instruction may replace it in MEM/WB, and a redirect or load-use event behind MEM may be processed without an extra release bubble.
+Reset invalidates pipeline, Fetch Controller Unit ownership/control, and OBI ownership state and suppresses every architectural side effect. An unresolved MEM wait exists when a valid load or store owns MEM and its data transaction has not completed with `data_response_fire`, or, in `BASE_CI`, when a valid CI owns MEM and `dil_rsp_ready` is 0; `dil_rsp_ready` resolves a CI wait for its edge as `data_response_fire` resolves a memory wait. It holds IF/ID, ID/EX, EX/MEM, and MEM/WB; suppresses new fetch consumption and every pipeline retirement; and prevents any pipeline instruction from advancing. If `data_response_fire` occurs in the current cycle, the MEM wait is resolved for that edge's next-state arbitration. The held WB instruction may then retire, the completed memory instruction may replace it in MEM/WB, and a redirect or load-use event behind MEM may be processed without an extra release bubble.
 
 This baseline deliberately propagates an unresolved MEM wait through WB.
 Retiring an older WB instruction early would require preserving its forwarding
@@ -926,7 +938,7 @@ Baseline verification uses a layered, self-checking oracle rather than requiring
 a full instruction-set simulator or retire-stream comparison.
 
 BASE acceptance also checks the common-top configuration contract: all CI
-outputs remain tied off, varying unused ci_cmd_ready/ci_cmd_result or
+outputs remain tied off, varying unused dil_rsp_ready/dil_rsp_result or
 irq_external cannot stall/redirect/change execution, and CI/CSR/IRQ feature
 logic/state is absent in the elaborated design. Unsupported CORE_PROFILE
 values must fail configuration/elaboration checks. Extended builds apply

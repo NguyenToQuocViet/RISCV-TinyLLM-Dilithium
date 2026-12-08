@@ -3,11 +3,11 @@
 | Field | Value |
 | --- | --- |
 | Description | Detects load-use and drives pipeline stall, flush, advance and fetch acceptance from the MEM wait and EX redirect events. |
-| Last modified | 2026-11-06 |
-| Status | Accepted by Việt on 2026-11-06 |
+| Last modified | 2026-12-08 |
+| Status | Accepted by Việt on 2026-11-06; amendment CI-A1 accepted by Việt on 2026-12-08 |
 | Owner | Nguyễn Tô Quốc Việt |
 | RTL | `rtl/hazard_control_unit.sv`, module `hazard_control_unit` |
-| Parent | [Five-stage BASE core](5-stage-baseline-core.md) (pipeline-control priority, pipeline-register local control, load-use definition, reset architecture); [Fetch stage](fetch-stage.md) §2 and D-3 |
+| Parent | [Five-stage BASE core](5-stage-baseline-core.md) (pipeline-control priority, pipeline-register local control, load-use definition, reset architecture); [Fetch stage](fetch-stage.md) §2 and D-3; [CI-A1](../decisions/dilithium-core-integration.md) |
 
 ## 1. Overview
 
@@ -34,12 +34,13 @@ ex_valid <- ID/EX                |                              | -> mem_wb_stal
 ex_mem_en <- ID/EX               |                              |
 ex_mem_write <- ID/EX            |                              |
 ex_rd <- ID/EX                   |                              |
+ex_ci <- ID/EX                   |                              |
                                  +------------------------------+
 ```
 
 ## 3. Interface
 
-- The HCU has 12 inputs and 8 outputs.
+- The HCU has 13 inputs and 8 outputs.
 - Each port is 1 bit wide, except the three 5-bit register identifiers.
 
 | Signal | Dir | Width | Peer | Description |
@@ -56,6 +57,7 @@ ex_rd <- ID/EX                   |                              |
 | `ex_mem_en` | Input | 1 | ID/EX | The EX instruction accesses memory. |
 | `ex_mem_write` | Input | 1 | ID/EX | The EX memory access is a store. |
 | `ex_rd` | Input | 5 | ID/EX | Destination register of the EX instruction. |
+| `ex_ci` | Input | 1 | ID/EX | The EX instruction is a CI. Constant 0 in BASE. |
 | `advance_allowed` | Output | 1 | `execute_stage`, `writeback_stage` | EX and WB may advance this cycle. |
 | `fetch_accept` | Output | 1 | `fetch_stage` | `1` lets IF/ID take a fetch entry this cycle, if one is valid; `0` blocks it. |
 | `if_id_stall` | Output | 1 | IF/ID | Holds the IF/ID register. |
@@ -76,7 +78,8 @@ ex_rd <- ID/EX                   |                              |
 ## 6. Behavior
 
 - The HCU applies the next-state priority of the BASE core: reset, MEM wait, redirect, load-use, then normal advance ([pipeline-control priority](5-stage-baseline-core.md#pipeline-control-priority)).
-- A load-use exists when EX holds a valid load with a nonzero destination and ID reads that destination through `rs1` or `rs2`, because the loaded value is not ready until MEM ([load-use definition](5-stage-baseline-core.md#register-file-timing-and-wb-to-id-bypass)).
+- A load-use exists when EX holds a valid load or a valid CI with a nonzero destination and ID reads that destination through `rs1` or `rs2`, because the loaded value or the CI status is not ready until MEM ([load-use definition](5-stage-baseline-core.md#register-file-timing-and-wb-to-id-bypass), [HCU-D7](#10-decisions-and-open-items)).
+  - A load is `ex_mem_en` 1 with `ex_mem_write` 0; a CI is `ex_ci` 1.
   - The `x0` destination never counts, because a write to `x0` creates no dependency.
 - The table gives each output for each condition, in priority order.
 
@@ -90,7 +93,7 @@ ex_rd <- ID/EX                   |                              |
 
 - Reset makes `advance_allowed` 0 and leaves the other outputs any, because register reset beats stall and flush under PR-D1, and fetch ignores `fetch_accept` during reset.
 - A MEM wait stalls all four registers, because nothing may move until MEM completes.
-- A load-use holds IF/ID and flushes ID/EX, because the dependent instruction must wait, a bubble must enter EX, and the load must still advance to EX/MEM.
+- A load-use holds IF/ID and flushes ID/EX, because the dependent instruction must wait, a bubble must enter EX, and the load or CI must still advance to EX/MEM.
 - A load-use does not flush ID/EX during a MEM wait, because PR-D1 gives flush priority over stall, so without this exception the load in ID/EX would be cleared while it must hold.
 - Outside reset, `fetch_accept` is 1 exactly when IF/ID is neither stalled nor flushed, because a fetch entry is released only when IF/ID takes it.
 - No other exception exists, because a redirect never coincides with a MEM wait or a load-use ([section 8](#8-assumptions-and-corner-cases) gives the enforcement).
@@ -136,7 +139,7 @@ ex_rd <- ID/EX                   |                              |
 | Assumption | Guaranteed by | If violated |
 | --- | --- | --- |
 | P1: `redirect_fire` is high only when `mem_wait` is low and `rst_n` is high | `redirect_unit`, which gates `redirect_fire` with `advance_allowed` | ID/EX receives stall and flush together, and flush wins, so the instruction held by MEM wait is cleared. Outside the contract. |
-| P2: `redirect_fire` never occurs together with a load-use | `control_unit`: `mem_en` is set only for loads and stores, and cleared for unsupported encodings | IF/ID receives stall and flush together, and flush wins. The EX instruction would be a load and a redirect at once, which the decoder does not produce. |
+| P2: `redirect_fire` never occurs together with a load-use | `control_unit`: `mem_en` is set only for loads and stores, `ci` only for CUSTOM-1 with `CF_NONE`, and both are cleared for unsupported encodings | IF/ID receives stall and flush together, and flush wins. The EX instruction would be a load or CI and a redirect at once, which the decoder does not produce. |
 | P3: the `id_*` inputs are the ID instruction's fields, and the `ex_*` inputs are the EX instruction's | The IF/ID and ID/EX pipeline registers and the decode stage | A wrong `ex_rd` or source field gives a false or missed load-use stall. |
 
 - Three corner cases combine two events on one edge.
@@ -160,6 +163,8 @@ ex_rd <- ID/EX                   |                              |
 | MEM wait row | `mem_wait` high; no load-use; no redirect | All four stalls high; both flushes low; `fetch_accept` low; `advance_allowed` low |
 | Redirect row | `redirect_fire` high; `mem_wait` low; no load-use | Both flushes high; the four stalls low; `fetch_accept` low; `advance_allowed` high |
 | Load-use row | ID reads the destination of a valid load in EX; `mem_wait` low; no redirect | `if_id_stall` high; `id_ex_flush` high; `id_ex_stall`, `ex_mem_stall` and `mem_wb_stall` low; `fetch_accept` low |
+| Load-use row, CI | ID reads the destination of a valid CI in EX (`ex_ci` 1, `ex_mem_en` 0); `mem_wait` low; no redirect | Same as the load-use row |
+| CI with `x0` destination | `ex_ci` 1, `ex_rd` 0, ID reads `x0` | Normal row |
 | Normal row | All inputs 0 | All stalls and flushes low; `fetch_accept` high; `advance_allowed` high |
 | MEM wait with load-use (exception) | `mem_wait` high; load-use present | `id_ex_flush` low; `id_ex_stall` high. A design that raises `id_ex_flush` here fails this row. |
 | Response with load-use | `mem_wait` low on the response edge; load-use present | Load-use row values, with the completed memory instruction entering MEM/WB |
@@ -178,8 +183,9 @@ ex_rd <- ID/EX                   |                              |
 | HCU-D4 | `fetch_accept` is 0 whenever IF/ID is stalled or flushed, so it is 0 on a redirect edge. | The HCU does not depend on how the Fetch Controller Unit treats `READY` entries on a redirect; the kill frees them either way. |
 | HCU-D5 | A load-use does not flush ID/EX during a MEM wait. | PR-D1 gives flush priority over stall, so without this exception the load in ID/EX would be cleared under a MEM wait. |
 | HCU-D6 | No other exception exists. | Preconditions P1 and P2 in section 8 exclude the other coinciding pairs, so another exception would add logic and no case. |
+| HCU-D7 | The input `ex_ci` from ID/EX makes a valid CI in EX a load-use producer, like a load. The priority table is unchanged ([CI-A1](../decisions/dilithium-core-integration.md)). | A CI result exists only after MEM, and forwarding excludes an EX/MEM producer with `wb_src` 1, so without the stall the next instruction reads a stale register. |
 
-- History: 2026-11-05 decisions settled; 2026-11-06 rewritten in the block spec format, IDs renumbered.
+- History: 2026-11-05 decisions settled; 2026-11-06 rewritten in the block spec format, IDs renumbered; 2026-12-06 CI-A1 added `ex_ci` and HCU-D7, accepted by Việt on 2026-12-08.
 
 | Old ID | New ID | Status |
 | --- | --- | --- |
