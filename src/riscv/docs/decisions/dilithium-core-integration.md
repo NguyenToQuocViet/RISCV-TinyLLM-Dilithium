@@ -1,6 +1,6 @@
 # CI-A1 — Dilithium CI in the Core Pipeline
 
-**Status:** Accepted by Việt on 2026-12-08
+**Status:** Accepted by Việt on 2026-12-08. Decisions 3 to 5, the `mem_en = 0` of decision 2 and the wrapper start mark of decision 7 are superseded by [CI-A2](dilithium-ci-mem-transaction.md).
 **Type:** Microarchitecture decision (build profile and pipeline contract).
 **Decision owner:** Nguyễn Tô Quốc Việt — RISC-V subsystem owner.
 **Author:** Nguyễn Tô Quốc Việt

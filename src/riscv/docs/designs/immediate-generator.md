@@ -3,11 +3,11 @@
 | Field | Value |
 | --- | --- |
 | Description | Reconstruct the canonical immediate from the instruction word. |
-| Last modified | 2026-11-07 |
-| Status | Accepted by Việt on 2026-11-07 |
+| Last modified | 2026-12-08 |
+| Status | Accepted by Việt on 2026-11-07; amendment CI-A2 accepted by Việt on 2026-12-08 |
 | Owner | Nguyễn Tô Quốc Việt |
 | RTL | `rtl/immediate_generator.sv`, module `immediate_generator`, instance `id_immediate_generator` in `decode_stage` |
-| Parent | [Decode stage](decode-stage.md#leaf-connections) (leaf connections, ID-D5, ID-D6, ID-D7, ID-D11); [BASE ID decode contract](5-stage-baseline-core.md#id-decode-contract), [instruction semantic table](5-stage-baseline-core.md#instruction-semantic-table) and [ID/EX boundary](5-stage-baseline-core.md#idex-boundary) |
+| Parent | [Decode stage](decode-stage.md#leaf-connections) (leaf connections, ID-D5, ID-D6, ID-D7, ID-D11); [BASE ID decode contract](5-stage-baseline-core.md#id-decode-contract), [instruction semantic table](5-stage-baseline-core.md#instruction-semantic-table) and [ID/EX boundary](5-stage-baseline-core.md#idex-boundary); [CI-A2](../decisions/dilithium-ci-mem-transaction.md) (CUSTOM-1) |
 
 ## 1. Overview
 
@@ -16,7 +16,7 @@
 - It is purely combinational, with no clock, reset or state.
 - It does no legality check, because `control_unit` decides whether a word is supported ([ID-D7](decode-stage.md#10-decisions-and-open-items)).
 - It has no selector from `control_unit` and no `immediate_kind` output, because it chooses the format from the instruction word alone.
-- It defines no value for a word that has no immediate ([IMM-D1](#10-decisions-and-open-items)).
+- It defines no value for a word that has no immediate, except CUSTOM-1, whose `imm` is 0 ([IMM-D1](#10-decisions-and-open-items)).
 
 ## 2. Block Design
 
@@ -66,6 +66,7 @@ instruction           |                       |
 | OP-IMM, including `SLLI`, `SRLI` and `SRAI` | `00100` | I |
 | STORE | `01000` | S |
 | BRANCH | `11000` | B |
+| CUSTOM-1 | `01010` | No format, and `imm` is 0 ([IMM-D1](#10-decisions-and-open-items)) |
 | OP (`01100`), MISC-MEM and `FENCE` (`00011`), every other value | none | No format, and `imm` is any ([IMM-D1](#10-decisions-and-open-items)) |
 
 ### Field layout
@@ -112,7 +113,7 @@ instruction           |                       |
 
 - A directed leaf test exists: runner `tb/runners/test_immediate_generator.py` and cocotb module `tb/testcases/immediate_generator_cocotb.py`.
 - The module has 7 tests: `test_i_format`, `test_s_format`, `test_b_format`, `test_u_format`, `test_j_format`, `test_shift_immediates` and `test_selection_other_classes`.
-- Each planned check below has one test in the module.
+- Each planned check below has one test in the module, except CUSTOM-1, which has none yet.
 - Expected values are the literals of the Vectors table, or follow from the Field layout table, and never come from the DUT. Stimulus timing follows `tb/README.md`.
 - A leaf pass shows only the checked vectors, not decode integration, control selection or whole-core behavior. The immediate checks through the stage are in [decode-stage.md](decode-stage.md#planned-checks).
 
@@ -127,6 +128,7 @@ instruction           |                       |
 | J format | The two J words | `instruction[20]` is at `imm[11]`, and the low bit is 0 |
 | Shifts | `SLLI x1, x2, 31` and `SRAI x1, x2, 3` | `imm[11:5]` stays as in the word, and `imm[4:0]` is the shift amount |
 | Selection, other classes | One word each of `JALR`, LOAD and `AUIPC` | The I value for `JALR` and LOAD, and the U value for `AUIPC` |
+| CUSTOM-1 ([IMM-D1](#10-decisions-and-open-items)) | `dil.add a0, t0, t1` | `imm` is 0, not the I value `0x006` |
 
 ### Vectors
 
@@ -144,17 +146,19 @@ instruction           |                       |
 | J | `JAL x1, -699052` | `0xD545_50EF` | `0xFFF5_5554` |
 | Shift | `SLLI x1, x2, 31` | `0x01F1_1093` | `0x0000_001F` |
 | Shift | `SRAI x1, x2, 3` | `0x4031_5093` | `0x0000_0403` |
+| CUSTOM-1 | `dil.add a0, t0, t1` | `0x0062_C52B` | `0x0000_0000` |
 
 ## 10. Decisions and Open Items
 
 | ID | Decision | Reason |
 | --- | --- | --- |
-| IMM-D1 | `imm` for OP, MISC-MEM (`FENCE`) and every opcode outside the supported set stays any. No value is fixed, no oracle may use it, and the RTL author chooses it. | The stage adds no logic beyond safety, and nothing needs guaranteeing ([ID-D5](decode-stage.md#10-decisions-and-open-items), [ID-D6](decode-stage.md#10-decisions-and-open-items)). |
+| IMM-D1 | `imm` for OP, MISC-MEM (`FENCE`) and every opcode outside the supported set stays any. No value is fixed, no oracle may use it, and the RTL author chooses it. The exception is CUSTOM-1 (`01010`), whose `imm` is 0 in every profile: a CI in `BASE_CI` passes `rs1` through the ALU as `rs1 + 0` ([CI-A2](../decisions/dilithium-ci-mem-transaction.md)), and in BASE the word is unsupported. | The stage adds no logic beyond safety, and nothing needs guaranteeing except CUSTOM-1, whose value the CI operand path depends on ([ID-D5](decode-stage.md#10-decisions-and-open-items), [ID-D6](decode-stage.md#10-decisions-and-open-items)). |
 | IMM-D2 | Format selection matches the full `instruction[6:2]` of each supported class. `instruction[1:0]`, `funct3` and `funct7` are not examined. | It maps 1:1 to the BASE opcode table for review, and legality belongs to `control_unit` ([ID-D7](decode-stage.md#10-decisions-and-open-items)). |
 | IMM-D3 | The Vectors table gives two words per format, with sign bit 0 and 1 and complementary immediate bit patterns, and two shift words. | A bit-swizzle error becomes visible, and `imm[11:5]` stays as in the word. |
 
 - History: 2026-10-29 the Owner stated I1 to I4 and accepted the spec. The same day the Owner accepted the amendment that gives `instruction` the type `INSTR_WIDTH` (O7-R), under the revision label IMM D2.
 - 2026-11-07 rewritten in the block spec format, with IDs renumbered and the vectors moved to section 9. The RTL mapping paragraph and the closing remarks went.
+- 2026-12-08 CI-A2 fixed `imm` at 0 for CUSTOM-1, accepted by Việt on 2026-12-08.
 
 | Old ID | New ID | Status |
 | --- | --- | --- |
@@ -165,5 +169,5 @@ instruction           |                       |
 | D6 (carried from the decode stage) | ID-D6 | Not an ID of this file: linked from IMM-D1 and section 8 |
 | IMM D2 (revision label, 2026-10-29; `tb/README.md` cites it) | none | Retired as a label: History carries the date. It is not decision I2. |
 
-- Length: 4 pages, above the 2-3 limit, because the spec holds five field layouts, seven planned checks, twelve vectors and a six-row map.
+- Length: 4 pages, above the 2-3 limit, because the spec holds five field layouts, eight planned checks, thirteen vectors and a six-row map.
 - Open items: none.

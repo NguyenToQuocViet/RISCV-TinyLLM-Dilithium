@@ -4,10 +4,10 @@
 | --- | --- |
 | Description | Recognize the 38 RV32I operations, and the custom-1 CI class in `BASE_CI`, and produce ID control values. |
 | Last modified | 2026-12-08 |
-| Status | Accepted by Việt on 2026-11-07; amendment CI-A1 accepted by Việt on 2026-12-08 |
+| Status | Accepted by Việt on 2026-11-07; amendment CI-A1 accepted by Việt on 2026-12-08; amendment CI-A2 accepted by Việt on 2026-12-08 |
 | Owner | Nguyễn Tô Quốc Việt |
 | RTL | `rtl/control_unit.sv`, module `control_unit`, instance `id_control_unit` in `decode_stage` |
-| Parent | [Decode stage](decode-stage.md); [Five-stage BASE core](5-stage-baseline-core.md) (ID decode contract, instruction semantic table, build profiles); [CI-A1](../decisions/dilithium-core-integration.md); [Execute stage](execute-stage.md) (operand mux); [ALU](alu.md) (input validity) |
+| Parent | [Decode stage](decode-stage.md); [Five-stage BASE core](5-stage-baseline-core.md) (ID decode contract, instruction semantic table, build profiles); [CI-A1](../decisions/dilithium-core-integration.md); [CI-A2](../decisions/dilithium-ci-mem-transaction.md); [Execute stage](execute-stage.md) (operand mux); [ALU](alu.md) (input validity) |
 
 ## 1. Overview
 
@@ -51,7 +51,7 @@ instruction <- decode_stage    |     control_unit     | -> mem_type (decode_stag
 | `rs1_used` | Output | 1 | `decode_stage` | The operation semantically consumes `rs1`. |
 | `rs2_used` | Output | 1 | `decode_stage` | The operation semantically consumes `rs2`. |
 | `reg_write` | Output | 1 | `decode_stage` | Semantic register-write intent. |
-| `mem_en` | Output | 1 | `decode_stage` | Data-memory access intent. |
+| `mem_en` | Output | 1 | `decode_stage` | MEM transaction intent: a load, a store or, in `BASE_CI`, a CI. |
 | `control_flow` | Output | `control_flow_t` (2) | `decode_stage` | `CF_NONE`, `CF_BRANCH`, `CF_JAL` or `CF_JALR`. |
 | `mem_write` | Output | 1 | `decode_stage` | `0` for a load, `1` for a store. |
 | `mem_type` | Output | `mem_type_t` (3) | `decode_stage` | Access width and load signedness. |
@@ -128,9 +128,9 @@ instruction <- decode_stage    |     control_unit     | -> mem_type (decode_stag
 | OP-IMM | 1 | 0 | 1 | 0 | `CF_NONE` | 0 | by funct | `ALU_A_RS1` | `ALU_B_IMM` | `RESULT_ALU` | any | any | any |
 | OP | 1 | 1 | 1 | 0 | `CF_NONE` | 0 | by funct | `ALU_A_RS1` | `ALU_B_RS2` | `RESULT_ALU` | any | any | any |
 | MISC-MEM | 0 | 0 | 0 | 0 | `CF_NONE` | any | `ALU_ADD` | any | any | any | any | any | any |
-| CUSTOM-1 (`BASE_CI`) | 1 | 1 | 1 | 0 | `CF_NONE` | 1 | `ALU_ADD` | `ALU_A_RS1` | `ALU_B_RS2` | `RESULT_ALU` | any | any | any |
+| CUSTOM-1 (`BASE_CI`) | 1 | 1 | 1 | 1 | `CF_NONE` | 1 | `ALU_ADD` | `ALU_A_RS1` | `ALU_B_IMM` | `RESULT_ALU` | any | 0 | `MEM_WORD` |
 
-- The CUSTOM-1 ALU controls are defined so that the ALU and operand-mux checkers see a valid supported instruction; `ex_result` is unused, because `wb_src` is 1.
+- CUSTOM-1 decodes as a word load ([CI-A2](../decisions/dilithium-ci-mem-transaction.md)): `mem_en` 1, `mem_write` 0 and `MEM_WORD` make the hazard control unit, forwarding and MEM treat it as a load, and `ALU_ADD` with `ALU_B_IMM` and an `imm` of 0 ([IMM-D1](immediate-generator.md#10-decisions-and-open-items)) makes `ex_result` the forwarded `rs1`.
 
 ### alu_op table
 
@@ -285,7 +285,7 @@ instruction <- decode_stage    |     control_unit     | -> mem_type (decode_stag
 | CU-D4 | FENCE decodes `alu_op` ADD. `alu_src_a`, `alu_src_b`, `result_src`, `wb_src`, `branch_kind`, `mem_write` and `mem_type` are `any` for FENCE. | The ALU live-control rule ([alu.md section 4](alu.md#4-input-validity-and-exceptional-conditions)) requires a defined operation for every live instruction, and ADD is the fixed choice. |
 | CU-D5 | In `BASE_CI`, every CUSTOM-1 word is a CI with the class-table row CUSTOM-1, and `ci` is a fourth guarded enable. In BASE, CUSTOM-1 is unsupported. The parameter `CORE_PROFILE` selects the profile ([CI-A1](../decisions/dilithium-core-integration.md)). | The accelerator wrapper decodes the operation, and a disabled profile must not decode its instructions. |
 
-- History: 2026-10-29 the Owner stated the legality table; 2026-10-30 the Owner stated C1 to C4 and accepted the spec; 2026-11-07 rewritten in the block spec format, with IDs renumbered, the 38-row table split and the vectors moved to section 9. 2026-12-06 CI-A1 added L10, the CUSTOM-1 row, `ci` and CU-D5, accepted by Việt on 2026-12-08.
+- History: 2026-10-29 the Owner stated the legality table; 2026-10-30 the Owner stated C1 to C4 and accepted the spec; 2026-11-07 rewritten in the block spec format, with IDs renumbered, the 38-row table split and the vectors moved to section 9. 2026-12-06 CI-A1 added L10, the CUSTOM-1 row, `ci` and CU-D5, accepted by Việt on 2026-12-08. 2026-12-08 CI-A2 made the CUSTOM-1 row a word load, accepted by Việt on 2026-12-08.
 
 | Old ID | New ID | Status |
 | --- | --- | --- |

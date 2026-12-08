@@ -4,9 +4,9 @@
 | --- | --- |
 | Description | Polynomial-level compute instructions that the RV32I core uses to drive the Dilithium accelerator. |
 | Last modified | 2026-12-08 |
-| Status | Accepted by Việt on 2026-12-05; amendment CI-A1 (sections 1, 9, 11) accepted by Việt on 2026-12-08. Open items are in section 11. |
+| Status | Accepted by Việt on 2026-12-05; amendment CI-A1 (sections 1, 9, 11) accepted by Việt on 2026-12-08; amendment CI-A2 (section 9) accepted by Việt on 2026-12-08. Open items are in section 11. |
 | Owner | Nguyễn Tô Quốc Việt (CPU side); Hùng (accelerator side) |
-| Related | [Core top](core-top.md); [CI-A1](../decisions/dilithium-core-integration.md); FIPS 204<sup>[10]</sup> |
+| Related | [Core top](core-top.md); [CI-A1](../decisions/dilithium-core-integration.md); [CI-A2](../decisions/dilithium-ci-mem-transaction.md); FIPS 204<sup>[10]</sup> |
 
 ## 1. Overview
 
@@ -447,33 +447,41 @@ from outside the accelerator:
   hazard control unit.
 - Its result exists only after MEM, so, like a load, a CI in EX is a load-use
   producer: an instruction right behind it that reads its `rd` waits one bubble.
-  The hazard control unit takes a new `ex_ci` input for this
-  ([CI-A1](../decisions/dilithium-core-integration.md)).
+  The core decodes a CI as a word load, so the existing load rules cover it
+  ([CI-A2](../decisions/dilithium-ci-mem-transaction.md)).
 - The `dil_*` port connects the core and the wrapper, and replaces the
   `ci_cmd_*` port of CI ABI v1.
 
 ```
-dil_req_valid          core -> acc   high from the cycle the CI enters MEM until ready
-dil_req_funct3[2:0]    core -> acc
-dil_req_funct7[6:0]    core -> acc
-dil_req_rs1[31:0]      core -> acc   rs1_val
-dil_req_rs2[31:0]      core -> acc   rs2_val
-dil_rsp_ready          acc -> core   one-cycle pulse: the operation is done
-dil_rsp_result[31:0]   acc -> core   status word (section 8), valid with ready
+dil_req                core -> acc   request, held with its payload until gnt
+dil_gnt                acc -> core   grant; a transfer is req && gnt on a rising edge
+dil_group[6:0]         core -> acc   group, funct7 (section 4.2)
+dil_op[2:0]            core -> acc   operation within the group, funct3 (section 4.2)
+dil_src[31:0]          core -> acc   input operands, rs1_val (section 4.3)
+dil_dst[31:0]          core -> acc   output operands, rs2_val (section 4.3)
+dil_rvalid             acc -> core   response valid: the operation is done
+dil_status[31:0]       acc -> core   status word (section 8), valid with rvalid
 ```
 
-- `valid` stays high for the whole wait, so the wrapper starts the datapath
-  once per instruction and must remember that it has started. It clears that
-  flag when it pulses `ready`: a back-to-back CI enters MEM in the next cycle,
-  so `valid` may stay high across two instructions, and `valid` high in the
-  cycle after `ready` is a new instruction.
+- The port follows the request and response phases of OBI, like the core's
+  data port. The wrapper starts an operation on each transfer and captures the
+  payload there, so one transfer is one instruction and the wrapper needs no
+  flag of its own.
+- The wrapper returns exactly one response per transfer, no earlier than the
+  cycle after the transfer.
+- `dil_gnt` does not depend combinationally on `dil_req` (`COMB_GNT = False`,
+  as on the data port). The core is always ready for the response, so the port
+  has no `rready`.
+- The names use the accelerator's vocabulary, not CPU instruction fields, so
+  the wrapper does not depend on the CPU encoding.
 - `busy`/`done` stay internal to the wrapper.
 - The CPU makes no MMIO access while a CI runs. This holds by construction,
-  because the pipeline is stalled until `ready`.
+  because the pipeline is stalled until `dil_rvalid`.
 
-The core side is specified in [CI-A1](../decisions/dilithium-core-integration.md),
-which amends BASE, core top, control unit, decode stage, execute stage, memory
-stage and hazard control unit.
+The core side is specified in [CI-A1](../decisions/dilithium-core-integration.md)
+and [CI-A2](../decisions/dilithium-ci-mem-transaction.md), which amend BASE, core
+top, control unit, decode stage, immediate generator, execute stage, memory
+stage, data OBI controller and hazard control unit.
 
 ## 10. Samplers and extensions
 

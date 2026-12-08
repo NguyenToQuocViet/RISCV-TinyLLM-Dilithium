@@ -3,16 +3,16 @@
 | Field | Value |
 | --- | --- |
 | Description | Data OBI request, transaction ownership and MEM-wait control. |
-| Last modified | 2026-11-07 |
-| Status | Accepted by Việt on 2026-11-07 |
+| Last modified | 2026-12-08 |
+| Status | Accepted by Việt on 2026-11-07; amendment CI-A2 accepted by Việt on 2026-12-08 |
 | Owner | Nguyễn Tô Quốc Việt |
 | RTL | `rtl/data_obi_controller.sv`, module `data_obi_controller`, instance `mem_obi_controller` in `memory_stage` |
-| Parent | [Memory stage](memory-stage.md) (controller ownership, MEM-D4 and MEM-D5); [Five-stage BASE core](5-stage-baseline-core.md) (OBI response validity and reset, data transaction completion, reset architecture) |
+| Parent | [Memory stage](memory-stage.md) (controller ownership, MEM-D4 and MEM-D5); [Five-stage BASE core](5-stage-baseline-core.md) (OBI response validity and reset, data transaction completion, reset architecture); [CI-A2](../decisions/dilithium-ci-mem-transaction.md) |
 
 ## 1. Overview
 
-- `data_obi_controller` presents the held EX/MEM load or store as one data OBI transaction. It suppresses duplicate requests after grant and releases `mem_wait` only on its expected response.
-- Control and payload both pass through it, so it forms one complete OBI boundary ([DOC-D1](#10-decisions-and-open-items)).
+- `data_obi_controller` presents the held EX/MEM load or store, or in `BASE_CI` a CI, as one MEM transaction ([CI-A2](../decisions/dilithium-ci-mem-transaction.md)). It suppresses duplicate requests after grant and releases `mem_wait` only on its expected response.
+- Control and payload both pass through it, so in BASE it forms one complete OBI boundary ([DOC-D1](#10-decisions-and-open-items)). In `BASE_CI` the boundary moves to the target router, which sits between it and the two ports.
 - It does no formatting and no instruction decode.
 - It has no pipeline register, response buffer, timeout, cancellation or bus-error handling.
 - It adds no buffering, no latency and no outstanding capacity beyond one transaction ([DOC-D3](#10-decisions-and-open-items)).
@@ -40,7 +40,7 @@ rdata, gnt, rvalid                   |                       |
 | `clk` | Input | 1 | Core clock | Clock of the ownership state. |
 | `rst_n` | Input | 1 | Core reset | Shared active-low reset. |
 | `instruction_valid` | Input | 1 | `memory_stage` | The current EX/MEM instruction is live. |
-| `mem_en` | Input | 1 | `memory_stage` | The current instruction requires a data access. |
+| `mem_en` | Input | 1 | `memory_stage` | The current instruction requires a MEM transaction: a data access, or a CI in `BASE_CI`. |
 | `mem_write` | Input | 1 | `memory_stage` | Store intent, `0` for a load. |
 | `aligned_address` | Input | `ADDR_WIDTH` | `request_formatter` | Aligned byte address of the access. |
 | `byte_enable` | Input | 4 | `request_formatter` | Selected byte lanes. |
@@ -57,6 +57,7 @@ rdata, gnt, rvalid                   |                       |
 | `gnt` | Input | 1 | Data OBI subordinate | OBI address-phase grant. |
 | `rvalid` | Input | 1 | Data OBI subordinate | OBI response valid. |
 
+- In `BASE_CI`, the peer of `req`, `addr`, `we`, `be`, `wdata`, `rdata`, `gnt` and `rvalid` is `target_router`, which connects them to the data OBI port or to the `dil_*` port ([memory-stage.md](memory-stage.md#4-internal-structure)).
 - The payload vectors are unsigned, and the block has no module parameter and no enum.
 - The widths come from `riscv_pkg`, and the supported configuration is `DATA_WIDTH` 32 and `ADDR_WIDTH` 32.
 
@@ -192,7 +193,7 @@ rdata, gnt, rvalid                   |                       |
 
 | ID | Decision | Reason |
 | --- | --- | --- |
-| DOC-D1 | Control and payload pass through the controller, with no private payload storage. The block adds no payload register and no cycle of latency. | It gives the leaf one complete OBI boundary, at the cost of more pass-through ports than control-only ports. |
+| DOC-D1 | Control and payload pass through the controller, with no private payload storage. The block adds no payload register and no cycle of latency. In `BASE_CI` the block is the MEM transaction controller: the OBI port boundary moves to the target router, and the CI payload goes from EX/MEM to the router without passing the block ([CI-A2](../decisions/dilithium-ci-mem-transaction.md)). | It gives the leaf one complete OBI boundary, at the cost of more pass-through ports than control-only ports. |
 | DOC-D2 | The interface has these port names, these direct payload mappings and the control rules of section 6. It keeps the inherited one-outstanding ownership, completion, reset and pipeline behavior. DOC-D3 supersedes the separate completion port and the direct reset gating of that interface. | None recorded. |
 | DOC-D3 | `req` and `mem_wait` are the only variable control outputs, and the earlier completion port and its intermediate event signals are removed. `outstanding` clears asynchronously on reset, and the suppression of `req` and `mem_wait` relies on the reset `instruction_valid` of [MEM-D5](memory-stage.md#10-decisions-and-open-items) instead of a combinational reset gate. | Parent control already has the valid and memory intent that it needs to interpret the wait release, and the control structure stays small. |
 
@@ -200,6 +201,7 @@ rdata, gnt, rvalid                   |                       |
 - History: 2026-10-21 the Owner accepted the port names, the direct payload mappings and the control equations.
 - 2026-10-22 the Owner accepted the interface and reset refinement, with the completion and reset boundary (revision DOC D2).
 - 2026-11-07 rewritten in the block spec format. The RTL mapping line and the closing remarks went.
+- 2026-12-08 CI-A2 extended `mem_en` and DOC-D1 to a CI in `BASE_CI`, with no logic change, accepted by Việt on 2026-12-08.
 
 | Old ID | New ID | Status |
 | --- | --- | --- |

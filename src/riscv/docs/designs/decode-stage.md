@@ -4,10 +4,10 @@
 | --- | --- |
 | Description | Structural ID stage: register file, immediate generator and control unit driven from one instruction word. |
 | Last modified | 2026-12-08 |
-| Status | Accepted by Việt on 2026-11-07; amendment CI-A1 accepted by Việt on 2026-12-08 |
+| Status | Accepted by Việt on 2026-11-07; amendment CI-A1 accepted by Việt on 2026-12-08; amendment CI-A2 accepted by Việt on 2026-12-08 |
 | Owner | Nguyễn Tô Quốc Việt |
 | RTL | `rtl/decode_stage.sv`, module `decode_stage`, instance name `id_stage` |
-| Parent | [Five-stage BASE core](5-stage-baseline-core.md) (ID decode contract, instruction semantic table, ID/EX boundary, build profiles, register-file timing and WB-to-ID bypass, reset architecture); [Hazard control unit](hazard-control-unit.md); [Writeback stage](writeback-stage.md); the three leaves ([register file](register-file.md), [immediate generator](immediate-generator.md), [control unit](control-unit.md)) |
+| Parent | [Five-stage BASE core](5-stage-baseline-core.md) (ID decode contract, instruction semantic table, ID/EX boundary, build profiles, register-file timing and WB-to-ID bypass, reset architecture); [Hazard control unit](hazard-control-unit.md); [Writeback stage](writeback-stage.md); the three leaves ([register file](register-file.md), [immediate generator](immediate-generator.md), [control unit](control-unit.md)); [CI-A2](../decisions/dilithium-ci-mem-transaction.md) |
 
 ## 1. Overview
 
@@ -55,7 +55,7 @@ wb_data <- writeback_stage                 |                       | -> alu_op, 
 | `rs2_used` | Output | 1 | `hazard_control_unit` | The instruction semantically consumes `rs2`. |
 | `imm` | Output | `DATA_WIDTH` | ID/EX register | Canonical immediate. |
 | `reg_write` | Output | 1 | ID/EX register | Semantic register-write intent. |
-| `mem_en` | Output | 1 | ID/EX register | Data-memory access intent. |
+| `mem_en` | Output | 1 | ID/EX register | MEM transaction intent: a load, a store or, in `BASE_CI`, a CI. |
 | `control_flow` | Output | `control_flow_t` (2) | ID/EX register | `CF_NONE`, `CF_BRANCH`, `CF_JAL` or `CF_JALR`. |
 | `mem_write` | Output | 1 | ID/EX register | `0` for a load, `1` for a store. |
 | `mem_type` | Output | `mem_type_t` (3) | ID/EX register | Access width and load signedness. |
@@ -227,8 +227,10 @@ wb_data <- writeback_stage                 |                       | -> alu_op, 
 | ID-D10 | A reserved `alu_op` or operand-select code may appear for an unsupported encoding, and the stage adds no logic to avoid it. EX checkers apply to supported instructions only. | ID-D6 applies, and an unsupported encoding is outside BASE. |
 | ID-D11 | `riscv_pkg` holds `INSTR_WIDTH`, 32, in the style of `DATA_WIDTH` and `ADDR_WIDTH`, and `instruction` has that width. `INSTR_WIDTH` names the width of the 32-bit base encoding (`IALIGN=32`), not ILEN. It is not a configuration point, because the bit positions in [immediate-generator.md](immediate-generator.md) fix the value at 32. | The names stay consistent, and the instruction and data widths stay separate domains. |
 
-- History: 2026-10-29 the Owner stated D1 to D7 and the resolutions O1 to O7 and accepted the spec at composition level. The same day the Owner amended O7 to O7-R (`INSTR_WIDTH`), under the revision label ID D2. 2026-12-06 CI-A1 added `CORE_PROFILE`, `ci`, `ci_funct3` and `ci_funct7`, accepted by Việt on 2026-12-08.
+- History: 2026-10-29 the Owner stated D1 to D7 and the resolutions O1 to O7 and accepted the spec at composition level. The same day the Owner amended O7 to O7-R (`INSTR_WIDTH`), under the revision label ID D2.
 - 2026-11-07 rewritten in the block spec format, with IDs renumbered. The "future Hazard Control Unit" wording became a link, and the readiness remarks went.
+- 2026-12-06 CI-A1 added `CORE_PROFILE`, `ci`, `ci_funct3` and `ci_funct7`, accepted by Việt on 2026-12-08.
+- 2026-12-08 CI-A2 restated `mem_en` as MEM transaction intent, because a CI decodes as a word load, accepted by Việt on 2026-12-08.
 
 | Old ID | New ID | Status |
 | --- | --- | --- |

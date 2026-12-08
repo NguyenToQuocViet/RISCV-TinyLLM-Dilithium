@@ -4,29 +4,29 @@
 | --- | --- |
 | Description | Combinational execution, forwarding and control-flow resolution. |
 | Last modified | 2026-12-08 |
-| Status | Accepted by Việt on 2026-11-07; amendment CI-A1 accepted by Việt on 2026-12-08 |
+| Status | Accepted by Việt on 2026-11-07; amendment CI-A1 accepted by Việt on 2026-12-08; amendment CI-A2 accepted by Việt on 2026-12-08 |
 | Owner | Nguyễn Tô Quốc Việt |
 | RTL | `rtl/execute_stage.sv`, module `execute_stage`, instance name `ex_stage` |
-| Parent | [Five-stage BASE core](5-stage-baseline-core.md) (EX computation contract, forwarding rules, redirect contract, pipeline priority, ID/EX and EX/MEM boundaries, build profiles, reset architecture); [CI-A1](../decisions/dilithium-core-integration.md); [Hazard control unit](hazard-control-unit.md); [Decode stage](decode-stage.md) (O6); [Writeback stage](writeback-stage.md); the seven leaves ([forwarding unit](forwarding-unit.md), [operand mux](operand-mux.md), [ALU](alu.md), [branch comparator](branch-comparator.md), [link adder](link-adder.md), [result mux](result-mux.md), [redirect unit](redirect-unit.md)) |
+| Parent | [Five-stage BASE core](5-stage-baseline-core.md) (EX computation contract, forwarding rules, redirect contract, pipeline priority, ID/EX and EX/MEM boundaries, build profiles, reset architecture); [CI-A1](../decisions/dilithium-core-integration.md); [CI-A2](../decisions/dilithium-ci-mem-transaction.md); [Hazard control unit](hazard-control-unit.md); [Decode stage](decode-stage.md) (O6); [Writeback stage](writeback-stage.md); the seven leaves ([forwarding unit](forwarding-unit.md), [operand mux](operand-mux.md), [ALU](alu.md), [branch comparator](branch-comparator.md), [link adder](link-adder.md), [result mux](result-mux.md), [redirect unit](redirect-unit.md)) |
 
 ## 1. Overview
 
-- `execute_stage` is the BASE EX stage. It computes `ex_result`, `store_data`, `ci_rs1`, `redirect_fire` and `redirect_target` for the instruction in ID/EX.
-- It composes the seven leaves of section 4 and has one function of its own, the wiring of `store_data` and `ci_rs1`. The leaf specs own the leaf behavior.
+- `execute_stage` is the BASE EX stage. It computes `ex_result`, `store_data`, `redirect_fire` and `redirect_target` for the instruction in ID/EX.
+- It composes the seven leaves of section 4 and has one function of its own, the wiring of `store_data`. The leaf specs own the leaf behavior.
 - BASE owns instruction semantics, forwarding eligibility, memory ordering and side-effect rules, and this spec refines them without overriding them.
 - It is combinational, with no clock, reset or state.
 - It decodes nothing: raw instruction, opcode, funct fields and immediate format never enter it, and `imm` arrives as the canonical 32-bit value built in ID.
 - It has no error, stall or output-valid port.
 - It does not write the register file or issue OBI, because EX computes the store address and data and MEM owns the request.
 - It does not carry the current-instruction metadata, which the core connects from ID/EX to EX/MEM ([EX-D8](#10-decisions-and-open-items)).
-- For a CI in `BASE_CI`, it only supplies the forwarded `rs1` as `ci_rs1`; the CI controls bypass it ([CI-A1](../decisions/dilithium-core-integration.md)). CSR/MRET, IRQ, cache and prediction are outside it, and a later extension must keep the BASE behavior and define its own override.
+- A CI in `BASE_CI` is an ordinary ALU instruction here: `ex_result` is the forwarded `rs1` plus an `imm` of 0, and `store_data` is the forwarded `rs2`; the CI controls bypass the stage ([CI-A2](../decisions/dilithium-ci-mem-transaction.md)). CSR/MRET, IRQ, cache and prediction are outside it, and a later extension must keep the BASE behavior and define its own override.
 
 ## 2. Block Design
 
 ```text
                                                   +------------------------+
 pc, imm, rs1_id, rs2_id <- ID/EX register         |                        |
-rs1_value, rs2_value, alu_op <- ID/EX register    |                        | -> ex_result, store_data, ci_rs1 (EX/MEM register)
+rs1_value, rs2_value, alu_op <- ID/EX register    |                        | -> ex_result, store_data (EX/MEM register)
 alu_src_a, alu_src_b <- ID/EX register            |                        |
 branch_kind, control_flow <- ID/EX register       |                        | -> redirect_fire (fetch_stage)
 result_src, instruction_valid <- ID/EX register   |     execute_stage      | -> redirect_fire (hazard_control_unit)
@@ -68,7 +68,6 @@ wb_data <- writeback_stage                        |                        |
 | `wb_reg_write` | Input | 1 | MEM/WB register | Register-write intent of the MEM/WB producer. |
 | `ex_result` | Output | `DATA_WIDTH` | EX/MEM register | Selected EX result. |
 | `store_data` | Output | `DATA_WIDTH` | EX/MEM register | Store data. |
-| `ci_rs1` | Output | `DATA_WIDTH` | EX/MEM register | `rs1_val` of a CI, the forwarded `rs1`. |
 | `redirect_fire` | Output | 1 | `fetch_stage`, `hazard_control_unit` | A valid instruction permitted to advance redirects this cycle. |
 | `redirect_target` | Output | `ADDR_WIDTH` | `fetch_stage` | Redirect address, meaningful when `redirect_fire` is 1. |
 
@@ -111,7 +110,7 @@ wb_data <- writeback_stage                        |                        |
 
 | Net | Width | Driver | Consumers |
 | --- | --- | --- | --- |
-| `fwd_rs1` | `DATA_WIDTH` | `ex_forwarding`, port `fwd_rs1` | `ex_operand_mux` port `rs1_value`; `ex_branch_comparator` port `operand_a`; stage output `ci_rs1` |
+| `fwd_rs1` | `DATA_WIDTH` | `ex_forwarding`, port `fwd_rs1` | `ex_operand_mux` port `rs1_value`; `ex_branch_comparator` port `operand_a` |
 | `fwd_rs2` | `DATA_WIDTH` | `ex_forwarding`, port `fwd_rs2` | `ex_operand_mux` port `rs2_value`; `ex_branch_comparator` port `operand_b`; stage output `store_data` |
 | `operand_a` | `DATA_WIDTH` | `ex_operand_mux`, port `operand_a` | `ex_alu` port `operand_a` |
 | `operand_b` | `DATA_WIDTH` | `ex_operand_mux`, port `operand_b` | `ex_alu` port `operand_b` |
@@ -119,7 +118,7 @@ wb_data <- writeback_stage                        |                        |
 | `pc_plus_4` | `ADDR_WIDTH` | `ex_link_adder`, port `pc_plus_4` | `ex_result_mux` port `pc_plus_4` |
 | `branch_condition` | 1 | `ex_branch_comparator`, port `branch_condition` | `ex_redirect` port `branch_condition` |
 
-- The stage instantiates the seven leaves, one each, and has no other logic than `store_data`, which is the `fwd_rs2` net, and `ci_rs1`, which is the `fwd_rs1` net.
+- The stage instantiates the seven leaves, one each, and has no other logic than `store_data`, which is the `fwd_rs2` net.
 - Every leaf input that is not an internal net connects to the stage input of the same name.
 - `ex_result` is the `result` port of `ex_result_mux`, and `redirect_fire` and `redirect_target` are the same-named ports of `ex_redirect`.
 
@@ -135,7 +134,6 @@ wb_data <- writeback_stage                        |                        |
 | --- | --- | --- |
 | `ex_result` | The link value (`pc` plus 4) for JAL and JALR, and the ALU result for every other class with a result. That result is the effective address for a load or store. A branch and FENCE have no meaningful result. | [result-mux.md](result-mux.md#3-selection-contract), [link-adder.md](link-adder.md#3-arithmetic-contract), [alu.md](alu.md#3-operation-contract) |
 | `store_data` | The forwarded `rs2` value, whatever the second ALU operand is | [forwarding-unit.md](forwarding-unit.md#3-selection-contract) |
-| `ci_rs1` | The forwarded `rs1` value | [forwarding-unit.md](forwarding-unit.md#3-selection-contract) |
 | `redirect_fire` | 1 for a valid instruction that `advance_allowed` lets leave EX and that requests a redirect: a conditional branch with a true condition, JAL or JALR | [redirect-unit.md](redirect-unit.md#3-redirect-behavior), [branch-comparator.md](branch-comparator.md#3-comparison-contract) |
 | `redirect_target` | The ALU result, with bit 0 cleared for JALR. It follows the datapath when `redirect_fire` is 0 | [redirect-unit.md](redirect-unit.md#3-redirect-behavior) |
 
@@ -169,7 +167,7 @@ wb_data <- writeback_stage                        |                        |
 | --- | --- |
 | `redirect_fire` | Every cycle, from the current inputs |
 | `redirect_target` | When `redirect_fire` is 1 |
-| `ex_result`, `store_data`, `ci_rs1` | For a valid instruction that uses them |
+| `ex_result`, `store_data` | For a valid instruction that uses them |
 
 ### Reset, stall, flush
 
@@ -188,7 +186,7 @@ wb_data <- writeback_stage                        |                        |
 | Every input bit is 0 or 1 | The environment, as in each leaf spec | X and Z behavior is unspecified and untested. |
 | `advance_allowed` does not depend on `redirect_fire` in the same cycle | The hazard control unit ([section 7](hazard-control-unit.md#7-timing-and-control)), [redirect-unit.md](redirect-unit.md#2-interface-timing-and-state) | The core would contain a combinational loop. |
 | The core keeps metadata, validity and computed data of one instruction together under capture, hold, bubble, flush and reset | The core, through the EX/MEM register control ([EX-D8](#10-decisions-and-open-items)) | A result enters EX/MEM with the metadata of another instruction. |
-| The core uses `ex_result`, `store_data` and `ci_rs1` only for a valid instruction that needs them, and `redirect_target` only when `redirect_fire` is 1 | The core ([pipeline priority](5-stage-baseline-core.md#pipeline-control-priority)) | A value with no architectural meaning could authorize a side effect. |
+| The core uses `ex_result` and `store_data` only for a valid instruction that needs them, and `redirect_target` only when `redirect_fire` is 1 | The core ([pipeline priority](5-stage-baseline-core.md#pipeline-control-priority)) | A value with no architectural meaning could authorize a side effect. |
 
 | Case | Inputs | Result |
 | --- | --- | --- |
@@ -253,13 +251,14 @@ wb_data <- writeback_stage                        |                        |
 | EX-D8 | `rd`, `reg_write`, `mem_en`, `mem_write`, `mem_type`, `ci`, `ci_funct3`, `ci_funct7`, the valid bit and the writeback selection bypass the stage. The core connects them from ID/EX to EX/MEM. | The core keeps the metadata with the computed data at EX/MEM, so the stage exposes only computation inputs and outputs. |
 | EX-D9 | The stage ports are individual signals grouped by role. They reuse the leaf interfaces and add no packed payload type, clock, reset, stall output or output-valid port. | The leaf contracts already own the types and encodings. |
 | EX-D10 | The ALU and operand-mux checkers fire only for a valid supported instruction. FENCE is exempt from the operand A check. Each is a verification check and not a hardware error port or CPU trap. | A reserved code may appear for an unsupported word and no logic avoids it ([decode-stage O6](decode-stage.md#9-rationale-and-open-decisions)). |
-| EX-D11 | The stage outputs the forwarded `rs1` as `ci_rs1`, as it outputs the forwarded `rs2` as `store_data` ([CI-A1](../decisions/dilithium-core-integration.md)). | A CI needs both forwarded sources in MEM. Passing `rs1` through the ALU as `rs1 + 0` would need a fixed `imm` for custom-1, which [IMM-D1](immediate-generator.md#10-decisions-and-open-items) leaves any. |
 
 - Revisit: sharing for PPA, or moving the link computation upstream, needs evidence and an Owner decision.
-- History: 2026-10-15 the Owner accepted the decomposition, naming and semantic boundaries, with the ALU as the first increment. The module name `alu` superseded the earlier proposal `ex_alu`. 2026-12-06 CI-A1 added `ci_rs1` and EX-D11, accepted by Việt on 2026-12-08.
+- History: 2026-10-15 the Owner accepted the decomposition, naming and semantic boundaries, with the ALU as the first increment. The module name `alu` superseded the earlier proposal `ex_alu`.
 - 2026-10-19 the Owner accepted the flat wrapper interface and the core-owned metadata bypass (revision EX D3).
 - 2026-10-30 the amendment EX D4 set the checker scope, and the Owner accepted it on 2026-10-31.
 - 2026-11-07 rewritten in the block spec format, with IDs renumbered. The stale `mem_wb_from_mem` note went, because the RTL uses `mem_wb_src`.
+- 2026-12-06 CI-A1 added `ci_rs1` and EX-D11, accepted by Việt on 2026-12-08.
+- 2026-12-08 CI-A2 removed `ci_rs1` and EX-D11, accepted by Việt on 2026-12-08.
 
 | Old ID | New ID | Status |
 | --- | --- | --- |
@@ -276,7 +275,7 @@ wb_data <- writeback_stage                        |                        |
 | EX D4 (checker scope amendment, 2026-10-30) | EX-D10 | Kept as a decision; the date goes to History |
 | EX D3 (revision label, 2026-10-19) | none | Retired as a label: History carries the date, and its decisions are EX-D8 and EX-D9. `tb/README.md` cites "EX D3" |
 
-- Length: 7 pages, above the 2-4 limit, because the spec has 28 ports, a seven-net table, 17 check rows and 6 ALU vectors.
+- Length: 7 pages, above the 2-4 limit, because the spec has 27 ports, a seven-net table, 17 check rows and 6 ALU vectors.
 - Open items:
   - The harness resets synchronously, so no test shows the stage under the R2 asynchronous reset.
     - Consequence: EX under R2 is unverified. Responsible: Việt.

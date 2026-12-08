@@ -4,10 +4,10 @@
 | --- | --- |
 | Description | Wires the five stages, the four pipeline registers and the hazard control unit into the BASE core. |
 | Last modified | 2026-12-08 |
-| Status | Accepted by Việt on 2026-11-10; amendment CI-A1 accepted by Việt on 2026-12-08 |
+| Status | Accepted by Việt on 2026-11-10; amendment CI-A1 accepted by Việt on 2026-12-08; amendment CI-A2 accepted by Việt on 2026-12-08 |
 | Owner | Nguyễn Tô Quốc Việt |
 | RTL | `rtl/core_top.sv`, module `core_top`. The file does not exist yet. |
-| Parent | [Five-stage BASE core](5-stage-baseline-core.md) (build profiles, pipeline organization, pipeline-control priority, pipeline-register local control, core memory boundary, reset architecture); [reset strategy](../decisions/reset-strategy.md); [Fetch stage](fetch-stage.md); [Decode stage](decode-stage.md); [Execute stage](execute-stage.md); [Memory stage](memory-stage.md); [Writeback stage](writeback-stage.md); [Pipeline register](pipeline-register.md); [Hazard control unit](hazard-control-unit.md); [Dilithium compute extension](dilithium-compute-extension.md#9-core-interface); [CI-A1](../decisions/dilithium-core-integration.md); [IRQ extension](external-interrupt-extension.md#external-irq-and-drain-boundary) |
+| Parent | [Five-stage BASE core](5-stage-baseline-core.md) (build profiles, pipeline organization, pipeline-control priority, pipeline-register local control, core memory boundary, reset architecture); [reset strategy](../decisions/reset-strategy.md); [Fetch stage](fetch-stage.md); [Decode stage](decode-stage.md); [Execute stage](execute-stage.md); [Memory stage](memory-stage.md); [Writeback stage](writeback-stage.md); [Pipeline register](pipeline-register.md); [Hazard control unit](hazard-control-unit.md); [Dilithium compute extension](dilithium-compute-extension.md#9-core-interface); [CI-A1](../decisions/dilithium-core-integration.md); [CI-A2](../decisions/dilithium-ci-mem-transaction.md); [IRQ extension](external-interrupt-extension.md#external-irq-and-drain-boundary) |
 
 ## 1. Overview
 
@@ -31,8 +31,8 @@ instr_gnt, instr_rvalid,           |                             | -> instr_req,
 data_gnt, data_rvalid,             |          core_top           | -> data_req, data_addr, data_we, data_be,
   data_rdata <- data OBI           |                             |      data_wdata, data_rready (data OBI subordinate)
   subordinate                      |                             |
-dil_rsp_ready, dil_rsp_result      |                             | -> dil_req_valid, dil_req_funct3, dil_req_funct7,
-  <- Dilithium accelerator         |                             |      dil_req_rs1, dil_req_rs2 (Dilithium accelerator)
+dil_gnt, dil_rvalid, dil_status    |                             | -> dil_req, dil_group, dil_op, dil_src, dil_dst
+  <- Dilithium accelerator         |                             |      (Dilithium accelerator)
 irq_external <- interrupt source   |                             |
                                    +-----------------------------+
 ```
@@ -61,13 +61,14 @@ irq_external <- interrupt source   |                             |
 | `data_be` | Output | 4 | Data OBI subordinate | Selected byte lanes, meaningful with `data_req`. |
 | `data_wdata` | Output | `DATA_WIDTH` | Data OBI subordinate | Store payload, meaningful for a store request. |
 | `data_rready` | Output | 1 | Data OBI subordinate | Readiness to accept a data response. |
-| `dil_req_valid` | Output | 1 | Dilithium accelerator | A CI owns MEM and waits for its result. In BASE it is constant 0 ([build profiles](5-stage-baseline-core.md#build-profiles-and-contract-composition)). |
-| `dil_req_funct3` | Output | 3 | Dilithium accelerator | Operation within the group. In BASE it is constant 0. |
-| `dil_req_funct7` | Output | 7 | Dilithium accelerator | Group. In BASE it is constant 0. |
-| `dil_req_rs1` | Output | `DATA_WIDTH` | Dilithium accelerator | `rs1_val`, the forwarded `rs1`. In BASE it is constant 0. |
-| `dil_req_rs2` | Output | `DATA_WIDTH` | Dilithium accelerator | `rs2_val`, the forwarded `rs2`. In BASE it is constant 0. |
-| `dil_rsp_ready` | Input | 1 | Dilithium accelerator | One-cycle pulse: the operation is done. BASE gives it no effect. |
-| `dil_rsp_result` | Input | `DATA_WIDTH` | Dilithium accelerator | Status word, valid with `dil_rsp_ready`. BASE gives it no effect. |
+| `dil_req` | Output | 1 | Dilithium accelerator | A CI requests an operation; held with its payload until `dil_gnt`. In BASE it is constant 0 ([build profiles](5-stage-baseline-core.md#build-profiles-and-contract-composition)). |
+| `dil_group` | Output | 7 | Dilithium accelerator | Group. In BASE it is constant 0. |
+| `dil_op` | Output | 3 | Dilithium accelerator | Operation within the group. In BASE it is constant 0. |
+| `dil_src` | Output | `DATA_WIDTH` | Dilithium accelerator | Input operands, `rs1_val`. In BASE it is constant 0. |
+| `dil_dst` | Output | `DATA_WIDTH` | Dilithium accelerator | Output operands, `rs2_val`. In BASE it is constant 0. |
+| `dil_gnt` | Input | 1 | Dilithium accelerator | Grant of the request. BASE gives it no effect. |
+| `dil_rvalid` | Input | 1 | Dilithium accelerator | The operation is done. BASE gives it no effect. |
+| `dil_status` | Input | `DATA_WIDTH` | Dilithium accelerator | Status word, valid with `dil_rvalid`. BASE gives it no effect. |
 | `irq_external` | Input | 1 | Interrupt source | External interrupt level. BASE gives it no effect. |
 
 - Every vector is unsigned. `INSTR_WIDTH`, `ADDR_WIDTH` and `DATA_WIDTH` are 32, from `riscv_pkg`.
@@ -149,12 +150,11 @@ irq_external <- interrupt source   |                             |
 | `id_ex_reg_mem_write` | 1 | `id_ex_reg.mem_write_o` | `hcu.ex_mem_write`, `ex_mem_reg.mem_write_i` |
 | `id_ex_reg_mem_type` | mem_type_t (3) | `id_ex_reg.mem_type_o` | `ex_mem_reg.mem_type_i` |
 | `id_ex_reg_wb_src` | 1 | `id_ex_reg.wb_src_o` | `ex_mem_reg.wb_src_i` |
-| `id_ex_reg_ci` | 1 | `id_ex_reg.ci_o` | `hcu.ex_ci`, `ex_mem_reg.ci_i` |
+| `id_ex_reg_ci` | 1 | `id_ex_reg.ci_o` | `ex_mem_reg.ci_i` |
 | `id_ex_reg_ci_funct3` | 3 | `id_ex_reg.ci_funct3_o` | `ex_mem_reg.ci_funct3_i` |
 | `id_ex_reg_ci_funct7` | 7 | `id_ex_reg.ci_funct7_o` | `ex_mem_reg.ci_funct7_i` |
 | `ex_result` | DATA_WIDTH | `ex_stage.ex_result` | `ex_mem_reg.ex_result_i` |
 | `store_data` | DATA_WIDTH | `ex_stage.store_data` | `ex_mem_reg.store_data_i` |
-| `ci_rs1` | DATA_WIDTH | `ex_stage.ci_rs1` | `ex_mem_reg.ci_rs1_i` |
 | `redirect_fire` | 1 | `ex_stage.redirect_fire` | `if_stage.redirect_fire`, `hcu.redirect_fire` |
 | `redirect_target` | ADDR_WIDTH | `ex_stage.redirect_target` | `if_stage.redirect_target` |
 | `ex_mem_reg_valid` | 1 | `ex_mem_reg.valid_o` | `ex_stage.mem_valid`, `mem_stage.instruction_valid`, `mem_wb_reg.valid_i` |
@@ -169,7 +169,6 @@ irq_external <- interrupt source   |                             |
 | `ex_mem_reg_ci` | 1 | `ex_mem_reg.ci_o` | `mem_stage.ci` |
 | `ex_mem_reg_ci_funct3` | 3 | `ex_mem_reg.ci_funct3_o` | `mem_stage.ci_funct3` |
 | `ex_mem_reg_ci_funct7` | 7 | `ex_mem_reg.ci_funct7_o` | `mem_stage.ci_funct7` |
-| `ex_mem_reg_ci_rs1` | DATA_WIDTH | `ex_mem_reg.ci_rs1_o` | `mem_stage.ci_rs1` |
 | `load_result` | DATA_WIDTH | `mem_stage.load_result` | `mem_wb_reg.load_result_i` |
 | `mem_wait` | 1 | `mem_stage.mem_wait` | `hcu.mem_wait` |
 | `mem_wb_reg_valid` | 1 | `mem_wb_reg.valid_o` | `wb_stage.instruction_valid`, `ex_stage.wb_valid` |
@@ -194,7 +193,7 @@ irq_external <- interrupt source   |                             |
 - Net names follow [CORE-D5](#10-decisions-and-open-items). A constant net is named for the register and the port it drives.
 - Each `instr_` port connects to the `if_stage` port of the same name without the prefix. Each `data_` port connects to the `mem_stage` port the same way, so the table lists no OBI net. Each `dil_` port connects to the `mem_stage` port of the same name, prefix included.
 - `irq_external` connects to no instance, because BASE and `BASE_CI` give it no effect.
-- In BASE, `id_stage` drives `ci` constant 0, so every CI net is constant and `mem_stage` drives the `dil_req_*` ports to 0 ([CI-A1](../decisions/dilithium-core-integration.md)).
+- In BASE, `id_stage` drives `ci` constant 0, so every CI net is constant and `mem_stage` drives the `dil_*` outputs to 0 ([CI-A1](../decisions/dilithium-core-integration.md)).
 - Every instance port sits on exactly one net, and no port is unconnected.
 - The IF/ID register takes `fetch_valid` as its valid, and each later register takes the valid of the register before it ([pipeline-control priority](5-stage-baseline-core.md#pipeline-control-priority)).
 - `pc` and the IF/ID valid bypass `id_stage` on the way from IF/ID to ID/EX ([ID-D8](decode-stage.md#10-decisions-and-open-items)).
@@ -232,7 +231,7 @@ irq_external <- interrupt source   |                             |
 | --- | --- |
 | `instr_*` outputs | As the fetch stage states |
 | `data_*` outputs | As the memory stage states |
-| `dil_req_*` outputs | As the memory stage states; every cycle constant 0 in BASE |
+| `dil_*` outputs | As the memory stage states; every cycle constant 0 in BASE |
 
 ### Reset, stall, flush
 
@@ -266,7 +265,7 @@ irq_external <- interrupt source   |                             |
 
 | Case | Inputs | Result |
 | --- | --- | --- |
-| Reset during a MEM wait or a pending transfer | `rst_n` low while a memory instruction or a CI owns MEM | The valid clears, and `data_req` and `dil_req_valid` are 0 through the reset EX/MEM valid ([reset architecture](5-stage-baseline-core.md#reset-architecture)). |
+| Reset during a MEM wait or a pending transfer | `rst_n` low while a memory instruction or a CI owns MEM | The valid clears, and `data_req` and `dil_req` are 0 through the reset EX/MEM valid ([reset architecture](5-stage-baseline-core.md#reset-architecture)). |
 | Response with redirect | `data_rvalid` ends a MEM wait while `J` redirects | The trace of section 7. |
 | Response with load-use | `data_rvalid` ends a MEM wait while a load-use holds | The load-use row of the [hazard control unit](hazard-control-unit.md#8-assumptions-and-corner-cases). |
 | Reset release with the clock stopped | `rst_n` source releases while `clk` is stopped | `rst_n` stays asserted until the synchronizer finishes after the clock restarts ([reset architecture](5-stage-baseline-core.md#reset-architecture)). |
@@ -285,7 +284,7 @@ irq_external <- interrupt source   |                             |
 | Synthesis ([CORE-D3](#10-decisions-and-open-items)) | Vivado `synth_design`, out-of-context, for the interim part and then the target part | Zero errors, zero critical warnings and zero inferred latches. Utilization is reported | none |
 | Profile check ([CORE-D1](#10-decisions-and-open-items)) | `CORE_PROFILE` 2 in Verilator and in Vivado; then BASE and 1 | Elaboration fails for 2 in both tools. BASE elaborates in both, and 1 elaborates once the CI RTL exists | none |
 | Connectivity | A script reads the instantiations of `core_top.sv` and the ports of the ten modules | Each instance port connects exactly once, with no width or type mismatch, and the nets equal the table of section 4 | none |
-| Constant inputs | Read the flush connections, and the `dil_req_*` outputs in BASE | The two flushes are constant 0, and in BASE the five `dil_req_*` outputs are constant 0 | none |
+| Constant inputs | Read the flush connections, and the `dil_*` outputs in BASE | The two flushes are constant 0, and in BASE the five `dil_*` outputs are constant 0 | none |
 | Per-boundary arbitration | A core run that drives each hazard event | The stall and flush of each boundary match the [hazard control unit table](hazard-control-unit.md#6-behavior) | none |
 | Reset under R2 | Assert reset between edges, with the clock stopped, during a stall and during a pending transfer; then release | The valid clears at once, and no stale work appears after release | none |
 | Response with redirect | The trace of section 7 | The cycle 2 row | none |
@@ -301,9 +300,9 @@ irq_external <- interrupt source   |                             |
 | CORE-D4 | The stages use the instance names of their specs. The registers are `if_id_reg`, `id_ex_reg`, `ex_mem_reg` and `mem_wb_reg`, and the hazard control unit is `hcu`. | The stage specs call each peer an "IF/ID register" and so on, and the specs call the unit the HCU. |
 | CORE-D5 | A stage output net keeps its port name. A register output net is the register instance name, an underscore and the field name. | One name per net lets a script check the table against the RTL. |
 
-- History: 2026-11-10 first draft. The Owner chose the common top with `CORE_PROFILE` on 2026-11-10 after comparing four open cores. The interim part was installed and checked by a trial synthesis on 2026-11-10. 2026-12-06 CI-A1 replaced the `ci_cmd_*` ports with the `dil_*` port and added the CI nets, accepted by Việt on 2026-12-08.
+- History: 2026-11-10 first draft. The Owner chose the common top with `CORE_PROFILE` on 2026-11-10 after comparing four open cores. The interim part was installed and checked by a trial synthesis on 2026-11-10. 2026-12-06 CI-A1 replaced the `ci_cmd_*` ports with the `dil_*` port and added the CI nets, accepted by Việt on 2026-12-08. 2026-12-08 CI-A2 changed the `dil_*` port to the OBI-style port and removed the `ci_rs1` nets and the `hcu.ex_ci` consumer, accepted by Việt on 2026-12-08.
 - Old ID map: none, because the file is new.
-- Length: 8 pages, above the 2-4 limit, because section 4 lists 90 nets and section 3 lists 28 ports.
+- Length: 8 pages, above the 2-4 limit, because section 4 lists 88 nets and section 3 lists 29 ports.
 - Open items: none. The CI port comes from the Accepted Dilithium compute extension.
     - Options: (a) the top follows each change; (b) the port list freezes when the extension is accepted.
     - Recommendation: (a), because the common top must match the extension.
