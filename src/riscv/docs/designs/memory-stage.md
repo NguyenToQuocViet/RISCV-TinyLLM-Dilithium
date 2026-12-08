@@ -4,10 +4,10 @@
 | --- | --- |
 | Description | Compose MEM transactions (data OBI and, in `BASE_CI`, CI) and load/store formatting. |
 | Last modified | 2026-12-08 |
-| Status | Accepted by Việt on 2026-11-07; amendment CI-A1 accepted by Việt on 2026-12-08; amendment CI-A2 accepted by Việt on 2026-12-08 |
+| Status | Accepted by Việt on 2026-11-07; amendment CI-A1 accepted by Việt on 2026-12-08; amendment CI-A2 accepted by Việt on 2026-12-08; amendment for the target router spec accepted by Việt on 2026-12-08 |
 | Owner | Nguyễn Tô Quốc Việt |
 | RTL | `rtl/memory_stage.sv`, module `memory_stage`, instance name `mem_stage` |
-| Parent | [Five-stage BASE core](5-stage-baseline-core.md) (MEM data formatting and MEM/WB boundary, data transaction completion, pipeline-control priority, OBI response validity and reset, reset architecture, build profiles); [Dilithium compute extension](dilithium-compute-extension.md#9-core-interface); [CI-A1](../decisions/dilithium-core-integration.md); [CI-A2](../decisions/dilithium-ci-mem-transaction.md); [Hazard control unit](hazard-control-unit.md); [Pipeline register](pipeline-register.md); the leaves ([request formatter](request-formatter.md), [data OBI controller](data-obi-controller.md), [load formatter](load-formatter.md), and in `BASE_CI` the target router) |
+| Parent | [Five-stage BASE core](5-stage-baseline-core.md) (MEM data formatting and MEM/WB boundary, data transaction completion, pipeline-control priority, OBI response validity and reset, reset architecture, build profiles); [Dilithium compute extension](dilithium-compute-extension.md#9-core-interface); [CI-A1](../decisions/dilithium-core-integration.md); [CI-A2](../decisions/dilithium-ci-mem-transaction.md); [Hazard control unit](hazard-control-unit.md); [Pipeline register](pipeline-register.md); the leaves ([request formatter](request-formatter.md), [data OBI controller](data-obi-controller.md), [load formatter](load-formatter.md), and in `BASE_CI` the [target router](target-router.md)) |
 
 ## 1. Overview
 
@@ -104,7 +104,7 @@ dil_gnt, dil_rvalid, dil_status        |                       |
 | `request_formatter` | `mem_req_formatter` | `rtl/request_formatter.sv` | [request-formatter.md](request-formatter.md) |
 | `data_obi_controller` | `mem_obi_controller` | `rtl/data_obi_controller.sv` | [data-obi-controller.md](data-obi-controller.md) |
 | `load_formatter` | `mem_load_formatter` | `rtl/load_formatter.sv` | [load-formatter.md](load-formatter.md) |
-| `target_router` (`BASE_CI` only) | `mem_target_router` | `rtl/target_router.sv` | `target-router.md`, not yet written; behavior in [CI-A2](../decisions/dilithium-ci-mem-transaction.md) decision 4 |
+| `target_router` (`BASE_CI` only) | `mem_target_router` | `rtl/target_router.sv` | [target-router.md](target-router.md) |
 
 ### Internal nets
 
@@ -121,6 +121,7 @@ dil_gnt, dil_rvalid, dil_status        |                       |
 
 - The stage instantiates three leaves in BASE and four in `BASE_CI`, one each, and has no other logic. `mem_wait` is the controller output and `load_result` the load formatter output in both profiles.
 - In `BASE_CI` the router sits on the four `ctrl_` nets, between the controller and the two ports ([MEM-D10](#10-decisions-and-open-items), [MEM-D11](#10-decisions-and-open-items)). It also takes `ci`, `ci_funct3`, `ci_funct7`, `ex_result` and `store_data` and drives the `dil_*` outputs, as [CI-A2](../decisions/dilithium-ci-mem-transaction.md) decision 4 states.
+- The router ports `data_req`, `data_gnt`, `data_rvalid` and `data_rdata` connect to the stage ports `req`, `gnt`, `rvalid` and `rdata` ([TR-D1](target-router.md#10-decisions-and-open-items)).
 - The controller outputs `addr`, `we`, `be`, `wdata` and `rready` connect to the stage ports in both profiles.
 - `ex_result` connects to the effective address port of both formatters.
 - Every other leaf port connects to the stage port or net of the same name.
@@ -203,7 +204,7 @@ dil_gnt, dil_rvalid, dil_status        |                       |
 | The core retains the live memory owner and its complete payload in EX/MEM until the expected completion | The core ([MEM-D4](#10-decisions-and-open-items)) | The request fields change while the request waits for grant or response. |
 | The core keeps `rd`, `reg_write` and `wb_src` associated with their instruction under stall, capture and flush | The core ([MEM-D2](#10-decisions-and-open-items)) | A load result enters MEM/WB with the metadata of another instruction. |
 | The core consumes `load_result` only at the expected load completion or, in `BASE_CI`, at a CI completion, and never for a bubble, another non-memory instruction or a store | The core ([MEM-D9](#10-decisions-and-open-items)) | Arbitrary load data is taken as a load result. |
-| The accelerator returns exactly one `dil_rvalid` per transfer, no earlier than the cycle after it, and `dil_gnt` does not depend combinationally on `dil_req` | The accelerator wrapper ([Dilithium compute extension](dilithium-compute-extension.md#9-core-interface)) | A CI completes twice or never, or a combinational loop forms through the router. |
+| The accelerator returns exactly one `dil_rvalid` per transfer, no earlier than the cycle after it, and `dil_gnt` does not depend combinationally on `dil_req` | The accelerator wrapper ([Dilithium compute extension](dilithium-compute-extension.md#9-core-interface)) | A CI completes twice or never, or a long path runs from `dil_req` through the wrapper to the controller state. |
 | The accelerator shares the core reset and holds no operation across it | The integration ([CI-A2](../decisions/dilithium-ci-mem-transaction.md) open item 1) | A CI from before the reset completes into the new pipeline. |
 | The core presents aligned data accesses and legal memory types, and the router keeps a CI, whose `ex_result` is not an address, off the data port, and the OBI subordinate follows the BASE OBI configuration | The core and the subordinate ([BASE](5-stage-baseline-core.md#obi-response-validity-and-reset)) | A misaligned access has no specified recovery. |
 
@@ -264,6 +265,7 @@ dil_gnt, dil_rvalid, dil_status        |                       |
 - 2026-11-08 the Owner chose the instance name `mem_stage`, following `ex_stage` and `id_stage`. The RTL has no instantiation of the stage yet.
 - 2026-12-06 CI-A1 added the CI ports, the CI glue, MEM-D10 and MEM-D11, accepted by Việt on 2026-12-08.
 - 2026-12-08 CI-A2 replaced the CI glue with the target router, renamed the `dil_*` port and removed `ci_rs1`, accepted by Việt on 2026-12-08.
+- 2026-12-08 the target router spec was linked, its data-side ports were named, and the wrapper assumption lost a wrong combinational-loop consequence, accepted by Việt on 2026-12-08.
 
 | Old ID | New ID | Status |
 | --- | --- | --- |
