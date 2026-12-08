@@ -1,0 +1,49 @@
+% Một PE của mảng (phần 4, mục 4.3): DSP48E2 cộng dồn và thanh ghi đệm nối thành
+% chuỗi xả theo hàng, đẩy kết quả về phía cột 0.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  rg/.style={draw=hcmutdark, fill=white, line width=0.6pt, minimum width=10mm,
+    minimum height=6mm, font=\footnotesize, text=hcmutdark, inner sep=1pt},
+  op/.style={draw=hcmutdark, fill=hcmutblue!20, circle, minimum size=7mm, inner sep=0pt,
+    font=\small, text=hcmutdark},
+  wa/.style={arr, draw=hcmutblue},
+  aa/.style={arr, draw=accentteal!85!black},
+  oa/.style={arr, draw=accentamber!85!black},
+]
+  % Khung DSP48E2
+  \node[grp, minimum width=7.9cm, minimum height=3.3cm, anchor=south west] (dsp) at (0.5,-0.15) {};
+  \node[lbl, anchor=north west] at (0.6,3.1) {\textbf{DSP48E2}};
+
+  \node[rg] (areg) at (1.6,2.3) {AREG};
+  \node[rg] (breg) at (1.6,0.9) {BREG};
+  \node[op] (mul) at (3.0,1.6) {$\times$};
+  \node[rg] (mreg) at (4.3,1.6) {MREG};
+  \node[op] (alu) at (5.9,1.6) {$+$};
+  \node[rg] (preg) at (7.4,1.6) {PREG};
+  % bộ chọn Z: P hoặc 0
+  \draw[draw=hcmutdark, fill=white, line width=0.6pt] (5.0,0.95) -- (5.35,0.82) -- (5.35,0.28) -- (5.0,0.15) -- cycle;
+  \node[sub, anchor=east, font=\scriptsize] at (5.0,0.33) {0};
+
+  \draw[wa] (-0.9,2.3) node[left, lbl, text=hcmutblue] {trọng số\\W8, K8, V8} -- (areg.west);
+  \draw[aa] (-0.9,0.9) node[left, lbl, text=accentteal!65!black] {activation\\18 bit} -- (breg.west);
+  \draw[arr] (areg.east) -| (mul.north);
+  \draw[arr] (breg.east) -| (mul.south);
+  \draw[arr] (mul) -- (mreg);
+  \draw[arr] (mreg) -- (alu);
+  \draw[arr] (alu) -- (preg);
+  \draw[arr] (5.35,0.55) -| (alu.south);
+  \draw[arr] (preg.south) |- (4.75,0.05) |- (5.0,0.72);
+  \node[sub, anchor=west, font=\scriptsize] at (7.5,0.05) {$P$, 48 bit};
+
+  % Thanh ghi đệm và chuỗi xả
+  \draw[draw=hcmutdark, fill=white, line width=0.6pt] (9.6,2.1) -- (9.95,1.95) -- (9.95,1.25) -- (9.6,1.1) -- cycle;
+  \node[hot, minimum width=17mm, anchor=west] (sh) at (10.4,1.6) {thanh ghi\\đệm 32 bit};
+  \draw[oa] (preg.east) -- node[lbl, above, text=accentamber!60!black] {$P[31{:}0]$} (9.6,1.85);
+  \draw[oa] (13.9,0.6) node[right, lbl, text=accentamber!60!black] {từ cột\\$n{+}1$} -| (9.3,1.35) -- (9.6,1.35);
+  \draw[oa] (9.95,1.6) -- (sh.west);
+  \draw[oa] (sh.south) |- (9.2,-0.7) node[left, lbl, text=accentamber!60!black] {tới cột $n{-}1$\\(ở cột 0: ra làn xả)};
+
+  % Điều khiển
+  \draw[ctl] (5.9,3.9) node[above, lbl, text=neutralgray] {\texttt{acc}, \texttt{first}: chọn $Z$ và $X$, $Y$} -- (alu.north);
+  \draw[ctl] (9.78,3.9) node[above, lbl, text=neutralgray] {\texttt{cap}} -- (9.78,2.03);
+  \draw[ctl] (1.6,3.9) node[above, lbl, text=neutralgray] {\texttt{row\_en}: CE của mọi thanh ghi} -- (1.6,3.15);
+\end{tikzpicture}

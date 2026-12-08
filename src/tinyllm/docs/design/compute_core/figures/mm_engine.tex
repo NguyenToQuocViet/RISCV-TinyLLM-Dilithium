@@ -1,0 +1,71 @@
+% Sơ đồ khối của matmul engine (phần 4, mục 4.4 và 4.7): bộ cấp cạnh trái và
+% cạnh trên, mảng ba nhóm với bộ chọn nhóm, đường xả 9 làn, nắn lệch, FIFO xả.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  wa/.style={arr, draw=hcmutblue},
+  aa/.style={arr, draw=accentteal!85!black},
+  oa/.style={arr, draw=accentamber!85!black},
+  sel/.style={blk, minimum height=5mm, inner sep=1pt, font=\scriptsize},
+]
+  % ---- mảng: 3 nhóm, mỗi nhóm 3 hàng
+  \foreach \g in {0,1,2} {
+    \pgfmathsetmacro{\yt}{-\g*1.75}
+    \node[blk, minimum width=6.0cm, minimum height=1.05cm, anchor=north west] (G\g) at (4.6,\yt) {};
+    \foreach \r in {0,1,2} {
+      \draw[draw=hcmutdark!45, fill=hcmutblue!18] (4.75,\yt-0.08-\r*0.32) rectangle (10.45,\yt-0.32-\r*0.32);
+    }
+    \node[lbl, anchor=west, fill=hcmutblue!10, inner sep=1pt] at (10.65,\yt-0.52) {nhóm \g};
+    \node[sel, anchor=south] (S\g) at (7.6,\yt+0.08) {chọn nhóm \g};
+    \draw[wa] (S\g.south) -- (7.6,\yt);
+  }
+  \node[sub, anchor=north] at (7.6,-4.6) {hàng: 9; cột: 64 (cột 0 ở bên trái)};
+
+  % ---- bộ cấp cạnh trên và nguồn
+  \node[blk, minimum width=6.0cm, anchor=south west] (top) at (4.6,1.15) {bộ cấp cạnh trên: chọn nguồn, che cột key, trễ theo nhóm};
+  \node[mem, anchor=south] (pf) at (6.0,2.45) {bộ đệm nạp trước};
+  \node[mem, anchor=south] (kv) at (9.2,2.45) {KV cache};
+  \draw[wa] (pf.south) -- (pf.south |- top.north);
+  \draw[wa] (kv.south) -- (kv.south |- top.north);
+  \draw[wa] (S0.north |- top.south) -- node[right, lbl, text=hcmutblue, pos=0.4] {luồng 0} (S0.north);
+  % luồng 1, 2 đi bên phải
+  \draw[wa] (10.2,1.15) -- (10.2,0.35) -- (11.7,0.35) |- (S1.east);
+  \draw[wa] (10.45,1.15) -- (10.45,0.5) -- (12.0,0.5) |- (S2.east);
+  \node[lbl, text=hcmutblue, anchor=west] at (12.05,-1.0) {luồng 1, 2};
+  % đường từ nhóm trên xuống bộ chọn nhóm dưới
+  \draw[wa, densely dashed] (5.3,-1.05) -- (5.3,-1.42) -| ([xshift=-6mm]S1.south);
+  \draw[wa, densely dashed] (5.3,-2.8) -- (5.3,-3.17) -| ([xshift=-6mm]S2.south);
+
+  % ---- đường xả: 9 làn ra ở cột 0, xuống nắn lệch và FIFO
+  \draw[draw=accentamber!85!black, line width=1.4pt] (3.95,-0.55) -- (3.95,-5.3);
+  \foreach \g in {0,1,2} {
+    \pgfmathsetmacro{\yt}{-\g*1.75}
+    \draw[oa] (4.6,\yt-0.75) -- (3.95,\yt-0.75);
+  }
+  \node[blk, anchor=north] (dsk) at (3.95,-5.35) {nắn lệch};
+  \node[mem, right=7mm of dsk] (fifo) {FIFO xả\\$9 \times 32$ bit mỗi mục};
+  \node[ext, right=14mm of fifo] (pp) {khối hậu xử lý};
+  \draw[oa] (dsk) -- (fifo);
+  \draw[oa] (fifo) -- node[above, lbl, text=accentamber!60!black, font=\scriptsize] {valid/ready} (pp);
+
+  % ---- bộ cấp cạnh trái và nguồn
+  \node[blk, minimum width=2.4cm, minimum height=4.4cm, anchor=north west, align=center] (left) at (0.75,0.0) {bộ cấp\\cạnh trái\\[2mm]chọn nguồn\\mở rộng dấu\\trễ theo nhóm};
+  \node[mem, anchor=east] (act) at (-0.35,-1.2) {bộ đệm\\activation};
+  \node[ext, anchor=east] (cv) at (-0.35,-3.2) {chuyển điểm\\cho PV};
+  \foreach \s in {act,cv} \draw[aa] (\s.east) -- (\s.east -| left.west);
+  % cây phát chung: một mũi tên mỗi hàng, vắt qua đường xả
+  \foreach \g in {0,1,2} {
+    \foreach \r in {0,1,2} {
+      \pgfmathsetmacro{\yy}{-\g*1.75-0.2-\r*0.32}
+      \draw[white, line width=3pt] (3.75,\yy) -- (4.15,\yy);
+      \draw[aa, line width=0.6pt] (left.east |- 0,\yy) -- (4.6,\yy);
+    }
+  }
+  \node[lbl, text=accentteal!65!black, anchor=south] at (3.95,0.05) {cây phát chung};
+
+  % ---- điều khiển
+  \node[blk, anchor=south] (ctl) at (1.95,1.6) {bộ điều khiển mảng};
+  \node[ext, anchor=east] (cd) at (-0.4,2.15) {bộ điều phối};
+  \draw[ctl] (cd.east) -- node[above, lbl, text=neutralgray, font=\scriptsize] {mô tả\\phép} (ctl.west |- cd.east);
+  \draw[ctl] (ctl.south) -- (left.north -| ctl.south);
+  \draw[ctl] (ctl.east) -- (top.west |- ctl.east);
+  \draw[ctl] (fifo.south) -- ++(0,-0.3) -| (0.35,1.35) -| ([xshift=3mm]ctl.south west); \node[lbl, text=neutralgray, anchor=north west, font=\scriptsize] at (0.4,-6.0) {chỗ trống trong FIFO};
+\end{tikzpicture}

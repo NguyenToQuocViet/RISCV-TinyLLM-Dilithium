@@ -1,4 +1,4 @@
-% Linear khi prefill, chế độ chung (phần 4, mục 4.2.3).
+% Linear khi prefill, chế độ chung (phần 4, mục 4.8.1).
 % (a) Chia ma trận: khối 9 token của X, tile 64 đầu ra của W^T, tile kết quả.
 % (b) Một tile trên mảng 9 x 64 (vẽ 8 cột thay cho 64): một luồng trọng số
 %     chung đi qua cả ba nhóm; mỗi hàng nhận activation của một token.
@@ -69,15 +69,15 @@
       \pgfmathsetmacro{\yy}{-\m*0.42-\g*0.34-0.18}
       \draw[mmaarr] (-0.55,\yy) -- (-0.06,\yy);
     }
-    \node[mmlbl, text=accentteal!85!black, anchor=east] at (-0.6,-0.18) {$X[t_0,\ k]$};
-    \node[mmlbl, text=accentteal!85!black, anchor=east] at (-0.6,{-8*0.42-2*0.34-0.18}) {$X[t_0 + 8,\ k]$};
-    \node[mmlbl, text=accentteal!85!black, anchor=east] at (-0.6,{-4*0.42-0.34-0.18}) {$X[t_0 + m,\ k]$};
+    \node[mmlbl, text=accentteal!85!black, anchor=east] at (-0.6,-0.18) {$X[9i,\ k]$};
+    \node[mmlbl, text=accentteal!85!black, anchor=east] at (-0.6,{-8*0.42-2*0.34-0.18}) {$X[9i + 8,\ k]$};
+    \node[mmlbl, text=accentteal!85!black, anchor=east] at (-0.6,{-4*0.42-0.34-0.18}) {$X[9i + m,\ k]$};
     % nhãn cột
     \node[mmsub] at (0.18,{-9*0.42-2*0.34-0.25}) {$n = 0$};
     \node[mmsub] at (2.96,{-9*0.42-2*0.34-0.25}) {63};
     % xả
     \draw[mmoarr] (1.6,{-9*0.42-2*0.34-0.5}) -- (1.6,{-9*0.42-2*0.34-0.95});
     \node[mmlbl, text=accentamber!85!black, anchor=north] at (1.6,{-9*0.42-2*0.34-0.95})
-      {sau $K$ chu kỳ: xả tile $9 \times 64$, $Y[t_0 + m,\ 64j + n]$};
+      {sau $K$ chu kỳ: xả tile $9 \times 64$, $Y[9i + m,\ 64j + n]$};
   \end{scope}
 \end{tikzpicture}

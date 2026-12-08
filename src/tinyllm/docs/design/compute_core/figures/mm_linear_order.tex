@@ -1,0 +1,35 @@
+% Thứ tự vòng lặp của một Linear khi prefill (phần 4, mục 4.8.1): tile đầu ra ở
+% ngoài, khối 9 token ở trong; tile W được giữ trong bộ đệm nạp trước và đọc lại
+% cho mọi khối token, trong lúc tile kế tiếp được nạp từ DDR.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  seg/.style={draw=hcmutdark, fill=hcmutblue!18, line width=0.5pt},
+  hold/.style={draw=accentteal!80!black, fill=accentteal!22, line width=0.5pt},
+  fill2/.style={draw=accentteal!80!black, fill=accentteal!6, dashed, line width=0.5pt},
+  rd/.style={draw=hcmutblue, fill=hcmutblue!8, line width=0.5pt},
+  brc/.style={decorate, decoration={brace, amplitude=3pt}, draw=hcmutdark, line width=0.5pt},
+]
+  \node[lbl, anchor=east] at (-0.2,0) {mảng};
+  \node[lbl, anchor=east] at (-0.2,-1.0) {bộ đệm\\nạp trước};
+  \node[lbl, anchor=east] at (-0.2,-2.1) {DDR};
+  % hai tile, mỗi tile 5 đoạn khối token
+  \foreach \tx/\tj/\rows in {0/0/0--63, 5.6/1/64--127} {
+    \foreach \i/\w/\lb in {0/0.95/khối 0, 1/0.95/khối 1, 2/0.95/khối 2, 3/1.0/$\cdots$, 4/1.05/khối 56} {
+      \pgfmathsetmacro{\xx}{\tx + \i*1.0}
+      \draw[seg] (\xx,-0.25) rectangle ++(\w,0.5);
+      \node[font=\scriptsize, text=hcmutdark] at (\xx+\w/2,0) {\lb};
+    }
+    \draw[brc] (\tx,0.35) -- node[above=2pt, lbl] {tile \tj: hàng \rows\ của $W$} (\tx+5.05,0.35);
+    \draw[hold] (\tx,-1.2) rectangle ++(5.05,0.4);
+    \node[font=\scriptsize, text=hcmutdark] at (\tx+2.5,-1.0) {giữ tile \tj, cấp lại cho 57 khối token};
+  }
+  \node[lbl] at (11.3,0) {$\cdots$};
+  % nạp trước tile kế
+  \foreach \tx/\tn in {0/1, 5.6/2} {
+    \draw[fill2] (\tx+0.3,-1.75) rectangle ++(2.2,0.35);
+    \node[font=\scriptsize, text=hcmutdark] at (\tx+1.4,-1.575) {nạp tile \tn};
+    \draw[rd] (\tx+0.3,-2.3) rectangle ++(2.2,0.4);
+    \node[font=\scriptsize, text=hcmutdark] at (\tx+1.4,-2.1) {đọc tile \tn, một lần};
+    \draw[arr, draw=hcmutblue] (\tx+1.4,-1.9) -- (\tx+1.4,-1.75);
+  }
+  \node[sub, anchor=north] at (2.5,-2.45) {mỗi khối token: $K$ chu kỳ, 9 token cùng dùng một luồng trọng số};
+\end{tikzpicture}

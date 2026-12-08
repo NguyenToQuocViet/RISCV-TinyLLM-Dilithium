@@ -16,7 +16,7 @@ Quy trình viết, rà soát, chốt và dựng PDF theo skill
 | `meta.yaml` | Trang bìa và tên file PDF |
 | `figures/<ten>.tex` | Nguồn TikZ của hình; `figures/build/` do script sinh ra |
 | `figures/nhap/` | Hình phác thảo khi còn nháp |
-| `build/dac_ta_loi_tinh_toan.pdf` | Bản PDF ghép các phần đã chốt |
+| `build/TinyLLM_compute_core.pdf` | Bản PDF ghép các phần đã chốt, cộng các phần chưa chốt được nêu khi dựng |
 
 Trạng thái của mỗi phần (`nháp`, `rà soát`, `đã chốt`) nằm trong front matter
 của chính file đó. Xem nhanh bằng lệnh `--check` bên dưới.
@@ -40,5 +40,9 @@ Chạy từ thư mục gốc repository:
 S=.agents/skills/design-spec/scripts/build_spec.py
 python3 $S src/tinyllm/docs/design/compute_core --check    # trạng thái và lỗi
 python3 $S src/tinyllm/docs/design/compute_core --figures  # dựng hình để xem trong Markdown
-python3 $S src/tinyllm/docs/design/compute_core            # dựng PDF
+python3 $S src/tinyllm/docs/design/compute_core            # dựng PDF các phần đã chốt
+python3 $S src/tinyllm/docs/design/compute_core --parts 4  # ghép thêm phần 4 dù chưa chốt
 ```
+
+Phần chưa chốt được ghép theo `--parts` có dòng trạng thái dưới đề mục; trang
+bìa ghi rõ bản PDF gồm phần chưa chốt.

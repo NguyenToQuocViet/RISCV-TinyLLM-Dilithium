@@ -51,5 +51,22 @@ tại đây. Phần khác trỏ về đây thay vì giải thích lại.
 | Bão hòa | Đưa giá trị ngoài miền mã về cận gần nhất của miền | 2.3.2 |
 | Nhân–dịch (requant) | Đổi mã sang scale khác: nhân với hệ số nguyên $M$ rồi dịch $s$ bit có làm tròn RNE | 2.3.3 |
 | Phép tính nền | Module con dùng chung: RNE, bão hòa, nhân–dịch; pipeline độ trễ cố định, không có clock enable và bắt tay | 2.3.4 |
+| Output-stationary | Cách tính trong đó mỗi PE giữ và cộng dồn một phần tử kết quả tại chỗ cho tới khi xong | 4.0 |
+| Cascade (DSP48E2) | Đường nối riêng giữa hai DSP kề nhau trong cùng một cột DSP của chip | 4.3.1 |
+| PE | Một phần tử của mảng nhân–cộng: một DSP48E2 cộng dồn và một thanh ghi đệm | 4.1.1 |
+| Nhóm, bộ chọn nhóm | $R$ hàng liền nhau của mảng; bộ chọn ở đầu nhóm lấy trọng số từ nhóm trên hoặc từ luồng riêng | 4.2.1 |
+| Chế độ chung, chế độ tách | Một luồng trọng số cho cả mảng; mỗi nhóm một luồng trọng số | 4.2.2 |
+| Tile đầu ra | 64 phần tử đầu ra liền nhau của một Linear, tính từ 64 hàng của W | 4.2.2 |
+| Khối token | 9 token liền nhau của lượt, chiếm 9 hàng của mảng ở chế độ chung | 4.2.2 |
+| Khối key | 64 key liền nhau trong QK | 4.2.2 |
+| Vòng | Ở chế độ tách, $K$ chu kỳ trong đó 3 nhóm tính 3 tile | 4.2.2 |
+| Chu kỳ trống | Chu kỳ bộ cấp không đưa toán hạng hợp lệ (`acc = 0`); PE giữ tổng | 4.3.2 |
+| Chu kỳ kết thúc | Chu kỳ cuối của một phép: chép tổng của tile cuối vào thanh ghi đệm và đưa P về 0 | 4.3.2 |
+| Thanh ghi đệm | Thanh ghi 32 bit ở mỗi PE giữ tổng của tile vừa xong để xả trong lúc PE tính tile kế | 4.3.3 |
+| Làn xả | Đầu ra của chuỗi thanh ghi đệm của một hàng, ở cột 0 | 4.3.3 |
+| Làn cấp | Một trong 9 đường tính toán hạng activation của bộ cấp cạnh trái | 4.5 |
+| Cây phát chung | Cây thanh ghi đưa toán hạng activation của một hàng tới 64 cột trong cùng chu kỳ | 4.4.1 |
+| SRL | Thanh ghi dịch dựng trong một LUT của FPGA; một LUT trễ được tối đa 32 chu kỳ | 4.4.1 |
+| Nắn lệch, FIFO xả | Trễ các làn xả để 9 làn ra cùng chu kỳ; hàng đợi giữa đường xả và khối hậu xử lý | 4.7.2 |
 
 > **Mở:** Bổ sung thuật ngữ khi viết các phần.
