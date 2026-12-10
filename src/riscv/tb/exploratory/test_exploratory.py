@@ -55,7 +55,7 @@ BLOCKS = {
 
 @pytest.mark.parametrize("profile", [0, 1, 2, 3])
 def test_profile_elaboration(profile):
-    # T-03a..d: CORE_PROFILE 0 (BASE) elaborates; 1, 2 and 3 must fail elaboration (CORE-D1)
+    # T-03a..d: CORE_PROFILE 0 (BASE) and 1 (BASE_CI) elaborate; 2 and 3 must fail elaboration (CORE-D1)
     build_dir = RISCV_DIR / "tb" / "sim_build" / f"xp_profile_{profile}"
     runner = get_runner("verilator")
     try:
@@ -64,7 +64,7 @@ def test_profile_elaboration(profile):
         built = True
     except (SystemExit, Exception):
         built = False
-    assert built == (profile == 0), f"CORE_PROFILE={profile}: built={built}"
+    assert built == (profile in (0, 1)), f"CORE_PROFILE={profile}: built={built}"
 
 
 @pytest.mark.parametrize("key", list(BLOCKS))

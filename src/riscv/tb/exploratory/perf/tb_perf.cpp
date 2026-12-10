@@ -118,7 +118,7 @@ int main(int argc, char **argv) {
     top->clk = 0; top->rst_n = 0;
     top->instr_gnt = 0; top->instr_rvalid = 0; top->instr_rdata = 0;
     top->data_gnt = 0; top->data_rvalid = 0; top->data_rdata = 0;
-    top->ci_cmd_ready = 0; top->ci_cmd_result = 0; top->irq_external = 0;
+    top->dil_gnt = 0; top->dil_rvalid = 0; top->dil_status = 0; top->irq_external = 0;
     top->eval();
     for (int i = 0; i < 5; ++i) { top->clk = 1; top->eval(); top->clk = 0; top->eval(); }
     top->rst_n = 1;

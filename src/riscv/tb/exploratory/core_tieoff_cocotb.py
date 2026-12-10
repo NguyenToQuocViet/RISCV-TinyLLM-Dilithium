@@ -39,15 +39,16 @@ async def test_constant_outputs(dut):
 async def toggle(dut, rng):
     while True:
         await FallingEdge(dut.clk)
-        dut.ci_cmd_ready.value = rng.getrandbits(1)
-        dut.ci_cmd_result.value = rng.getrandbits(32)
+        dut.dil_gnt.value = rng.getrandbits(1)
+        dut.dil_rvalid.value = rng.getrandbits(1)
+        dut.dil_status.value = rng.getrandbits(32)
         dut.irq_external.value = rng.getrandbits(1)
 
 
 async def run_with_inputs(dut, mode):
     core = Core(dut, PROG, data={D0: 0x100})
     level = 1 if mode == "one" else 0
-    await core.boot(ci_cmd_ready=level, ci_cmd_result=0xFFFF_FFFF if level else 0, irq_external=level)
+    await core.boot(dil_gnt=level, dil_rvalid=level, dil_status=0xFFFF_FFFF if level else 0, irq_external=level)
     task = None
     if mode == "toggle":
         task = cocotb.start_soon(toggle(dut, random.Random(SEED)))
@@ -64,7 +65,7 @@ async def run_with_inputs(dut, mode):
 
 @xp_test()
 async def test_unused_inputs_no_effect(dut):
-    # T-02: ci_cmd_ready, ci_cmd_result, irq_external held 0, held 1, toggled (seed 20261119): same run
+    # T-02: dil_gnt, dil_rvalid, dil_status, irq_external held 0, held 1, toggled (seed 20261119): same run
     base = await run_with_inputs(dut, "zero")
     check("zero: status pass", int(base[0] == "pass"), 1)
     check("zero: signature", base[1], 0x111)

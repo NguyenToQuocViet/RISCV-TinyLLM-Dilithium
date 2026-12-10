@@ -174,9 +174,9 @@ async def test_selftest_watchdogs(dut):
 
 @xp_test()
 async def test_selftest_constant_outputs(dut):
-    # X-09: ci_cmd_valid=1 is an M6 violation
+    # X-09: dil_req=1 is an M6 violation
     check_rules(feed([good_sample()]), [])
-    check_rules(feed([good_sample(ci_cmd_valid=1)]), [("M6", "ci_cmd_valid")])
+    check_rules(feed([good_sample(dil_req=1)]), [("M6", "dil_req")])
 
 
 @xp_test()

@@ -9,8 +9,8 @@
 
 PORTS = ("instr", "data")
 REGS = ("if_id", "id_ex", "ex_mem", "mem_wb")
-CONSTANTS = dict(instr_we=0, instr_be=0xF, instr_wdata=0, instr_rready=1, data_rready=1, ci_cmd_valid=0,
-                 ci_cmd_op=0, ci_cmd_target=0, ci_cmd_desc=0, ex_mem_flush=0, mem_wb_flush=0)
+CONSTANTS = dict(instr_we=0, instr_be=0xF, instr_wdata=0, instr_rready=1, data_rready=1, dil_req=0,
+                 dil_group=0, dil_op=0, dil_src=0, dil_dst=0, ex_mem_flush=0, mem_wb_flush=0)
 RESET_CLEAR = ("if_id_reg_valid", "id_ex_reg_valid", "ex_mem_reg_valid", "mem_wb_reg_valid", "instr_req",
                "data_req", "mem_wait", "rf_write_fire", "redirect_fire")
 

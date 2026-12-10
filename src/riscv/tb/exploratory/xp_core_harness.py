@@ -27,7 +27,7 @@ NETS = ("if_id_reg_valid", "if_id_reg_pc", "if_id_reg_instruction", "id_ex_reg_v
         "mem_wb_reg_load_result", "mem_wait", "rf_write_fire", "redirect_fire", "redirect_target",
         "advance_allowed", "fetch_accept", "fetch_valid", "fetch_pc", "wb_data", "load_result",
         "if_id_stall", "if_id_flush", "id_ex_stall", "id_ex_flush", "ex_mem_stall", "ex_mem_flush",
-        "mem_wb_stall", "mem_wb_flush", "ci_cmd_valid", "ci_cmd_op", "ci_cmd_target", "ci_cmd_desc",
+        "mem_wb_stall", "mem_wb_flush", "dil_req", "dil_group", "dil_op", "dil_src", "dil_dst",
         "id_ex_reg_mem_en", "id_ex_reg_mem_write", "id_ex_reg_reg_write", "id_ex_reg_control_flow",
         "ex_mem_reg_reg_write", "ex_mem_reg_mem_write", "mem_wb_reg_reg_write", "mem_wb_reg_wb_src")
 REG_INSTANCES = ("if_id", "id_ex", "ex_mem", "mem_wb")
@@ -75,8 +75,9 @@ class Core:
         while _active:
             _active.pop().stop()
         dut.rst_n.value = 0
-        dut.ci_cmd_ready.value = inputs.get("ci_cmd_ready", 0)
-        dut.ci_cmd_result.value = inputs.get("ci_cmd_result", 0)
+        dut.dil_gnt.value = inputs.get("dil_gnt", 0)
+        dut.dil_rvalid.value = inputs.get("dil_rvalid", 0)
+        dut.dil_status.value = inputs.get("dil_status", 0)
         dut.irq_external.value = inputs.get("irq_external", 0)
         self.imem.start()
         self.dmem.start()
