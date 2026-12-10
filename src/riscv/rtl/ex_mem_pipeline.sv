@@ -30,6 +30,10 @@ module ex_mem_pipeline
 
     input logic wb_src_i,
 
+    input logic ci_i,
+    input logic [2:0] ci_funct3_i,
+    input logic [6:0] ci_funct7_i,
+
     //mem interface
     output logic valid_o,
     output logic [DATA_WIDTH-1:0] ex_result_o,
@@ -42,7 +46,11 @@ module ex_mem_pipeline
     output logic mem_write_o,
     output mem_type_t mem_type_o,
 
-    output logic wb_src_o
+    output logic wb_src_o,
+
+    output logic ci_o,
+    output logic [2:0] ci_funct3_o,
+    output logic [6:0] ci_funct7_o
 );
     logic capture;
 
@@ -71,6 +79,9 @@ module ex_mem_pipeline
             mem_write_o  <= mem_write_i;
             mem_type_o   <= mem_type_i;
             wb_src_o     <= wb_src_i;
+            ci_o         <= ci_i;
+            ci_funct3_o  <= ci_funct3_i;
+            ci_funct7_o  <= ci_funct7_i;
         end
     end
 endmodule

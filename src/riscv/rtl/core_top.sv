@@ -108,6 +108,9 @@ module core_top
     logic                   id_ex_reg_mem_write;
     mem_type_t              id_ex_reg_mem_type;
     logic                   id_ex_reg_wb_src;
+    logic                   id_ex_reg_ci;
+    logic [2:0]             id_ex_reg_ci_funct3;
+    logic [6:0]             id_ex_reg_ci_funct7;
 
     //EX stage to EX/MEM register and IF stage
     logic [DATA_WIDTH-1:0]  ex_result;
@@ -125,6 +128,9 @@ module core_top
     logic                   ex_mem_reg_mem_write;
     mem_type_t              ex_mem_reg_mem_type;
     logic                   ex_mem_reg_wb_src;
+    logic                   ex_mem_reg_ci;
+    logic [2:0]             ex_mem_reg_ci_funct3;
+    logic [6:0]             ex_mem_reg_ci_funct7;
 
     //MEM stage to MEM/WB register and HCU
     logic [DATA_WIDTH-1:0]  load_result;
@@ -271,6 +277,9 @@ module core_top
         .mem_write_i        (mem_write),
         .mem_type_i         (mem_type),
         .wb_src_i           (wb_src),
+        .ci_i               (ci),
+        .ci_funct3_i        (ci_funct3),
+        .ci_funct7_i        (ci_funct7),
 
         .valid_o            (id_ex_reg_valid),
         .pc_o               (id_ex_reg_pc),
@@ -290,7 +299,10 @@ module core_top
         .mem_en_o           (id_ex_reg_mem_en),
         .mem_write_o        (id_ex_reg_mem_write),
         .mem_type_o         (id_ex_reg_mem_type),
-        .wb_src_o           (id_ex_reg_wb_src)
+        .wb_src_o           (id_ex_reg_wb_src),
+        .ci_o               (id_ex_reg_ci),
+        .ci_funct3_o        (id_ex_reg_ci_funct3),
+        .ci_funct7_o        (id_ex_reg_ci_funct7)
     );
 
     //EX
@@ -343,6 +355,9 @@ module core_top
         .mem_write_i        (id_ex_reg_mem_write),
         .mem_type_i         (id_ex_reg_mem_type),
         .wb_src_i           (id_ex_reg_wb_src),
+        .ci_i               (id_ex_reg_ci),
+        .ci_funct3_i        (id_ex_reg_ci_funct3),
+        .ci_funct7_i        (id_ex_reg_ci_funct7),
 
         .valid_o            (ex_mem_reg_valid),
         .ex_result_o        (ex_mem_reg_ex_result),
@@ -352,7 +367,10 @@ module core_top
         .mem_en_o           (ex_mem_reg_mem_en),
         .mem_write_o        (ex_mem_reg_mem_write),
         .mem_type_o         (ex_mem_reg_mem_type),
-        .wb_src_o           (ex_mem_reg_wb_src)
+        .wb_src_o           (ex_mem_reg_wb_src),
+        .ci_o               (ex_mem_reg_ci),
+        .ci_funct3_o        (ex_mem_reg_ci_funct3),
+        .ci_funct7_o        (ex_mem_reg_ci_funct7)
     );
 
     //MEM
