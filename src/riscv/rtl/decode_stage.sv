@@ -8,6 +8,9 @@
 
 module decode_stage
     import riscv_pkg::*;
+#(
+    parameter int CORE_PROFILE = PROFILE_BASE
+)
 (
     //system
     input logic clk,
@@ -43,12 +46,21 @@ module decode_stage
     output alu_src_a_t alu_src_a,
     output alu_src_b_t alu_src_b,
     output branch_kind_t branch_kind,
-    output result_src_t result_src
+    output result_src_t result_src,
+
+    //CI payload to MEM, ci from control unit
+    output logic ci,
+    output logic [2:0] ci_funct3,
+    output logic [6:0] ci_funct7
 );
-    //raw field extraction
+    //raw register fields
     assign rs1_id = instruction[19:15];
     assign rs2_id = instruction[24:20];
     assign rd     = instruction[11:7];
+
+    //CI payload: opaque accelerator op, raw bits, not gated by ci
+    assign ci_funct3 = instruction[14:12];
+    assign ci_funct7 = instruction[31:25];
 
     register_file id_register_file (
         .clk            (clk),
@@ -69,7 +81,9 @@ module decode_stage
         .imm            (imm)
     );
 
-    control_unit id_control_unit (
+    control_unit #(
+        .CORE_PROFILE   (CORE_PROFILE)
+    ) id_control_unit (
         .instruction    (instruction),
 
         .rs1_used       (rs1_used),
@@ -87,6 +101,8 @@ module decode_stage
         .mem_en         (mem_en),
 
         .reg_write      (reg_write),
-        .wb_src         (wb_src)
+        .wb_src         (wb_src),
+
+        .ci             (ci)
     );
 endmodule

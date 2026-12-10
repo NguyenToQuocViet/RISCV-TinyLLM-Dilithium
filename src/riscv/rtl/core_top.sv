@@ -49,8 +49,6 @@ module core_top
     //interrupt source
     input  logic irq_external
 );
-    localparam int PROFILE_BASE = 0;
-
     //only BASE is implemented, any other profile fails elaboration
     if (CORE_PROFILE != PROFILE_BASE) begin : g_profile_check
         $fatal(1, "core_top: CORE_PROFILE %0d is not implemented, only BASE (0)", CORE_PROFILE);
@@ -86,6 +84,9 @@ module core_top
     logic                   mem_write;
     mem_type_t              mem_type;
     logic                   wb_src;
+    logic                   ci;
+    logic [2:0]             ci_funct3;
+    logic [6:0]             ci_funct7;
 
     //ID/EX register to EX stage, HCU and EX/MEM register
     logic                   id_ex_reg_valid;
@@ -206,7 +207,9 @@ module core_top
     );
 
     //ID
-    decode_stage id_stage (
+    decode_stage #(
+        .CORE_PROFILE       (CORE_PROFILE)
+    ) id_stage (
         .clk                (clk),
 
         .instruction        (if_id_reg_instruction),
@@ -235,7 +238,11 @@ module core_top
         .alu_src_a          (alu_src_a),
         .alu_src_b          (alu_src_b),
         .branch_kind        (branch_kind),
-        .result_src         (result_src)
+        .result_src         (result_src),
+
+        .ci                 (ci),
+        .ci_funct3          (ci_funct3),
+        .ci_funct7          (ci_funct7)
     );
 
     id_ex_pipeline id_ex_reg (

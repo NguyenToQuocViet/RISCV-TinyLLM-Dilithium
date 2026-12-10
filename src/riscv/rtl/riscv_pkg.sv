@@ -6,6 +6,9 @@
 //------------------------------------------------------------------------------
 
 package riscv_pkg;
+    localparam int PROFILE_BASE     = 0;
+    localparam int PROFILE_BASE_CI  = 1;
+
     localparam int DATA_WIDTH       = 32;
     localparam int ADDR_WIDTH       = 32;
     localparam int INSTR_WIDTH      = 32;
@@ -75,7 +78,8 @@ package riscv_pkg;
         OPC_LUI      = 5'b01101,
         OPC_BRANCH   = 5'b11000,
         OPC_JALR     = 5'b11001,
-        OPC_JAL      = 5'b11011
+        OPC_JAL      = 5'b11011,
+        OPC_CUSTOM_1 = 5'b01010
     } opcode_t;
 
     typedef enum logic [1:0] {

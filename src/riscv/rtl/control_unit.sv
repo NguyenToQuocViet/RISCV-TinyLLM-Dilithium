@@ -7,6 +7,9 @@
 
 module control_unit
     import riscv_pkg::*;
+#(
+    parameter int CORE_PROFILE = PROFILE_BASE
+)
 (
     /* verilator lint_off UNUSEDSIGNAL */ input logic [INSTR_WIDTH-1:0] instruction, /* verilator lint_on UNUSEDSIGNAL */ //reads opcode, funct3, funct7 only
 
@@ -25,7 +28,9 @@ module control_unit
     output logic mem_en,
 
     output logic reg_write,
-    output logic wb_src
+    output logic wb_src,
+
+    output logic ci
 );
     logic [4:0] opc;
     logic [2:0] funct3;
@@ -121,6 +126,10 @@ module control_unit
                     end
                 end
 
+                OPC_CUSTOM_1: begin
+                    supported = (CORE_PROFILE == PROFILE_BASE_CI);
+                end
+
                 default: begin
                     supported = 1'b0;
                 end
@@ -144,6 +153,7 @@ module control_unit
         branch_kind  = BR_EQ;
         mem_write    = 1'b0;
         mem_type     = MEM_BYTE;
+        ci           = 1'b0;
 
         case (opc)
             OPC_LUI: begin
@@ -290,6 +300,18 @@ module control_unit
                 alu_op = ALU_ADD;
             end
 
+            OPC_CUSTOM_1: begin
+                ci          = 1'b1;
+
+                rs1_used    = 1'b1;
+                rs2_used    = 1'b1;
+                alu_src_b   = ALU_B_IMM;
+                mem_en      = 1'b1;
+                mem_type    = MEM_WORD;
+                reg_write   = 1'b1;
+                wb_src      = 1'b1;
+            end
+
             default: begin
                 alu_op = ALU_ADD;
             end
@@ -298,6 +320,7 @@ module control_unit
         //side-effect guard
         reg_write = reg_write && supported;
         mem_en    = mem_en && supported;
+        ci      = ci && supported;
         if (!supported) begin
             control_flow = CF_NONE;
         end
