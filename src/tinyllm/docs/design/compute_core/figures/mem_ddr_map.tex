@@ -1,0 +1,35 @@
+% Bố trí dữ liệu của lõi trong DDR (phần 3, mục 3.1.1). Thứ tự các mục là ví dụ;
+% địa chỉ thật của từng mục lấy từ bảng mô tả model. Bên phải: các mục của một layer.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  p3seg/.style={draw=accentteal!80!black, fill=accentteal!12, line width=0.4pt},
+  p3hot/.style={draw=accentamber!85!black, fill=accentamber!20, line width=0.5pt},
+  p3ext/.style={draw=neutralgray, fill=white, dashed, line width=0.4pt},
+]
+  \def\w{5.6}
+  \foreach \ya/\yb/\st/\t in {
+      0/-0.5/p3seg/{Bảng mô tả model},
+      -0.5/-1.0/p3seg/{Khối hệ số toàn cục},
+      -1.0/-1.5/p3hot/{Layer 0},
+      -1.5/-2.1/p3seg/{Layer 1 \ldots{} 29},
+      -2.1/-2.7/p3seg/{LM head: bộ mã W theo tile, 27 MiB},
+      -2.7/-3.2/p3seg/{Hệ số LM head, 192 KiB},
+      -3.2/-3.8/p3seg/{Embedding: bộ mã W theo hàng, 30 MiB}} {
+    \draw[\st] (0,\ya) rectangle (\w,\yb);
+    \node[lbl] at (\w/2,{(\ya+\yb)/2}) {\t};
+  }
+  \draw[p3ext] (0,-3.8) rectangle (\w,-4.4);
+  \node[sub] at (\w/2,-4.1) {Vùng ghi dump, logits};
+  \draw[arr] (-0.35,0) -- node[sub, left, align=right] {địa chỉ\\tăng} (-0.35,-4.4);
+  % mo rong layer 0
+  \begin{scope}[shift={(7.6,0.3)}]
+    \foreach \i/\t/\s in {0/{Khối hệ số layer}/{36 KiB},1/Q/{324 KiB, 9 tile},2/K/{108 KiB, 3 tile},
+        3/V/{108 KiB, 3 tile},4/O/{324 KiB, 9 tile},5/gate/{864 KiB, 24 tile},6/up/{864 KiB, 24 tile},
+        7/down/{864 KiB, 9 tile}} {
+      \draw[p3hot] (0,-\i*0.55) rectangle (2.4,-\i*0.55-0.5);
+      \node[lbl] at (1.2,-\i*0.55-0.25) {\t};
+      \node[sub, anchor=west] at (2.5,-\i*0.55-0.25) {\s};
+    }
+  \end{scope}
+  \draw[neutralgray, dashed] (\w,-1.0) -- (7.6,0.3);
+  \draw[neutralgray, dashed] (\w,-1.5) -- (7.6,{0.3-7*0.55-0.5});
+\end{tikzpicture}

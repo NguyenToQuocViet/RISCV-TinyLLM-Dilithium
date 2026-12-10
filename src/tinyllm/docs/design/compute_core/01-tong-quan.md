@@ -1,6 +1,6 @@
 ---
-trang_thai: đã chốt
-ngay_chot: 2026-12-05
+trang_thai: rà soát
+ngay_chot:
 ---
 
 # Phần 1. Tổng quan kiến trúc lõi
@@ -98,7 +98,7 @@ Tham số lúc tổng hợp cố định khi tổng hợp mạch; đổi giá tr
 | `ARR_GROUPS` | $G$ | Số nhóm hàng của mảng nhận luồng trọng số riêng khi decode | 3 | $n_{kv}$ |
 | `ARR_GROUP_ROWS` | $R$ | Số hàng mỗi nhóm | 3 | $n_h / n_{kv}$ |
 | `L_MAX` | $L_{max}$ | Số vị trí của KV cache; giới hạn của $L_{prev} + T$ | 512 | 512 |
-| `PREFETCH_BYTES` | — | Dung lượng bộ đệm nạp trước, byte | 262.144 (256 KiB, S2) | Không nhỏ hơn cận ở S2 |
+| `PREFETCH_BYTES` | — | Dung lượng bộ đệm nạp trước, byte | 294.912 (288 KiB, S2) | Không nhỏ hơn cận ở S2 |
 
 : Tham số lúc tổng hợp.
 

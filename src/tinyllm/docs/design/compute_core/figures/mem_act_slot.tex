@@ -1,0 +1,25 @@
+% Ô phần tử trong một từ URAM của bộ đệm activation (phần 3, mục 3.2.3).
+% Từ URAM 72 bit = 8 byte dữ liệu + 8 bit chẵn lẻ (không dùng). Mỗi byte ghi riêng được.
+% Trên: 4 ô 16 bit (dữ liệu 9-16 bit). Dưới: 8 ô 8 bit (dữ liệu tới 8 bit).
+\begin{tikzpicture}[x=1cm, y=1cm,
+  p3used/.style={draw=accentteal!85!black, fill=accentteal!40, line width=0.5pt},
+  p3unused/.style={draw=neutralgray, fill=white, dashed, line width=0.4pt},
+  p3thin/.style={draw=neutralgray!70, line width=0.3pt},
+  p3brc/.style={decorate, decoration={brace, amplitude=3pt}, draw=hcmutdark, line width=0.5pt},
+]
+  \def\g{1.1}
+  % o 16 bit
+  \node[lbl, anchor=east] at (-0.15,0) {dữ liệu 9--16 bit};
+  \foreach \s in {0,...,3} {\draw[p3used] (\s*2*\g,0.25) rectangle ++(2*\g,-0.5);
+    \pgfmathtruncatemacro{\ba}{2*\s}\pgfmathtruncatemacro{\bb}{2*\s+1}
+    \node[font=\footnotesize, text=hcmutdark] at (\s*2*\g+\g,0) {ô \s: byte \ba, \bb};}
+  \draw[p3unused] (8*\g,0.25) rectangle ++(\g,-0.5);
+  \foreach \i in {1,...,7} \draw[p3thin] (\i*\g,0.25) -- (\i*\g,0.1);
+  % o 8 bit
+  \node[lbl, anchor=east] at (-0.15,-0.9) {dữ liệu tới 8 bit};
+  \foreach \s in {0,...,7} {\draw[p3used] (\s*\g,-0.65) rectangle ++(\g,-0.5);
+    \node[font=\footnotesize, text=hcmutdark] at (\s*\g+\g/2,-0.9) {ô \s};}
+  \draw[p3unused] (8*\g,-0.65) rectangle ++(\g,-0.5);
+  \node[sub] at (8.5*\g,-1.4) {8 bit chẵn lẻ};
+  \draw[p3brc] (0,0.45) -- node[above=3pt, sub]{64 bit dữ liệu = 8 byte, mỗi byte có bit cho phép ghi riêng} (8*\g,0.45);
+\end{tikzpicture}

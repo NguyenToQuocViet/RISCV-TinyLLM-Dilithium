@@ -1,0 +1,30 @@
+% Thứ tự DMA phát yêu cầu đọc W (phần 3, mục 3.3.1). Mỗi ô là một yêu cầu 4 KiB,
+% số trong ô là thứ tự phát. (a) Chế độ chung: 1 luồng. (b) Chế độ tách: 3 luồng
+% luân phiên, mẩu của tile 3p+g vào làn g của bộ đệm nạp trước.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  p3cell/.style={draw=hcmutdark!60, fill=hcmutblue!8, line width=0.3pt},
+  p3ttl/.style={font=\footnotesize\bfseries, text=hcmutdark, align=center},
+  p3tarr/.style={-{Stealth[length=1.6mm,width=1.3mm]}, draw=accentteal!85!black, line width=0.7pt},
+]
+  % (a) chung
+  \node[p3ttl, anchor=west] at (-0.2,0.55) {(a) Chế độ chung: 1 luồng};
+  \foreach \t/\x in {$j$/0,$j{+}1$/4.2} {
+    \foreach \c in {0,...,8} \draw[p3cell] (\x+\c*0.44,0) rectangle ++(0.44,-0.42);
+    \node[sub, anchor=north] at (\x+1.98,-0.45) {tile \t};}
+  \foreach \c in {1,...,9} \node[font=\scriptsize, text=hcmutdark] at (\c*0.44-0.22,-0.21) {\c};
+  \foreach \c in {10,...,18} \node[font=\scriptsize, text=hcmutdark] at (4.2+\c*0.44-4.18,-0.21) {\c};
+  \node[sub, anchor=west] at (8.3,-0.21) {$\cdots$};
+  \node[blk, anchor=west] (pf1) at (10.2,-0.21) {bộ đệm\\nạp trước};
+  \draw[arr] (9.0,-0.21) -- (pf1.west);
+  % (b) tach
+  \begin{scope}[shift={(0,-1.85)}]
+    \node[p3ttl, anchor=west] at (-0.2,0.55) {(b) Chế độ tách: 3 luồng, luân phiên mỗi 4 KiB};
+    \foreach \g/\x in {0/0,1/4.2,2/8.4} {
+      \foreach \c in {0,...,8} \draw[p3cell] (\x+\c*0.42,0) rectangle ++(0.42,-0.42);
+      \node[sub, anchor=north] at (\x+1.89,-0.45) {tile $3p{+}\g$};
+      \foreach \c in {0,1,2} {\pgfmathtruncatemacro{\o}{3*\c+\g+1}
+        \node[font=\scriptsize, text=hcmutdark] at (\x+\c*0.42+0.21,-0.21) {\o};}
+      \node[font=\scriptsize, text=neutralgray] at (\x+1.5,-0.21) {$\cdots$};
+      \draw[p3tarr] (\x+1.89,-0.85) -- ++(0,-0.4) node[below, font=\footnotesize, text=accentteal!60!black] {làn \g\ của bộ đệm nạp trước};}
+  \end{scope}
+\end{tikzpicture}

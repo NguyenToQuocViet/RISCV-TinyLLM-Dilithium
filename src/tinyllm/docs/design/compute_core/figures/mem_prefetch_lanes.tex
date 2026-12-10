@@ -1,0 +1,45 @@
+% Bộ đệm nạp trước (phần 3, mục 3.2.2).
+% Trên: một làn gồm 8 BRAM36 rộng x 3 hàng, đọc và ghi 512 bit mỗi chu kỳ.
+% Dưới: (a) chế độ tách, làn g cấp nhóm g; (b) chế độ chung, 3 làn nối thành vòng.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  p3mem/.style={draw=accentteal!80!black, fill=accentteal!12, line width=0.4pt},
+  p3hi/.style={draw=accentamber!85!black, fill=accentamber!40, line width=0.6pt},
+  p3ttl/.style={font=\footnotesize\bfseries, text=hcmutdark, align=center},
+  p3tarr/.style={-{Stealth[length=1.6mm,width=1.3mm]}, draw=accentteal!85!black, line width=0.7pt},
+  p3oarr/.style={-{Stealth[length=1.6mm,width=1.3mm]}, draw=accentamber!80!black, line width=0.6pt},
+]
+  % ---- mot lan
+  \node[p3ttl, anchor=west] at (-2.4,1.35) {Một làn: 24 BRAM36 ở dạng $512 \times 72$};
+  \foreach \r/\lab in {0/{từ 0..511},1/{từ 512..1023},2/{từ 1024..1535}} {
+    \foreach \i in {0,...,7} {\draw[p3mem] (\i*1.15,-\r*0.75) rectangle ++(1.05,-0.6);
+      \ifnum\r=0 \node[font=\footnotesize, text=hcmutdark] at (\i*1.15+0.525,-0.3) {khối \i}; \fi}
+    \node[sub, anchor=east] at (-0.1,-\r*0.75-0.3) {\lab};}
+  \draw[arr] (-2.4,0.55) -- node[above, sub]{địa chỉ từ} (-0.2,0.55);
+  \node[blk, minimum height=2.1cm] (mx) at (10.6,-1.05) {chọn\\hàng};
+  \draw[arr] (-0.2,0.55) -| (mx.north);
+  \foreach \r in {0,1,2} \draw[arr] (9.2,-\r*0.75-0.3) -- (mx.west|-0,-\r*0.75-0.3);
+  \draw[arr] (mx.east) -- ++(0.6,0) node[right, lbl]{512 bit};
+  \node[sub, anchor=north] at (4.55,-2.25) {khối $i$ của mỗi hàng giữ byte $8i \ldots 8i{+}7$ của từ; 1.536 từ = 96 KiB};
+  % ---- (a) tach
+  \begin{scope}[shift={(0,-3.6)}]
+    \node[p3ttl] at (2.4,0.55) {(a) Chế độ tách};
+    \foreach \g in {0,1,2} {
+      \draw[p3mem] (0,-\g*0.75) rectangle ++(4.8,-0.55);
+      \node[font=\footnotesize, text=hcmutdark] at (2.4,-\g*0.75-0.275) {làn \g: mẩu của tile $3p{+}\g$};
+      \draw[p3tarr] (4.8,-\g*0.75-0.275) -- ++(0.7,0) node[right, font=\footnotesize, text=accentteal!60!black] {nhóm \g};}
+    \draw[p3oarr] (1.6,-2.55) -- (1.6,-2.15);
+    \node[font=\footnotesize, text=accentamber!60!black, anchor=north] at (1.6,-2.55) {cùng vị trí đọc ở 3 làn};
+    \draw[arr] (-1.3,-0.95) node[left, lbl]{DMA} -- (0,-0.95);
+  \end{scope}
+  % ---- (b) chung
+  \begin{scope}[shift={(8.6,-3.6)}]
+    \node[p3ttl] at (2.4,0.55) {(b) Chế độ chung};
+    \foreach \g in {0,1,2} \draw[p3mem] (0,-\g*0.75) rectangle ++(4.8,-0.55);
+    \draw[p3hi] (0,0) rectangle (4.8,-0.55);
+    \node[font=\footnotesize, text=hcmutdark] at (2.4,-0.275) {tile $j$ đang dùng lại};
+    \node[font=\footnotesize, text=hcmutdark] at (2.4,-1.025) {tile $j{+}1$ đang nạp};
+    \node[font=\footnotesize, text=neutralgray] at (2.4,-1.775) {tile $j{+}2$ hoặc trống};
+    \draw[arr] (4.8,-0.275) -- ++(0.6,0) node[right, lbl]{cả mảng};
+    \node[sub, anchor=north] at (2.4,-2.25) {3 làn nối thành vòng: làn 0 $\to$ 1 $\to$ 2 $\to$ 0};
+  \end{scope}
+\end{tikzpicture}

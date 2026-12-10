@@ -1,0 +1,48 @@
+% Layout một tile W trong DDR (phần 3, mục 3.1.3).
+% (a) Tile j là 64 hàng liên tiếp của W. (b) Cột k của tile là 64 byte.
+% (c) Trong DDR, tile là K từ 64 byte liền nhau; từ k là cột k.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  p3mat/.style={draw=hcmutdark, line width=0.5pt},
+  p3thin/.style={draw=neutralgray!55, line width=0.25pt},
+  p3hi/.style={draw=accentamber!85!black, fill=accentamber!40, line width=0.6pt},
+  p3cell/.style={draw=hcmutdark!60, fill=hcmutblue!8, line width=0.3pt},
+  p3ttl/.style={font=\footnotesize\bfseries, text=hcmutdark, align=center},
+  p3otxt/.style={font=\footnotesize, text=accentamber!60!black, align=center, inner sep=1pt},
+  p3brc/.style={decorate, decoration={brace, amplitude=3pt}, draw=hcmutdark, line width=0.5pt},
+  p3oarr/.style={-{Stealth[length=1.6mm,width=1.3mm]}, draw=accentamber!80!black, line width=0.6pt},
+]
+  % (a) ma tran W
+  \node[p3ttl] at (1.3,2.05) {(a) Ma trận W: $n_{out}$ hàng};
+  \draw[p3mat, fill=hcmutblue!8] (0,1.4) rectangle (2.6,-1.4);
+  \foreach \y in {1.0,0.6,0.2,-0.2,-0.6,-1.0} \draw[p3thin] (0,\y) -- (2.6,\y);
+  \draw[p3hi] (0,-0.2) rectangle (2.6,-0.6);
+  \node[sub, anchor=east] at (-0.05,1.2) {tile 0};
+  \node[sub, anchor=east] at (-0.05,0.8) {tile 1};
+  \node[lbl, anchor=east] at (-0.05,-0.4) {tile $j$};
+  \draw[p3brc] (0,1.45) -- node[above=2pt, sub]{$K$ kênh vào} (2.6,1.45);
+  \draw[p3oarr] (2.65,-0.4) -- (5.3,0.0);
+  % (b) tile j
+  \begin{scope}[shift={(5.5,0)}]
+    \node[p3ttl] at (1.5,2.05) {(b) Tile $j$: 64 hàng $\times$ $K$ cột};
+    \draw[p3mat, fill=accentamber!12] (0,1.0) rectangle (3.0,-1.0);
+    \foreach \x in {0.2,0.4,...,2.81} \draw[p3thin] (\x,1.0) -- (\x,-1.0);
+    \draw[p3hi] (1.2,1.0) rectangle (1.4,-1.0);
+    \node[p3otxt, anchor=south] at (1.3,1.02) {cột $k$};
+    \node[sub, anchor=east] at (-0.05,0.85) {$64j$};
+    \node[sub, anchor=east] at (-0.05,-0.85) {$64j{+}63$};
+    \node[sub, anchor=west, align=left] at (3.2,0) {cột $k$ = 64 byte\\byte $n$ = $W[64j{+}n,\ k]$};
+  \end{scope}
+  % (c) DDR
+  \begin{scope}[shift={(1.9,-3.0)}]
+    \node[p3ttl, anchor=west] at (-1.9,0.95) {(c) Trong DDR};
+    \foreach \i/\t in {0/từ 0,1/từ 1,2/$\cdots$,3/từ $k$,4/$\cdots$,5/{từ $K{-}1$}}{
+      \draw[p3cell] (\i*1.4,0.3) rectangle ++(1.35,-0.6);
+      \node[font=\footnotesize, text=hcmutdark] at (\i*1.4+0.675,0) {\t};}
+    \draw[p3hi] (3*1.4,0.3) rectangle ++(1.35,-0.6);
+    \node[font=\footnotesize, text=hcmutdark] at (3*1.4+0.675,0) {từ $k$};
+    \draw[arr] (8.6,0) -- node[above, sub]{địa chỉ tăng} (10.6,0);
+    \draw[p3brc] (8.35,-0.35) -- node[below=3pt, sub]{tile $j$ = $K$ từ liền nhau = $64K$ byte} (0,-0.35);
+    \node[sub, anchor=west] at (-1.9,-1.15) {Ở chu kỳ $k$ của tile, byte $n$ của từ $k$ đi tới cột $n$ của mảng.};
+  \end{scope}
+  \draw[p3oarr] (6.8,-1.0) -- (6.775,-2.7);
+\end{tikzpicture}

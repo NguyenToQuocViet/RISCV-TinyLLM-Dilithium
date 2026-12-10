@@ -68,5 +68,15 @@ tại đây. Phần khác trỏ về đây thay vì giải thích lại.
 | Cây phát chung | Cây thanh ghi đưa toán hạng activation của một hàng tới 64 cột trong cùng chu kỳ | 4.4.1 |
 | SRL | Thanh ghi dịch dựng trong một LUT của FPGA; một LUT trễ được tối đa 32 chu kỳ | 4.4.1 |
 | Nắn lệch, FIFO xả | Trễ các làn xả để 9 làn ra cùng chu kỳ; hàng đợi giữa đường xả và khối hậu xử lý | 4.7.2 |
+| Mục (DDR) | Một ma trận, khối hệ số hoặc bảng trong DDR; bảng mô tả model ghi loại, địa chỉ và độ dài của nó | 3.1.1 |
+| Bản ghi embedding | 640 byte trong DDR chứa một hàng của bộ mã W dùng chung và hệ số đổi hàng đó sang residual | 3.1.4 |
+| Từ hệ số | Từ 32 bit chứa một cặp nhân–dịch $(M, s)$ | 3.1.5 |
+| Khối hệ số | Các từ hệ số của một layer (khối hệ số layer) hoặc của mọi layer (khối hệ số toàn cục) | 3.1.5 |
+| BRAM36 | Khối nhớ 36 Kb của FPGA; dạng $512 \times 72$ có một cổng đọc và một cổng ghi | 3.2.1 |
+| URAM288 | Khối nhớ 288 Kb của FPGA, $4.096 \times 72$ bit, hai cổng; ghi được từng byte | 3.2.1 |
+| Làn (bộ đệm nạp trước) | Một phần rộng 512 bit của bộ đệm nạp trước, có cổng đọc và cổng ghi riêng; ở chế độ tách nhóm $g$ đọc làn $g$ | 3.2.2 |
+| Bank | Một bộ nhớ có cổng riêng trong một nhóm bộ nhớ; truy cập ở các bank khác nhau không tranh cổng | 3.2.3 |
+| Ô phần tử | Phần 1 hoặc 2 byte của một từ URAM chứa một phần tử activation | 3.2.3 |
+| Bộ gom KV | Bộ đệm giữ một tile K hoặc V vừa xả, để ghi vào KV cache theo từ | 3.2.4 |
 
 > **Mở:** Bổ sung thuật ngữ khi viết các phần.

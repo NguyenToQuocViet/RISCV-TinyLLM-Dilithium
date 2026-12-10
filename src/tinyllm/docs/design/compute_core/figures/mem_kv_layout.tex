@@ -1,0 +1,34 @@
+% Layout của một bank KV cache (phần 3, mục 3.2.4). Bank g giữ KV head g của mọi
+% layer. Từ K (l, b, d): chiều d của 64 key liền nhau. Từ V (l, p): 64 chiều của key p.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  p3mem/.style={draw=accentteal!80!black, fill=accentteal!12, line width=0.4pt},
+  p3cell/.style={draw=hcmutdark!45, fill=hcmutblue!6, line width=0.25pt},
+  p3ttl/.style={font=\footnotesize\bfseries, text=hcmutdark, align=center},
+  p3brc/.style={decorate, decoration={brace, amplitude=3pt}, draw=hcmutdark, line width=0.5pt},
+]
+  \node[p3ttl] at (1.2,0.55) {Bank $g$};
+  \draw[p3mem] (0,0.2) rectangle (2.4,-0.9);
+  \node[font=\footnotesize, text=hcmutdark, align=center] at (1.2,-0.35) {K layer 0\\512 từ};
+  \draw[p3mem] (0,-0.9) rectangle (2.4,-2.0);
+  \node[font=\footnotesize, text=hcmutdark, align=center] at (1.2,-1.45) {V layer 0\\512 từ};
+  \draw[p3cell] (0,-2.0) rectangle (2.4,-2.55);
+  \node[font=\footnotesize, text=hcmutdark] at (1.2,-2.27) {layer 1 \ldots{} 29};
+  \node[sub, anchor=east] at (-0.05,0.1) {0};
+  \node[sub, anchor=east] at (-0.05,-0.9) {512};
+  \node[sub, anchor=east] at (-0.05,-2.0) {1.024};
+  \begin{scope}[shift={(4.4,0)}]
+    \node[p3ttl, anchor=west] at (0,0.55) {Từ K $(\ell, b, d)$: chiều $d$ của 64 key};
+    \foreach \i in {0,...,15} \draw[p3cell] (\i*0.5,0.2) rectangle ++(0.48,-0.45);
+    \node[font=\scriptsize, text=hcmutdark] at (0.24,-0.03) {$64b$};
+    \node[font=\scriptsize, text=hcmutdark] at (3.99,-0.03) {$\cdots$};
+    \node[font=\scriptsize, text=hcmutdark] at (7.74,-0.03) {$+63$};
+    \node[p3ttl, anchor=west] at (0,-0.75) {Từ V $(\ell, p)$: 64 chiều của key $p$};
+    \foreach \i in {0,...,15} \draw[p3cell] (\i*0.5,-1.1) rectangle ++(0.48,-0.45);
+    \node[font=\scriptsize, text=hcmutdark] at (0.24,-1.33) {$d0$};
+    \node[font=\scriptsize, text=hcmutdark] at (3.99,-1.33) {$\cdots$};
+    \node[font=\scriptsize, text=hcmutdark] at (7.74,-1.33) {$d63$};
+    \draw[p3brc] (8,-1.65) -- node[below=3pt, sub]{64 byte = 8 URAM $\times$ 8 byte, ghi được từng byte} (0,-1.65);
+  \end{scope}
+  \draw[arr, draw=neutralgray] (2.4,-0.35) -- (4.4,0.0);
+  \draw[arr, draw=neutralgray] (2.4,-1.45) -- (4.4,-1.3);
+\end{tikzpicture}

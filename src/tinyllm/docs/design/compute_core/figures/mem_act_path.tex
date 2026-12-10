@@ -1,0 +1,19 @@
+% Đường đọc và ghi của bộ đệm activation (phần 3, mục 3.2.3): 9 bank URAM,
+% bộ chọn 9 x 9 phía ghi, bộ xoay 9 làn phía đọc, sinh địa chỉ riêng cho mỗi bank.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  p3mem/.style={draw=accentteal!80!black, fill=accentteal!12, line width=0.4pt},
+]
+  \foreach \b in {0,...,8} {\draw[p3mem] (4.2,-\b*0.32) rectangle ++(1.6,-0.26);
+    \node[font=\scriptsize, text=hcmutdark] at (5.0,-\b*0.32-0.13) {bank \b};}
+  \node[blk, minimum height=2.9cm, minimum width=1.4cm] (rot) at (7.6,-1.4) {bộ xoay\\9 làn};
+  \node[blk, minimum height=2.9cm, minimum width=1.4cm] (sel) at (2.2,-1.4) {bộ chọn\\$9 \times 9$};
+  \node[blk, minimum width=1.6cm] (agn) at (5.0,-4.15) {sinh địa chỉ\\mỗi bank};
+  \draw[arr] (agn.north) -- (5.0,-2.94);
+  \foreach \b in {0,...,8} {\draw[arr] (5.8,-\b*0.32-0.13) -- (6.9,-\b*0.32-0.13);
+    \draw[arr] (2.9,-\b*0.32-0.13) -- (4.2,-\b*0.32-0.13);}
+  \draw[arr] (8.3,-1.4) -- ++(0.9,0) node[right, lbl, align=left]{9 làn tới\\bộ cấp cạnh trái};
+  \draw[arr] (0.3,-1.4) node[left, lbl, align=right]{9 làn từ\\khối hậu xử lý} -- (1.5,-1.4);
+  \node[sub, anchor=north] at (7.6,-3.0) {xoay $k \bmod 9$ (Linear)\\hoặc $(t + d) \bmod 9$ (QK)};
+  \node[sub, anchor=north] at (2.2,-3.0) {làn mang $(t, k)$ vào\\bank $(t + k) \bmod 9$};
+  \node[sub] at (5.0,0.3) {cổng A đọc, cổng B ghi};
+\end{tikzpicture}

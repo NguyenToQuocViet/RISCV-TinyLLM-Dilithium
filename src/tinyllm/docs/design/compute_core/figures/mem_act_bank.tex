@@ -1,0 +1,30 @@
+% Bank của từng phần tử trong bộ đệm activation (phần 3, mục 3.2.3):
+% bank = (t + k) mod 9. Hàng: token t = 0..8; cột: kênh k của head 0, 1, 2.
+% Khung vàng: Linear chế độ chung đọc 9 token ở kênh k = 2.
+% Ô xanh lục: QK đọc Q của token 4 ở chiều d = 2 (vẽ 3 trong 9 head).
+\begin{tikzpicture}[x=1cm, y=1cm,
+  p3cell/.style={draw=hcmutdark!45, fill=hcmutblue!6, line width=0.25pt},
+  p3teal/.style={draw=accentteal!85!black, fill=accentteal!40, line width=0.5pt},
+  p3ttl/.style={font=\footnotesize\bfseries, text=hcmutdark, align=center},
+]
+  \def\cw{0.55}\def\rh{0.3}
+  \foreach \ci/\k/\x in {0/0/0,1/1/1,2/2/2,3/3/3,4/64/4.6,5/65/5.6,6/66/6.6,7/67/7.6,8/128/9.2,9/129/10.2,10/130/11.2,11/131/12.2}{
+    \node[font=\scriptsize, text=neutralgray] at (\x*\cw+\cw/2,0.2) {\k};
+    \foreach \t in {0,...,8}{
+      \pgfmathtruncatemacro{\bk}{mod(\t+\k,9)}
+      \draw[p3cell] (\x*\cw,-\t*\rh) rectangle ++(\cw,-\rh);
+      \node[font=\scriptsize, text=hcmutdark] at (\x*\cw+\cw/2,-\t*\rh-\rh/2) {\bk};}}
+  \foreach \t in {0,...,8} \node[font=\scriptsize, text=neutralgray] at (-0.25,-\t*\rh-\rh/2) {\t};
+  \node[font=\scriptsize, text=neutralgray] at (4.3*\cw,-1.35) {$\cdots$};
+  \node[font=\scriptsize, text=neutralgray] at (8.9*\cw,-1.35) {$\cdots$};
+  \foreach \x/\v in {2/6,6.6/7,11.2/8} {\draw[p3teal] (\x*\cw,-4*\rh) rectangle ++(\cw,-\rh);
+    \node[font=\scriptsize, text=hcmutdark] at (\x*\cw+\cw/2,-4.5*\rh) {\v};}
+  \draw[draw=accentamber!85!black, line width=0.8pt] (2*\cw,0.36) rectangle ++(\cw,-9*\rh-0.36);
+  \node[sub, rotate=90] at (-0.7,-1.35) {token $t$};
+  \node[sub] at (1.1,0.6) {head 0};
+  \node[sub] at (3.6,0.6) {head 1};
+  \node[sub] at (6.1,0.6) {head 2};
+  \node[p3ttl, anchor=west] at (7.4,-0.2) {bank $= (t + k) \bmod 9$};
+  \node[font=\footnotesize, text=accentamber!60!black, anchor=west, align=left] at (7.4,-0.9) {Linear chung, kênh $k = 2$:\\9 token ở bank 2, 3, \ldots, 8, 0, 1};
+  \node[font=\footnotesize, text=accentteal!60!black, anchor=west, align=left] at (7.4,-1.9) {QK, token 4, chiều $d = 2$:\\head $h$ ở bank $(6 + h) \bmod 9$};
+\end{tikzpicture}

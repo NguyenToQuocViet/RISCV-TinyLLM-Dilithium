@@ -1,0 +1,24 @@
+% Đường ghi KV cache (phần 3, mục 3.2.4). Bộ gom giữ một tile đã quantize
+% (9 token x 64 chiều). Cột của bộ gom thành một lần ghi K có mặt nạ byte;
+% hàng của bộ gom thành một lần ghi V nguyên từ.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  p3cell/.style={draw=hcmutdark!45, fill=hcmutblue!6, line width=0.25pt},
+  p3ttl/.style={font=\footnotesize\bfseries, text=hcmutdark, align=center},
+  p3tarr/.style={-{Stealth[length=1.6mm,width=1.3mm]}, draw=accentteal!85!black, line width=0.7pt},
+  p3oarr/.style={-{Stealth[length=1.6mm,width=1.3mm]}, draw=accentamber!80!black, line width=0.7pt},
+]
+  \node[blk] (dr) at (0,0) {đường xả\\K hoặc V};
+  \node[hot, right=6mm of dr] (pp) {khối hậu xử lý:\\requant, RoPE (K),\\quantize KV8};
+  \begin{scope}[shift={(5.7,0.9)}]
+    \node[p3ttl, anchor=west] at (0,0.3) {bộ gom: 1 tile};
+    \foreach \r in {0,...,8} \foreach \c in {0,...,15} \draw[p3cell] (\c*0.17,-\r*0.2) rectangle ++(0.17,-0.2);
+    \fill[accentteal!70] (5*0.17,0) rectangle ++(0.17,-1.8);
+    \fill[accentamber!70] (0,-3*0.2) rectangle ++(16*0.17,-0.2);
+    \node[sub, anchor=north] at (1.36,-1.85) {9 token (hàng) $\times$ 64 chiều (cột)};
+  \end{scope}
+  \draw[arr] (dr) -- (pp); \draw[arr] (pp.east) -- (5.6,0);
+  \node[font=\footnotesize, text=accentteal!60!black, anchor=west, align=left] at (9.1,0.65) {K: mỗi chiều $d$ (cột) $\to$ từ $(\ell, b, d)$,\\ghi byte $p \bmod 64$ của các token; $\le 2$ từ};
+  \node[font=\footnotesize, text=accentamber!60!black, anchor=west, align=left] at (9.1,-0.45) {V: mỗi token (hàng) $\to$ từ $(\ell, p)$,\\ghi nguyên 64 byte};
+  \draw[p3tarr] (8.5,0.0) -- (9.1,0.6);
+  \draw[p3oarr] (8.5,-0.3) -- (9.1,-0.45);
+\end{tikzpicture}

@@ -50,11 +50,27 @@ Ràng buộc đoạn 1 phải tôn trọng để các đoạn sau không phải 
 
 | Đợt | Nội dung | Mục điền | Ghi chú giải thích | Trạng thái |
 |---|---|---|---|---|
-| 1 | Đường trọng số và hệ số: layout W, DMA, gate/up, embedding/LM head, bảng mô tả, bộ đệm nạp trước, hệ số | 3.1, 3.2 (một phần), 3.3, 3.4 | [os_g_weight_layout_prefetch.pdf](os_g_weight_layout_prefetch.pdf) | Đã trình bày 2026-12-08, chờ quyết; khung bảng mô tả đã đồng ý |
-| 2 | Bộ đệm activation và KV cache (đọc và ghi) | 3.2, 3.3, 3.4 | [os_g_activation_kv_memory.pdf](os_g_activation_kv_memory.pdf) | Đã trình bày 2026-12-08, chờ quyết |
-| 3 | Tổng hợp | 3.0, 3.5, 3.6 | — | Chưa làm |
+| 1 | Đường trọng số và hệ số: layout W, DMA, gate/up, embedding/LM head, bảng mô tả, bộ đệm nạp trước, hệ số | 3.1, 3.2 (một phần), 3.3, 3.4 | [os_g_weight_layout_prefetch.pdf](os_g_weight_layout_prefetch.pdf) | Xong 2026-12-10 |
+| 2 | Bộ đệm activation và KV cache (đọc và ghi) | 3.2, 3.3, 3.4 | [os_g_activation_kv_memory.pdf](os_g_activation_kv_memory.pdf) | Xong 2026-12-10 |
+| 3 | Tổng hợp | 3.0, 3.5, 3.6 | — | Xong 2026-12-10 |
 
 : Tóm tắt các đợt.
+
+Người dùng đồng ý khung bảng mô tả (W5) ngày 2026-12-08, chốt W1–W4, W6, W7 và
+A1–A6 ngày 2026-12-10, rồi yêu cầu viết trọn phần 3 của đoạn 1. Phần 3 vẫn ở
+trạng thái nháp vì còn các dòng `Mở` thuộc đoạn sau, theo khung mục ở trên. Các
+sửa đổi đi kèm:
+
+- Phần 0 và phần 1 về trạng thái rà soát, chờ người dùng chốt lại: bộ đệm nạp
+  trước 288 KiB, 72 BRAM36 (S2, S4, `PREFETCH_BYTES`); URAM ở S4 (KV 192,
+  activation 72–90); B0 decode 7,8–10,1 ms do cộng byte hệ số.
+- Phần 4: bỏ thứ tự $k'$ của O; viết thứ tự tile gate/up và xóa dòng `Mở` tương
+  ứng ở mục 4.8.1; cập nhật số decode ở mục 4.0 và 4.9.
+- Phụ lục thuật ngữ thêm các từ mới của phần 3.
+
+Hai chỗ trong ghi chú đợt 2 đã được sửa khi viết vào đặc tả: số từ mỗi bank là
+$\lceil T/9 \rceil \cdot K / S$ (ghi chú dùng $512 \cdot K / 9 / S$); và ở chế độ
+tách với $T = 2, 3$, K cần tối đa 128 lần ghi mỗi bank.
 
 ## Đợt 1. Đường trọng số và hệ số
 

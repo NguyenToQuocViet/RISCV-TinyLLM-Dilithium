@@ -31,7 +31,7 @@ liệu, cách đưa từng phép nhân ma trận lên mảng và số chu kỳ c
 - Linear khi prefill chạy tile đầu ra ở vòng lặp ngoài, khối 9 token ở vòng lặp
   trong. Nhờ vậy mỗi tile W chỉ đọc từ DDR một lần cho mỗi layer.
 - Ước tính ở 300 MHz: prefill 512 token khoảng 345 ms; decode do DDR giới hạn,
-  7,8–10,0 ms mỗi token.
+  7,8–10,1 ms mỗi token.
 
 ## 4.1. Kích thước và tham số
 
@@ -447,11 +447,12 @@ Yêu cầu đọc bộ nhớ:
 - Linear ở chế độ chung đọc 9 token của một khối ở cùng chỉ số $k$ trong một chu
   kỳ.
 - QK đọc 9 head của một token ở cùng chiều $d$ trong một chu kỳ.
-- Bộ đệm activation phải cấp được cả hai kiểu đọc này mà không xung đột cổng;
-  cách bố trí ở [mục 3.2](03-du-lieu-bo-nho.md).
+- Bộ đệm activation cấp được cả hai kiểu đọc này mà không xung đột cổng, và đưa
+  ra 9 phần tử đã xếp theo hàng: phần tử thứ $m$ là toán hạng của làn cấp $m$
+  ([mục 3.2.3](03-du-lieu-bo-nho.md#323-bộ-đệm-activation)).
 
-Chỉ số $k$ tăng dần từ 0 trong mỗi tile. Riêng Linear O dùng thứ tự kênh $k'$ ở
-mục 4.8.1.
+Chỉ số $k$ tăng dần từ 0 trong mỗi tile, theo thứ tự kênh gốc của tensor, kể cả
+với Linear O.
 
 > **Mở:** Toán hạng xác suất của PV là P12 hay giá trị mũ $E$, và khối chuyển
 > điểm sang toán hạng này (đoạn Attention).
@@ -481,7 +482,8 @@ Bộ cấp cạnh trên có 1 luồng ở chế độ chung và 3 luồng ở ch
 Mỗi ô ở cột cuối của bảng là **một lần đọc 64 byte liền nhau** trong bộ đệm nạp
 trước hoặc KV cache: với Linear là byte thứ $k$ của 64 hàng liền nhau của W; với
 QK là chiều $d$ của 64 key liền nhau; với PV là 64 chiều của một key. Cách bố trí
-trọng số, K và V để đạt điều này ở [mục 3.1](03-du-lieu-bo-nho.md).
+trọng số để đạt điều này ở [mục 3.1.3](03-du-lieu-bo-nho.md#313-trọng-số-decoder),
+của K và V ở [mục 3.2.4](03-du-lieu-bo-nho.md#324-kv-cache).
 
 Băng thông:
 
@@ -633,7 +635,7 @@ phần tử $Y[9i + m,\ 64j + n]$.
   $T = 512$ là 57 lần 106,17 MB mỗi lượt, vượt xa thời gian tính.
 - **Bộ đệm nạp trước** giữ tile đang dùng và nạp tile kế. Tile $64 \times 576$ là
   36 KiB, tile down $64 \times 1.536$ là 96 KiB. Hai tile down là 192 KiB, nhỏ
-  hơn 256 KiB ([mục 1.3.1](01-tong-quan.md#131-tham-số-lúc-tổng-hợp)).
+  hơn 288 KiB ([mục 1.3.1](01-tong-quan.md#131-tham-số-lúc-tổng-hợp)).
 - **Khối token lẻ.** Khi $T$ không chia hết cho 9, khối cuối có
   $T - 9(\lceil T/9 \rceil - 1)$ token.
   - Hàng thừa nhận toán hạng 0 và có `drn_mask = 0`.
@@ -654,22 +656,23 @@ cùng một Linear. Hàng $r$ của nhóm $g$ là token thứ $r$ của lượt.
 đầu vào. Thứ tự tile: Q từ tile 0 tới 8, rồi K, rồi V. Mỗi tile Q hoặc K là trọn
 một head.
 
-**Thứ tự kênh vào của O.** Khi xả PV, mỗi chu kỳ ra chiều $d$ của cả 9 head của
-token (mục 4.8.3). Context vì vậy được lưu theo từng chiều $d$, mỗi lần 9 head.
-Để đọc đúng theo cách lưu này, O đọc kênh vào theo thứ tự
+**Thứ tự kênh vào của O.** O đọc context theo thứ tự kênh gốc $k = 64h + d$.
+Bộ đệm activation ghi context từ đường xả PV và cấp nó cho O theo thứ tự này mà
+không xung đột (mục 3.2.3), nên cột của $W_O$ không bị xếp lại.
 
-$$
-k' = 9d + h, \qquad d = 0 \ldots 63,\ h = 0 \ldots 8,
-$$
+**Thứ tự tile của gate và up.** gate và up dùng chung đầu vào và có cùng số tile.
+Tile của chúng xen nhau theo cặp, để mỗi tile up xả ngay sau tile gate cùng chỉ
+số:
 
-thay cho thứ tự gốc $k = 64h + d$.
+- **Chế độ chung:** gate tile $j$ (mọi khối token), rồi up tile $j$, rồi gate tile
+  $j + 1$, …, tới up tile 23.
+- **Chế độ tách:** vòng gate $p$ (tile $3p \ldots 3p + 2$), rồi vòng up $p$, rồi
+  vòng gate $p + 1$, …, tới vòng up 7. Mỗi vòng vẫn chỉ chứa tile của một Linear.
 
-- Công cụ đóng gói xếp các cột của $W_O$ theo $k'$.
-- Kết quả không đổi vì tổng cộng dồn không phụ thuộc thứ tự cộng
-  ([mục 2.4](02-so-hoc.md#24-cộng-dồn)).
-
-> **Mở:** Thứ tự tile của gate và up, và cách xếp tile gate, up vào vòng khi
-> decode, nếu khối hậu xử lý nhân hai nhánh ngay khi xả (đoạn FFN).
+Lý do: khối hậu xử lý nhân kết quả gate và up của cùng token, cùng kênh. Với thứ
+tự này, nó chỉ phải giữ tạm kết quả gate của một tile: $T \times 64$ giá trị ở chế
+độ chung, $3 \times 64 \times T$ giá trị ở chế độ tách. Kết quả gate được giữ theo
+đúng thứ tự xả, và up xả theo cùng thứ tự đó.
 
 ### 4.8.2. QK
 
@@ -807,10 +810,12 @@ Khi nào prefill bị DDR giới hạn:
 | Đọc W của layer từ DDR | 3.538.944 byte: 61.369–79.230 chu kỳ | 6,1–7,9 ms |
 | QK và PV, $L = 512$ | $512 + 512$ = 1.024 chu kỳ | 0,10 ms |
 | LM head | 147.456 chu kỳ mảng; DDR 1,6–2,1 ms | 1,6–2,1 ms |
-| Tổng (DDR giới hạn) | | 7,8–10,0 ms |
+| Đọc hệ số từ DDR | Khối hệ số layer 36.864 byte; hệ số LM head 196.608 byte mỗi token | 0,08–0,10 ms |
+| Tổng (DDR giới hạn) | | 7,8–10,1 ms |
 
-: Decode một token. Tổng bằng 134.479.872 byte trọng số chia băng thông DDR
-13,4–17,3 GB/s (S2).
+: Decode một token. Tổng bằng 135.783.040 byte đọc từ DDR (trọng số, hệ số và
+hàng embedding, [mục 3.5](03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển)) chia băng
+thông DDR 13,4–17,3 GB/s (S2).
 
 Vì sao decode chỉ phụ thuộc DDR:
 
@@ -822,7 +827,7 @@ Vì sao decode chỉ phụ thuộc DDR:
   quá khoảng 43.000 chu kỳ ($61.369 - 18.432$), và lượng trọng số dồn lại không
   vượt dung lượng bộ đệm nạp trước.
 - Ví dụ: attention ở $L = 512$ dừng nhận trọng số 1.024 chu kỳ. DDR dồn tối đa
-  $1.024 \cdot 57{,}7 \approx$ 59 KB vào bộ đệm nạp trước, nhỏ hơn 256 KiB. Sau
+  $1.024 \cdot 57{,}7 \approx$ 59 KB vào bộ đệm nạp trước, nhỏ hơn 288 KiB. Sau
   đó mảng rút bộ đệm với tốc độ $192 - 57{,}7 \approx 134$ byte mỗi chu kỳ.
 
 Cả hai kết quả nằm trong mục tiêu B0
