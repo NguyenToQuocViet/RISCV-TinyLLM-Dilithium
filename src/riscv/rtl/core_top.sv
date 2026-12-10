@@ -38,20 +38,22 @@ module core_top
     output logic [DATA_WIDTH-1:0] data_wdata,
     output logic                  data_rready,
 
-    //CI manager
-    output logic        ci_cmd_valid,
-    output logic [1:0]  ci_cmd_op,
-    output logic [31:0] ci_cmd_target,
-    output logic [31:0] ci_cmd_desc,
-    input  logic        ci_cmd_ready,
-    input  logic [31:0] ci_cmd_result,
+    //Dilithium accelerator
+    input  logic                  dil_gnt,
+    input  logic                  dil_rvalid,
+    input  logic [DATA_WIDTH-1:0] dil_status,
+    output logic                  dil_req,
+    output logic [6:0]            dil_group,
+    output logic [2:0]            dil_op,
+    output logic [DATA_WIDTH-1:0] dil_src,
+    output logic [DATA_WIDTH-1:0] dil_dst,
 
     //interrupt source
     input  logic irq_external
 );
-    //only BASE is implemented, any other profile fails elaboration
-    if (CORE_PROFILE != PROFILE_BASE) begin : g_profile_check
-        $fatal(1, "core_top: CORE_PROFILE %0d is not implemented, only BASE (0)", CORE_PROFILE);
+    //only BASE and BASE_CI are implemented, any other profile fails elaboration
+    if (CORE_PROFILE != PROFILE_BASE && CORE_PROFILE != PROFILE_BASE_CI) begin : g_profile_check
+        $fatal(1, "core_top: CORE_PROFILE %0d is not implemented, only BASE (0) and BASE_CI (1)", CORE_PROFILE);
     end
 
     //IF stage to IF/ID register
@@ -158,19 +160,15 @@ module core_top
     logic                   ex_mem_stall;
     logic                   mem_wb_stall;
 
-    //constants: EX/MEM and MEM/WB never flush, BASE has no CI command
+    //constants: EX/MEM and MEM/WB never flush
     logic                   ex_mem_flush;
     logic                   mem_wb_flush;
     assign ex_mem_flush  = 1'b0;
     assign mem_wb_flush  = 1'b0;
-    assign ci_cmd_valid  = 1'b0;
-    assign ci_cmd_op     = 2'b00;
-    assign ci_cmd_target = 32'h0000_0000;
-    assign ci_cmd_desc   = 32'h0000_0000;
 
-    //BASE gives these inputs no effect
+    //no IRQ before BASE_CI_IRQ, this input has no effect
     logic unused_inputs;
-    assign unused_inputs = ^{ci_cmd_ready, ci_cmd_result, irq_external};
+    assign unused_inputs = ^{irq_external};
 
     //IF
     fetch_stage if_stage (
@@ -374,7 +372,9 @@ module core_top
     );
 
     //MEM
-    memory_stage mem_stage (
+    memory_stage #(
+        .CORE_PROFILE       (CORE_PROFILE)
+    ) mem_stage (
         .clk                (clk),
         .rst_n              (rst_n),
 
@@ -384,6 +384,10 @@ module core_top
         .mem_en             (ex_mem_reg_mem_en),
         .mem_write          (ex_mem_reg_mem_write),
         .mem_type           (ex_mem_reg_mem_type),
+
+        .ci                 (ex_mem_reg_ci),
+        .ci_funct3          (ex_mem_reg_ci_funct3),
+        .ci_funct7          (ex_mem_reg_ci_funct7),
 
         .load_result        (load_result),
         .mem_wait           (mem_wait),
@@ -396,7 +400,16 @@ module core_top
         .wdata              (data_wdata),
         .we                 (data_we),
         .be                 (data_be),
-        .rready             (data_rready)
+        .rready             (data_rready),
+
+        .dil_gnt            (dil_gnt),
+        .dil_rvalid         (dil_rvalid),
+        .dil_status         (dil_status),
+        .dil_req            (dil_req),
+        .dil_group          (dil_group),
+        .dil_op             (dil_op),
+        .dil_src            (dil_src),
+        .dil_dst            (dil_dst)
     );
 
     mem_wb_pipeline mem_wb_reg (

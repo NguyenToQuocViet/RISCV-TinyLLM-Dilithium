@@ -27,6 +27,7 @@ rtl/execute_stage.sv
 rtl/ex_mem_pipeline.sv
 
 rtl/request_formatter.sv
+rtl/target_router.sv
 rtl/data_obi_controller.sv
 rtl/load_formatter.sv
 rtl/memory_stage.sv
