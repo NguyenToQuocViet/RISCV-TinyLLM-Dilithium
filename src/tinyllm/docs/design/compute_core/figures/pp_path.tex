@@ -1,0 +1,47 @@
+% Đường hậu xử lý (phần 6, mục 6.1): FIFO xả, lấy mục, nhân–dịch và bão hòa
+% 9 làn, điểm quan sát, khối theo phép, bộ đệm ra, chọn đích; nguồn hệ số ở trên.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  oa/.style={arr, draw=accentamber!85!black},
+  ca/.style={arr, draw=accentteal!85!black},
+]
+  % ---- hàng chính
+  \node[ext, minimum height=1.1cm] (fifo) at (0,0) {FIFO xả};
+  \node[blk, minimum height=1.1cm] (take) at (2.7,0) {lấy mục\\địa chỉ hệ số};
+  \node[blk, minimum height=1.1cm] (rq) at (5.7,0) {nhân–dịch\\bão hòa\\9 làn};
+  \node[ext, minimum height=1.1cm] (slot) at (9.3,0) {khối\\theo phép};
+  \node[mem, minimum height=1.1cm] (out) at (12.0,0) {bộ đệm ra\\32 mục};
+  \draw[oa] (fifo) -- node[above, lbl, font=\scriptsize] {mục} (take);
+  \draw[oa] (take) -- node[above, lbl, font=\scriptsize] {30 bit} (rq);
+  \draw[oa] (rq) -- node[above, lbl, font=\scriptsize, pos=0.3] {16 bit} (slot);
+  \draw[oa] (slot) -- (out);
+
+  % ---- điểm quan sát
+  \fill[accentamber!85!black] (7.5,0) circle (2.2pt);
+  \node[hot] (obs) at (7.5,-1.75) {điểm quan sát\\(tới đường dump)};
+  \draw[oa] (7.5,0) -- (obs.north);
+
+  % ---- nguồn hệ số
+  \node[mem] (cb) at (2.7,2.1) {bộ đệm hệ số layer\\9 bank};
+  \node[mem] (lmb) at (5.7,2.1) {hệ số LM head\\3 bank};
+  \node[blk] (qreg) at (8.7,2.1) {9 thanh ghi\\hệ số QK};
+  \draw[ctl] ([xshift=-6mm]take.north) -- node[left, sub, font=\scriptsize] {địa chỉ} ([xshift=-6mm]take.north |- cb.south);
+  \draw[ca] ([xshift=6mm]cb.south) -- ++(0,-0.45) -| ([xshift=-6mm]rq.north);
+  \draw[ca] (lmb.south) -- (rq.north);
+  \draw[ca] (qreg.south) -- ++(0,-0.45) -| ([xshift=6mm]rq.north);
+
+  % ---- giữ chỗ
+  \draw[white, line width=3pt] (7.5,-0.75) -- (7.5,-0.95);
+  \draw[ctl] ([xshift=-5mm]out.south) -- ++(0,-0.25) coordinate (c1) -- (c1 -| take.south) -- (take.south);
+  \node[sub, font=\scriptsize, anchor=north] at (10.0,-0.83) {số chỗ trống};
+
+  % ---- chọn đích và các đích
+  \node[blk] (rt) at (12.0,-1.75) {chọn đích};
+  \draw[oa] ([xshift=5mm]out.south) -- ([xshift=5mm]out.south |- rt.north);
+  \node[mem] (act) at (7.5,-3.6) {bộ đệm activation};
+  \node[mem] (kv) at (10.6,-3.6) {bộ gom KV};
+  \node[ext] (oth) at (13.4,-3.6) {đích khác};
+  \draw[oa] (rt.south) -- ++(0,-0.6) coordinate (r1);
+  \draw[oa] (r1) -| (act.north);
+  \draw[oa] (r1) -| (kv.north);
+  \draw[oa] (r1) -| (oth.north);
+\end{tikzpicture}

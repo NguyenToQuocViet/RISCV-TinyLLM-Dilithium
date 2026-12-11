@@ -17,7 +17,7 @@ Các phần phụ thuộc lẫn nhau, nên không viết và chốt lần lượ
 
 1. **Phần 0** chốt trước.
 2. **Phần 1 và phần nền của phần 2.** Phần 1 chỉ mô tả ở mức khối lớn nên chốt được sớm. Phần 2 viết trước các phép tính nền (RNE, `rshift_RNE`, saturation, requant nhân–dịch, accumulator), vì chúng đã cố định theo contract. Bảng boundary → module, số bản sao theo throughput và các chỗ khác contract v1 để mở; chúng được điền trong bước 3 và đóng ở cuối bước 3.
-3. **Vòng thiết kế chung của phần 3, 4, 5, 6 và mục 7.2.** Các phần này quyết định lẫn nhau. Thứ tự xả của mảng (phần 4) quyết định layout và chuyển vị (phần 3). Layout và chỗ gộp phép (mục 7.2) quyết định có cần khối chuyển vị không, cần những bộ nhớ nào (mục 3.2) và khối phi tuyến đặt ở đâu (phần 6). Thuật toán và cách hiện thực hàm phi tuyến được chọn trong vòng này (D03). Trong nhóm, phần 4 đi trước vì đã có OS-G và dataflow; phần 5 ít phụ thuộc hàm phi tuyến nhất (chỉ ở chỗ nạp hệ số và LUT) nên đi sau.
+3. **Vòng thiết kế chung của phần 3, 4, 5, 6 và mục 7.2.** Các phần này quyết định lẫn nhau. Thứ tự xả của mảng (phần 4) quyết định layout và chuyển vị (phần 3). Layout và chỗ gộp phép (mục 7.2) quyết định có cần khối chuyển vị không, cần những bộ nhớ nào (mục 3.2) và khối phi tuyến đặt ở đâu (phần 6). Thuật toán và cách hiện thực hàm phi tuyến được chọn trong vòng này (D03). Trong nhóm, phần 4 đi trước vì đã có OS-G và dataflow; phần 5 ít phụ thuộc hàm phi tuyến nhất (chỉ ở chỗ nạp hệ số và LUT) nên đi sau: phần 5 không nằm trong các bước của từng đoạn bên dưới, mà được viết sau đoạn 5 và trước khi đóng bước 3, khi mọi luồng đọc và ghi đã biết.
 4. **Mục 7.1**, sau khi bước 3 đã chốt: thứ tự vòng lặp đầy đủ, dòng thời gian, điểm chắn và mô hình chu kỳ. Phần 7 không gộp vào phần 6: phần 6 đặc tả từng khối, phần 7 là lịch chạy của cả lõi.
 5. **Phần 8, 9, 10, 11, 12.**
 
@@ -30,7 +30,7 @@ Các phần phụ thuộc lẫn nhau, nên không viết và chốt lần lượ
 
 Thứ tự các đoạn:
 
-1. Matmul engine cho mọi phép: đưa Linear (Q/K/V/O, gate/up/down), LM head, QK và PV lên mảng ở cả prefill và decode; bộ cấp và đường xả cho mọi phép; requant khi xả (đã gộp smoothing theo numerical contract v1.1), layout W. Chừa chỗ cho phần phụ thuộc hàm phi tuyến. Các đợt viết phần 4 của đoạn này ở [compute_core_part4_batches.md](compute_core_part4_batches.md).
+1. Matmul engine cho mọi phép: đưa Linear (Q/K/V/O, gate/up/down), LM head, QK và PV lên mảng ở cả prefill và decode; bộ cấp và đường xả cho mọi phép; requant khi xả (đã gộp smoothing theo numerical contract v1.1), layout W. Chừa chỗ cho phần phụ thuộc hàm phi tuyến. Các đợt viết phần 4, phần 3 và phần 6 của đoạn này ở [compute_core_part4_batches.md](compute_core_part4_batches.md), [compute_core_part3_batches.md](compute_core_part3_batches.md) và [compute_core_part6_batches.md](compute_core_part6_batches.md).
 2. Attention: RoPE, quantize KV8, chuyển vị K và layout KV cache, softmax ($E$ hay P12), causal mask. Đoạn này dính chặt nhất và rủi ro nhất nên làm sớm.
 3. RMSNorm và residual.
 4. FFN: SiLU, nhân hai nhánh, xả gate và up theo cặp.

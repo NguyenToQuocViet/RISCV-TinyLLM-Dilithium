@@ -31,7 +31,7 @@ và các đường chở dữ liệu giữa chúng.
 - **KV cache** gồm 3 bank URAM, mỗi KV head một bank. Một từ K chứa một chiều
   của 64 key liền nhau; một từ V chứa 64 chiều của một key. K và V mới được gom
   đủ một tile rồi mới ghi.
-- **Tài nguyên** (ước tính, prefill 512 token): 264–282 khối URAM và 90 khối
+- **Tài nguyên** (ước tính, prefill 512 token): 264–282 khối URAM và 93 khối
   BRAM36, chưa gồm bộ nhớ của các khối phi tuyến.
 
 ## 3.1. Bố trí trong DDR
@@ -224,10 +224,14 @@ trước.
 
 : Các bảng hệ số của khối hệ số layer dùng cho requant khi xả.
 
+Mỗi bảng bắt đầu ở một offset chia hết cho 64. Từ đệm giữa hai bảng bằng 0. Lý
+do: bộ đệm hệ số chia bank theo đoạn 64 từ (mục 3.2.5), và cách chia đó chỉ cấp
+đủ hệ số mỗi chu kỳ khi mỗi tile 64 kênh nằm trọn trong một đoạn.
+
 > **Mở:** Các bảng của khối phi tuyến (tích hai nhánh FFN 1.536 từ, gamma của hai
 > RMSNorm, các hệ số vô hướng của RoPE, softmax, RMSNorm và residual, bảng PWL
-> của SiLU) được nối từ offset 5.769 ở các đoạn sau. Tổng ước tính 8.584 từ, nằm
-> trong 9.216 từ của khối
+> của SiLU) được nối từ offset 5.824 ở các đoạn sau. Tổng ước tính khoảng 8.640
+> từ cộng các từ đệm, nằm trong 9.216 từ của khối
 > ([sườn đặc tả, phần 3](../../notes/compute_core_spec_outline.md#phần-3-dữ-liệu-và-bộ-nhớ)).
 
 **Khối hệ số toàn cục** chứa các bảng dùng chung cho mọi layer: ROM RoPE, bảng
@@ -285,8 +289,8 @@ dùng 64 bit dữ liệu.
 | Bộ đệm activation | Đầu vào Linear, Q, context, product | 72–90 URAM (ước tính) | Bộ cấp cạnh trái: 9 phần tử mỗi chu kỳ | Khối hậu xử lý: 9 phần tử mỗi chu kỳ | 3.2.3 |
 | KV cache | K, V của mọi vị trí đã tính | 192 URAM | Bộ cấp cạnh trên: 3 từ mỗi chu kỳ | Bộ gom KV: 1 từ mỗi bank mỗi chu kỳ | 3.2.4 |
 | Bộ gom KV | Một tile K hoặc V mỗi KV head, đệm đôi | 3.456 byte, thanh ghi hoặc LUTRAM | Đường ghi KV | Khối hậu xử lý | 3.2.4 |
-| Bộ đệm hệ số | Khối hệ số của layer đang chạy và layer kế | 18 BRAM36 (ước tính) | Khối hậu xử lý | DMA | 3.2.5 |
-| Bộ đệm hệ số LM head | Hệ số của vòng LM head đang xả | Mở | Khối hậu xử lý | DMA | 3.2.5 |
+| Bộ đệm hệ số | Khối hệ số của layer đang chạy và layer kế | 18 BRAM36 | Khối hậu xử lý: tối đa 9 từ mỗi chu kỳ | DMA | 3.2.5 |
+| Bộ đệm hệ số LM head | Hệ số của các vòng LM head sắp xả | 3 BRAM36 | Khối hậu xử lý: 3 từ mỗi chu kỳ | DMA | 3.2.5 |
 | Khối hệ số toàn cục | Mục 3.1.5 | Mở | Khối dùng bảng | DMA | 3.2.5 |
 
 : Các bộ nhớ trên chip của phần này.
@@ -569,13 +573,65 @@ bắt đầu ([mục 4.8.2](04-matmul-os-g.md#482-qk)). Vị trí chưa ghi khô
   3 từ ở Linear chế độ tách (kênh $64(3p + g) + c$), 9 từ ở PV (kênh $64h + c$,
   $h = 0 \ldots 8$), và 9 từ không đổi trong cả tile ở QK.
 
-> **Mở:** Cách chia bank của bộ đệm hệ số để cấp đủ 9 từ mỗi chu kỳ (phần 6).
+**Bank.** Bộ đệm hệ số layer chia thành 9 bank, mỗi bank đọc một từ mỗi chu kỳ.
+Gọi $i$ là chỉ số của từ trong khối hệ số layer và $j = \lfloor i/64 \rfloor$ là
+**đoạn** 64 từ chứa nó. Từ $i$ của nửa $h$ nằm ở
 
-**Bộ đệm hệ số LM head.** DMA đọc bảng hệ số LM head theo thứ tự hàng. Vòng $p$
-của LM head dùng 192 từ liền nhau, của các hàng $192p \ldots 192p + 191$. Bộ đệm
-giữ 192 từ của vòng đang xả, và mỗi mục xả lấy 3 từ của 3 tile.
+$$
+b = j \bmod 9, \qquad a = 1.024\,h + 64 \lfloor j/9 \rfloor + (i \bmod 64),
+$$
 
-> **Mở:** Độ sâu bộ đệm hệ số LM head và thời điểm DMA nạp (phần 5).
+với $b$ là bank và $a$ là địa chỉ trong bank.
+
+- Khối hệ số có 144 đoạn, mỗi bank giữ 16 đoạn, tức 1.024 từ, của mỗi nửa.
+  $a$ rộng 11 bit và là phép ghép bit $\{h,\ \lfloor j/9 \rfloor[3{:}0],\ i[5{:}0]\}$.
+- Mỗi bank gồm 2 BRAM36 ở dạng $1.024 \times 36$, mỗi khối giữ một nửa. Cả bộ đệm
+  dùng 18 BRAM36.
+- Mọi bảng bắt đầu ở offset chia hết cho 64 (mục 3.1.5), nên các đoạn liền nhau
+  nằm ở các bank liền nhau. Ở chế độ tách, 3 từ của một mục xả nằm ở 3 đoạn liền
+  nhau; ở PV, 9 từ nằm ở 9 đoạn liền nhau, head $h$ ở bank $h$. Vì vậy chúng luôn
+  ở các bank khác nhau.
+- 9 từ của bảng điểm QK cùng nằm ở đoạn 90, tức bank 0. Khối hậu xử lý chép
+  chúng ra thanh ghi trước khi dùng
+  ([mục 6.3.2](06-hau-xu-ly.md#632-thanh-ghi-hệ-số-qk)).
+
+Ví dụ: từ 5.445 (context, head 4, chiều 5) của nửa 1 thuộc đoạn 85, nằm ở bank
+$85 \bmod 9 = 4$, địa chỉ $1.024 + 64 \cdot 9 + 5 = 1.605$.
+
+**Lý do.** Chia theo đoạn 64 từ thay vì theo từng từ ($b = i \bmod 9$, như bộ
+đệm activation) giúp PV và chế độ tách không cần bộ xoay, và địa chỉ chỉ là phép
+ghép bit. Giá phải trả là bảng điểm QK cần 9 thanh ghi. Chép nguyên khối hệ số
+cho mỗi làn thì tốn 162 BRAM36.
+
+**Bộ đệm hệ số LM head** là một vòng 3.072 từ, gồm 3 **ngăn** 1.024 từ. Mỗi ngăn
+giữ đúng một yêu cầu đọc DMA 4 KiB của bảng hệ số LM head (mục 3.3.1); yêu cầu
+$r$ được ghi vào ngăn $r \bmod 3$. Từ $n$ của bảng, tức hệ số của hàng $n$ của
+bộ từ vựng, nằm ở vị trí $q = n \bmod 3.072$, bank $\lfloor q/64 \rfloor \bmod 3$,
+địa chỉ $64 \lfloor q/192 \rfloor + (q \bmod 64)$.
+
+- Mỗi bank giữ 1.024 từ trong một BRAM36 dạng $1.024 \times 36$; cả bộ đệm dùng
+  3 BRAM36.
+- Mục xả ở vòng $p$, cột $c$ cần hệ số của hàng $192p + 64g + c$ cho nhóm
+  $g = 0, 1, 2$. Hàng này nằm ở bank $g$, nên 3 từ của một mục xả đọc được trong
+  một chu kỳ.
+- Hai bộ đếm điều khiển vòng: $W$ là số yêu cầu đã ghi xong vào bộ đệm, $F$ là
+  số ngăn đã dùng xong. DMA chỉ ghi yêu cầu $r$ khi $r < F + 3$. Khối hậu xử lý
+  chỉ lấy mục xả của vòng $p$ khi $192(p + 1) \le 1.024\,W$.
+- Từ cuối của mỗi ngăn có chỉ số $n$ với $n \bmod 64 = 63$, nên được đọc ở cột
+  63 của một vòng. Các vòng xả theo thứ tự tăng dần, nên khi mục xả đó qua tầng
+  đọc hệ số, cả ngăn đã dùng xong và $F$ tăng 1.
+- $W$ và $F$ về 0 khi bắt đầu LM head của mỗi lượt.
+
+Ví dụ: vòng 5 dùng từ $960 \ldots 1.151$, thuộc yêu cầu 0 và 1, nên chỉ được xả
+khi $W \ge 2$. Từ 1.023, từ cuối của ngăn 0, được đọc ở cột 63 của vòng 5; sau
+đó $F = 1$ và DMA được ghi yêu cầu 3 vào ngăn 0.
+
+**Lý do.** Mỗi ngăn bằng một yêu cầu 4 KiB, nên luồng hệ số LM head dùng cùng
+kích thước yêu cầu với mọi luồng đọc DDR khác. Một bộ đệm đôi 2 × 192 từ trên
+LUTRAM không tốn BRAM, nhưng buộc DMA phát yêu cầu 768 byte và tách yêu cầu khi
+vắt qua ranh giới 4 KiB.
+
+> **Mở:** Thời điểm DMA phát các yêu cầu hệ số LM head (phần 5).
 
 **Khối hệ số toàn cục** được giữ trên chip từ lúc đọc bảng mô tả model cho tới
 lần đọc bảng kế tiếp. Hệ số đổi hàng embedding sang residual đến cùng bản ghi
@@ -690,9 +746,10 @@ Mỗi token decode đọc từ DDR 134.479.872 byte trọng số, 1.302.528 byte
 | Bộ đệm nạp trước | 0 | 72 | 288 KiB |
 | Bộ đệm activation | 72–90 | 0 | Ước tính ở $T = 512$ |
 | KV cache | 192 | 0 | 5,625 MiB dữ liệu |
-| Bộ đệm hệ số layer | 0 | 18 | Ước tính theo dung lượng |
+| Bộ đệm hệ số layer | 0 | 18 | 9 bank × 2 |
+| Bộ đệm hệ số LM head | 0 | 3 | Vòng 3.072 từ |
 | Bộ gom KV | 0 | 0 | 3.456 byte thanh ghi hoặc LUTRAM |
-| Tổng phần đã xác định | 264–282 | 90 | |
+| Tổng phần đã xác định | 264–282 | 93 | |
 | Ngân sách một SLR (S4) | $\approx$ 320 | $\approx$ 720 | |
 
 : Tài nguyên bộ nhớ của phần này.
@@ -700,5 +757,4 @@ Mỗi token decode đọc từ DDR 134.479.872 byte trọng số, 1.302.528 byte
 URAM là tài nguyên chật nhất: sau phần này còn khoảng 38–56 khối cho bộ nhớ của
 các khối phi tuyến.
 
-> **Mở:** Bộ đệm hệ số LM head, khối hệ số toàn cục và bộ nhớ của các khối phi
-> tuyến (các đoạn sau).
+> **Mở:** Khối hệ số toàn cục và bộ nhớ của các khối phi tuyến (các đoạn sau).

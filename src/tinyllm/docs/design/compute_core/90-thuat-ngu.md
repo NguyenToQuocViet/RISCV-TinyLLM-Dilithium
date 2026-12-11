@@ -78,5 +78,16 @@ tại đây. Phần khác trỏ về đây thay vì giải thích lại.
 | Bank | Một bộ nhớ có cổng riêng trong một nhóm bộ nhớ; truy cập ở các bank khác nhau không tranh cổng | 3.2.3 |
 | Ô phần tử | Phần 1 hoặc 2 byte của một từ URAM chứa một phần tử activation | 3.2.3 |
 | Bộ gom KV | Bộ đệm giữ một tile K hoặc V vừa xả, để ghi vào KV cache theo từ | 3.2.4 |
+| Đoạn 64 từ | 64 từ liền nhau của khối hệ số layer, bắt đầu ở chỉ số chia hết cho 64; đơn vị chia bank của bộ đệm hệ số | 3.2.5 |
+| Ngăn | 1.024 từ của bộ đệm hệ số LM head, chứa đúng một yêu cầu đọc DMA 4 KiB | 3.2.5 |
+| Mục xả | Một lần xả của mảng: 9 tổng 32 bit ở cùng một cột của tile, kèm mặt nạ, cột và nhãn | 4.7.3 |
+| Khối hậu xử lý | Khối nhận mọi kết quả của matmul engine, đổi về mã của boundary, tính hàm phi tuyến sau phép nhân ma trận và ghi kết quả vào bộ nhớ | 6.0 |
+| Đường hậu xử lý | Pipeline 9 làn dùng chung cho mọi phép trong khối hậu xử lý; làn $m$ xử lý kết quả của hàng $m$ | 6.0 |
+| Khối theo phép | Phần của đường hậu xử lý tính hàm phi tuyến của phép đang xả, ngay sau bước bão hòa | 6.1 |
+| Bộ đệm ra | FIFO ở cuối đường hậu xử lý, giữ mục đã tính xong tới khi đích nhận | 6.1 |
+| Giữ chỗ | Tầng lấy mục chỉ lấy một mục xả khi đã dành được cho nó một chỗ trong bộ đệm ra | 6.4 |
+| Bộ đệm điểm | Bộ đệm giữ điểm QK của một hàng tới khi biết max của hàng đó | 6.7 |
+| Điểm quan sát | Điểm ngay sau bước bão hòa, nơi golden số học so mọi boundary do matmul engine tạo ra | 6.8 |
+| Tensor không lưu | Boundary không được ghi vào bộ đệm activation hay DDR, mà đi thẳng vào khối theo phép | 7.2 |
 
 > **Mở:** Bổ sung thuật ngữ khi viết các phần.

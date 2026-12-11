@@ -556,8 +556,9 @@ Khâu này tốn $3 \cdot 2 + 3 \cdot 1 = 9$ thanh ghi 32 bit.
 
 - `drn_mask` bằng 0 ở hàng có `row_en = 0` và ở hàng thừa của khối token lẻ.
   Khối hậu xử lý không ghi kết quả của các hàng đó.
-- `drn_tag` cho biết tile thuộc phép nào và vị trí nào: loại phép, chỉ số tile
-  hoặc vòng, chỉ số khối token hoặc token, và chỉ số khối key với QK.
+- `drn_tag` cho biết tile thuộc phép nào và vị trí nào: layer, loại phép, chỉ số
+  tile hoặc vòng, chỉ số khối token hoặc token, và chỉ số khối key với QK. Khối
+  hậu xử lý dùng layer để chọn nửa của bộ đệm hệ số.
 - Từ nhãn và `drn_col`, khối hậu xử lý biết từng kết quả là phần tử nào:
 
   | Phép | Kết quả hàng $m$, cột $c$ |

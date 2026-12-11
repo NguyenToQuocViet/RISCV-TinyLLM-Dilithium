@@ -14,8 +14,9 @@ hàm phi tuyến không thuộc phần này.
 
 ## 2.1. Phiên bản số học
 
-- Lõi hiện thực numerical contract phiên bản 1 với bộ tham số
-  `combined_min_1pct_residual16_m16`.
+- Lõi hiện thực numerical contract phiên bản 1.1:
+  - bộ tham số `w8a12kv8_smoothquant_shared`;
+  - artifact `shared_smooth/artifact_fold`.
 - **Golden số học** là phần mềm tính đúng số học nguyên của bộ tham số này và
   xuất mã của từng boundary (mục 2.2). Kết quả của lõi phải khớp từng bit với
   golden số học tại mọi boundary được so.
@@ -24,7 +25,7 @@ hàm phi tuyến không thuộc phần này.
   của chúng không phải tổng hợp lại, với điều kiện giá trị mới thỏa các ràng
   buộc ở mục 2.3.3 và mục 2.5.
 
-> **Mở:** Contract v2 thay phiên bản 1 khi các hàm phi tuyến và chỗ gộp phép
+> **Mở:** Contract v2 thay phiên bản 1.1 khi các hàm phi tuyến và chỗ gộp phép
 > được chốt trong vòng thiết kế các phần 3–7. Mục này đổi tên phiên bản khi
 > contract v2 đóng băng; các khác biệt ghi ở mục 2.7
 > ([sườn đặc tả, thứ tự làm các phần](../../notes/compute_core_spec_outline.md#thứ-tự-làm-các-phần)).
@@ -49,9 +50,9 @@ ra RMSNorm của một layer. Mỗi boundary có tên, một định dạng và 
 
 | Định dạng | Miền mã | Số boundary | Ví dụ |
 |---|---|---|---|
-| S8 | $[-128, 127]$ | 152 | Đầu ra Q và K, Q sau RoPE, score QK, context, đầu ra embedding, logits |
-| S12 | $[-2048, 2047]$ | 151 | Đầu ra RMSNorm, gate, up, SiLU |
-| S16 | $[-32768, 32767]$ | 150 | Residual, đầu ra O và down, tích hai nhánh FFN |
+| S8 | $[-128, 127]$ | 122 | Đầu ra Q và K, Q sau RoPE, score QK, đầu ra embedding, logits |
+| S12 | $[-2048, 2047]$ | 211 | Đầu ra RMSNorm, gate, up, SiLU, context, tích hai nhánh FFN |
+| S16 | $[-32768, 32767]$ | 120 | Residual, đầu ra O và down |
 | U12 | $[0, 4095]$ | 30 | Xác suất softmax |
 
 : Định dạng boundary. Số boundary đếm trên cả 30 layer, theo bộ tham số ở mục
@@ -60,11 +61,14 @@ ra RMSNorm của một layer. Mỗi boundary có tên, một định dạng và 
 Các mã khác có định dạng cố định:
 
 - W, K và V trong KV cache: signed 8 bit.
-- A12: signed 12 bit, đầu vào của mọi Linear và LM head. Trước mỗi Linear của
-  decoder, activation đi qua **smoothing**: mỗi kênh vào được chia cho một hệ số
+- A12: signed 12 bit, đầu vào của mọi Linear và LM head. Với Linear của
+  decoder, activation được **smoothing**: mỗi kênh vào được chia cho một hệ số
   riêng, và trọng số của kênh đó đã được nhân trước với cùng hệ số trên máy tính.
-  Trong lõi, smoothing nằm sẵn trong hệ số nhân–dịch đổi sang A12, nên không có
-  phép chia riêng.
+  Q, K, V dùng chung một vector smoothing; gate và up cũng vậy. Trong lõi,
+  smoothing nằm sẵn trong hệ số nhân–dịch của khối tạo ra đầu vào Linear: gamma
+  của RMSNorm, hệ số context sau PV, hệ số của tích hai nhánh FFN. Vì vậy đầu
+  vào đã là A12 khi nằm trong bộ nhớ, và giữa bộ nhớ và mảng không có phép đổi
+  scale nào. LM head không smoothing.
 - Biến bên trong một hàm phi tuyến có độ rộng xác định ở khối tính hàm đó.
 
 ## 2.3. Phép tính nền
@@ -168,11 +172,12 @@ hai lớp hệ số:
 
 | Lớp | $p$ | Mã $M$ | Khoảng $s$ trong bộ hệ số | Dùng cho |
 |----|--|------|-----|---------------|
-| Đổi scale | 16 | Unsigned 16 bit, $[32768, 65535]$ | $-11$ … $33$ | Đầu ra mọi Linear và LM head; smoothing sang A12; Q và K sau RoPE; score QK; context; V vào cache; tích hai nhánh FFN; đưa hai nhánh residual về dạng có bit bảo vệ; embedding |
-| Phi tuyến | 24 | Signed 25 bit, $2^{23} \le \lvert M \rvert \le 2^{24} - 1$ | $-6$ … $34$ | RMSNorm (đổi tổng bình phương sang trung bình, nhân gamma); tạo chỉ số bảng tra softmax; nhánh dương của SiLU |
+| Đổi scale | 16 | Unsigned 16 bit, $[32768, 65535]$ | $-11$ … $33$ | Đầu ra mọi Linear và LM head; Q và K sau RoPE; score QK; context, đã gộp smoothing của O; V vào cache; tích hai nhánh FFN, đã gộp smoothing của down; đưa hai nhánh residual về dạng có bit bảo vệ; embedding |
+| Phi tuyến | 24 | Signed 25 bit, $2^{23} \le \lvert M \rvert \le 2^{24} - 1$ | $-6$ … $32$ | RMSNorm (đổi tổng bình phương sang trung bình; nhân gamma, đã gộp smoothing của Linear nhận); tạo chỉ số bảng tra softmax; nhánh dương của SiLU |
 
 : Hai lớp hệ số nhân–dịch. Khoảng $s$ trích từ bộ hệ số của bộ tham số ở mục
-2.1 ngày 2026-12-02.
+2.1, ngày 2026-12-11. Bộ hệ số còn giữ các cặp smoothing $(32768, 15)$ để giữ
+định dạng; các cặp này là phép đồng nhất và lõi không dùng.
 
 - Hệ số đổi scale là tỉ số giữa các scale dương nên luôn dương, vì vậy $M$ là
   unsigned 16 bit.
@@ -193,8 +198,8 @@ trong bộ hệ số.
 Tín hiệu số dịch đưa vào bản nhân–dịch là độ lệch $s' = s -$ `S_MIN`, unsigned
 $\lceil \log_2($`S_MAX` $-$ `S_MIN` $+ 1) \rceil$ bit. Phần dịch cố định
 `S_MIN` bit là nối dây, không qua bộ chọn. Bản nhân–dịch chỉ có mạch dịch trái
-khi `S_MIN` $< 0$. Ví dụ: đầu ra Q có `S_MIN` = 27 và `S_MAX` = 33, nên $s'$
-rộng 3 bit, và bộ dịch tương đương một bộ chọn 8 ngả cho mỗi bit đầu ra.
+khi `S_MIN` $< 0$. Ví dụ: một bản chỉ dùng cho đầu ra Q có `S_MIN` = 26 và `S_MAX` = 33, nên
+$s'$ rộng 3 bit, và bộ dịch tương đương một bộ chọn 8 ngả cho mỗi bit đầu ra.
 
 Lý do: công cụ tổng hợp dựng bộ dịch theo độ rộng của tín hiệu số dịch, không
 theo các giá trị thật sự xảy ra. Đưa nguyên trường $s$ 8 bit vào thì bộ dịch
@@ -244,9 +249,11 @@ phải đi tới mọi thanh ghi đó có fanout lớn và dễ thành đường
 `out_valid` nằm trong module, nên khi `LAT` đổi, khối dùng không phải sửa phần
 nhận biết kết quả hợp lệ.
 
-> **Mở:** Giá trị `LAT` của nhân–dịch chốt khi có kết quả timing ở 300 MHz của
-> RTL đại diện, gồm một nhóm PE có xả và nhân–dịch
-> ([sườn đặc tả, phần 2](../../notes/compute_core_spec_outline.md#phần-2-số-học)).
+Giá trị `LAT` của mỗi bản được chọn khi tổng hợp RTL, là số tầng nhỏ nhất đạt
+timing ở 300 MHz. Đặc tả không cố định giá trị này. Khối nào có yêu cầu phụ thuộc
+độ trễ thì ghi yêu cầu đó thành ràng buộc lên tổng độ trễ, ví dụ độ sâu bộ đệm ra
+của khối hậu xử lý
+([mục 6.4](06-hau-xu-ly.md#64-lấy-mục-và-giữ-chỗ)).
 
 ## 2.4. Cộng dồn
 
@@ -310,15 +317,56 @@ dữ liệu nạp đã được kiểm tra một lần trên máy tính.
 
 ## 2.6. Boundary và module
 
-> **Mở:** Bảng ánh xạ từng boundary sang module tạo ra và module nhận; độ rộng
-> logic lớn nhất ở từng cổng datapath; `S_MIN`, `S_MAX` của từng bản nhân–dịch;
-> số bản sao của mỗi phép tính nền theo throughput. Bảng được điền theo từng
-> đoạn tính toán trong vòng thiết kế các phần 3–7 và đóng khi vòng đó kết thúc
+Mục này ghi, cho từng boundary, module tạo ra và module nhận; độ rộng logic lớn
+nhất ở các cổng datapath; và các bản phép tính nền cùng khoảng số dịch và số bản
+sao của chúng.
+
+### 2.6.1. Module tạo và module nhận
+
+| Boundary | Định dạng | Module tạo | Module nhận |
+|----|--|-----|-----|
+| Đầu ra Q, đầu ra K | S8 | Khối hậu xử lý, nhân–dịch khi xả Q, K | Khối theo phép của Q, K (RoPE) |
+| Mã V vào KV cache | S8 | Khối hậu xử lý, nhân–dịch khi xả V | Bộ gom KV, rồi KV cache; bộ cấp cạnh trên khi PV |
+| Score | S8 | Khối hậu xử lý, nhân–dịch khi xả QK | Khối theo phép của QK |
+| Context | S12 | Khối hậu xử lý, nhân–dịch khi xả PV | Bộ đệm activation; bộ cấp cạnh trái khi O |
+| Đầu ra O, đầu ra down | S16 | Khối hậu xử lý, nhân–dịch khi xả O, down | Khối theo phép của O, down (cộng residual) |
+| Đầu ra gate, đầu ra up | S12 | Khối hậu xử lý, nhân–dịch khi xả gate, up | Khối theo phép của gate, up (SiLU, nhân hai nhánh) |
+| Logits | S8 | Khối hậu xử lý, nhân–dịch khi xả LM head | Khối theo phép của LM head (argmax) |
+
+: Boundary do matmul engine tạo ra. Nơi lưu và điểm so với golden số học của các
+boundary này ở [mục 7.2](07-lich-thuc-thi.md#72-gộp-phép-và-tensor-không-lưu).
+
+### 2.6.2. Độ rộng ở cổng datapath
+
+| Cổng | Dữ liệu | Độ rộng logic lớn nhất |
+|-----|---|------|
+| Toán hạng trọng số vào mảng | W, K, V | Signed 8 bit |
+| Toán hạng activation vào mảng | A12, Q, xác suất P12 | 13 bit có dấu, đủ chứa A12 signed 12 bit và P12 unsigned 12 bit |
+| Tổng trong mục xả | Tổng cộng dồn | Signed 32 bit; 30 bit thấp đủ chứa mọi cận ở mục 2.4 |
+| Hệ số nhân–dịch khi xả | $M$, $s'$ | Unsigned 16 bit, unsigned 4 bit |
+| Kết quả nhân–dịch khi xả | Mã của boundary | Signed 16 bit |
+| Khối hậu xử lý → bộ gom KV | Mã V | Signed 8 bit |
+| Khối hậu xử lý → bộ đệm activation | Context | Signed 12 bit, trong ô 16 bit |
+
+: Độ rộng logic ở các cổng datapath của matmul engine và đường xả.
+
+### 2.6.3. Bản phép tính nền
+
+| Bản | Khối | Số bản sao | `S_MIN` | `S_MAX` | Throughput mỗi bản |
+|----|-----|--|--|--|---|
+| Nhân–dịch khi xả | Khối hậu xử lý ([mục 6.2](06-hau-xu-ly.md#62-nhândịch-khi-xả)) | 9 | 18 | 33 | Một kết quả mỗi chu kỳ |
+| Bão hòa về S8, S12, S16 khi xả | Khối hậu xử lý | 9 | — | — | Một kết quả mỗi chu kỳ |
+
+: Các bản phép tính nền.
+
+> **Mở:** Boundary, cổng và bản phép tính nền của các khối phi tuyến (RoPE,
+> softmax, RMSNorm, residual, SiLU, embedding, argmax) được thêm theo các đoạn
+> tính toán còn lại và đóng khi vòng thiết kế các phần 3–7 kết thúc
 > ([sườn đặc tả, thứ tự làm các phần](../../notes/compute_core_spec_outline.md#thứ-tự-làm-các-phần)).
 
 ## 2.7. Khác biệt so với numerical contract
 
-Mục này liệt kê mọi chỗ lõi tính khác numerical contract phiên bản 1. Mỗi khác
+Mục này liệt kê mọi chỗ lõi tính khác numerical contract phiên bản 1.1. Mỗi khác
 biệt ghi: phép bị đổi, công thức mới, các boundary bị ảnh hưởng và điểm so với
 golden số học thay cho boundary không còn. Hiện chưa có khác biệt nào.
 
