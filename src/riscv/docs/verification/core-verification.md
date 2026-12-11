@@ -167,7 +167,7 @@ Sampling functions in Python, one rule each. They log violations; a test fails o
 | `M3 unexpected_response` | per port: `rvalid && rready` with no outstanding transaction and `rst_n=1` is reported (`ORV`) |
 | `M4 no_effect_from_invalid` | `rf_write_fire` implies `mem_wb_reg_valid`; `data_req` implies `ex_mem_reg_valid`; `redirect_fire` implies `id_ex_reg_valid` (`ASE`, `RA`, `CT4`) |
 | `M5 valid_hold_flush` | each pipeline register's next valid follows `PR6`: reset clears, `flush` clears, `stall` retains, otherwise captures `valid_i` (`PRL`) |
-| `M6 constant_outputs` | `instr_we=0`, `instr_be=4'b1111`, `instr_wdata=0`, `instr_rready=1`, `data_rready=1`, `ci_cmd_valid=0`, `ci_cmd_op=0`, `ci_cmd_target=0`, `ci_cmd_desc=0`, `ex_mem_flush=0`, `mem_wb_flush=0` (`OBI baseline configuration` in `MB`, `VS-tie`, `CT3`, `CT4`) |
+| `M6 constant_outputs` | `instr_we=0`, `instr_be=4'b1111`, `instr_wdata=0`, `instr_rready=1`, `data_rready=1`, `dil_req=0`, `dil_group=0`, `dil_op=0`, `dil_src=0`, `dil_dst=0`, `ex_mem_flush=0`, `mem_wb_flush=0` (`OBI baseline configuration` in `MB`, `VS-tie`, `CT3`, `CT4`) |
 | `M7 reset_clear` | while `rst_n=0`: all four pipeline valids 0, `instr_req=0`, `data_req=0`, `mem_wait=0`, `rf_write_fire=0`, `redirect_fire=0` (`RA`, `ASE`) |
 
 An SVA version of any rule is an alternative implementation, not an extra requirement (OI-11).
