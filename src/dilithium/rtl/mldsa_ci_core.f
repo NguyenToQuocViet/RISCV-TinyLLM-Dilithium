@@ -20,11 +20,7 @@ expandmask_ext.sv
 gen_a_ext.sv
 gen_c.sv
 gen_s.sv
-keccak_bytepad.sv
 keccak_cons.sv
-keccak_fsm1.sv
-keccak_fsm2.sv
-sha3_fsm3.sv
 keccak_round.sv
 keccak_datapath.sv
 keccak_control.sv

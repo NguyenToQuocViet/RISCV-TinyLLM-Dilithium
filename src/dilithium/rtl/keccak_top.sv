@@ -1,42 +1,66 @@
 //------------------------------------------------------------------------------
 // Module      : keccak_top
-// Description : Streaming Keccak SHA3 and SHAKE engine.
+// Description : Resumable SHAKE leaf engine for CI contexts.
 // Author      : Nguyen Van Hung
-// Date        : 2026-10-02
+// Date        : 2026-10-24
 //------------------------------------------------------------------------------
 
-module keccak_top #(
-    parameter int HS = sha3_pkg::HASH_SIZE_256
-) (
-    input  logic        rst,
-    input  logic        clk,
-    input  logic        src_ready,
-    output logic        src_read,
-    input  logic        dst_ready,
-    output logic        dst_write,
-    input  logic [63:0] din,
-    output logic [63:0] dout
+// Command interface contract for the future CI wrapper:
+//   INIT_ABSORB_128/256: cmd_len_bytes input bytes are read from in_data.
+//   ABSORB:              resumes ctx_state_i/mode/phase/pos and reads bytes.
+//   FINALIZE:            adds SHAKE padding; cmd_len_bytes must be zero.
+//   SQUEEZE:             writes exactly one rate block (168/136 bytes).
+// The wrapper owns ctx_id, descriptor checking and context RAM. This leaf does
+// not expose an ISA, MMIO addresses or a ctx_id port.
+module keccak_top (
+    input  logic          clk,
+    input  logic          rst,
+
+    input  logic          cmd_valid,
+    output logic          cmd_ready,
+    input  logic [2:0]    cmd_op,
+    input  logic [15:0]   cmd_len_bytes,
+    input  logic [1599:0] ctx_state_i,
+    input  logic [1:0]    ctx_mode_i,
+    input  logic [1:0]    ctx_phase_i,
+    input  logic [7:0]    ctx_pos_i,
+
+    input  logic          in_valid,
+    output logic          in_ready,
+    input  logic [63:0]   in_data,
+    output logic          out_valid,
+    input  logic          out_ready,
+    output logic [63:0]   out_data,
+
+    output logic          done,
+    output logic          error,
+    output logic [1599:0] ctx_state_o,
+    output logic [1:0]    ctx_mode_o,
+    output logic [1:0]    ctx_phase_o,
+    output logic [7:0]    ctx_pos_o
 );
-    import sha3_pkg::*;
-
-    logic ein, final_segment, sel_xor, sel_final, wr_state, en_ctr;
-    logic [31:0] c, d;
-    logic en_len, en_output_len, ld_rdctr, en_rdctr, sel_piso, wr_piso;
-    logic [1:0] spos, mode, mode_ctrl;
-    logic sel_dec_size, clr_len, last_word, last_out_word;
-    logic [10:0] output_size;
-
-    keccak_control control_gen (
-        .clk, .rst, .ein, .en_ctr, .en_len, .en_output_len, .sel_xor,
-        .sel_final, .ld_rdctr, .en_rdctr, .wr_state, .sel_out(sel_piso),
-        .final_segment, .wr_piso, .src_ready, .src_read, .dst_ready, .dst_write,
-        .c, .d, .mode, .mode_ctrl, .clr_len, .sel_dec_size, .last_word, .spos,
-        .output_size, .last_out_word
-    );
-    keccak_datapath #(.VERSION(SHA3_ROUND3)) datapath_gen (
-        .clk, .rst, .din, .dout, .en_len, .en_output_len, .en_ctr, .ein, .c, .d,
-        .sel_xor, .sel_final, .wr_state, .ld_rdctr, .en_rdctr, .sel_piso,
-        .wr_piso, .final_segment, .mode, .mode_ctrl, .clr_len, .sel_dec_size,
-        .last_word, .spos, .output_size, .last_out_word
+    keccak_control control (
+        .clk,
+        .rst,
+        .cmd_valid,
+        .cmd_ready,
+        .cmd_op,
+        .cmd_len_bytes,
+        .ctx_state_i,
+        .ctx_mode_i,
+        .ctx_phase_i,
+        .ctx_pos_i,
+        .in_valid,
+        .in_ready,
+        .in_data,
+        .out_valid,
+        .out_ready,
+        .out_data,
+        .done,
+        .error,
+        .state_o(ctx_state_o),
+        .mode_o(ctx_mode_o),
+        .phase_o(ctx_phase_o),
+        .pos_o(ctx_pos_o)
     );
 endmodule
