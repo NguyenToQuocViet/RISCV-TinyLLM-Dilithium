@@ -1,0 +1,107 @@
+{
+  "contract": "v1.1 artifact_fold",
+  "baseline": "baseline_v1.1.json",
+  "heldout_used": false,
+  "cpu": "Intel Core i7-13700H",
+  "torch": "2.6.0+cpu",
+  "threads": 4,
+  "piqa_batch_size": 4,
+  "timing": "Per invocation using evaluate() timers, excluding Python startup. Runs at different times, not a controlled speed comparison.",
+  "direct": {
+    "digest": "0b56f9784f363846376d58b44fa8453e87a48ca344670769d172d83843be5e40",
+    "args": "--mode full --threads 4",
+    "result": {
+      "mode": "full",
+      "seconds": 342.7,
+      "ppl": {
+        "seconds": 148.6,
+        "reused": 0
+      },
+      "piqa": {
+        "seconds": 154.8,
+        "reused": 0
+      },
+      "cache": {
+        "seconds": 38.2,
+        "reused": 0
+      }
+    }
+  },
+  "incremental": {
+    "digest": "376209756c0b5823d3ea5e62e7952c719d326ead96e1a74712ffefba34b6ea4a",
+    "reuse": "Each stage after quick4 passed --reuse with the preceding output.",
+    "results": [
+      {
+        "mode": "quick4",
+        "seconds": 28.3,
+        "ppl": {
+          "seconds": 25.7,
+          "reused": 0
+        }
+      },
+      {
+        "mode": "quick8",
+        "seconds": 23.7,
+        "ppl": {
+          "seconds": 21.9,
+          "reused": 4
+        }
+      },
+      {
+        "mode": "quick16",
+        "seconds": 45.8,
+        "ppl": {
+          "seconds": 43.7,
+          "reused": 8
+        }
+      },
+      {
+        "mode": "screen",
+        "seconds": 135.0,
+        "ppl": {
+          "seconds": 0.0,
+          "reused": 16
+        },
+        "piqa": {
+          "seconds": 93.5,
+          "reused": 0
+        },
+        "cache": {
+          "seconds": 39.7,
+          "reused": 0
+        }
+      },
+      {
+        "mode": "full",
+        "seconds": 553.0,
+        "ppl": {
+          "seconds": 228.3,
+          "reused": 16
+        },
+        "piqa": {
+          "seconds": 265.8,
+          "reused": 230
+        },
+        "cache": {
+          "seconds": 57.5,
+          "reused": 4
+        }
+      }
+    ],
+    "total_seconds": 785.8
+  },
+  "verified_both": {
+    "exact_baseline_window_nll": 64,
+    "exact_baseline_piqa_answer_scores": 1838,
+    "exact_baseline_cache_nll": 16,
+    "full_cache_logit_code_mismatches": 0,
+    "all_prefixes_preserved": true,
+    "ppl": 23.391710554646025,
+    "piqa_correct": 605,
+    "cache_ppl": {
+      "32": 27.375818089434595,
+      "448": 12.610201402936868
+    },
+    "pass_v1_1": true
+  }
+}

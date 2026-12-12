@@ -58,7 +58,8 @@ def configure_runtime():
     np.random.seed(SEED)
     torch.set_num_threads(1)
     # Giới hạn luồng dùng để điều phối giữa các tác vụ tính toán PyTorch.
-    torch.set_num_interop_threads(1)
+    if torch.get_num_interop_threads() != 1:
+        torch.set_num_interop_threads(1)
     # Yêu cầu các thuật toán xác định; phép toán không đáp ứng có thể báo lỗi.
     torch.use_deterministic_algorithms(True)
     torch.set_float32_matmul_precision("highest")

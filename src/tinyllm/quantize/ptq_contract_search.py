@@ -2,6 +2,7 @@
 """Prepare and score one numerical-contract candidate from serialized artifacts."""
 import argparse
 from copy import deepcopy
+from functools import cached_property, partial
 import gc
 import math
 import os
@@ -21,7 +22,7 @@ from ptq_finalize import distribution_diagnostic, greedy
 from ptq_fake_quant import PTQAdapter
 from ptq_intermediate_calibrate import full_signed_range
 from ptq_contract import (ContractAdapter, Format, compile_silu, encode,
-                          encode_multiplier, rope_rom, rms_seed_lut,
+                          encode_multiplier, point_family, rope_rom, rms_seed_lut,
                           round_divide_scalar, softmax_lut)
 from ptq_contract_runtime import load_prepared_contract
 
@@ -60,7 +61,7 @@ def diagnostic_row_indices(prefill, length):
     return sorted(set((0, prefill-1, prefill, length-2, length-1)))
 
 
-def qualification_gates(ppl, piqa_correct, cache_regimes, reference_ppl):
+def qualification_gates(ppl, piqa_correct, cache_regimes, reference_ppl, *, piqa_minimum=PIQA_MINIMUM_CORRECT):
     """Apply the frozen PPL, PIQA-count, and cache PPL limits."""
     if not 0 <= piqa_correct <= 919:
         raise ValueError("PIQA correct count is outside the fixed 919-question set")
@@ -79,11 +80,11 @@ def qualification_gates(ppl, piqa_correct, cache_regimes, reference_ppl):
                      "limit": reference_ppl * 1.05,
                      "ratio_to_fp32": ppl_ratio, "pass": ppl_ratio <= 1.05},
             "piqa": {"correct": piqa_correct, "questions": 919,
-                     "minimum_correct": PIQA_MINIMUM_CORRECT,
+                     "minimum_correct": piqa_minimum,
                      "accuracy_drop_vs_fp32": piqa_drop,
-                     "pass": piqa_correct >= PIQA_MINIMUM_CORRECT},
+                     "pass": piqa_correct >= piqa_minimum},
             "cache": cache,
-            "pass": (ppl_ratio <= 1.05 and piqa_correct >= PIQA_MINIMUM_CORRECT
+            "pass": (ppl_ratio <= 1.05 and piqa_correct >= piqa_minimum
                      and all(item["pass"] for item in cache.values()))}
 
 
@@ -441,20 +442,17 @@ def build_combined_candidate_config(base, inventory, factor_candidates, threshol
     config = deepcopy(base)
     config.pop("formats", None)
     config["name"] = COMBINED_CANDIDATE
-    config["points"] = deepcopy(base["points"])
     candidate_families = set(inventory.values()) - {"residual", "probability", "product", "residual_branch"}
     selected = minimum_width_selection(factor_candidates, candidate_families, threshold)
     for point, family in inventory.items():
-        if family == "residual":
-            config["points"][point] = {"bits": 16}
-        elif family in ("product", "residual_branch"):
+        if family in ("residual", "product", "residual_branch"):
             config["points"][point] = {"bits": 16}
         elif family in selected and selected[family]["selected_bits"] is not None:
             config["points"][point] = {"bits": selected[family]["selected_bits"]}
     config["scale_rescale_bits"] = 16
     config["coefficient_bits"] = 24
     config["integer_coefficients"] = True
-    config["metrics"] = False
+    config["metrics"] = False  # Preserve the serialized v1 configuration.
     return config, selected
 
 
@@ -462,7 +460,7 @@ def main_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--cache-dir", type=Path, default=ROOT/".cache/huggingface")
-    parser.add_argument("--output-dir", type=Path)
+    parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--stage", choices=("profile", "artifact-prepare", "artifact-factor-quick",
         "artifact-prepare-combined",
         "artifact-baseline", "artifact-quick", "artifact-full",
@@ -474,18 +472,12 @@ def main_parser():
 def main(argv=None):
     parser = main_parser()
     args = parser.parse_args(argv)
-    args.output_dir_explicit = args.output_dir is not None
-    if args.output_dir is None:
-        args.output_dir = ROOT/"results/numerical/contract_improvement"
-    if args.stage == "profile" or args.stage.startswith("artifact-"):
-        if not args.output_dir_explicit:
-            parser.error(f"--stage {args.stage} requires an explicit --output-dir")
+    path = args.output_dir/"campaign.json"
     if args.stage == "profile":
         thread_counts = tuple(int(value) for value in args.profile_threads.split(","))
         if not thread_counts or any(value <= 0 for value in thread_counts):
             parser.error("--profile-threads must be comma-separated positive integers")
         args.output_dir.mkdir(parents=True, exist_ok=True)
-        path = args.output_dir/"campaign.json"
         report = read_json(path) if path.exists() else {"stages": {}}
         report["performance"] = profile_artifact_runtime(args.output_dir, thread_counts)
         report.setdefault("stages", {})["profile"] = "measured"
@@ -495,52 +487,40 @@ def main(argv=None):
         return 0
 
     configure_runtime()
+    phase = args.stage
     if args.stage == "artifact-prepare":
-        ArtifactCompiler(args).prepare_initial_artifacts()
-        record_successful_cli(args.output_dir/"campaign.json", "artifact-prepare-factor-candidates")
-        return 0
-    if args.stage == "artifact-factor-quick":
-        campaign = ArtifactCampaign(args)
-        campaign.run_factor_quick()
-        record_successful_cli(args.output_dir/"campaign.json", "artifact-factor-quick")
-        return 0
-    if args.stage == "artifact-prepare-combined":
-        ArtifactCompiler(args).prepare_combined_candidate()
-        record_successful_cli(args.output_dir/"campaign.json", "artifact-prepare-combined-candidate")
-        return 0
-    if args.stage == "artifact-prepare-diagnostics":
-        try:
-            prepare_fp32_diagnostic_rows(args)
-        except Exception as exc:
-            record_failed_cli(args.output_dir/"campaign.json", "artifact-prepare-diagnostics", exc)
-            raise
-        record_successful_cli(args.output_dir/"campaign.json", "artifact-prepare-diagnostics")
-        return 0
-    if args.stage in ("artifact-baseline", "artifact-quick", "artifact-full", "artifact-qualify"):
+        phase = "artifact-prepare-factor-candidates"
+        run = ArtifactCompiler(args).prepare_initial_artifacts
+    elif args.stage == "artifact-prepare-combined":
+        phase = "artifact-prepare-combined-candidate"
+        run = ArtifactCompiler(args).prepare_combined_candidate
+    elif args.stage == "artifact-prepare-diagnostics":
+        run = partial(prepare_fp32_diagnostic_rows, args)
+    else:
         campaign = ArtifactCampaign(args)
         if args.stage == "artifact-baseline":
-            campaign.run_baseline()
-            phase = "artifact-baseline"
+            run = campaign.run_baseline
+        elif args.stage == "artifact-factor-quick":
+            run = campaign.run_factor_quick
         elif args.stage == "artifact-quick":
-            try:
-                campaign.run_combined_quick()
-            except Exception as exc:
-                record_failed_cli(args.output_dir/"campaign.json", "artifact-quick", exc)
-                raise
-            phase = "artifact-quick"
+            run = campaign.run_combined_quick
         elif args.stage == "artifact-full":
-            campaign.run_combined_full_ppl()
             phase = "artifact-full-ppl"
-        else:
-            try:
-                campaign.run_combined_qualification()
-            except Exception as exc:
-                record_failed_cli(args.output_dir/"campaign.json", "artifact-qualification", exc)
-                raise
+            run = campaign.run_combined_full_ppl
+        elif args.stage == "artifact-qualify":
             phase = "artifact-qualification"
-        record_successful_cli(args.output_dir/"campaign.json", phase)
-        return 0
-    parser.error(f"unsupported stage: {args.stage}")
+            run = campaign.run_combined_qualification
+        else:
+            parser.error(f"unsupported stage: {args.stage}")
+    try:
+        run()
+    except Exception as exc:
+        if phase in ("artifact-prepare-diagnostics", "artifact-quick", "artifact-qualification") and path.is_file():
+            record_failed_cli(path, phase, exc)
+        raise
+    record_successful_cli(path, phase)
+    return 0
+
 
 class ArtifactCompiler:
     def __init__(self, args):
@@ -551,7 +531,6 @@ class ArtifactCompiler:
             "backend": "artifact_only_integer_code_execution; PyTorch CPU FP64 exact-code GEMM",
             "heldout_used": False, "seed": 1234, "threads": 1, "stages": {}}
         self.started = time.monotonic()
-        self.selection = read_json(ROOT/"data/wikitext_selection.json")
         self.model, _ = load_model(source_snapshot(args.cache_dir, args.offline))
         # Mặc định là candidate/thống kê của contract v1; biến thể A8 truyền đường dẫn riêng.
         candidate = Path(getattr(args, "candidate_dir", None) or ROOT/"candidates/w8a12kv8_smoothquant")
@@ -610,7 +589,7 @@ class ArtifactCompiler:
         output_dir.mkdir(parents=True, exist_ok=True)
         config = deepcopy(config)
         config.pop("formats", None)  # a width or policy edit must regenerate scales
-        self.adapter.set_trial({**config, "metrics":False, "check_mac":False})
+        self.adapter.set_trial({**config, "check_mac": False})
         formats = {name: fmt.dictionary() for name, fmt in self.adapter.formats.items()}
         bundle, coefficient_sources = {}, {}
         scale_bits = int(config.get("scale_rescale_bits", 24))
@@ -835,33 +814,26 @@ class ArtifactCompiler:
     def improvement_candidates(self):
         source = read_json(ROOT/"results/numerical/contract_search/combined_high/config.json")
         source.pop("formats",None)
-        source["scale_rescale_bits"] = 24
         candidates = []
 
-        def add(name, *, points=None, scale_bits=24):
+        def add(name, *, family=None, bits=None, scale_bits=24):
             config = deepcopy(source)
             config["name"] = name
-            config["points"] = deepcopy(points if points is not None else source["points"])
+            if family is not None:
+                for point, current in self.adapter.inventory.items():
+                    if current == family:
+                        config["points"][point] = {"bits": bits}
             config["scale_rescale_bits"] = scale_bits
             config["integer_coefficients"] = True
             config["metrics"] = False
             candidates.append(config)
 
-        for bits in (20,18,16):
-            points = deepcopy(source["points"])
-            for name,family in self.adapter.inventory.items():
-                if family == "residual":
-                    points[name] = {"bits":bits}
-            add(f"residual_w{bits}",points=points)
-        boundary_families = sorted(set(self.adapter.inventory.values())-{"residual","probability"})
-        for family in boundary_families:
-            for bits in (12,8):
-                points = deepcopy(source["points"])
-                for name,current in self.adapter.inventory.items():
-                    if current == family:
-                        points[name] = {"bits":bits}
-                add(f"boundary_{family}_w{bits}",points=points)
-        add("scale_rescale_m16",scale_bits=16)
+        for bits in (20, 18, 16):
+            add(f"residual_w{bits}", family="residual", bits=bits)
+        for family in sorted(set(self.adapter.inventory.values()) - {"residual", "probability"}):
+            for bits in (12, 8):
+                add(f"boundary_{family}_w{bits}", family=family, bits=bits)
+        add("scale_rescale_m16", scale_bits=16)
         if len(candidates) > 35:
             raise RuntimeError(f"initial Quick8 allocation exceeds the 35-config budget: {len(candidates)}")
         return candidates
@@ -905,7 +877,8 @@ class ArtifactCompiler:
         if self.report.get("stages", {}).get("factor_screen") != "measured":
             raise RuntimeError("the completed 28-candidate factor Quick8 screen is required")
         names = require_prepared_candidates(self.report, "initial_candidates", 28, 35, "factor")
-        require_completed_quick_batch(self.report, names, expected_ids=[row["id"] for row in self.selection[:8]])
+        selection = read_json(ROOT/"data/wikitext_selection.json")
+        require_completed_quick_batch(self.report, names, expected_ids=[row["id"] for row in selection[:8]])
         if self.report.get("stages", {}).get("baseline_reproduction") != "measured":
             raise RuntimeError("the previously reproduced artifact baseline is required")
         factor_candidates = self.report.get("screening", {}).get("candidates", {})
@@ -971,17 +944,31 @@ class ArtifactCampaign:
         self.threads = int(profile["selected_threads"])
         torch.set_num_threads(self.threads)
         self.started = time.monotonic()
-        self.selection = read_json(ROOT/"data/wikitext_selection.json")
-        self.questions = read_json(ROOT/"data/piqa_selection.json")
-        self.cases = read_json(ROOT/"data/cache_cases.json")
-        self.reference = read_json(ROOT/"results/ptq/fp32.json")
-        self.saved = read_json(ROOT/"results/numerical/contract_search/campaign.json")
-        self.tokenizer = AutoTokenizer.from_pretrained(
-            source_snapshot(args.cache_dir, args.offline), local_files_only=True, trust_remote_code=False)
         self.report["backend"] = "artifact_only_integer_code_execution; PyTorch CPU FP64 exact-code GEMM"
         self.report["threads"] = self.threads
         self.report["teacher_model_loaded_during_measurement"] = False
         self.report["ptq_adapter_loaded_during_measurement"] = False
+
+    @cached_property
+    def selection(self):
+        return read_json(ROOT/"data/wikitext_selection.json")
+
+    @cached_property
+    def questions(self):
+        return read_json(ROOT/"data/piqa_selection.json")
+
+    @cached_property
+    def cases(self):
+        return read_json(ROOT/"data/cache_cases.json")
+
+    @cached_property
+    def reference(self):
+        return read_json(ROOT/"results/ptq/fp32.json")
+
+    @cached_property
+    def tokenizer(self):
+        return AutoTokenizer.from_pretrained(
+            source_snapshot(self.args.cache_dir, self.args.offline), local_files_only=True, trust_remote_code=False)
 
     def save(self):
         self.report["last_session_seconds"] = round(time.monotonic()-self.started, 3)
@@ -1115,7 +1102,8 @@ class ArtifactCampaign:
             prompts = [record["input_ids"][:32] for record in self.selection[:2]]
             result["greedy"] = greedy(runtime,self.tokenizer,prompts,max_new=32)
             self.save()
-        old = self.saved["combinations"]["combined_high"]
+        saved = read_json(ROOT/"results/numerical/contract_search/campaign.json")
+        old = saved["combinations"]["combined_high"]
         old_ppl = {item["id"]:item["nll"] for item in old["full_ppl"]["per_window"]}
         new_ppl = {item["id"]:item["nll"] for item in result["ppl"]["per_window"]}
         old_piqa = {item["id"]:item["prediction"] for item in old["piqa"]["per_question"]}
@@ -1166,31 +1154,15 @@ class ArtifactCampaign:
         self.save()
         print("FACTOR QUICK8 complete; no Full64 or qualification stage was started", flush=True)
 
-    @staticmethod
-    def _point_family(name):
-        if name == "model.embed_tokens.output": return "embedding"
-        if name == "lm_head.output": return "logits"
-        if name.endswith("layernorm.output") or name == "model.norm.output": return "norm"
-        if name.endswith("q_proj.output"): return "q_pre"
-        if name.endswith("k_proj.output"): return "k_pre"
-        if name.endswith("query_post_rope"): return "q_post"
-        if name.endswith(".score"): return "score"
-        if name.endswith("probability_unmasked"): return "probability"
-        if name.endswith(".context"): return "context"
-        if name.endswith(("o_proj.output", "down_proj.output")): return "residual_branch"
-        if name.endswith(("residual_after_attention", "residual_after_ffn")): return "residual"
-        if name.endswith(("gate_proj.output", "up_proj.output")): return "gate_up"
-        if name.endswith("silu_output"): return "silu"
-        if name.endswith("gate_product"): return "product"
-        raise KeyError(f"unknown numerical boundary: {name}")
-
     def _resources(self, config_path):
         config = read_json(config_path)
         packed = container = 0
         maximum_container = 0
         rows = {}
         for name,spec in config["points"].items():
-            family = self._point_family(name)
+            family = point_family(name)
+            if family is None:
+                raise KeyError(f"unknown numerical boundary: {name}")
             if family in ("score", "probability"): count = 9*512*512
             elif family == "k_pre": count = 512*192
             elif family in ("gate_up", "silu", "product"): count = 512*1536

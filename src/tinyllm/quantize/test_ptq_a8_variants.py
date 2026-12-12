@@ -382,7 +382,7 @@ def test_linear_input_bits_clip_runtime_and_contract_adapter_codes():
 
         adapter = sim_linear_adapter(bits)
         source, output = contract.Format(16, 0.5), contract.Format(32, 0.5)
-        adapter.trial = {"integer_coefficients": True, "coefficient_bits": 24, "metrics": False}
+        adapter.trial = {"integer_coefficients": True, "coefficient_bits": 24}
         adapter.formats = {"model.norm.output": source, "lm_head.output": output}
         adapter.weights["shared_embedding_lm_head.weight"] = (
             weight, weight.double(), contract.Format(8, [1.]*7, 0))
@@ -418,7 +418,7 @@ def test_contract_adapter_token0_rows_match_the_artifact_runtime_linear():
         from_runtime = runtime._linear("lm_head", codes, None if rows is None else rows[0]).to(torch.int64)
 
         adapter = sim_linear_adapter(8, rows, 2.)
-        adapter.trial = {"integer_coefficients": True, "coefficient_bits": 24, "metrics": False}
+        adapter.trial = {"integer_coefficients": True, "coefficient_bits": 24}
         adapter.formats = {"model.norm.output": source, "lm_head.output": target}
         adapter.weights["shared_embedding_lm_head.weight"] = (
             weight, weight.double(), contract.Format(8, weight_scale.tolist(), 0))
@@ -455,7 +455,7 @@ def test_contract_adapter_token0_full_and_cached_codes_match_and_preserve_prefix
             if family == "residual":
                 points[name] = {"bits": 16, "policy": "per_channel"}
         adapter.set_trial({"points": points, "integer_coefficients": True, "coefficient_bits": 16,
-            "mac_dtype": "float64", "metrics": False, "check_mac": True,
+            "mac_dtype": "float64", "check_mac": True,
             "nonlinear": {"rms": {"seed_entries": 32, "t_fractional_bits": 24},
                           "rope": {"coefficient_bits": 12}, "silu": {"segments": 8, "threshold": 6},
                           "softmax": {"entries": 32, "c": 8, "probability_bits": 12}}})

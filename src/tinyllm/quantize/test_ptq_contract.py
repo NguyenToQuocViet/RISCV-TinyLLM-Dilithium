@@ -571,12 +571,10 @@ def test_fused_softmax_trial_is_rejected_without_mutating_adapter_state():
     old_trial = {"name": "current", "mac_dtype": "float32"}
     old_weights = {"cached": object()}
     old_formats = {"existing": contract.Format(8, 1.)}
-    old_metrics = {"existing": {"elements": 4}}
     old_final_norm = (torch.tensor([7]), contract.Format(8, 1.))
     adapter.trial = old_trial
     adapter.weights = old_weights
     adapter.formats = old_formats
-    adapter.point_metrics = old_metrics
     adapter.final_norm_codes = old_final_norm
 
     with pytest.raises(ValueError, match="fused Softmax-to-PV is unsupported"):
@@ -590,7 +588,6 @@ def test_fused_softmax_trial_is_rejected_without_mutating_adapter_state():
     assert adapter.trial is old_trial
     assert adapter.weights is old_weights and adapter.weights["cached"] is not None
     assert adapter.formats is old_formats
-    assert adapter.point_metrics is old_metrics
     assert adapter.final_norm_codes is old_final_norm
     assert baseline.materialized is materialized and torch.equal(materialized["frozen"], torch.tensor([3.]))
 
@@ -650,7 +647,7 @@ def test_lm_head_tensor_view_still_uses_selected_integer_multiplier():
     codes = torch.tensor([[[3]]])
     carrier = contract.decoded(codes, source)[:, :, :]
     assert not hasattr(carrier, '_contract')
-    adapter.trial = {'integer_coefficients': True, 'coefficient_bits': 16, 'metrics': False}
+    adapter.trial = {'integer_coefficients': True, 'coefficient_bits': 16}
     adapter.formats = {'model.norm.output': source, 'lm_head.output': output}
     adapter.final_norm_codes = codes, source
     adapter.weights['shared_embedding_lm_head.weight'] = (
@@ -709,7 +706,7 @@ def test_complete_discrete_simulation_matches_cached_codes_and_prefix():
             if family == 'residual': points[name] = {'bits': 16, 'policy': 'per_channel'}
             if family == 'probability': points[name] = {'bits': 12}
         adapter.set_trial({'points': points, 'integer_coefficients': True,
-            'coefficient_bits': 16, 'mac_dtype': 'float64', 'metrics': False,
+            'coefficient_bits': 16, 'mac_dtype': 'float64',
             'nonlinear': {'rms': {'seed_entries': 32, 't_fractional_bits': 24},
                           'rope': {'coefficient_bits': 12},
                           'silu': {'segments': 8, 'threshold': 6},
@@ -867,11 +864,24 @@ def test_quick8_scores_fresh_combined_candidate_and_stops_before_full(monkeypatc
     assert report["approval_gate"]["status"] == "pending_user_approval_for_full64"
 
 
+def test_cli_requires_output_dir_and_loads_only_used_inputs(tmp_path, monkeypatch):
+    with pytest.raises(SystemExit):
+        contract_search.main_parser().parse_args(["--stage", "artifact-quick"])
+    path = tmp_path / "campaign.json"
+    path.write_text('{"performance":{"status":"measured","selected_threads":1}}')
+    monkeypatch.setattr(contract_search, "configure_runtime", lambda: None)
+    monkeypatch.setattr(contract_search.torch, "set_num_threads", lambda count: None)
+    monkeypatch.setattr(contract_search, "ROOT", tmp_path)
+    monkeypatch.setattr(contract_search.ArtifactCampaign, "run_combined_quick", lambda self: None)
+    assert contract_search.main(["--stage", "artifact-quick", "--offline", "--output-dir", str(tmp_path)]) == 0
+    assert contract_search.read_json(path)["cli_results"]["artifact-quick"]["exit_status"] == 0
+
+
 def test_cli_removes_legacy_replay_search_and_qualification_stages():
     for stage in ("all", "baseline", "isolated", "family", "search", "qualify", "export",
                   "artifact-improve", "artifact-prepare-followup", "artifact-prepare-composition"):
         with pytest.raises(SystemExit):
-            contract_search.main_parser().parse_args(["--stage", stage])
+            contract_search.main_parser().parse_args(["--stage", stage, "--output-dir", "out"])
 
 
 def test_factor_artifact_resume_keeps_only_unscored_windows(monkeypatch):
@@ -1114,7 +1124,6 @@ def make_qualification_campaign(tmp_path, monkeypatch, *, piqa_correct=607, cach
 
     class TinyRuntime:
         def __init__(self, variant):
-            self.cache_calls = 0
             self.variant = variant
 
         def __call__(self, **_kwargs):
@@ -1124,7 +1133,6 @@ def make_qualification_campaign(tmp_path, monkeypatch, *, piqa_correct=607, cach
             return SimpleNamespace(logit_codes=codes)
 
         def cached_outputs(self, _ids, _prefill, *, verify_prefix=False):
-            self.cache_calls += 1
             codes = torch.arange(96*4, dtype=torch.int16).reshape(96, 4)
             if reload_mismatch and self.variant:
                 codes[0, 0] += 1
@@ -1202,9 +1210,22 @@ def test_failed_cli_recorder_preserves_stage_error_and_exit_status(tmp_path):
     assert result['error'] == 'TypeError: resource summary failed after Quick8 checkpoints'
 
 
-def test_artifact_point_family_is_static_for_resource_summaries():
+def test_inventory_and_resource_summary_share_boundary_families(tmp_path):
+    name = "model.layers.0.self_attn.q_proj.output"
+    assert contract.point_family(name) == "q_pre"
+    assert contract.inventory([name, "probe"]) == {name: "q_pre"}
+    path = tmp_path / "config.json"
+    path.write_text('{"points":{"probe":{"bits":8}}}')
     campaign = contract_search.ArtifactCampaign.__new__(contract_search.ArtifactCampaign)
-    assert campaign._point_family('model.layers.0.self_attn.q_proj.output') == 'q_pre'
+    with pytest.raises(KeyError, match="unknown numerical boundary"):
+        campaign._resources(path)
+
+
+def test_nonlinear_format_uses_frozen_format_without_calibration():
+    adapter = contract.ContractAdapter(None, None, {})
+    fmt = contract.Format(12, 0.125)
+    adapter.formats["model.norm.output"] = fmt
+    assert adapter.nonlinear_format("model.norm.output") is fmt
 
 
 def test_signed_qk_accumulator_bound_keeps_the_positive_endpoint():

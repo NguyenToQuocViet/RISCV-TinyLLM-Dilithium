@@ -231,40 +231,39 @@ def silu_integer(codes, input_scale, output_format, table, coefficient_bits=24):
     return result.clamp(*output_format.bounds)
 
 
+def point_family(name):
+    """Return the stored/requantized interface family, or None for profiling probes."""
+    if name == "model.embed_tokens.output":
+        return "embedding"
+    if name == "lm_head.output":
+        return "logits"
+    if name.endswith("layernorm.output") or name == "model.norm.output":
+        return "norm"
+    if name.endswith(("q_proj.output", "k_proj.output")):
+        return "q_pre" if name.endswith("q_proj.output") else "k_pre"
+    if name.endswith("query_post_rope"):
+        return "q_post"
+    if name.endswith(".score"):
+        return "score"
+    if name.endswith("probability_unmasked"):
+        return "probability"
+    if name.endswith(".context"):
+        return "context"
+    if name.endswith(("o_proj.output", "down_proj.output")):
+        return "residual_branch"
+    if name.endswith(("residual_after_attention", "residual_after_ffn")):
+        return "residual"
+    if name.endswith(("gate_proj.output", "up_proj.output")):
+        return "gate_up"
+    if name.endswith("silu_output"):
+        return "silu"
+    if name.endswith("gate_product"):
+        return "product"
+    return None
+
+
 def inventory(stats):
-    """Only real proposed stored/requant interfaces, not every profiling probe."""
-    points = {}
-    for name in stats:
-        if name == "model.embed_tokens.output":
-            family = "embedding"
-        elif name == "lm_head.output":
-            family = "logits"
-        elif name.endswith("layernorm.output") or name == "model.norm.output":
-            family = "norm"
-        elif name.endswith(("q_proj.output", "k_proj.output")):
-            family = "q_pre" if name.endswith("q_proj.output") else "k_pre"
-        elif name.endswith("query_post_rope"):
-            family = "q_post"
-        elif name.endswith(".score"):
-            family = "score"
-        elif name.endswith("probability_unmasked"):
-            family = "probability"
-        elif name.endswith(".context"):
-            family = "context"
-        elif name.endswith(("o_proj.output", "down_proj.output")):
-            family = "residual_branch"
-        elif name.endswith(("residual_after_attention", "residual_after_ffn")):
-            family = "residual"
-        elif name.endswith(("gate_proj.output", "up_proj.output")):
-            family = "gate_up"
-        elif name.endswith("silu_output"):
-            family = "silu"
-        elif name.endswith("gate_product"):
-            family = "product"
-        else:
-            continue
-        points[name] = family
-    return points
+    return {name: family for name in stats if (family := point_family(name)) is not None}
 
 
 class ContractAdapter:
@@ -279,11 +278,7 @@ class ContractAdapter:
         self.trial = {"name": "disabled", "points": {}, "nonlinear": {}}
         self.bindings = []
         self.formats = {}
-        self.point_metrics = {}
-        self.replay = {}
-        self.collect_replay = False
         self.mac_checks = {}
-        self.internal_formats = {}
         self.pwl_cache = {}
         self.weights = {}
         self.final_norm_codes = None
@@ -305,7 +300,6 @@ class ContractAdapter:
                             for name,spec in trial["formats"].items()}
         else:
             self.formats = {name: self.make_format(name, spec) for name, spec in trial.get("points", {}).items()}
-        self.point_metrics = {}
 
     def make_format(self, name, spec):
         if "scale" in spec:
@@ -331,45 +325,23 @@ class ContractAdapter:
         scale = minmax_scale(lower, upper, bits)
         return Format(bits, scale, axis)
 
-    def note(self, name, before, after, raw, fmt):
-        if not self.trial.get("metrics", True):
-            return
-        low, high = fmt.bounds
-        metrics = self.point_metrics.setdefault(name, {"elements": 0, "clipped": 0, "zeros": 0,
-                                                       "squared_error": 0., "signal_square": 0.})
-        metrics["elements"] += before.numel()
-        metrics["clipped"] += int(((raw < low) | (raw > high)).sum())
-        metrics["zeros"] += int((after == 0).sum())
-        difference = before.double()-after.double()
-        metrics["squared_error"] += float(difference.square().sum())
-        metrics["signal_square"] += float(before.double().square().sum())
-
     def point(self, name, value):
-        if self.collect_replay and name in self.inventory and name not in self.replay:
-            sample = value.detach()
-            if sample.ndim >= 3:
-                dimension = 2 if sample.ndim == 4 else 1
-                indices = torch.tensor(sorted(set((0, sample.shape[dimension]//2, sample.shape[dimension]-1))))
-                sample = sample.index_select(dimension, indices)
-                if sample.ndim == 4 and sample.shape[-1] > 64:
-                    sample = sample.index_select(3, torch.tensor([0, sample.shape[-1]//2, sample.shape[-1]-1]))
-            self.replay[name] = sample.clone()
         if name not in self.formats:
             return value
         fmt = self.formats[name]
-        codes, raw = encode(value, fmt, self.trial.get("coefficient_bits", 24))
-        result = decoded(codes, fmt)
+        codes, _ = encode(value, fmt, self.trial.get("coefficient_bits", 24))
         if name == "model.norm.output":
-            self.final_norm_codes = codes,fmt
-        self.note(name, value, result, raw, fmt)
-        return result
+            self.final_norm_codes = codes, fmt
+        return decoded(codes, fmt)
 
     def active_nonlinear(self, family, name):
         values = self.trial.get("nonlinear", {})
         return values.get(name, values.get(family))
 
     def nonlinear_format(self, name):
-        return self.formats.get(name, self.make_format(name, {"bits": 16}))
+        if name in self.formats:
+            return self.formats[name]
+        return self.make_format(name, {"bits": 16})
 
     def as_codes(self, value, fallback_name):
         if hasattr(value, "_contract"):
@@ -470,7 +442,6 @@ class ContractAdapter:
             scalar = Format(saved["bits"],saved["scale"],saved.get("axis")) if saved else self.make_format(input_name, {"bits": 24})
             codes = encode(value, scalar, self.trial.get("coefficient_bits", 24))[0]
             source = scalar
-        self.internal_formats[name+".aligned_input"] = source.dictionary()
         output = self.nonlinear_format(name+".output")
         result = rms_integer(codes, source.scale, module.weight.detach(), output,
                              seed_entries=options.get("seed_entries", 64),

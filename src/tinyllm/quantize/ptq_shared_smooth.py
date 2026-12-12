@@ -13,23 +13,20 @@ Lệnh con: calibrate, intermediate, prepare, structure, full, qualify.
 import argparse
 from copy import deepcopy
 import gc
-import math
 import time
 from pathlib import Path
 
 import torch
 from safetensors.torch import load_file
-from transformers import AutoTokenizer
 
 import ptq_calibrate
 import ptq_intermediate_calibrate
-from fp32_reference import (ROOT, configure_runtime, environment, load_model,
-                            read_json, source_snapshot, write_json)
+from fp32_reference import ROOT, configure_runtime, read_json, write_json
 from ptq_a8_variants import candidate_config, check_mac
 from ptq_contract_runtime import load_prepared_contract, multiply_shift
-from ptq_contract_search import (ArtifactCampaign, ArtifactCompiler, atomic_json,
+from ptq_contract_search import (ArtifactCampaign, ArtifactCompiler, PIQA_MINIMUM_CORRECT, atomic_json,
                                  qualification_gates)
-from ptq_eval import aggregate_nll
+from ptq_selection import PIQA_MINIMUM_V11, selection_digest
 from ptq_fake_quant import PTQAdapter, smooth_scale
 from ptq_finalize import greedy
 
@@ -227,15 +224,13 @@ class SharedCampaign(ArtifactCampaign):
         self.root = RESULTS
         self.path = RESULTS/"campaign.json"
         self.report = read_json(self.path) if self.path.exists() else {}
+        artifact = ARTIFACT_FOLD if self.fold else ARTIFACT
+        self.digest = selection_digest(artifact/"config.json", [
+            Path(__file__), ROOT/"ptq_contract_search.py", ROOT/"ptq_eval.py", ROOT/"ptq_finalize.py",
+            ROOT/"results/ptq/fp32.json"])
         self.threads = THREADS
         torch.set_num_threads(self.threads)
         self.started = time.monotonic()
-        self.selection = read_json(ROOT/"data/wikitext_selection.json")
-        self.questions = read_json(ROOT/"data/piqa_selection.json")
-        self.cases = read_json(ROOT/"data/cache_cases.json")
-        self.reference = read_json(ROOT/"results/ptq/fp32.json")
-        self.tokenizer = AutoTokenizer.from_pretrained(
-            source_snapshot(args.cache_dir, args.offline), local_files_only=True, trust_remote_code=False)
         self.report.update({"backend": "artifact_only_integer_code_execution; PyTorch CPU FP64 exact-code GEMM",
                             "threads": self.threads, "heldout_used": False})
 
@@ -250,7 +245,12 @@ class SharedCampaign(ArtifactCampaign):
         return load_prepared_contract((ARTIFACT_FOLD if self.fold else ARTIFACT)/"config.json")
 
     def run_full(self):
-        owner = self.report.setdefault(self.key("full_result"), {"name": self.key(NAME)})
+        key = self.key("full_result")
+        # Old reports have no payload identity. Never carry their completed scores into a new run.
+        if self.report.get(key, {}).get("digest") != self.digest:
+            self.report[key] = {"name": self.key(NAME), "digest": self.digest}
+            self.report.pop(self.key("qualification"), None)
+        owner = self.report[key]
         runtime = self.runtime()
         with torch.inference_mode():
             row = self._full_ppl(runtime, owner, self.selection)
@@ -264,7 +264,10 @@ class SharedCampaign(ArtifactCampaign):
               f"gate={'PASS' if owner['ppl_gate_pass'] else 'FAIL'}", flush=True)
 
     def run_qualify(self):
-        full = self.report.get(self.key("full_result"), {}).get("full_ppl", {})
+        owner = self.report.get(self.key("full_result"), {})
+        if owner.get("digest") != self.digest:
+            raise RuntimeError("Cần chạy lại full với đúng artifact và dữ liệu hiện tại")
+        full = owner.get("full_ppl", {})
         if full.get("status") != "complete":
             raise RuntimeError("cần Full64 trước khi qualify")
         runtime = self.runtime()
@@ -290,7 +293,8 @@ class SharedCampaign(ArtifactCampaign):
                           "cache_codes_bitwise_equal": torch.equal(reload_cache, cache_codes),
                           "cache_prefix_preserved": prefix is True and reload_prefix is True}
                 row["reload"] = {**checks, "status": "passed" if all(checks.values()) else "failed"}
-        gates = qualification_gates(full["ppl"], piqa["correct"], cache["regimes"], self.reference["ppl"]["ppl"])
+        gates = qualification_gates(full["ppl"], piqa["correct"], cache["regimes"], self.reference["ppl"]["ppl"],
+                                    piqa_minimum=PIQA_MINIMUM_V11 if self.fold else PIQA_MINIMUM_CORRECT)
         hard = {"full_ppl_coverage": full["windows"] == 64 and full["tokens"] == 32704,
                 "piqa_coverage": piqa["questions"] == 919 and piqa["choices"] == 1838,
                 "cache_coverage": len(cache["runs"]) == 16,

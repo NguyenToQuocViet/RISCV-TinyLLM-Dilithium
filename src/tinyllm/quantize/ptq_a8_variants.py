@@ -105,10 +105,6 @@ def smooth_alpha_errors(x, weight, smooth_max, activation_max, alphas):
     return errors
 
 
-def read_calibration(args):
-    return read_json(ROOT/"data/wikitext_calibration.json")
-
-
 @torch.inference_mode()
 def alpha_search(args):
     configure_runtime()
@@ -116,7 +112,7 @@ def alpha_search(args):
     started = time.monotonic()
     args.alpha_map.parent.mkdir(parents=True, exist_ok=True)
     model, _ = load_model(source_snapshot(args.cache_dir, args.offline))
-    records = read_calibration(args)
+    records = read_json(ROOT/"data/wikitext_calibration.json")
     adapter = PTQAdapter(model, variant_config("r_a8sq_a090"))
     # Lượt 1: max theo kênh trên mọi hàng. s dùng 64 cửa sổ như finalize_smoothquant; scale A8 dùng thêm 16 lượt cache.
     adapter.begin_smooth_calibration()
@@ -230,7 +226,7 @@ def prepare_variant(args):
 def check_mac(compiler, config):
     """Mô phỏng ContractAdapter trên cửa sổ train 0: GEMM FP64 phải bằng tích số nguyên chính xác."""
     record = read_json(ROOT/"data/wikitext_calibration.json")[0]
-    compiler.adapter.set_trial({**config, "metrics": False, "check_mac": True})
+    compiler.adapter.set_trial({**config, "check_mac": True})
     with compiler.adapter.attached():
         full_logits(compiler.model, record["input_ids"])
     checks = compiler.adapter.mac_checks
@@ -253,8 +249,6 @@ class A8Campaign(ArtifactCampaign):
         self.threads = THREADS
         torch.set_num_threads(self.threads)
         self.started = time.monotonic()
-        self.selection = read_json(ROOT/"data/wikitext_selection.json")
-        self.reference = read_json(ROOT/"results/ptq/fp32.json")
         self.report.update({"backend": "artifact_only_integer_code_execution; PyTorch CPU FP64 exact-code GEMM",
                             "threads": self.threads, "heldout_used": False,
                             "teacher_model_loaded_during_measurement": False,
