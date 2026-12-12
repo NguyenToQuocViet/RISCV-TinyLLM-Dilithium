@@ -1,14 +1,14 @@
 .cache/
 __pycache__/
 /results/**/*.log
+/results/local/
 .venv/
 .pytest_cache/
 /calibration/
-/results/numerical/*/weights.safetensors
+/results/numerical/**/weights.safetensors
 /results/numerical/contract_improvement/artifacts/screening/
-/results/numerical/a8_variants/**/weights.safetensors
 /results/numerical/a8_variants/*/intermediate_calibration.json
 /results/numerical/a8_variants/*/intermediate_qparams.safetensors
 /results/numerical/a8_variants/artifacts/
-/results/numerical/shared_smooth/*/weights.safetensors
+/results/numerical/shared_smooth/artifact/
 /results/numerical/shared_smooth/intermediate_calibration.json
