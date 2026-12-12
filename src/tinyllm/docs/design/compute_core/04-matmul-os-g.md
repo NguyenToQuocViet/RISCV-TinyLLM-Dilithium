@@ -46,8 +46,7 @@ n_L \left\lceil \frac{T}{M} \right\rceil \sum_{\text{Linear}} \frac{n_{out}}{64}
 $$
 
 Trong đó $55.296 = (9 + 3 + 3 + 9 + 24 + 24) \cdot 576 + 9 \cdot 1.536$.
-Ở 300 MHz, ước tính 237,8 ms với $T = 384$ và 315,2 ms với $T = 512$.
-Tổng thời gian và các độ trễ chưa tính ở mục 4.9.
+Các chu kỳ ngoài thời gian phát toán hạng được liệt kê ở mục 4.9.
 
 ## 4.2. Cấu trúc mảng
 
@@ -477,7 +476,8 @@ từ 3 lên 4. QK, PV và LM head luôn dùng chế độ tách.
 
 ## 4.9. Số chu kỳ và throughput
 
-Các ước tính ở 300 MHz chỉ tính chu kỳ phát toán hạng. Các khoản sau chưa được tính.
+Bảng dưới đếm chu kỳ phát toán hạng khi dữ liệu có sẵn. Khi lập lịch,
+cần tính riêng các khoảng sau.
 
 - Độ trễ $D$ và 64 chu kỳ xả của tile cuối mỗi phép.
 - Chu kỳ kết thúc, một chu kỳ mỗi phép (mục 4.3.2).
@@ -495,55 +495,24 @@ Các ước tính ở 300 MHz chỉ tính chu kỳ phát toán hạng. Các kho�
 
 : Số chu kỳ theo phép.
 
-**Prefill, $T = 512$, $L_{prev} = 0$** (ước tính):
+**Nạp trước trong chế độ chung.** Gọi $B$ là số byte DDR cấp mỗi chu kỳ.
+Một tile trọng số Linear có $64K$ byte, dùng trong $\lceil T/9 \rceil K$
+chu kỳ. Để nạp kịp tile kế cùng kích thước trong thời gian đó, cần
+$B \lceil T/9 \rceil \ge 64$. Với $B = 44{,}7$–$57{,}7$ ở 300 MHz,
+điều kiện này thỏa khi $T \ge 10$.
 
-| Thành phần | Số chu kỳ | Thời gian |
-|---|---|---|
-| Linear của 30 layer | $30 \cdot 57 \cdot 55.296$ = 94.556.160 | 315,2 ms |
-| QK và PV của 30 layer | 8.424.000 | 28,1 ms |
-| LM head | Đọc 28,3 MB trọng số từ DDR | 1,6–2,1 ms |
-| Tổng | | 344,9–345,4 ms |
+**Nạp trước khi decode.** Mỗi layer cần 3.538.944 byte trọng số và
+$(5 + 3 + 16) \cdot 576 + 3 \cdot 1.536 = 18.432$ chu kỳ phát toán hạng
+Linear. Để theo kịp luồng trọng số liên tục, tổng số chu kỳ không nhận
+trọng số trong một layer không được vượt $3.538.944/B - 18.432$.
+Trong mỗi khoảng dừng, [bộ đệm nạp trước](03-du-lieu-bo-nho.md#322-bộ-đệm-nạp-trước)
+phải còn đủ chỗ cho dữ liệu dồn lại và các yêu cầu đang chờ theo
+[S2](00-ranh-gioi.md#03-giả-định-hệ-thống-cần-kiến-trúc-sư-soc-chốt).
+Khi mảng nhận lại, nó rút ròng $192 - B$ byte mỗi chu kỳ.
 
-: Prefill 512 token. QK và PV gồm 2.016 chu kỳ mỗi layer kéo dài tile PV có
-$L < 64$.
-
-Khi nào prefill bị DDR giới hạn:
-
-- Mỗi tile Linear ở chế độ chung dài $\lceil T/9 \rceil \cdot K$ chu kỳ và cần
-  $64K$ byte trọng số. DDR cấp $B$ byte mỗi chu kỳ, nên đọc tile mất $64K/B$ chu
-  kỳ. Linear bị tính toán giới hạn khi $\lceil T/9 \rceil \cdot K \ge 64K/B$.
-- Với $B$ = 44,7–57,7, điều kiện này đúng khi $T \ge 10$.
-- Với $T \ge 10$, nạp tile kế từ DDR mất tối đa $36.864 / 44{,}7 \approx 825$
-  chu kỳ (tile down: 2.201), luôn ngắn hơn tile đang chạy ($\ge 2K$). Vì vậy
-  prefill không phải chờ DDR, trừ tile đầu của mỗi layer.
-
-**Decode, một token** (ước tính):
-
-| Thành phần | Mỗi layer | 30 layer |
-|---|---|---|
-| Linear, chế độ tách | $(5 + 3 + 16) \cdot 576 + 3 \cdot 1.536$ = 18.432 chu kỳ | 1,84 ms |
-| Đọc W của layer từ DDR | 3.538.944 byte: 61.369–79.230 chu kỳ | 6,1–7,9 ms |
-| QK và PV, $L = 512$ | $512 + 512$ = 1.024 chu kỳ | 0,10 ms |
-| LM head | 147.456 chu kỳ mảng; DDR 1,6–2,1 ms | 1,6–2,1 ms |
-| Đọc hệ số từ DDR | Khối hệ số layer 36.864 byte; hệ số LM head 196.608 byte mỗi token | 0,08–0,10 ms |
-| Tổng (DDR giới hạn) | | 7,8–10,1 ms |
-
-: Decode một token. Tổng bằng 135.783.040 byte đọc từ DDR (trọng số, hệ số và
-hàng embedding, [mục 3.5](03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển)) chia băng
-thông DDR 13,4–17,3 GB/s (S2).
-
-Ước tính decode giả định DDR vẫn nạp W trong lúc mảng làm attention,
-chờ khối phi tuyến hoặc chờ rỗi. Mỗi layer phải thỏa cả hai điều kiện.
-
-- Thời gian không nhận W không quá khoảng 43.000 chu kỳ ($61.369 - 18.432$).
-- Lượng W dồn lại không vượt dung lượng bộ đệm nạp trước. Ví dụ attention
-  ở $L = 512$ tích tối đa $1.024 \cdot 57{,}7 \approx$ 59 KB. Sau đó
-  mảng rút ròng $192 - 57{,}7 \approx 134$ byte mỗi chu kỳ.
-
-So với [B0](00-ranh-gioi.md#04-quyết-định-ranh-giới-do-tinyllm-chốt),
-prefill tăng tối đa khoảng 1,4 ms do kéo dài tile PV ngắn và LM head chờ DDR.
-[Mục 7.1](07-lich-thuc-thi.md#71-thứ-tự-và-phụ-thuộc) còn phải tính điểm
-chắn và khối phi tuyến.
+Ví dụ, với $L = 512$, riêng QK và PV chiếm $512 + 512 = 1.024$ chu kỳ
+phát toán hạng. Nếu DDR vẫn cấp trọng số ở $B = 57{,}7$ byte mỗi chu kỳ,
+bộ đệm cần thêm khoảng $1.024 \cdot 57{,}7 \approx 59$ KB trong khoảng này.
 
 ## 4.10. Mặt tiếp giáp với các khối khác
 

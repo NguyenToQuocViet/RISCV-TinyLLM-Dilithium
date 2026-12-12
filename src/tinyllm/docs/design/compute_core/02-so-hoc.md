@@ -75,6 +75,9 @@ $\mathrm{rshift\_RNE}(n, s) = \mathrm{div\_RNE}(n, 2^s)$ với $s \ge 0$. Dịch
 trái $s$ bit là nhân chính xác với $2^s$. Phép dịch phải số học đơn thuần làm
 tròn xuống nên không thay được $\mathrm{rshift\_RNE}$.
 
+Với $n$ signed $W$ bit, $a$ có thể bằng $2^{W-1}$ nên cần $W$ bit không dấu.
+Khi so sánh $2r$ với $d$, giữ đủ bit để biểu diễn $2r$ tới $2(d-1)$.
+
 **Dạng hiện thực.** RTL tính $\mathrm{rshift\_RNE}$ trên số bù hai theo công
 thức:
 
@@ -86,13 +89,14 @@ n & s = 0 \\
 \end{cases}
 $$
 
-Trong đó $n_s$ là bit thứ $s$ của $n$ (bit 0 là bit thấp nhất), còn $\gg$ là
+Trong đó $n_s$ là bit thứ $s$ của $n$ sau khi mở rộng dấu (bit 0 là bit thấp nhất), còn $\gg$ là
 dịch phải số học, tức chia cho $2^s$ rồi làm tròn xuống.
 
 Độ rộng, với $n$ signed $W$ bit và $s \ge 1$:
 
 - Tổng trước khi dịch cần signed $\max(W, s) + 1$ bit.
-- Khi $s \le W$, kết quả nằm trong signed $W - s + 1$ bit. Bit thêm so với
+- Khi $s \ge W$, kết quả bằng 0 vì $\lvert n / 2^s \rvert \le 1/2$.
+- Khi $1 \le s < W$, kết quả nằm trong signed $W - s + 1$ bit. Bit thêm so với
   $W - s$ là cần thiết, vì làm tròn lên có thể cho $2^{W-1-s}$. Ví dụ
   $W = 8$, $n = 127$, $s = 1$: $63{,}5$ làm tròn thành 64.
 
@@ -198,7 +202,8 @@ bắt tay [mục 0.5](00-ranh-gioi.md#05-quy-ước-rtl-chung).
 Matmul engine tính tích chính xác, mở rộng dấu rồi cộng vào thanh ghi
 48 bit của DSP48E2 (AMD UG579). Cho phép đổi thứ tự cộng và chia tổng
 con nếu giữ đủ độ rộng. Không làm tròn hay bão hòa trong lúc cộng dồn.
-Khi xả, lấy 32 bit thấp dưới dạng signed (numerical contract).
+Khi xả, lấy 32 bit thấp dưới dạng signed (numerical contract). Với mỗi kết
+quả hợp lệ, các bit [47:32] của tổng đều bằng bit 31.
 
 | Phép | Toán hạng | Số tích | Cận của một tích | Cận của tổng | Signed tối thiểu |
 |-----------|-------|------|-----------------|------------------------|-------|
@@ -219,6 +224,12 @@ $128 \cdot 4351 = 556928$.
 > ([sườn đặc tả, phần 2](../../notes/compute_core_spec_outline.md#phần-2-số-học)).
 
 ## 2.5. Cận và tràn số
+
+Với đầu vào và hệ số hợp lệ, mọi kết quả trung gian phải nằm trong cận
+đã xác định. Tràn số là lỗi hiện thực, kể cả khi
+bước sau có [bão hòa](#232-bão-hòa) (numerical contract). Khi thu hẹp
+mà giữ nguyên giá trị, các bit cao bỏ đi phải bằng bit dấu còn lại với
+số có dấu, bằng 0 với số không dấu.
 
 Chọn độ rộng theo toàn miền mã và khoảng hệ số cho phép, không theo giá
 trị quan sát khi hiệu chỉnh. Cận theo miền mã (mục 2.4) đúng với mọi đầu vào.

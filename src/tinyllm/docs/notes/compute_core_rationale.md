@@ -33,9 +33,19 @@ so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
 - **Mốc B0.** Prefill 512 token cần khoảng 58,9 G MAC, gồm 512 × 106,17 M
   cho decoder, 28,3 M cho LM head và 4,54 G cho QK, PV có mặt nạ.
   Với 576 DSP ở 300 MHz, thời gian lý tưởng là 341 ms, khoảng 344 ms
-  khi tính tile lẻ. [Mô hình theo phép](../design/compute_core/04-matmul-os-g.md#49-số-chu-kỳ-và-throughput)
-  tính thêm tile PV ngắn và thời gian LM head đọc DDR. Riêng decode, hệ số
-  và hàng embedding cộng thêm 1.303.168 byte ngoài W.
+  khi tính tile lẻ. Đây là mốc tham khảo trước khi tính thời gian chờ.
+- **Prefill.** Theo [số chu kỳ của mảng](../design/compute_core/04-matmul-os-g.md#49-số-chu-kỳ-và-throughput),
+  Linear của 30 layer mất $30 \lceil T/9 \rceil \cdot 55.296$ chu kỳ,
+  tức 237,8 ms với $T=384$ và 315,2 ms với $T=512$ ở 300 MHz. Khi
+  $T=512$ và chưa có KV, QK và PV thêm 8.424.000 chu kỳ (28,1 ms),
+  gồm 2.016 chu kỳ mỗi layer để kéo dài các tile PV ngắn. Đọc 28,3 MB
+  của LM head mất 1,6–2,1 ms ở băng thông S2. Tổng khoảng 344,9–345,4 ms
+  chưa tính thời gian chờ, điểm chắn, xả cuối và các khối phi tuyến.
+- **Decode.** Nếu giữ được luồng đọc liên tục, lấy
+  [số byte mỗi token](../design/compute_core/03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển)
+  chia cho băng thông S2 (13,4–17,3 GB/s) được 7,8–10,1 ms/token.
+  Ở 300 MHz và 57,7 byte mỗi chu kỳ, mảng có thể ngừng nhận trọng số
+  tổng cộng khoảng 43.000 chu kỳ mỗi layer nếu bộ đệm còn chỗ.
 
 ## Số học và điều khiển
 
@@ -121,4 +131,5 @@ so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
 - **Số làn.** Với ba bản nhân–dịch, mỗi mục cần ba chu kỳ, mỗi tile QK
   và PV cần ít nhất 192 chu kỳ. Prefill 512 token tăng khoảng
   $30 \cdot (294.912 + 16.320)$ chu kỳ, tức 31 ms (9%) ở 300 MHz.
-  Chín bản tốn thêm khoảng 12 DSP48E2. Decode vẫn do DDR giới hạn.
+  Với khoảng 2 DSP48E2 mỗi làn, chín làn dùng khoảng 18 DSP48E2,
+  nhiều hơn ba làn 12 DSP48E2.

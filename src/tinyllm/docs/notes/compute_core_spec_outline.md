@@ -16,21 +16,21 @@ Nguồn được trích: *contract §x* là [numerical contract](../design/numer
 Các phần phụ thuộc lẫn nhau, nên không viết và chốt lần lượt theo số. Một phần chỉ đi vào chi tiết khi các mục phần 0 mà nó phụ thuộc đã chốt. Thứ tự làm:
 
 1. **Phần 0** chốt trước.
-2. **Phần 1 và phần nền của phần 2.** Phần 1 chỉ mô tả ở mức khối lớn nên chốt được sớm. Phần 2 viết trước các phép tính nền (RNE, `rshift_RNE`, saturation, requant nhân–dịch, accumulator), vì chúng đã cố định theo contract. Bảng boundary → module, số bản sao theo throughput và các chỗ khác contract v1 để mở; chúng được điền trong bước 3 và đóng ở cuối bước 3.
+2. **Phần 1 và phần nền của phần 2.** Phần 1 chỉ mô tả ở mức khối lớn nên chốt được sớm. Phần 2 viết trước các phép tính nền (RNE, `rshift_RNE`, saturation, requant nhân–dịch, accumulator), vì chúng đã cố định theo contract. Bảng boundary → module, số bản sao theo throughput và các chỗ khác contract hiện hành để mở; chúng được điền trong bước 3 và đóng ở cuối bước 3.
 3. **Vòng thiết kế chung của phần 3, 4, 5, 6 và mục 7.2.** Các phần này quyết định lẫn nhau. Thứ tự xả của mảng (phần 4) quyết định layout và chuyển vị (phần 3). Layout và chỗ gộp phép (mục 7.2) quyết định có cần khối chuyển vị không, cần những bộ nhớ nào (mục 3.2) và khối phi tuyến đặt ở đâu (phần 6). Thuật toán và cách hiện thực hàm phi tuyến được chọn trong vòng này (D03). Trong nhóm, phần 4 đi trước vì đã có OS-G và dataflow; phần 5 ít phụ thuộc hàm phi tuyến nhất (chỉ ở chỗ nạp hệ số và LUT) nên đi sau: phần 5 không nằm trong các bước của từng đoạn bên dưới, mà được viết sau đoạn 5 và trước khi đóng bước 3, khi mọi luồng đọc và ghi đã biết.
-4. **Mục 7.1**, sau khi bước 3 đã chốt: thứ tự vòng lặp đầy đủ, dòng thời gian, điểm chắn và mô hình chu kỳ. Phần 7 không gộp vào phần 6: phần 6 đặc tả từng khối, phần 7 là lịch chạy của cả lõi.
-5. **Phần 8, 9, 10, 11, 12.**
+4. **Mục 7.1** sau khi chốt bước 3. Ghép lịch của từng khối thành lịch chạy của cả lõi, gồm thứ tự vòng lặp, điểm chắn, thời điểm chờ và điều kiện chạy tiếp.
+5. **Phần 8, 9 và 10.**
 
 **Bước 3 đi theo từng đoạn tính toán, không theo từng phần.** Mỗi đoạn đi qua lần lượt:
 
 1. Ánh xạ lên mảng (phần 4). Đoạn 1 đưa mọi phép nhân ma trận lên mảng; từ đoạn 2 trở đi chỉ điền các chỗ phần 4 đã chừa cho hàm phi tuyến.
 2. Layout, chuyển vị và bộ nhớ (phần 3).
 3. Khối phi tuyến và chỗ gộp phép (phần 6, mục 7.2).
-4. Nếu số học thay đổi: cập nhật runtime contract, chấm riêng trên selection, ghi vào contract v2 và phần 2 (D03, D06).
+4. Khi thay đổi số học, cập nhật contract v1.x, bản thực thi và phần 2. Chấm riêng từng thay đổi trên selection trước khi gộp, rồi chấm lại sau mỗi lần gộp (D03, D06).
 
 Thứ tự các đoạn:
 
-1. Matmul engine cho mọi phép: đưa Linear (Q/K/V/O, gate/up/down), LM head, QK và PV lên mảng ở cả prefill và decode; bộ cấp và đường xả cho mọi phép; requant khi xả (đã gộp smoothing theo numerical contract v1.1), layout W. Chừa chỗ cho phần phụ thuộc hàm phi tuyến. Các đợt viết phần 4, phần 3 và phần 6 của đoạn này ở [compute_core_part4_batches.md](compute_core_part4_batches.md), [compute_core_part3_batches.md](compute_core_part3_batches.md) và [compute_core_part6_batches.md](compute_core_part6_batches.md).
+1. Matmul engine cho mọi phép: đưa Linear (Q/K/V/O, gate/up/down), LM head, QK và PV lên mảng ở cả prefill và decode; bộ cấp và đường xả cho mọi phép; requant khi xả theo phần 2, layout W. Chừa chỗ cho phần phụ thuộc hàm phi tuyến. Các đợt viết phần 4, phần 3 và phần 6 của đoạn này ở [compute_core_part4_batches.md](compute_core_part4_batches.md), [compute_core_part3_batches.md](compute_core_part3_batches.md) và [compute_core_part6_batches.md](compute_core_part6_batches.md).
 2. Attention: RoPE, quantize KV8, chuyển vị K và layout KV cache, softmax ($E$ hay P12), causal mask. Đoạn này dính chặt nhất và rủi ro nhất nên làm sớm.
 3. RMSNorm và residual.
 4. FFN: SiLU, nhân hai nhánh, xả gate và up theo cặp.
@@ -38,12 +38,12 @@ Thứ tự các đoạn:
 
 Lý do gộp mọi phép nhân ma trận vào đoạn 1: yêu cầu lên bộ cấp, đường xả và cách chuyển chế độ của matmul engine đến từ mọi phép (ví dụ QK khi prefill cần xả nhiều kết quả mỗi chu kỳ hơn Linear; cách xếp hàng của prefill attention quyết định độ rộng đọc KV cache). Chỉ xét Linear rồi mới thêm các phép khác thì dễ phải sửa matmul engine ở các đoạn sau.
 
-Một phần trong bước 3 chỉ chốt khi mọi đoạn đã đi qua nó. Hết bước 3, contract v2 đóng băng (D03).
+Một phần trong bước 3 chỉ chốt khi mọi đoạn đã đi qua nó. Cuối bước 3, khi các hàm phi tuyến và chỗ gộp phép đã chốt, đóng băng bản v1.x cuối cùng thành contract v2 (D03).
 
-Hai tiêu chí của các phần viết sau được dùng ngay trong bước 3:
+Trong bước 3, kiểm tra ngay hai điều sau khi chọn cách gộp phép và số bản sao của một khối.
 
-- **Quan sát (phần 10):** tensor bị gộp không còn được lưu thì phải ghi cách so khớp với golden.
-- **Ước lượng (mục 7.1, phần 12):** số chu kỳ và tài nguyên ước tính dùng để so các phương án, ví dụ có đáng làm khối chuyển vị riêng không, cần mấy bản sao một khối phi tuyến.
+- Nếu không lưu tensor trung gian, xác định điểm so khớp thay thế với golden (mục 7.2 và phần 10).
+- Đối chiếu dung lượng bộ nhớ và số DSP theo cấu trúc với ngân sách S4. Kiểm tra nhịp cấp, nhịp xả và độ sâu bộ đệm ở các phần 3–6.
 
 # Phần 0. Ranh giới lõi và các mục chốt trước
 
@@ -98,7 +98,7 @@ Lõi chỉ có bốn giao diện, cộng xung nhịp và reset. Mọi chi tiết
 
 | # | Mục | Ảnh hưởng tới lõi | Hiện có / đề xuất | Cách chốt |
 |---|---|---|---|---|
-| S1 | Số kênh DDR4 dành cho TinyLLM; dùng riêng hay chung với CPU, Dilithium, bộ nạp | Số cổng và số luồng DMA, chia trọng số giữa các kênh trong layout, $G$, bộ đệm nạp trước | OS-G: 1 kênh ≈ 8,24 ms/token, 2 kênh ≈ 4,12 ms/token. Đề xuất: ít nhất một kênh dùng riêng | Kiến trúc sư |
+| S1 | Số kênh DDR4 dành cho TinyLLM; dùng riêng hay chung với CPU, Dilithium, bộ nạp | Số cổng và số luồng DMA, chia trọng số giữa các kênh trong layout, $G$, bộ đệm nạp trước | Đề xuất: ít nhất một kênh dùng riêng | Kiến trúc sư |
 | S2 | Băng thông duy trì và độ trễ đọc thực | Độ sâu bộ đệm; số byte đang chờ trả về = băng thông × độ trễ | OS-G giả định 85% của 19,2 GB/s | Đo trên VCU118 (PLAN chặng 4) |
 | S3 | Xung nhịp lõi; quan hệ với xung nhịp giao diện MIG và xung nhịp CPU | Số byte mỗi chu kỳ lõi $B$, độ rộng cổng ghi bộ đệm, độ sâu pipeline | OS-G: mục tiêu 250 MHz. Độ rộng và xung nhịp giao diện MIG lấy theo cấu hình thực | Kiến trúc sư; timing của RTL đại diện |
 | S4 | Ngân sách DSP, URAM, BRAM, LUT, FF; SLR nào chứa bank DDR | $M$, dung lượng bộ nhớ, có giữ LM head trên chip không, cách cắt mảng qua ranh giới SLR | OS-G mục "Kích thước khởi đầu" | Kiến trúc sư |
@@ -144,12 +144,12 @@ Phải xác định:
 
 Phải xác định:
 
-- Phiên bản contract và candidate áp dụng (hiện tại: v1, `combined_min_1pct_residual16_m16`).
+- Phiên bản và candidate áp dụng theo [numerical contract v1.1](../design/numerical_contract.md). Candidate hiện hành là [`w8a12kv8_smoothquant_shared_fold`](../../quantize/results/numerical/shared_smooth/artifact_fold/config.json), dùng bộ tham số nguồn `w8a12kv8_smoothquant_shared`. Q/K/V dùng chung một vector smoothing, gate/up dùng chung một vector khác.
 - Bảng ánh xạ từ mỗi boundary trong `config.formats` sang module tạo ra và module nhận; độ rộng logic lớn nhất ở từng cổng datapath.
 - Các phép tính nền dùng chung (RNE, `rshift_RNE`, saturation, requant theo cặp $M$, shift): cổng, độ rộng tích, số tầng pipeline, độ trễ, số bản sao theo throughput ở phần 6.
-- Mọi chỗ phần cứng làm khác contract v1, ví dụ softmax ghép $E$ và $1/S$ của OS-G: phải được ghi vào contract v2 trước khi hiện thực và chấm riêng trên selection (D03, D05, D06).
+- Ghi rõ mọi khác biệt số học so với contract hiện hành và điểm đối chiếu với golden bị ảnh hưởng. Trước khi hiện thực RTL, cập nhật và đánh giá thay đổi theo bước 3 (D03, D05, D06).
 - Accumulator: 48 bit trong DSP, 32 bit khi xả (contract §4.1).
-- Cận dùng để chọn từng độ rộng, ghi cạnh độ rộng đó (contract §4.1, §6.1, §8). Hành vi khi dữ liệu nạp từ DDR vi phạm cận: lõi không phát hiện tràn số lúc chạy. Danh sách assertion cho các cận thuộc phần 11.
+- Cận của toán hạng, tích, tổng và các bước làm tròn, điều kiện thu hẹp mà không mất giá trị (contract §2.2, §4.1, §8). Phân biệt bão hòa theo công thức với tràn số. Nêu điều kiện công cụ đóng gói phải kiểm tra và hành vi của lõi khi dữ liệu nạp vi phạm cận.
 
 Phụ thuộc: thuật toán phi tuyến chốt ở chặng 4 (D03).
 
@@ -177,7 +177,7 @@ Danh sách tối thiểu:
 - Bộ đệm nạp trước trọng số (OS-G mục "Kích thước khởi đầu").
 - Bộ đệm activation: residual, input Linear A12 sau smoothing, Q, K/V mới trước khi ghi cache, context, gate/up, product. Dung lượng tăng theo $T$; ví dụ residual signed16 ở $T = 512$ cần 576 KiB. Phải chọn giữ cả $T$ token trên chip hay chia prefill thành đoạn (liên quan B2).
 - KV cache: K lưu theo chiều trong từng khối 64 key, V lưu theo token (OS-G mục "Attention trên OS-G"); địa chỉ theo (layer, head KV, vị trí, chiều); ghi theo byte.
-- Bộ đệm điểm QK của một khối hàng (để tìm max trước PV) và bộ đệm $E$.
+- Bộ đệm điểm QK của một khối hàng (để tìm max trước PV) và bộ đệm toán hạng PV (P12 theo contract hiện hành hoặc $E$ nếu chọn softmax ghép).
 - Hệ số và LUT: giữ sẵn trên chip hay đọc theo từng layer (PLAN chặng 4).
 - Trạng thái argmax; logits nếu B4 yêu cầu.
 
@@ -214,8 +214,8 @@ Bảng mọi đường dữ liệu giữa DDR, bộ đệm nạp trước, bộ 
 Phải xác định:
 
 - $M$, $N$, $G$ và miền hợp lệ của chúng.
-- PE: cấu hình DSP48E2 (cổng nào nhận W, cổng nào nhận A12/Q/$E$; mở rộng dấu hay mở rộng số 0; các thanh ghi pipeline; cách nạp lại accumulator khi bắt đầu tile mới); thanh ghi đệm để xả; các tín hiệu điều khiển trong PE.
-- Bộ cấp cạnh trái (khối riêng): đọc bộ nhớ activation, chọn nguồn (A12, Q, $E$), mở rộng dấu hoặc số 0, tạo độ lệch thời gian giữa các hàng; các phép được gộp vào đường cấp (mục 7.2).
+- PE: cấu hình DSP48E2 (cổng nào nhận W, cổng nào nhận A12/Q/toán hạng PV; mở rộng dấu hay mở rộng số 0; các thanh ghi pipeline; cách nạp lại accumulator khi bắt đầu tile mới); thanh ghi đệm để xả; các tín hiệu điều khiển trong PE.
+- Bộ cấp cạnh trái (khối riêng): đọc bộ nhớ activation, chọn nguồn (A12, Q, toán hạng PV), mở rộng dấu hoặc số 0, tạo độ lệch thời gian giữa các hàng; các phép được gộp vào đường cấp (mục 7.2).
 - Bộ cấp cạnh trên: chọn nguồn giữa bộ đệm nạp trước và KV cache cho từng nhóm.
 - Truyền dữ liệu: độ lệch thời gian theo hàng và cột, cách cấp dữ liệu cạnh trái và cạnh trên, công tắc chọn nguồn trọng số cho từng nhóm, cách chuyển chế độ giữa các phép.
 - Xả kết quả: thứ tự, độ rộng, số phần tử mỗi chu kỳ, chồng lấp với tile kế tiếp; mảng dừng thế nào khi khối hậu xử lý chưa nhận kịp.
@@ -243,30 +243,23 @@ Phụ thuộc: S1–S3 và cổng bộ nhớ ở 0.2.
 
 # Phần 6. Khối hậu xử lý và phi tuyến
 
-Với mỗi khối, phải xác định: thuật toán (mục contract); định dạng vào/ra theo boundary; throughput (phần tử mỗi chu kỳ) và độ trễ; vị trí trong pipeline; bảng/ROM và dung lượng; số bản sao; điều kiện chặn và chờ; trạng thái giữ giữa các token.
+Với mỗi khối, phải xác định: thuật toán (mục contract); định dạng vào/ra theo boundary; cận và độ rộng từng biến trung gian, kể cả khi gộp phép; throughput (phần tử mỗi chu kỳ) và độ trễ; vị trí trong pipeline; bảng/ROM và dung lượng; số bản sao; điều kiện chặn và chờ; trạng thái giữ giữa các token.
 
 | Khối | Contract |
 |---|---|
-| Requant khi xả: theo cột (W) hoặc theo hàng (head, $1/S$) | §4.2 |
+| Requant khi xả theo kênh ra của Linear và LM head, theo head của QK hoặc theo head và chiều của PV | §4.2, §8.1, §8.3, §11 |
 | Smoothing gộp vào hệ số requant của khối tạo đầu vào Linear | §6.3, §8.3, §9 |
 | Cộng residual với 20 guard bit | §10 |
 | RMSNorm: tổng bình phương (cần đủ vector trước khi xuất), LOD, LUT seed, một bước Newton, gamma | §6 |
 | RoPE: ROM $512 \times 32$, cặp $j$ và $j+32$, chia $D_C$ có RNE | §7 |
 | Quantize KV8 và ghi cache | §5 |
-| Softmax: max theo hàng trên key hợp lệ, chỉ số LUT, $E$, $S$, chuẩn hóa (P12 theo v1 hoặc $E$ ghép theo OS-G, cần ghi vào contract v2) | §8 |
+| Softmax: max theo hàng trên key hợp lệ, chỉ số LUT, $E$, $S$, chuẩn hóa về P12 theo contract hiện hành. Phương án dùng trực tiếp $E$ cho PV rồi chuẩn hóa khi xả còn đang xét | §8 |
 | Causal mask và mặt nạ tile lẻ | §5, §8 |
 | SiLU PWL, nhân hai nhánh, requant | §9 |
 | Embedding: đọc hàng, đổi scale | §11 |
 | LM head: đổi về scale logits chung; argmax với quy tắc hòa | §11 |
 
-**Khớp tốc độ giữa mảng và hậu xử lý.** Phải có bảng theo từng phép và từng chế độ: số kết quả mảng xả mỗi chu kỳ, số kết quả khối hậu xử lý nhận được mỗi chu kỳ, số bản sao cần, hoặc mảng phải dừng bao lâu. Nhu cầu chênh nhau rất xa. Ước tính với $M = 24$:
-
-| Phép | Số phép cộng mỗi kết quả | Kết quả xả mỗi chu kỳ (trung bình) |
-|---|---|---|
-| Prefill Linear (Q/K/V/O, gate/up) | 576 | $1536 / 576 \approx 2{,}7$ |
-| Prefill down | 1536 | 1 |
-| Prefill QK | 64 | $1536 / 64 = 24$ |
-| Decode Linear, 4 nhóm × 1 hàng | 576 | $256 / 576 \approx 0{,}44$ |
+**Khớp tốc độ giữa mảng và hậu xử lý.** Phải có bảng theo từng phép và từng chế độ: số kết quả mảng xả mỗi chu kỳ, số kết quả khối hậu xử lý nhận được mỗi chu kỳ, số bản sao cần, hoặc mảng phải dừng bao lâu.
 
 Phải xác định thêm: khối hậu xử lý dùng chung giữa các phép hay mỗi phép một khối; bộ đệm giữa đường xả và hậu xử lý.
 
@@ -280,12 +273,12 @@ Phải xác định:
 
 - Thứ tự các phép trong một layer (dataflow, hình chuỗi phép) cho prefill và decode.
 - Thứ tự các tile đầu ra trong mỗi phép. Ví dụ: một tile 64 cột đúng bằng một head, nên RoPE ghép được cặp $j$, $j+32$ ngay trong tile; tính K/V trước Q để attention bắt đầu sớm hơn.
-- Prefill: thứ tự vòng lặp, ví dụ layer → phép → khối $M$ token → tile đầu ra → chiều vào. Phải chọn đọc lại trọng số từ DDR cho mỗi khối $M$ token hay giữ trên chip. Ở prefill, mảng dùng đúng 64 byte trọng số mỗi chu kỳ, gần bằng mức 1 kênh DDR cấp được (≈ 65 B/chu kỳ, OS-G); nếu đọc lại thì prefill cũng bị DDR giới hạn và không còn khoảng dư. Ước tính với $M = 24$, $T = 512$: 22 khối token, khoảng 2,3 GB đọc lại, ≈ 143 ms, so với ≈ 153 ms tính toán lý tưởng.
+- Prefill: thứ tự vòng lặp, ví dụ layer → phép → khối $M$ token → tile đầu ra → chiều vào. Phải chọn đọc lại trọng số từ DDR cho mỗi khối $M$ token hay giữ trên chip.
 - Decode: dòng thời gian một layer gồm luồng trọng số, thời gian chờ attention và đoạn đuổi kịp (OS-G, hình đuổi kịp).
 - Các điểm chắn và phụ thuộc: RMSNorm cần đủ cả vector; K/V của token mới phải vào cache trước khi QK đọc; max của hàng phải có trước PV; residual xong trước RMSNorm tiếp theo; trong prefill, LM head chỉ tính cho token cuối.
 - Chồng lấp: đọc trước trọng số của layer kế tiếp; xả tile này trong lúc tính tile kế.
 - Prefill chia đoạn (nếu B2 cho phép) và chế độ tự sinh (nếu B1 chọn).
-- Mô hình chu kỳ: công thức tổng thời gian prefill và decode, đối chiếu với B0.
+- Khoảng dừng nhận trọng số dài nhất theo lịch và dung lượng bộ đệm cần để tiếp tục nạp trước (S2).
 
 ## 7.2. Gộp phép và tính on-the-fly
 
@@ -299,7 +292,7 @@ Mục tiêu là giảm đọc/ghi bộ nhớ. Phải có bảng ghi, cho mỗi b
 
 | Gộp | Ghi chú |
 |---|---|
-| Requant kèm quantize A12 ngay khi xả | Đã quyết bởi numerical contract v1.1 |
+| Gộp smoothing vào khối tạo A12 | Theo phần 2, áp dụng ở RMSNorm, đầu ra PV và tích hai nhánh FFN |
 | RoPE và quantize KV8 khi xả Q/K, ghi thẳng vào cache | Cần tile = một head (mục 7.1) |
 | Gate và up xả cùng lúc để nhân ngay | Đòi xếp trọng số gate/up xen kẽ, hoặc đệm một tile gate |
 | Cộng residual khi xả O/down, cộng dồn luôn tổng bình phương cho RMSNorm kế tiếp | Tổng bình phương xong khi tile cuối xả xong |
@@ -307,7 +300,7 @@ Mục tiêu là giảm đọc/ghi bộ nhớ. Phải có bảng ghi, cho mỗi b
 | Tính $E$ từ điểm QK lúc cấp cho PV | Cần max của hàng trước |
 | Argmax ngay khi xả LM head, không lưu logits | Trừ khi B4 yêu cầu xuất logits |
 
-Quy tắc: gộp mà vẫn giữ đủ mọi bước làm tròn của contract thì số học không đổi. Gộp mà bỏ bớt hoặc đổi chỗ một bước làm tròn là đổi contract: ghi vào contract v2 và chấm riêng trên selection (D03, D06).
+Khi gộp phép, giữ nguyên các bước làm tròn và bão hòa theo đúng thứ tự của contract. Nếu bỏ hoặc đổi chỗ một bước, xử lý như thay đổi số học theo bước 3 (D03, D06).
 
 # Phần 8. Bộ điều phối
 
@@ -333,27 +326,12 @@ Phải xác định:
 
 - Các điểm dump, ánh xạ tới tên boundary trong `config.formats` (D05).
 - Bộ đếm hiệu năng: chu kỳ theo phép và theo layer, chu kỳ mảng chờ trọng số, số byte đọc/ghi, số chu kỳ DDR rảnh.
-- Assertion: giao thức valid/ready; bộ đệm tràn hoặc cạn.
 - Cách đọc dữ liệu quan sát ra ngoài: qua cổng ghi bộ nhớ hay qua phần vỏ.
-
-# Phần 11. Kiểm chứng
-
-- Golden theo khối và toàn model (D05); các điểm so khớp.
-- Dữ liệu kiểm tra chọn theo phần cứng (PLAN chặng 5).
-- Kiểm tra ranh giới: mô hình bộ nhớ có độ trễ và băng thông thay đổi, dừng ngẫu nhiên, lỗi phản hồi; lệnh không hợp lệ.
-- Kiểm tra hiệu năng: so với mô hình chu kỳ ở phần 7.
-- Danh sách assertion cho các cận tràn số: mỗi cận ở phần 2 và cận của biến bên trong khối phi tuyến (phần 6) là một assertion trong mô phỏng. Danh sách trỏ về nơi định nghĩa cận, không chép lại giá trị.
-- Môi trường testbench và simulator.
-
-# Phần 12. Ước lượng tài nguyên và timing
-
-- DSP, URAM, BRAM, LUT, FF theo từng module; so với S4.
-- Các đường dự kiến là critical; kết quả timing của RTL đại diện.
 
 # Điều kiện đặc tả đủ để viết RTL
 
 - Phần 0 đã chốt và được chấp nhận theo 0.6.
-- Mỗi module trong phần 9 có đủ: cổng, tham số, bắt tay, độ trễ và throughput, máy trạng thái, bộ nhớ, thuật toán kèm tham chiếu contract, hành vi khi reset và khi lỗi, điểm quan sát, kế hoạch kiểm tra.
+- Mỗi module trong phần 9 có đủ: cổng, tham số, bắt tay, độ trễ và throughput, máy trạng thái, bộ nhớ, thuật toán kèm tham chiếu contract, hành vi khi reset và khi lỗi, điểm quan sát và cách đối chiếu kết quả với golden nếu có đầu ra số học.
 - Không còn mục chưa xác định. Đại lượng chưa đo được đã thành tham số kèm khoảng đã kiểm chứng.
-- Mọi khác biệt số học so với contract v1 đã được ghi vào contract v2 và chấm trên selection; contract v2 đã đóng băng (D03).
-- Mô hình chu kỳ và ước lượng tài nguyên đáp ứng B0 và S4.
+- Mọi thay đổi số học đã được chấm trên selection và contract v2 đã đóng băng theo bước 3 (D03).
+- Dung lượng bộ nhớ và số DSP theo cấu trúc nằm trong ngân sách S4. Lịch thực thi phù hợp với độ trễ, nhịp truyền và dung lượng bộ đệm đã chọn.

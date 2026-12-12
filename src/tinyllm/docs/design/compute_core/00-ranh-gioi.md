@@ -358,7 +358,7 @@ khi tạo MIG. Lõi dùng phần đầu kênh cho trọng số, hệ số, bản
 
 | # | Quyết định | Giá trị |
 |--|----------|------------------------------|
-| B0 | Mục tiêu hiệu năng | Decode 7,8–10,1 ms/token. Prefill $T = 512$: khoảng 344 ms (ước tính); cận trên chốt cùng mô hình chu kỳ ở mục 7.1. Cả hai ở 300 MHz, một kênh DDR4 |
+| B0 | Mục tiêu hiệu năng | Decode 7,8–10,1 ms/token ở 300 MHz với một kênh DDR4. Prefill đo với $T = 512$ trong cùng điều kiện |
 | B1 | Mức tự chủ | Firmware lặp lệnh theo mục 0.1.4. Lõi không tự sinh nhiều token |
 | B2 | Lệnh và KV | Giữ KV giữa các lệnh. Xử lý cả $T$ token trong một lượt theo mục 0.2.2 |
 | B3 | Chọn token | Greedy argmax, hòa thì chọn ID nhỏ nhất |
@@ -368,10 +368,11 @@ khi tạo MIG. Lõi dùng phần đầu kênh cho trọng số, hệ số, bản
 
 : Quyết định ranh giới.
 
-**B0.** Mục tiêu ban đầu chưa tính thời gian mảng chờ DDR. Decode đọc
-[135.783.040 byte/token](03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển)
-ở băng thông S2. Thời gian prefill theo [mục 4.9](04-matmul-os-g.md#49-số-chu-kỳ-và-throughput)
-tăng 1,2 lần nếu chạy ở 250 MHz.
+**B0.** Khi decode, mỗi token cần đọc
+[135.783.040 byte](03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển)
+từ DDR với băng thông theo S2.
+
+> **Mở:** Cận trên của thời gian prefill ở B0.
 
 **B2.** Dịch causal mask đi $L_{prev}$ vị trí. Lõi giữ activation của cả
 $T$ token trên chip để mỗi layer chỉ đọc mỗi trọng số một lần. Nếu thiếu

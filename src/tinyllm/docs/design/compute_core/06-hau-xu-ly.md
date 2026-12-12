@@ -73,10 +73,11 @@ Làm tròn được $-119$, vẫn trong miền S8.
 
 | Tín hiệu | Độ rộng | Cận hoặc trường dữ liệu |
 |---|---|---|
-| Tổng vào $a_m$ | Signed 30 bit, là 30 bit thấp của kết quả 32 bit trong mục xả | Cận lớn nhất là của down, $\lvert a_m \rvert < 2^{29}$ ([mục 2.4](02-so-hoc.md#24-cộng-dồn)) |
+| Tổng vào $a_m$ | Signed 30 bit, lấy 30 bit thấp của kết quả 32 bit | Với làn hợp lệ, bit 31 và 30 đều bằng bit 29 theo [cận cộng dồn](02-so-hoc.md#24-cộng-dồn) |
 | $M_m$ | Unsigned 16 bit | Lớp đổi scale |
 | Số dịch $s'_m = s_m - 18$ | Unsigned 4 bit | `S_MIN` = 18, `S_MAX` = 33 |
 | Tích $a_m M_m$ | Signed 46 bit | $\lvert a_m \rvert < 2^{29}$, $M_m < 2^{16}$ |
+| Tổng trước khi dịch phải | Signed 47 bit | $\max(46, s_m) + 1$ theo [mục 2.3.1](02-so-hoc.md#231-làm-tròn-rne) |
 | Sau $\mathrm{rshift\_RNE}$ | Signed 29 bit | $46 - 18 + 1$ ([mục 2.3.1](02-so-hoc.md#231-làm-tròn-rne)) |
 | $y_m$ | Signed 16 bit | S16 là định dạng rộng nhất |
 
@@ -85,7 +86,6 @@ Làm tròn được $-119$, vẫn trong miền S8.
 - Công cụ đóng gói phải từ chối hệ số dùng khi xả có $s$ ngoài 18…33 hoặc $M$
   ngoài lớp đổi scale ([mục 2.5](02-so-hoc.md#25-cận-và-tràn-số)).
 - Độ trễ của mỗi bản là tham số `LAT` của phép tính nền.
-- Ước tính 2 DSP48E2 mỗi làn, tổng 18 DSP48E2 cho 9 làn (AMD UG579).
 
 ### 6.2.3. Số bản
 
@@ -258,11 +258,24 @@ biết max của hàng đó.
 RoPE ghép chiều $d$ và $d + 32$ của cùng head. Hai cột ở cùng tile,
 cách nhau 32 mục xả.
 
-> **Mở:** Thuật toán, độ rộng, bảng và hiện thực của từng khối theo phép: RoPE,
-> quantize KV8, mặt nạ và max (đoạn Attention); cộng residual và tổng bình
-> phương (đoạn RMSNorm và residual); SiLU và nhân hai nhánh (đoạn FFN); argmax
-> (đoạn Embedding và argmax). Cùng các khối không nằm trên đường xả: softmax và
-> chuyển điểm cho PV, RMSNorm, embedding
+Các cận sau suy ra từ [miền mã](02-so-hoc.md#22-biểu-diễn-số) của
+numerical contract 1.1, trước khi chọn cách hiện thực từng hàm.
+
+- Với điểm QK S8, hiệu giữa điểm hợp lệ lớn nhất và một điểm hợp lệ cùng hàng
+  nằm trong $[0,255]$, cần 8 bit không dấu.
+- Với vector residual S16, mỗi bình phương không vượt $2^{30}$.
+  Tổng 576 bình phương không vượt $576 \cdot 2^{30} < 2^{40}$, cần
+  40 bit không dấu. Cộng chính xác trước khi đổi scale.
+- Tích hai mã S12 của SiLU và up nằm trong $[-2048 \cdot 2047, 2048^2]$,
+  cần 24 bit có dấu trước khi nhân–dịch và bão hòa về S12.
+
+> **Mở:** Khi chọn thuật toán và bảng của từng khối, xác định cận và độ rộng
+> từng biến trung gian theo [mục 2.5](02-so-hoc.md#25-cận-và-tràn-số).
+> Các khối còn mở trên đường xả gồm RoPE, lượng tử hóa KV8, mặt nạ và max
+> (đoạn Attention), cộng residual và tổng bình phương (đoạn RMSNorm và
+> residual), SiLU và nhân hai nhánh (đoạn FFN), argmax (đoạn Embedding và
+> argmax). Các khối ngoài đường xả gồm softmax và chuyển điểm cho PV,
+> RMSNorm, embedding
 > ([sườn đặc tả, thứ tự làm các phần](../../notes/compute_core_spec_outline.md#thứ-tự-làm-các-phần)).
 
 ## 6.8. Điểm quan sát

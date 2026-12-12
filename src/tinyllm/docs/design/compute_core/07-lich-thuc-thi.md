@@ -7,9 +7,10 @@ ngay_chot:
 
 ## 7.1. Thứ tự và phụ thuộc
 
-> **Mở:** Thứ tự các phép trong một layer, thứ tự vòng lặp, điểm chắn, chồng lấp
-> và mô hình chu kỳ; viết sau khi các phần 3–6 và mục 7.2 đã đi qua mọi đoạn tính
-> toán
+> **Mở:** Xác định thứ tự các phép trong một layer, vòng lặp, điểm chắn,
+> các bước chạy chồng lấp và khoảng dừng nhận trọng số dài nhất để kiểm tra
+> [dung lượng bộ đệm nạp trước](00-ranh-gioi.md#03-giả-định-hệ-thống-cần-kiến-trúc-sư-soc-chốt).
+> Viết sau khi các phần 3–6 và mục 7.2 đã đi qua mọi đoạn tính toán
 > ([sườn đặc tả, thứ tự làm các phần](../../notes/compute_core_spec_outline.md#thứ-tự-làm-các-phần)).
 
 ## 7.2. Gộp phép và tensor không lưu

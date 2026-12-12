@@ -117,14 +117,16 @@ Chặng này chốt phần contract mà mọi khối phần cứng dựa vào. T
 - **Hệ số, LUT và đóng gói.** Định dạng đóng gói phần cứng suy ra từ định dạng trao đổi của contract; công cụ đóng gói có version. Quyết định nạp hệ số/LUT sẵn trên chip hay stream theo layer.
 - **Khối phi tuyến.** Theo D03, chọn thuật toán và kiến trúc phù hợp với thiết kế xung quanh. Sàng lọc có thể dùng fake-quant. Phương án được chọn được cập nhật vào contract và chấm bằng runtime contract trên selection.
 - **Golden số học.** Khi một khối đã chốt thuật toán, viết golden của khối đó theo [D05](DECISIONS.md#d05-golden-model-ở-mức-số-học) và kiểm tra với oracle độc lập.
-- **Gỡ lỗi và kiểm chứng.** Dump bộ đệm trung gian, bộ đếm hiệu năng, assertion cho các cận overflow. Ánh xạ điểm quan sát của đặc tả sang boundary của contract. Lập kế hoạch kiểm tra RTL.
-- **Cơ chế kiến trúc và đối chứng.** Xác định phần giới hạn hiệu năng hoặc tài nguyên từ số đo và mô hình chi phí. Đề xuất cơ chế kiến trúc, xây dựng baseline và đối chiếu với nghiên cứu trước. Thử cơ chế trên RTL đại diện, so với baseline theo cùng workload và ràng buộc, tính cả chi phí bổ sung.
-- **Ước lượng.** Ước lượng tài nguyên, thời gian chạy và bộ nhớ, tính cả phần tốn thêm để tìm/lưu scale, chuyển biểu diễn số và lưu thông tin đi kèm dữ liệu. Nếu chất lượng hoặc chi phí chưa đạt, sửa contract hoặc thiết kế rồi chạy lại các kiểm chứng bị ảnh hưởng.
+- **Quan sát và gỡ lỗi.** Xác định điểm lấy dữ liệu, bộ đếm hiệu năng và cách đối chiếu từng đầu ra với golden theo D05, kể cả khi gộp phép làm mất tensor trung gian.
+- **Kế hoạch kiểm chứng RTL.** Lập riêng ngoài đặc tả, theo phạm vi chặng 5–6. Xác định môi trường mô phỏng, dữ liệu kiểm tra, điểm so khớp và tiêu chí đạt cho từng khối và toàn lõi. Lập danh sách assertion cho bắt tay valid/ready, tràn hoặc cạn bộ đệm và từng cận số học ở phần 2 và 6. Mỗi assertion số học trỏ về nơi định nghĩa cận trong đặc tả.
+- **Cơ chế kiến trúc và đối chứng.** Xác định phần giới hạn hiệu năng hoặc tài nguyên từ số đo, nhịp xử lý và dung lượng bộ nhớ. Đề xuất cơ chế kiến trúc, xây dựng baseline và đối chiếu với nghiên cứu trước. Thử cơ chế trên RTL đại diện, so với baseline theo cùng workload và ràng buộc, tính cả chi phí bổ sung.
+- **Kiểm tra ngân sách khi thiết kế.** Đối chiếu số DSP và dung lượng bộ nhớ suy ra từ cấu trúc với ngân sách ở phần 0, kể cả bộ đệm, hệ số, bảng tra và phần chuyển đổi số. Nếu chất lượng chưa đạt hoặc vượt ngân sách, điều chỉnh thiết kế hoặc contract và chạy lại các kiểm chứng bị ảnh hưởng.
 
 **Tiêu chí hoàn thành:**
 
 - Đặc tả mô tả đủ các khối, kết nối, bộ nhớ, pipeline, lịch thực thi và điều khiển để viết RTL không phải đoán. Giao diện giữa các khối đã thống nhất; ranh giới lõi và giả định hệ thống ở phần 0 đã được kiến trúc sư SoC chấp nhận.
-- Ước lượng thời gian chạy và số đo RTL đại diện cho thấy có thể đáp ứng mục tiêu tốc độ và giới hạn tài nguyên.
+- Cấu trúc đã chọn phù hợp với ngân sách DSP và bộ nhớ. Có số đo băng thông, độ trễ DDR và kết quả kiểm tra xung nhịp của nhóm PE trên RTL đại diện.
+- Kế hoạch kiểm chứng RTL bao quát từng khối và toàn lõi.
 - Có kết quả đối chứng sơ bộ giữa cơ chế kiến trúc và baseline.
 - Mọi khối có golden số học. Golden toàn model ghép từ các khối chạy được prefill và decode, cho cùng mã với runtime contract.
 - Contract phiên bản cuối đạt quality gate trên selection, sau đó được xác nhận một lần trên heldout theo D06.
@@ -155,8 +157,8 @@ RTL đầy đủ bắt đầu sau khi chốt đặc tả. Khối thỏa điều 
 - Chạy đầy đủ từ prefill đến nhiều lượt decode, dùng trọng số và KV cache thật cùng cách chọn token đã thống nhất.
 - So token, logits và các giá trị số nguyên quan sát được với golden số học toàn model.
 - Kiểm tra nạp model, nhiều độ dài prompt, chuỗi gần giới hạn, token kết thúc (EOS), giới hạn số token sinh, reset và chạy lặp.
-- Kiểm tra lõi qua giao diện ranh giới, với mô hình bộ nhớ có độ trễ và băng thông thay đổi, có lúc dừng và có lỗi phản hồi.
-- Đo thời gian chạy, tốc độ xử lý token, lượng dữ liệu truyền và tài nguyên sử dụng.
+- Kiểm tra lệnh không hợp lệ tại giao diện lõi. Dùng mô hình bộ nhớ có độ trễ và băng thông thay đổi, dừng ngẫu nhiên và trả phản hồi lỗi.
+- Đo thời gian prefill, tốc độ decode, lượng dữ liệu truyền và tài nguyên sử dụng. Đối chiếu với mục tiêu B0 và ngân sách S4 ở phần 0 trong cùng điều kiện. Ghi kết quả trong báo cáo kiểm tra toàn lõi.
 - Đánh giá lợi ích của cơ chế kiến trúc trên toàn TinyLLM so với baseline và kiểm tra riêng đóng góp của cơ chế đã chọn.
 - Nếu sửa quy tắc số học sau khi chốt, cập nhật phiên bản contract, golden và dữ liệu kiểm tra; đánh giá lại chất lượng trên selection trước khi chốt lại. Không dùng tập kiểm tra cuối để chọn hoặc điều chỉnh phương án.
 - Với thay đổi microarchitecture giữ nguyên quy tắc số học, kiểm chứng RTL khớp golden hiện có.
