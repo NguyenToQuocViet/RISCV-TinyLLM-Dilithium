@@ -13,6 +13,21 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
 \newcommand{\barline}[2]{\draw[hcmutblue!25] (0,#1)--(162,#1);\node[ttl,fill=white] at (2,#1) {#2};}
 \newcommand{\connect}[1]{\foreach \va/\vb in {#1}{\draw[arr] (\va)--(\vb);}}
 \newcommand{\boxrow}[5]{\node[#1,minimum width=33mm,minimum height=11mm] (#2) at (#3,#4) {#5};}
+\newcommand{\colheads}[1]{
+  \fill[hcmutblue!10,rounded corners=2pt] (0,5) rectangle (162,-5);
+  \node[kpi] at (21,0) {Công trình};
+  \node[kpi] at (64,0) {#1};
+  \node[kpi] at (112,0) {Lý do trên OS-G};
+  \node[kpi] at (151,0) {Xét};}
+\newcommand{\cand}[5]{
+  \begin{scope}[shift={(0,-11*#1)}]
+  \draw[hcmutblue!20] (0,-5.4)--(162,-5.4);
+  \node[align=center] at (21,0) {#2};
+  \node[align=center] at (64,0) {#3};
+  \node[align=center] at (112,0) {#4};
+  \node[align=center] at (151,0) {#5};
+  \end{scope}}
+\newcommand{\legendmarks}{\node[lab] at (81,-80) {Tròn = giữ \qquad Thoi = dự phòng \qquad Vuông = loại ở cấu hình này};}
 \newcommand{\attnpage}{\clearpage}
 \setlength{\intextsep}{7pt}
 \setlength{\parskip}{4pt}
@@ -22,7 +37,7 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
 \renewcommand\section{\@startsection{section}{1}{0pt}{-9pt}{4pt}{\large\bfseries\color{hcmutdark}}}
 \def\ps@tn{%
 \def\@oddhead{\footnotesize\color{hcmutdark}\textbf{TinyLLM}\quad / \quad SmolLM2-135M\hfil\color{neutralgray}Đoạn 2 \quad · \quad Attention}%
-\def\@oddfoot{\footnotesize\color{neutralgray}Đề xuất vi kiến trúc \quad / \quad VCU118\hfil\color{hcmutdark}\thepage\quad / \quad 12}%
+\def\@oddfoot{\footnotesize\color{neutralgray}Đề xuất vi kiến trúc \quad / \quad VCU118\hfil\color{hcmutdark}\thepage\quad / \quad 17}%
 \let\@evenhead\@oddhead\let\@evenfoot\@oddfoot}
 \makeatother
 \pagestyle{tn}\thispagestyle{tn}
@@ -62,9 +77,9 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
 \end{figure}
 ```
 
-- **RoPE** quay Q/K ngay khi xả. Nén bảng từ 64 xuống 10,75 KiB, giữ đúng từng mã hệ số.
+- **RoPE** quay Q/K ngay khi xả. Đổi bảng 10,75 KiB sang nội suy 4,67 KiB, vẫn đúng từng mã.
 - **Softmax** giữ bảng mũ v1.1 (I), nhân mã mũ 8 bit (E8) với V rồi chuẩn hóa.
-- I · E8 qua các ngưỡng đã đo, giảm $1/3$ lưu lượng RAM điểm so với chuẩn hóa trước (P12).
+- I · E8 giảm $1/3$ lưu lượng RAM điểm so với P12. SOLE lai L6 đạt ngưỡng nhưng cần thêm bộ đệm.
 
 # Vì sao vẫn giữ một hàng điểm?
 
@@ -83,7 +98,7 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
 \end{tikzpicture}
 \caption{Mảng bận tính QK nên chưa thể đồng thời nhân V cho chính hàng đó.}
 \end{figure}
-\src{Đề xuất chưa đo trên FPGA. Xem \texttt{docs/design/compute\_core/}, bản nháp §3.2, §4.8–4.9, §6.7, §7.2 và \texttt{numerical\_contract.md} §8.3. S là có dấu, U là không dấu, A12 là kích hoạt có dấu 12 bit.}
+\src{Điểm mới ở trang 4, 8–9 và 13–14. Chưa đo trên FPGA. Xem \texttt{docs/design/compute\_core/}, bản nháp §3.2, §4.8–4.9, §6.7, §7.2 và \texttt{numerical\_contract.md} §8.3. S là có dấu, U là không dấu, A12 là kích hoạt có dấu 12 bit.}
 \attnpage
 ```
 
@@ -131,12 +146,12 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
   \cyclab{3}{Tử số}
   \foreach \i in {0,...,8}{\cyc{3}{(1+2*\i)}{1}{$n_0$}\cyc[hot]{3}{(2+2*\i)}{1}{$n_1$}}
   \node[lab] at (6.6,-2.80) {Thứ tự phát việc, chưa cộng độ trễ từng tầng};
-  \node[mem,minimum width=27mm,minimum height=10mm] (sr) at (.45,-4) {Đọc bảng\\2 nhịp};
-  \node[blk,minimum width=33mm,minimum height=10mm] (ang) at (4,-4) {Ghép góc\\5 nhịp};
-  \node[blk,minimum width=33mm,minimum height=10mm] (num) at (7.8,-4) {Quay và chia\\6 nhịp};
-  \node[hot,minimum width=35mm,minimum height=10mm] (round) at (11.6,-4) {Đổi thang, gói\\5 nhịp};
+  \node[mem,minimum width=27mm,minimum height=10mm] (sr) at (.45,-4) {Tính pha\\4 nhịp};
+  \node[blk,minimum width=33mm,minimum height=10mm] (ang) at (4,-4) {Tra và nội suy\\11 nhịp};
+  \node[blk,minimum width=33mm,minimum height=10mm] (num) at (7.8,-4) {Quay và chia\\9 nhịp};
+  \node[hot,minimum width=35mm,minimum height=10mm] (round) at (11.6,-4) {Đổi thang, gói\\7 nhịp};
   \connect{sr/ang,ang/num,num/round}
-  \node[kpi] at (6.3,-5.1) {Trễ mục tiêu\quad $17+18=35$ chu kỳ $\le64$};
+  \node[kpi] at (6.3,-5.1) {Trễ mục tiêu\quad $17+31=48$ chu kỳ $\le64$};
 \end{tikzpicture}
 \caption{Một cặp cột mỗi 18 chu kỳ đáp ứng đúng 32 cặp trong 576 chu kỳ của tile Linear.}
 \end{figure}
@@ -147,11 +162,11 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
 - Giữ chỗ trước khi nhận. Khi đổi phép, chờ phần đuôi nếu đầu ra có thể trùng nhịp.
 
 ```{=latex}
-\src{§3.1.3, §3.1.5, §4.7.3, §6.4–6.8 cần nhận diện định dạng mới. Lịch minh họa có 18 nhịp trễ từ lúc phát việc, chưa đo sau tổng hợp. Giữ cột chẵn qua mọi chu kỳ chờ. Mặt nạ của hai cột cần giống nhau.}
+\src{§3.1.3, §3.1.5, §4.7.3, §6.4–6.8 cần nhận diện định dạng mới. Lịch minh họa có 31 nhịp trễ từ lúc phát việc, chưa đo sau tổng hợp. Giữ cột chẵn qua mọi chu kỳ chờ. Mặt nạ của hai cột cần giống nhau.}
 \attnpage
 ```
 
-# Sinh lại bảng góc từ hai phần vị trí
+# Phương án dự phòng H/B · tách vị trí
 
 ```{=latex}
 \onefig
@@ -215,6 +230,65 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
 \attnpage
 ```
 
+# RoPE mới · nội suy trên một phần tư chu kỳ
+
+```{=latex}
+\onefig
+\begin{tikzpicture}[nb,sheet]
+  \node[blk,minimum width=70mm,minimum height=12mm] (freq) at (36,0) {$\omega_j=100000^{-j/32}$\\$W_j=\RN(2^{28}\omega_j/(2\pi))$ · U26};
+  \node[strong,minimum width=78mm,minimum height=12mm] (mul) at (122,0) {$u=pW_j\bmod 2^{28}$\\Sin lấy $u$, cos lấy $u+2^{26}$ modulo $2^{28}$};
+  \draw[arr] (freq)--(mul);
+  \barline{-13}{Tách pha}
+  \foreach \x/\w/\l/\t in {11/20/27/Dấu,35/23/26/Gương,71/46/{25:18}/{$i=0\ldots255$},128/64/{17:0}/{$f$ · U18}}{
+    \node[mem,minimum width=\w mm] at (\x,-24) {\l};
+    \node[lab] at (\x,-32) {\t};}
+  \node[mem,minimum height=15mm,minimum width=71mm] (tab) at (37,-46) {Hai cổng đọc · $257\times18$ bit\\$T_i=\RN(131068\sin(i\pi/512))$};
+  \node[blk,minimum height=15mm,minimum width=80mm] (idx) at (121,-46) {Cặp địa chỉ $(a,b)$\\$(i,i+1)$ hoặc $(256-i,255-i)$};
+  \draw[arr] (idx)--(tab);
+  \node[strong,minimum width=77mm,minimum height=13mm] (z) at (40,-67) {$Z=\pm(2^{18}T_a+f(T_b-T_a))$\\$g=\lfloor Z/2^{20}\rfloor$};
+  \node[hot,minimum width=74mm,minimum height=13mm] (restore) at (124,-67) {Bit thấp đích $b_0$ ở $32p+j$\\$y=g+((g\bmod 2)\ \mathrm{XOR}\ b_0)$};
+  \draw[arr] (tab)--(z);
+  \draw[arr] (z)--(restore);
+  \node[lab] at (81,-81) {Đo trên 32.768 hệ số · lệch trước sửa 3.015 mã khi RNE · sau sửa 0};
+\end{tikzpicture}
+\caption{Dùng cùng bảng cho sin và cos, đọc hai mẫu kề mỗi nhịp, hiệu chỉnh bằng hai bit mỗi cặp.}
+\end{figure}
+```
+
+- Từ [nội suy CMSIS](https://raw.githubusercontent.com/ARM-software/CMSIS-DSP/main/Source/FastMathFunctions/arm_sin_q31.c), chọn riêng độ rộng và bit sửa cho TinyLLM. Dấu âm khi bit 27 bật.
+- Sai số cực đại đo được trước lấy sàn là 0,31963 mã. Đích thuộc $\{g,g+1\}$.
+- Tổng $32\times26+257\times18+16384\times2=38226$ bit. Nạp cùng mô tả mô hình, dùng chung 30 lớp.
+
+# Ba tích thay bốn tích cho một cặp
+
+```{=latex}
+\onefig
+\begin{tikzpicture}[nb,sheet]
+  \node[blk,minimum width=43mm] (t) at (81,0) {$t=(a+b)C$};
+  \node[blk,minimum width=43mm] (q) at (23,0) {$v=b(C+S)$};
+  \node[blk,minimum width=43mm] (r) at (139,0) {$w=a(S-C)$};
+  \node[hot,minimum width=60mm] (p) at (45,-16) {$n_0=t-v=aC-bS$};
+  \node[hot,minimum width=60mm] (u) at (117,-16) {$n_1=t+w=bC+aS$};
+  \connect{t/p,t/u,q/p,r/u}
+
+  \foreach \x/\t in {16/{Phát},52/{DSP 1},84/{DSP 2},116/{DSP 3},147/{DSP 4}}{\node[kpi] at (\x,-30){\t};}
+  \foreach \y/\l/\a/\b/\c/\d in {-40/Chẵn/{$pW$ · 0}/{$S$ · 8}/{$v$ · 16}/{$r_0M$ · 24},-50/Lẻ/{$t$ · 15}/{$C$ · 7}/{$w$ · 17}/{$r_1M$ · 25}}{
+    \foreach \x/\s in {16/\l,52/\a,84/\b,116/\c,147/\d}{\node[blk,minimum width=29mm] at (\x,\y){\s};}}
+  \node[lab] at (81,-60) {Nhịp tương đối cho một cặp · cặp sau lệch 2 nhịp · mục tiêu gói xong ở nhịp 31};
+\end{tikzpicture}
+\caption{Nhân pha và tính t dùng chung một DSP ở hai nhịp khác nhau trong đường ống.}
+\end{figure}
+```
+
+- Giữ S9 cho $a+b$, S17 cho $C\pm S$, S26 trước thu về S24. Khớp mọi tử ở trang 5.
+- [AMD PG104](https://docs.amd.com/r/en-US/pg104-cmpy/Three-Real-Multiplier-Solution) cảnh báo tăng logic và giảm tần số. Dự phòng 5 DSP nếu chia sẻ trượt 300 MHz.
+
+```{=latex}
+\src{Dùng lại bit sửa ở trang 3. Lấy $a=x_j$, $b=x_{j+32}$. Bảng T cần hai cổng đọc. $f$ mở rộng lên S19, hiệu hai mẫu vừa S11. Dùng H/B nếu nội suy không đạt thời gian.}
+\attnpage
+```
+
+
 # Quay một cặp mà không làm tròn giữa hai tích
 
 ```{=latex}
@@ -248,7 +322,7 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
 
 - Quét đủ $0\le |n|\le 2\cdot128\cdot32767$. Cả **8.388.353** độ lớn khớp phép chia nguyên có làm tròn.
 - Giữ $r$ S9. Hệ số theo đầu cho $y=\sat_8(\RN(rM/2^s))$, $M$ U16, $s=15$ hoặc $16$.
-- Hai bộ nhân tạo tử, một bộ đổi thang. Cộng hai bộ khôi phục góc thành **5 DSP** dự kiến.
+- Dùng ba tích như trang 4. Với H/B dự phòng, giữ cấu hình cũ 5 DSP.
 
 # Ghi K chuyển vị ngay trong bộ gom
 
@@ -346,7 +420,7 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
 - Với $d\ge128$, ép E bằng 0. Nạp 288 từ lúc rảnh cổng hệ số, xong trước QK.
 
 ```{=latex}
-\src{Nguồn I từ \texttt{ptq\_fast\_runtime.py} hàm \texttt{\_softmax} và \paper{2511.21513}{IntAttention}. D dựa trên tra trực tiếp như \href{https://github.com/google/XNNPACK/blob/master/src/operators/softmax-nc.c}{XNNPACK}, dùng thang từng đầu của TinyLLM.}
+\src{Nguồn I từ \texttt{ptq/contract/fast\_runtime.py} hàm \texttt{\_softmax} và \paper{2511.21513}{IntAttention}. D dựa trên tra trực tiếp như \href{https://github.com/google/XNNPACK/blob/master/src/operators/softmax-nc.c}{XNNPACK}, dùng thang từng đầu của TinyLLM.}
 \attnpage
 ```
 
@@ -405,6 +479,123 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
 \src{Đối chiếu \texttt{numerical\_contract.md} §8.2–8.3 và \paper{2307.08691}{FlashAttention-2} §3.1. Hệ số $R$ U17 là biến thể đánh giá ở đây.}
 \attnpage
 ```
+
+# SOLE · E2Softmax trên hàng điểm S8
+
+```{=latex}
+\onefig
+\begin{tikzpicture}[nb,sheet,yscale=.96]
+  \barline{0}{Một đầu, mỗi nhóm tối đa 32 key hợp lệ}
+  \node[blk,minimum width=48mm,minimum height=14mm] (x) at (25,-15) {Điểm nhóm $i$\\$\ell_i=\max_{j\in i} x_j$};
+  \node[strong,minimum width=51mm,minimum height=14mm] (m) at (81,-15) {Cực đại tiền tố\\$m_i=\max(m_{i-1},\ell_i)$};
+  \node[mem,minimum width=47mm,minimum height=14mm] (hist) at (138,-15) {Lưu $m_i$ · S8\\$M=m_{\rm cuối}$};
+  \connect{x/m,m/hist}
+  \node[blk,minimum width=49mm,minimum height=13mm] (y) at (25,-37) {Mã mũ U4\\$y_j=K(m_i-x_j)$};
+  \node[blk,minimum width=51mm,minimum height=13mm] (b) at (81,-37) {Dịch tổng cũ\\$b_i=K(m_i-m_{i-1})$};
+  \node[mem,minimum width=47mm,minimum height=13mm] (c) at (138,-37) {Sửa khi đọc\\$c_i=K(M-m_i)$};
+  \connect{x/y,m/b,hist/c}
+  \node[blk,minimum width=104mm,minimum height=13mm] (s) at (53,-57) {Tổng trực tuyến U25, 15 bit lẻ\\$S_i=(S_{i-1}\gg b_i)+\sum_{j\in i}(32768\gg y_j)$};
+  \node[hot,minimum width=47mm,minimum height=13mm] (z) at (138,-57) {Đọc mã, cộng U5\\$z_j=y_j+c_i$};
+  \draw[arr] (y.south)--(25,-50.5);
+  \draw[arr] (b.south)--(81,-50.5);
+  \draw[arrm] (c)--(z);
+  \node[strong,minimum width=159mm,minimum height=13mm] (p) at (81,-78) {E2 · ALDivision trong đường gốc, rồi ghép với PV\\$S_{\rm cuối}/32768=2^k(1+s),\quad P_8=\RN(255\,2^{-z_j-k}[\;0{,}818-0{,}25[s\ge0{,}5]\;])$};
+  \draw[arr] (s.south)--(53,-71.5);
+  \draw[arr] (z.south)--(138,-71.5);
+  \node[kpi] at (81,-93) {$K(d)=\min(15,\RN(23\,\Delta_h d/16))$ \quad $\Delta_h$ là thang điểm của đầu $h$};
+\end{tikzpicture}
+\caption{Sửa tổng mỗi lần tăng max và sửa mã theo max cuối có thể cho kết quả khác nhau.}
+\end{figure}
+```
+
+- [SOLE](https://arxiv.org/abs/2510.17189) §III.B, thuật toán 1 dùng cực đại tiền tố. Áp dụng theo nhóm 32 như hình 4 và §V.
+- Nhóm đầu lấy $m_1=\ell_1$, $S_0=b_1=0$. Bỏ key bị che trước chia nhóm, kể cả khi ghép PIQA.
+- Giả định tổng 15 bit lẻ, dịch cắt, U5 sau cộng và $P_{12}=\RN(4095P_8/255)$ trước PV.
+
+# Vì sao thử lại với U17 sau EV?
+
+```{=latex}
+\onefig
+\begin{tikzpicture}[nb,sheet,yscale=.96]
+  \barline{0}{Ví dụ lớp 0, đầu 0 · $\Delta_h=0{,}07537758$}
+  \foreach \x/\v in {16/{Nhóm},45/{$x_j$},76/{$b_i$},108/{$S_i/2^{15}$},143/{$z_j$ cuối}}{\node[kpi] at (\x,-10){\v};}
+  \foreach \y/\i/\x/\s/\z in {-20/1/0/32/1,-30/2/3/64/0,-40/3/6/96/0}{
+    \foreach \u/\v in {16/\i,45/\x,76/0,108/\s,143/\z}{\node[blk,minimum width=27mm] at (\u,\y){\v};}}
+  \node[hot,minimum width=158mm] at (81,-53) {$K(3)=0,\ K(6)=1$ \qquad $\sum_j 2^{-z_j}=16+32+32=80\ne96$};
+\end{tikzpicture}
+\caption{Mỗi nhóm có 32 điểm bằng nhau nên mọi mã cục bộ đều bằng 0.}
+\end{figure}
+```
+
+- **L4** giữ $z$, giải mã $E=\RN(255\cdot2^{-z})$. Cộng lại $S=\sum E$ trong EV để khớp tử và mẫu.
+- **L6** lấy $K=\min(63,\RN(8\cdot23\Delta_h d/16))$. Khi $z<63$, $E=\RN(255\cdot2^{-z/8})$. Còn lại cho 0.
+- Cả hai dùng $R$ U17 ở trang 7, bỏ tổng trực tuyến $S_i$ và đầu ra P8.
+
+```{=latex}
+\src{Với 512 điểm bằng nhau, giả định P8 cho $\RN(255\times0{,}818/512)=0$ mọi key. Đã dùng (8) và (13) để giải thích hướng dịch trong hình 4. Đây là mô hình số học, chưa đối chiếu RTL tác giả.}
+\attnpage
+```
+
+# 4 bit có thực sự giảm bộ nhớ?
+
+```{=latex}
+\onefig
+\begin{tikzpicture}[nb,sheet,yscale=.86]
+  \barline{0}{Hai vùng luân phiên, 9 đầu, $L=512$}
+  \foreach \x/\s in {18/{Dữ liệu},55/{Mã · KiB},91/{Max · B},122/{Đợi · B},149/{BRAM36}}{\node[kpi] at (\x,-10) {\s};}
+  \foreach \y/\s/\codes/\mx/\fifo/\br/\style in {-21/{I · E8}/9/0/0/2/hot,-33/{E2, L4}/{4{,}5}/288/288/1/mem,-45/L6/{6{,}75}/288/288/{1{,}5}/mem}{
+    \foreach \x/\w/\n in {18/34/\s,55/34/\codes,91/32/\mx,122/24/\fifo,149/25/\br}{\node[\style,minimum width=\w mm] at (\x,\y) {\n};}}
+  \barline{-57}{Trao đổi nội bộ mỗi token, mỗi lớp}
+  \foreach \y/\s/\w/\n in {-69/I/72/9,-81/L4/36/{4{,}5},-93/L6/54/{6{,}75}}{
+    \node[kpi] at (6,\y){\s};
+    \node[blk,minimum width=37mm] at (37,\y){Mã \n{} KiB};
+    \node[mem,minimum width=39mm] at (79,\y){\ifnum\w=72 0\else Đợi 9 KiB\fi};
+    \node[mem,minimum width=28mm] at (115,\y){\ifnum\w=72 0\else 288 B\fi};
+    \node[hot,minimum width=29mm] at (146,\y){\ifnum\w=72 9\else\ifnum\w=36 13,78\else 16,03\fi\fi{} KiB};}
+\end{tikzpicture}
+\caption{Tính một lần ghi và một lần đọc cho từng mã, từng cực đại nhóm và từng điểm chờ.}
+\end{figure}
+```
+
+- Mỗi nhóm giữ $32\times9$ điểm S8 tới khi biết $m_i$. Mỗi token lưu $16\times9$ cực đại S8.
+- L4 dùng $1024\times36$. L6 thêm $1024\times18$. Mỗi RAM cần một cổng đọc và một cổng ghi.
+- Chưa tính max hiện hành, bảng và FIFO cấp EV. Giữ nguyên số lần đọc V.
+
+# Lịch trên OS-G và giá của hiệu chỉnh
+
+```{=latex}
+\onefig
+\begin{tikzpicture}[nb,sheet,yscale=.86]
+  \foreach \x/\t in {38/0,66/32,94/64,122/96,150/128}{\node[lab] at (\x,0){\t};}
+  \foreach \y/\s in {-10/{Xả QK},-22/{Mã hóa},-34/{Đọc mã}}{\node[ttl] at (0,\y){\s};}
+  \foreach \i in {0,1,2}{
+    \node[mem,minimum width=28mm] at (52+28*\i,-10) {Nhóm \i};
+    \node[blk,minimum width=28mm] at (80+28*\i,-22) {$y_{\i}$};}
+  \node[hot,minimum width=28mm] at (136,-34){$z_0$};
+  \node[lab] at (64,-34){$M$ chốt ở nhịp 96};
+  \barline{-46}{L4 và L6 · một key mỗi nhịp}
+  \boxrow{mem}{a}{18}{-60}{FIFO S8\\32 từ, 1R + 1W}
+  \boxrow{blk}{b}{60}{-60}{9 bảng $K_h$\\hiệu điểm}
+  \boxrow{mem}{c}{102}{-60}{9 mã $y$\\1R + 1W}
+  \boxrow{strong}{e}{144}{-60}{Cộng $c_i$\\9 bộ giải mã}
+  \connect{a/b,b/c,c/e}
+  \node[mem,minimum width=62mm] (d) at (86,-78) {1 đọc lịch sử / 32 nhịp};
+  \node[blk,minimum width=40mm] (corr) at (140,-78) {$c_i$ · 9 đầu};
+  \connect{d/corr,corr/e}
+\end{tikzpicture}
+\caption{Hàng 96 key có thể đọc nhóm đầu khi đang mã hóa nhóm cuối nếu các cổng độc lập.}
+\end{figure}
+```
+
+- Bỏ qua trễ đường ống. E2 chờ tổng thêm khoảng 32 nhịp ở hàng dài.
+- E2 cần $9\times256$ ô tra. L4/L6 chỉ cần $9\times128$ ô. L6 thêm 576 byte giải mã.
+- E2 thêm 9 tổng U25 và mạch dịch. L4/L6 dùng lại 18 DSP như I · E8.
+
+```{=latex}
+\src{Chỉ tính nội bộ. FIFO đọc trước ghi đè. Lịch sử max cần 1R + 1W. Tách cổng sửa mã hoặc tránh trùng bằng lịch. Khi $d\ge128$, L4 và L6 đều giải mã ra 0 trên cả 270 đầu. Không giả định DSP rảnh khi xả QK.}
+\attnpage
+```
+
 
 # Xen kẽ hai token để che thời gian xả
 
@@ -491,7 +682,7 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
   \draw[arr] (n.south)--++(0,-4)-|(time.south);
   \node[lab] at (81,-77) {Decode $L=512$ · giảm 4,5 KiB/lớp · vẫn bị giới hạn bởi DDR theo §4.9};
 \end{tikzpicture}
-\caption{Bỏ lượt tính S riêng giảm một phần ba lưu lượng RAM điểm. 13,13 ms chỉ ứng với quét tuần tự.}
+\caption{Giảm một phần ba lưu lượng RAM điểm, tương ứng 13,13 ms nếu phải quét tuần tự.}
 \end{figure}
 ```
 
@@ -506,18 +697,18 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
 \begin{tikzpicture}[nb,sheet]
   \barline{0}{Ước tính phần tăng thêm}
   \foreach \x/\s in {25/Khối,68/Bộ nhớ,109/Phép nhân,146/Thông lượng}{\node[kpi] at (\x,-10) {\s};}
-  \foreach \y/\name/\ram/\mul/\rate/\sty in {-21/RoPE đầy đủ/16 BRAM36/3 DSP/{1 cặp/2 nhịp}/blk,-34/RoPE nén/{2{,}5 BRAM36}/5 DSP/{1 cặp/2 nhịp}/hot,-47/Điểm QK/2 BRAM36/0 DSP/{9 điểm/nhịp}/mem,-60/Bảng mũ/{9.216 bit}/0 DSP/{9 mã/nhịp}/mem,-73/Chuẩn hóa EV/288 B FIFO/{0 hoặc 9 DSP}/{9 mã/nhịp}/hot}{
+  \foreach \y/\name/\ram/\mul/\rate/\sty in {-21/RoPE đầy đủ/16 BRAM36/3 DSP/{1 cặp/2 nhịp}/blk,-33/RoPE H và B/{2{,}5 BRAM36}/5 DSP/{1 cặp/2 nhịp}/blk,-45/RoPE nội suy/{1{,}5 BRAM36}/4 DSP/{1 cặp/2 nhịp}/hot,-57/Điểm QK/2 BRAM36/0 DSP/{9 điểm/nhịp}/mem,-69/Bảng mũ/{9.216 bit}/0 DSP/{9 mã/nhịp}/mem,-81/Chuẩn hóa EV/288 B FIFO/{0 hoặc 9 DSP}/{9 mã/nhịp}/hot}{
     \node[\sty,minimum width=45mm] at (24,\y) {\name};
     \node[blk,minimum width=37mm] at (68,\y) {\ram};
     \node[blk,minimum width=36mm] at (108,\y) {\mul};
     \node[blk,minimum width=32mm] at (145,\y) {\rate};}
 \end{tikzpicture}
-\caption{RoPE nén đổi hai DSP lấy 13,5 BRAM36 tương đương, không dùng thêm URAM.}
+\caption{Nội suy và phép quay ba tích dự kiến bớt một BRAM36 và một DSP so với H/B.}
 \end{figure}
 ```
 
-- Hai bảng góc dùng 1 BRAM36 và 1 BRAM18. Hiệu chỉnh dùng 1 BRAM36.
-- Cộng vào 93 BRAM36 thành 97,5/720. Bảng mũ và FIFO nhỏ dùng RAM phân tán.
+- Bảng T dùng một BRAM18 hai cổng, bit sửa dùng một BRAM36. W cần thêm 832 bit.
+- Tổng 96,5/720 BRAM36 với I · E8. Bảng mũ, W và FIFO nhỏ dùng RAM phân tán.
 - Cần đo cả logic chia và dây nối. E10 vừa bộ nhân 27 bit, E12 cần 29 bit.
 
 ```{=latex}
@@ -525,7 +716,7 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
 \attnpage
 ```
 
-# Chất lượng trên SmolLM2-135M
+# Đối chứng đã đo trên SmolLM2-135M
 
 ```{=latex}
 \onefig
@@ -576,28 +767,131 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
 - Đo sau đặt mạch với cùng tải ở 300 MHz. Tách thời gian đợi RAM, mảng và chia.
 
 ```{=latex}
-\src{Từ \texttt{src/tinyllm/quantize/}, chạy \texttt{ptq\_fast\_eval.py} với \texttt{artifact\_fold}, PyTorch 2.6 CPU. D · E8 đã đo đủ 64 cửa sổ và 16 ca KV riêng. PIQA bị dừng giữa chừng, không tính điểm. Mã tái lập ở cuối nguồn Markdown.}
+\src{Từ \texttt{src/tinyllm/quantize/}, chạy \texttt{ptq.evaluation.fast} với \texttt{artifact\_fold}, PyTorch 2.6 CPU. D · E8 đã đo đủ 64 cửa sổ và 16 ca KV riêng. PIQA bị dừng giữa chừng, không tính điểm. Mã tái lập ở cuối nguồn Markdown.}
 \attnpage
 ```
 
-# Khảo sát RoPE theo vị trí đặt phép quay
+# Kết quả mới · cùng bộ tham số SmolLM2-135M
 
 ```{=latex}
-\newcommand{\colheads}[1]{
-  \fill[hcmutblue!10,rounded corners=2pt] (0,5) rectangle (162,-5);
-  \node[kpi] at (21,0) {Công trình};
-  \node[kpi] at (64,0) {#1};
-  \node[kpi] at (112,0) {Lý do trên OS-G};
-  \node[kpi] at (151,0) {Xét};}
-\newcommand{\cand}[5]{
-  \begin{scope}[shift={(0,-11*#1)}]
-  \draw[hcmutblue!20] (0,-5.4)--(162,-5.4);
-  \node[align=center] at (21,0) {#2};
-  \node[align=center] at (64,0) {#3};
-  \node[align=center] at (112,0) {#4};
-  \node[align=center] at (151,0) {#5};
-  \end{scope}}
-\newcommand{\legendmarks}{\node[lab] at (81,-80) {Tròn = giữ \qquad Thoi = dự phòng \qquad Vuông = loại ở cấu hình này};}
+\onefig
+\begin{tikzpicture}[nb,sheet,yscale=.85]
+  \node[ttl] at (0,0) {Đo trên tập chọn};
+  \node[lab] at (106,0) {Cùng 32.704 token đích · PPL thấp tốt hơn};
+  \foreach \x/\s in {16/{Cấu hình},50/{PPL 64},81/{PIQA /919},113/{KV 32},146/{KV 448}}{\node[kpi] at (\x,-11) {\s};}
+  \newcommand{\resline}[7]{\node[#7,minimum width=31mm] at (16,#1) {#2};\foreach \x/\n in {50/{#3},81/{#4},113/{#5},146/{#6}}{\node[#7,minimum width=30mm] at (\x,#1) {\n};}}
+  \resline{-22}{Ngưỡng}{$\le23{,}7034$}{$\ge605$}{$\le28{,}0099$}{$\le12{,}6204$}{ghost}
+  \resline{-34}{I · P12}{23,3917}{605}{27,3758}{12,6102}{blk}
+  \resline{-46}{I · E8}{23,4751}{612}{27,2111}{12,5873}{hot}
+  \resline{-58}{E2}{\textcolor{accentred}{24,7395}}{—}{—}{—}{blk}
+  \resline{-70}{L4}{23,6432}{613}{27,6274}{\textcolor{accentred}{12,8571}}{blk}
+  \resline{-82}{L6}{23,5013}{619}{27,7260}{12,6068}{mem}
+  \node[lab] at (81,-93) {E2 theo SOLE · L4, L6 là đề xuất lai · dấu gạch ngang là chưa chấm};
+\end{tikzpicture}
+\caption{L6 đạt ngưỡng, tăng ròng 14 câu PIQA so với I · P12, nhưng PPL tăng ở cả ba phép đo.}
+\end{figure}
+```
+
+- E2 kém I · P12 ở cả 64 cửa sổ. Dừng theo tiêu chí PPL của v1.1.
+- L4 vượt ngưỡng KV 448. Đo KV và PIQA riêng do lượt chấm chung bị dừng.
+- L4, L6 khớp mã và tiền tố cả 16 ca KV. PIQA của L6 thêm 33, mất 19.
+
+# Lợi ích nào đáng đổi phần cứng?
+
+```{=latex}
+\onefig
+\begin{tikzpicture}[nb,sheet,yscale=.90]
+  \barline{0}{So với I · E8}
+  \foreach \x/\t in {22/{Đại lượng},70/{I · E8},108/{L6},145/{Chênh lệch}}{\node[kpi] at (\x,-10){\t};}
+  \foreach \y/\t/\a/\b/\v in {-21/{PIQA · câu}/{612}/{619}/{+7},-33/{Dư KV 448}/{0,0332}/{0,0136}/{−0,0196},-45/{BRAM lưu mã}/{2}/{1,5}/{−0,5},-57/{KiB nội bộ}/{9}/{16,03}/{+7,03}}{
+    \node[blk,minimum width=47mm] at (24,\y){\t};
+    \node[hot,minimum width=34mm] at (70,\y){\a};
+    \node[mem,minimum width=34mm] at (108,\y){\b};
+    \node[blk,minimum width=33mm] at (145,\y){\v};}
+  \node[lab] at (81,-68) {Hai hàng trên đo bằng phần mềm · hai hàng dưới ước tính với FIFO ở trang 9};
+  \node[strong,minimum width=158mm] at (81,-80) {Giữ I · E8 cho OS-G \qquad L6 dự phòng khi ưu tiên PIQA};
+\end{tikzpicture}
+\caption{L6 giảm nửa BRAM lưu mã nhưng cần thêm bộ đệm chờ, lịch sử max và bảng giải mã.}
+\end{figure}
+```
+
+- Ưu tiên ít truy cập và ít tranh cổng. Chưa kết luận ý nghĩa thống kê của PIQA.
+- RoPE chọn nội suy và quay ba tích để giảm bộ nhớ. Chờ kiểm chứng tần số.
+- 2.268 hàng tổng hợp khớp mô hình độc lập, kể cả mặt nạ không liền nhau.
+
+```{=latex}
+\src{Hai mốc lấy từ trang 12. Chấm mới bằng \texttt{ptq.evaluation.fast}, PyTorch 2.6 CPU, 4 luồng, cùng \texttt{artifact\_fold}. Chưa chấm tập cuối. Xem mã và giả định ở cuối Markdown.}
+\attnpage
+```
+
+
+# Bổ sung · mã log và chuẩn hóa
+
+```{=latex}
+\onefig
+\begin{tikzpicture}[nb,sheet,yscale=.685]
+  \colheads{Điểm mới}
+  \cand{1}{\paper{2111.13824}{FQ-ViT}}{Log xác suất}{Vẫn cần tổng trước}{\poor}
+  \cand{2}{\paper{2212.08254}{RepQ-ViT}}{Log $\sqrt2$ cho P}{Thêm đổi thang}{\fair}
+  \cand{3}{\paper{2407.12951}{AdaLog}}{Học cơ số}{Cần hiệu chỉnh lại}{\fair}
+  \cand{4}{\href{https://doi.org/10.3390/mi17010084}{Kang}}{Dùng lại LUT}{Tranh cổng mũ}{\fair}
+  \cand{5}{\paper{2505.14201}{FLASH-D}}{Sigmoid hồi tiếp}{Phụ thuộc key trước}{\poor}
+  \cand{6}{\paper{2511.00295}{H-FA}}{Nhân V miền log}{Đổi PE số nguyên}{\poor}
+\end{tikzpicture}
+\caption{Ba cách đầu mã hóa xác suất đã chuẩn hóa, trong khi L4 và L6 lưu log trước khi biết tổng.}
+\end{figure}
+```
+
+- Kang dùng lại bảng mũ cho phép chia. Phải tránh tranh cổng với đường EV.
+
+# Bổ sung · mạch Softmax và đầu ra QKV
+
+```{=latex}
+\onefig
+\begin{tikzpicture}[nb,sheet,yscale=.685]
+  \colheads{Phần cứng}
+  \cand{1}{\href{https://pmc.ncbi.nlm.nih.gov/articles/PMC8319144/}{Pseudo-softmax}}{Thay $e$ bằng 2}{Đổi nhiệt độ}{\poor}
+  \cand{2}{\paper{2311.13290}{Hyft}}{Đổi định dạng}{Thêm mạch FP}{\poor}
+  \cand{3}{\href{https://github.com/Yuxin-Yu/QuadPipe}{QuadPipe}}{4 kết quả FP32}{Cần 9 mỗi nhịp}{\poor}
+  \cand{4}{\paper{2607.01798}{BRAM-free}}{Nội suy 16 đoạn}{Thêm chín nội suy}{\poor}
+  \cand{5}{\href{https://github.com/aws-neuron/nki-library/blob/main/src/nkilib_src/nkilib/core/qkv/qkv.py}{AWS NKI}}{Gộp chiếu, quay}{Bỏ ghi Q/K thô}{\good}
+  \cand{6}{\href{https://docs.flashinfer.ai/generated/flashinfer.rope.rope_quantize_fp8_append_paged_kv_cache.html}{FlashInfer}}{Quay, nén, ghi}{Ghi thẳng KV}{\good}
+\end{tikzpicture}
+\caption{Giữ vị trí quay của hai triển khai cuối cùng với KV8 và ba bank hiện có.}
+\end{figure}
+```
+
+- Bảng I vốn dùng RAM phân tán. Hai BRAM lưu điểm vẫn cần thiết.
+
+# Bổ sung · hoán vị và nén K
+
+```{=latex}
+\onefig
+\begin{tikzpicture}[nb,sheet,yscale=.685]
+  \colheads{Đường Q/K}
+  \cand{1}{\href{https://github.com/huggingface/transformers/blob/main/src/transformers/models/llama/convert_llama_weights_to_hf.py}{Transformers}}{Đảo cặp lúc nạp}{Kiểm hướng $\pi$}{\good}
+  \cand{2}{\paper{2608.13365}{RoPE-aligned}}{Quay từng cặp}{Đổi mã Q/K}{\poor}
+  \cand{3}{\paper{2505.20839}{FireQ}}{Thang trước, sau}{Đổi hệ số KV8}{\fair}
+  \cand{4}{\href{https://doi.org/10.1109/LCA.2025.3535470}{RoPIM}}{Quay trong bank}{URAM thiếu MAC}{\poor}
+  \cand{5}{\paper{2506.18879}{CommVQ}}{Mã giao hoán}{Huấn luyện từ điển}{\poor}
+  \cand{6}{\paper{2611.26857}{CarrierKV}}{Tách sóng mang}{Bù từng điểm QK}{\fair}
+\end{tikzpicture}
+\caption{Giữ phép đổi thứ tự ở máy chủ và tránh tính lại thành phần vị trí khi đọc từng key.}
+\end{figure}
+```
+
+- CarrierKV cần bù chín điểm mỗi nhịp tại đây. Chỉ cân nhắc nếu giảm KV xuống dưới 8 bit.
+- Tròn là giữ, thoi là dự phòng, vuông là loại. Chưa chấm 18 phương án này.
+
+```{=latex}
+\src{Trang 15–17 giữ khảo sát cũ. Không chấm lại phương án đã loại. Chỉ lấy ý tưởng phù hợp từ mã nguồn triển khai.}
+\attnpage
+```
+
+
+# Đối chiếu cũ · vị trí đặt phép quay
+
+```{=latex}
 \onefig
 \begin{tikzpicture}[nb,sheet,yscale=.91]
   \colheads{Vị trí}
@@ -661,7 +955,7 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
 \end{figure}
 ```
 
-- Chuẩn hóa trực tuyến chính xác trên số thực. Làm tròn E8 làm hỏng tính chất này (trang 6).
+- Chuẩn hóa trực tuyến chính xác trên số thực. Làm tròn E8 làm hỏng tính chất này (trang 7).
 
 # Những kiến trúc có thể thay lịch hiện hành
 
@@ -691,7 +985,7 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
   \cand{1}{\paper{2511.21513}{IntAttention} + v1}{Chia từng mã}{P12 khớp v1.1}{\fair}
   \cand{2}{\paper{2604.23647}{Choi} / \href{https://docs.amd.com/api/khub/documents/tvTJfGUQMBC4DwiYDsl4hg/content}{PG151}}{Dịch và trừ}{Giữ dư cho RNE}{\good}
   \cand{3}{\paper{2103.09301}{Softermax}}{Xấp xỉ $1/S$}{Thêm sai số hàng}{\poor}
-  \cand{4}{\paper{2510.17189}{SOLE}}{Chia miền log}{Hệ số thô}{\poor}
+  \cand{4}{\paper{2510.17189}{SOLE} §III.B}{Chỉ ALDivision}{Hệ số thô}{\poor}
   \cand{5}{\paper{2606.17781}{MIVE}}{Dùng chung RMSNorm}{Chờ lịch RMSNorm}{\fair}
   \cand{6}{\paper{2612.04439}{EMLUT}}{Dùng chung log/mũ}{Đổi miền số}{\poor}
 \end{tikzpicture}
@@ -765,7 +1059,7 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
 - Tròn là giữ, thoi là dự phòng, vuông là loại.
 
 ```{=latex}
-\src{Khảo sát theo họ giải thuật, gồm softmax số nguyên, trực tuyến, FPGA, bảng tra và phép chia. Kết luận áp dụng riêng cho OS-G và bộ trọng số này.}
+\src{Phạm vi mới đến 12/12/2026. Tìm theo log-int, online softmax, attention accelerator, DDS, complex multiply, RoPE fusion và KV. Lần theo trích dẫn từ SOLE tới Kang, RoFormer tới CommVQ. Chi tiết trong Markdown.}
 ```
 
 <!--
@@ -1086,6 +1380,394 @@ int main(){
  cout<<"angle pairs = "<<tables<<", total input pairs = "<<uint64_t(tables)*65536<<" table errors "<<err<<" mismatches "<<e<<" max output "<<peak<<"\n";
  assert(tables==16384 && !err && !e);
 }
+```
+
+```text
+Bổ sung kiểm chứng SOLE và RoPE, 12/12/2026
+
+Mốc tài liệu là fe64c15. So khớp mục 1 và 4 của nonlinear_survey.md
+(tên cũ nonlinear_codesign/survey.md), danh sách trích dẫn và các bảng
+của ghi chú trước. Chỉ bổ sung kỹ thuật chưa được so sánh ở đó, cùng
+E2Softmax theo yêu cầu. Các lệnh cũ ở trên là hướng dẫn lịch sử để
+tái lập đối chứng. Không chạy lại ứng viên cũ trong lượt bổ sung.
+
+Tra cứu theo họ giải thuật trên arXiv, các trang tạp chí, kho mã và
+tài liệu IP. Từ khóa gồm Log-Int-Softmax, post-softmax quantization,
+logarithmic attention, online normalization, sigmoid recurrence,
+FPGA attention accelerator, softmax exponent, rotary/positional
+embedding, sincos DDS interpolation, three real multiplier,
+QKV fusion, sliced/interleaved rotary, paged KV và RoPE-aware cache.
+Theo nhánh tham chiếu ở SOLE (thuật toán 1, hình 4, tài liệu 27 và 29)
+và bài Kang mục liên quan có dẫn SOLE [18]. Nhánh RoFormer dẫn tới
+CommVQ §3.2, rồi so với đường lưu KV của CarrierKV và FlashInfer.
+Đây là khảo sát theo kỹ thuật có thể ánh xạ lên OS-G, không khẳng
+định đã bao phủ mọi ấn phẩm. URL từng hàng nằm trong hình ở trang 14.
+Đã dùng tiêu đề, tóm tắt hoặc tài liệu triển khai để sàng lọc. Chỉ số
+đo của nhóm tác giả trên ViT, BERT hay tiến trình ASIC khác không
+được dùng làm kết quả SmolLM2 hoặc dự báo tài nguyên FPGA.
+
+Đối chiếu bài SOLE lưu ở docs/papers với arXiv 2510.17189.
+Hình 4 vẽ dịch trái và đường trừ. Bản dựng lấy hệ số 23/16 ở (8)
+và số mũ âm của tổng k+z ở (13) làm chuẩn. Mỗi nhóm gồm tối đa
+32 key hợp lệ theo thứ tự nhân quả, không ghép các đầu. Cực đại
+lưu là max tiền tố tính đến hết nhóm đó, không chỉ max riêng nhóm.
+Lựa chọn nhóm hóa này dùng cấu hình 32 phần tử ở §V và công thức
+cập nhật của thuật toán 1. Không thể suy đủ chi tiết RTL từ bài.
+Tính bảng K_h cho mỗi thang điểm bằng FP64 ở máy chủ. Làm tròn một
+lần sau nhân cả thang và 23/16, không cắt riêng từng số hạng dịch.
+Cắt dịch trên tổng không âm Q15. Giữ 25 bit kể cả 512 × 32768.
+Dùng U5 cho z của E2 và L4, U7 cho L6. P8 làm tròn theo thang 255,
+giải mã về 4095 trước khi nhân V. Không thay AILayerNorm cho
+RMSNorm. Không tách ALDivision thành ứng viên độc lập. So E2 với
+L4 thay cả mẫu số, vị trí chuẩn hóa và làm tròn nên không quy hết
+sai lệch cho một khối. L6 thay cả bước log lẫn quy tắc xóa đuôi.
+
+Chi phí trang 9 tính riêng cho cách ghép có FIFO S8. Một cặp ghi/đọc
+của bộ đệm vòng 32 × 72 là 9 KiB mỗi hàng 512 key. Cần bảo toàn từ
+cũ ở địa chỉ trùng, ví dụ lấy trước một từ vào thanh ghi. Đầu vào
+dừng thì giữ chỉ số. Mỗi từ lịch sử chứa 9 cực đại, 16 từ mỗi token.
+Một hàng đọc 16 và ghi 16 từ, cộng 288 byte. Không giả định tổ chức
+này tiết kiệm điện hơn RAM lưu điểm. Nếu giữ 32 từ trong thanh ghi,
+vẫn phải tính hoạt động chuyển mạch và fanout. Với L < 32, chỉ bắt
+đầu giải mã sau khi chốt max cuối và có mã đầu. L4/L6 đọc nhóm i
+song song với ghi nhóm i+1. Không tranh cổng dữ liệu khi xả QK và
+đọc EV trên hai vùng khác nhau. Nếu không kịp ghi hoặc đọc, điều
+khiển phải đợi. E2 cần thêm tích lũy nhóm, dịch tổng tại biên và
+mạch chuẩn hóa ra P8 cho cả 9 đầu mỗi nhịp. Dùng bảng nhỏ cho ánh
+xạ P8 về P12 hoặc dịch cộng và làm tròn làm tăng chi phí. Bảng K_h
+có thể thay phép nhân theo đầu. Với L4 và L6, mỗi đầu cần một lần
+tra y mỗi nhịp, một lần tra c mỗi nhóm và một lần giải mã E mỗi
+nhịp. Trường hợp trùng pha cần nhân bản bảng K hoặc cổng thứ hai.
+Khi d >= 128, L6 luôn có K=63. L4 luôn có K>=9 nên E làm tròn về
+0. Do đó có thể rút bảng K của hai bản lai xuống 128 ô mỗi đầu.
+E2 cần đủ miền vì mẫu số cộng ở độ chính xác 15 bit lẻ.
+Không tính các bảng này hai lần nếu chúng thay thế bảng I.
+Chi phí lưu một bản K cho L4 là 4608 bit, cho L6 là 6912 bit,
+so với 9216 bit của bảng I. L6 cần thêm 4608 bit giải mã.
+Nhân bản cổng K sẽ cộng thêm 6912 bit. Coi số mã giải bằng 0
+khi d >= 128, không thay K bằng 0. Với L4 có thể dùng K = 15,
+với L6 dùng K = 63. Thử bằng đoạn mã kiểm bảng bên dưới.
+
+Hình trang 4 dùng pha modulo một vòng, gập góc bằng hai bit cao,
+hiệu chỉnh với bit đích của cùng (p,j), bảo toàn hai bước làm tròn
+cũ. Không đổi W_Q hay W_K theo giá trị, chỉ đổi thứ tự đóng gói.
+Nếu đổi bảng góc tham chiếu phải kiểm lại toàn bộ. Số DSP là lịch
+phát giả định có đường ống. Khâu tra tần số W_j dùng ROM phân tán.
+T đọc hai từ kề bằng hai cổng mỗi chu kỳ. Bit sửa lấy một cặp mỗi
+hai nhịp. Các phép cộng, trễ căn làn, chọn chế độ và đổi dấu phải
+tổng hợp riêng. Tại DSP 1, W_j dương vừa S27 và vị trí vừa S10.
+DSP 2 nhân độ dốc S11 với phần lẻ mở rộng S19. Sau dịch tổng và
+đổi dấu, lấy sàn trên số có dấu. DSP 3 nhận một tích mỗi chu kỳ.
+Bộ đổi thang DSP 4 có thể dùng riêng, chưa ghi nhận tiết kiệm thêm
+khi dùng chung với hậu xử lý vì nguy cơ tranh cổng. Không suy tốc
+độ hoặc công suất từ số DSP. Chưa tổng hợp, đặt tuyến hay đo điện.
+
+Phiên bản đo mới. Ba tệp tham số có mã băm trùng phần trên.
+ab30d04372ab8448ff49cd6c14567864b5b508d6659f71e5d76b3cce8b36bbbf  ptq/evaluation/fast.py
+4256975e9d3d21f7806c1a68e43e0b6f2485d479b46b37ed40efd8d70595d44d  ptq/evaluation/selection.py
+ebcc9f9f0459fa6dfbd42b6290e1b6a4ecf4c3dbcf6448c9ef3871e527f55e3f  ptq/contract/fast_runtime.py
+12c706626b23b68e701d84d2be25892ff0936e666eda68dac8e2729cdb4d541c  data/wikitext_selection.json
+a6ca85925d5d5ea94e2a84b1f860d6ddcdb7c7e52dd61274d29637f0ff791b1e  data/piqa_selection.json
+3ece292474cba9b1fdd8a078c9d62a6c856d45cd693c5b43f2f2d5e8b7a1e8a7  data/cache_cases.json
+b0e48ec51614ab188a373014254cf312d86c5cf88b6668c9c905886202c2dee8  results/nonlinear/fasteval/baseline_v1.1.json
+a7b373e570ac24c7e1500f48bd01312b2ef58f3da0dd120cd96fd1722c7cecc9  identity.digest của mô-đun sole
+
+Giải thích thêm bảng ứng viên ở trang 14, theo đúng thứ tự các hình.
+Liên kết gốc nằm ở từng hàng. Lý do chọn chỉ áp dụng cho cấu hình này.
+
+- FQ-ViT tiết kiệm bit sau chuẩn hóa. Ở đây E được cấp thẳng vào
+  mảng nên không có RAM P để nén. RepQ-ViT đổi cơ số và tái tham số
+  hóa P. Chỉ có lợi nếu giao diện buộc phải lưu P. AdaLog tối ưu
+  cơ số theo phân bố, có thể thử khi có ngân sách hiệu chỉnh trên
+  train. Không dùng selection để học cơ số.
+- Kang đưa phép chia về miền log rồi dùng lại bảng mũ. Tại OS-G
+  chín cổng đang phát E trong EV. Chia sẻ bằng lịch phải chứng minh
+  không làm ngắt chuỗi. FLASH-D cần chuỗi phụ thuộc sigmoid và log
+  qua từng key, khó đạt một key mỗi nhịp cùng hàng nếu không trải
+  rộng hoặc xen nhiều hàng. H-FA thay số học tích với V bằng miền
+  log. Không thể áp nguyên chi phí của họ cho PE nhân số nguyên.
+- Pseudo-softmax dùng trực tiếp cơ số hai làm đổi độ sắc phân bố
+  nếu không bù thang. Hyft đổi định dạng trung gian, cần chuyển
+  đổi với số thực. QuadPipe có bốn kết quả FP32 mỗi nhịp trong
+  cấu hình công bố. Duy trì chín đầu sẽ cần tăng độ song song.
+  Bộ 16 đoạn tránh BRAM nhưng thêm logic từng làn để thay bảng
+  cố định dùng RAM phân tán. Chưa tổng hợp để biết diện tích thực.
+- NKI QKV cho thấy có thể nối phép chiếu và quay. FlashInfer kết
+  hợp RoPE với lượng tử và nối KV. Dùng ý tưởng đặt phép ở biên
+  ghi, không lấy FP8, bộ nhớ phân trang hay cách chia luồng GPU.
+  Transformers có chiều đổi từ xen kẽ về hai nửa. Đóng gói ở đây
+  đi theo chiều ngược lại. Phải hoán vị cả M,s và khôi phục
+  chiều ở ghi Q/K để không đổi bố trí đã chốt.
+- Quay theo cặp giao hoán với RoPE trên số thực không bảo đảm
+  đổi cơ sở trước làm tròn vẫn bảo toàn mã. FireQ gợi ý đổi thang
+  cả trước và sau quay nếu muốn hạ bit trong tương lai. RoPIM cần
+  tính toán trong bank, không có trong URAM thường. CommVQ cần
+  từ điển đã học và giải mã trên đường đọc. CarrierKV chuyển
+  một phần vị trí thành hạng bù ở điểm QK. Chỉ nên trả chi phí đó
+  khi có lợi ích băng thông thật sự từ KV dưới 8 bit.
+
+Lệnh chạy mới từ src/tinyllm/quantize, đầu vào cố định, không seed
+hay timeout tùy chỉnh. PyTorch 2.6.0+cpu, PIQA packed, batch 4.
+Các lệnh kiểm số học, quick4 và quick16 đều trả 0. Chỉ dùng lại
+kết quả hoàn tất có cùng identity. Bỏ mọi bước chưa chấm xong khi
+tiến trình dừng (143). Với full, mã thoát 0 chưa đủ để nói đạt.
+E2 trả 0, rejected_ppl. L6 trả 0, complete, pass_v1_1=true.
+L4 hoàn tất PPL 64 trong lượt full trước khi bị dừng ở PIQA (143).
+Bảng dùng đúng 64 cửa sổ đã ghi ra, không dùng điểm PIQA một phần.
+Kiểm KV bằng Evaluator.cache và PIQA bằng Evaluator.piqa của cùng
+mô-đun, cùng số luồng, đúng chỉ mục, không dùng lại tệp dang dở.
+Kiểm KV độc lập trả 0, khớp logits và giữ tiền tố cả 16 ca.
+PPL 448 là 12,8571273475, vượt 12,6204101668. Không gắn nhãn
+complete cho lượt chấm chung. PIQA độc lập trả 0, đủ 919 câu.
+```
+
+```bash
+D=$(mktemp -d)
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$D:$PWD"
+for f in sole.py check_sole.py phase.py gauss.cpp check_kv.py check_piqa.py; do
+    awk -v name="$f" '$0=="FILE "name {active=1;next} active&&/^```$/{exit} active&&!/^```/{print}' ../docs/notes/attention_softmax_rope.md > "$D/$f"
+done
+.venv/bin/python "$D/check_sole.py"
+.venv/bin/python - <<'PYTHON'
+import json
+fm=json.load(open('results/numerical/shared_smooth/artifact_fold/config.json'))['formats']
+step=[x for l in range(30) for x in fm[f'model.layers.{l}.self_attn.score']['scale']]
+for f,t in [(1,15),(1,9),(8,63)]:
+    print(f,t,max(i for d in step for i in range(256) if round(i*d*23/16*f)<t))
+PYTHON
+.venv/bin/python "$D/phase.py"
+g++ -O3 -std=c++17 "$D/gauss.cpp" -o "$D/g"
+"$D/g" < "$D/trig.txt"
+for v in e2 l4 l6; do
+    .venv/bin/python -u -m ptq.evaluation.fast --variant "sole:$v" --variant-key "sole32-$v-v1" --mode quick4 --threads 4 --out "$D/$v.quick4.json"
+done
+.venv/bin/python -u -m ptq.evaluation.fast --variant sole:l4 --variant-key sole32-l4-v1 --mode quick16 --threads 4 --out "$D/l4.quick16.json" --reuse "$D/l4.quick4.json"
+for v in e2 l6 l4; do
+    prev=quick4
+    if [ "$v" = l4 ]; then prev=quick16; fi
+    .venv/bin/python -u -m ptq.evaluation.fast --variant "sole:$v" --variant-key "sole32-$v-v1" --mode full --threads 4 --out "$D/$v.full.json" --reuse "$D/$v.$prev.json" --stop-on-fail
+done
+.venv/bin/python -u "$D/check_kv.py"
+.venv/bin/python -u "$D/check_piqa.py"
+```
+
+
+FILE sole.py
+```python
+from ptq.contract.fast_runtime import FastContractRuntime
+import torch
+import torch.nn.functional as F
+
+class LogSoftmax(FastContractRuntime):
+    frac=0
+    original=False
+    def _softmax(self,scores,allowed,prefix):
+        b,h,r,n=scores.shape
+        if self._packed_allowed is not None:
+            # Compact valid keys in causal order before defining slices of 32.
+            addr=(allowed.long().cumsum(-1)-1).clamp_min(0).expand_as(scores)
+            x=torch.full_like(scores,-128)
+            x.scatter_reduce_(-1,addr,scores.masked_fill(~allowed,-128),'amax')
+            mask=torch.arange(n)<allowed.sum(-1,keepdim=True)
+        else:
+            x,mask=scores,allowed
+        pad=(-n)%32
+        a=F.pad(x.masked_fill(~mask,-128),(0,pad),value=-128).reshape(b,h,r,-1,32)
+        valid=F.pad(mask,(0,pad)).reshape(b,1,r,-1,32)
+        m=a.amax(-1).cummax(-1).values
+        if prefix not in self._exp_tables:
+            step=torch.tensor(self.config['formats'][prefix+'.score']['scale'],dtype=torch.double)
+            k=(step[:,None]*torch.arange(256)*(23/16)*(1<<self.frac)).round()
+            self._exp_tables[prefix]=k.long().clamp_max_(15 if self.frac==0 else 63)
+        table=self._exp_tables[prefix]
+        j=torch.arange(h).reshape(1,h,1,1)
+        y=table[j.unsqueeze(-1),m.unsqueeze(-1)-a]
+        c=table[j,m[...,-1:]-m]
+        z=y+c.unsqueeze(-1)
+        if self.original:
+            add=(32768>>y).masked_fill_(~valid,0).sum(-1)
+            change=table[j,m[...,1:]-m[...,:-1]]
+            s=add[...,0]
+            for i in range(1,m.shape[-1]):
+                s=(s>>change[...,i-1])+add[...,i]
+            # s is the integer numerator of the Q15 sum. Compare the bit after its leading one.
+            t=torch.floor(torch.log2(s.double())).long()
+            num=torch.where(2*s>=3*(1<<t),568,818)
+            den=1000<<((t-15)[...,None,None]+z)
+            p=(255*num[...,None,None]/den.double()).round()
+            w=(4095*p/255).round()
+        else:
+            dec=(255*torch.exp2(-torch.arange(128,dtype=torch.double)/(1<<self.frac))).round()
+            if self.frac: dec[63:]=0
+            w=dec[z]
+        w=w.masked_fill_(~valid,0).flatten(-2)[...,:n]
+        if self._packed_allowed is not None:
+            w=w.gather(-1,addr).masked_fill_(~allowed,0)
+        if not self.original:
+            s=w.sum(-1,keepdim=True)
+            assert s.min()>=255 and s.max()<=130560
+            power=torch.exp2(torch.floor(torch.log2(s))+5)
+            self.gain=(4095*power/s).round()/power
+        return w
+    def _apply(self,value,coefficient,**kwargs):
+        if not self.original and coefficient.endswith('.pv_to_context'):
+            value=(value*self.gain).round()
+        return super()._apply(value,coefficient,**kwargs)
+
+class E2(LogSoftmax):
+    original=True
+class Fine(LogSoftmax):
+    frac=3
+def e2(p): return E2.from_config(p)
+def l4(p): return LogSoftmax.from_config(p)
+def l6(p): return Fine.from_config(p)
+```
+
+FILE check_sole.py
+```python
+import torch, math
+from ptq.evaluation.fast import ARTIFACT
+from sole import E2,Fine,LogSoftmax
+torch.set_num_threads(1)
+def rn(n,d):
+    q,r=divmod(n,d)
+    return q+int(2*r>d or (2*r==d and q%2))
+def oracle(x,scale,cls):
+    frac=cls.frac
+    def enc(d):
+        return min(63 if frac else 15,round(d*scale*23*(2**frac)/16))
+    local=-128
+    sm=0
+    stores=[]
+    for i in range(0,len(x),32):
+        row=x[i:i+32]
+        old=local
+        local=max(old,max(row))
+        sm//=2**enc(local-old)
+        for a in row:
+            y=enc(local-a)
+            sm+=2**(15-y)
+            stores.append((local,y))
+    z=[y+enc(local-m) for m,y in stores]
+    if cls.original:
+        e=sm.bit_length()-1
+        num=818 if sm<(3<<(e-1)) else 568
+        return [rn(4095*rn(255*num,1000*2**(e-15+a)),255) for a in z],None
+    w=[0 if frac and a>=63 else round(255*2**(-a/2**frac)) for a in z]
+    k=sum(w).bit_length()+4
+    return w,rn(4095<<k,sum(w))/2**k
+lens=[1,2,31,32,33,63,64,65,127,255,448,511,512,512]
+i=torch.arange(512)
+x=torch.stack([((i*37+j*121)%256-128) for j in range(len(lens))])
+x[3].fill_(-128)
+x[-1].fill_(127)
+x[-2,32:64]=127
+x[4,:32]=-128
+x[4,32]=127
+x=x[None,None].expand(1,9,-1,-1)
+mask=(i<torch.tensor(lens)[:,None])[None,None]
+tree=mask.clone()
+tree[...,2:7]=False
+for cls in (E2,LogSoftmax,Fine):
+    obj=cls.from_config(ARTIFACT)
+    count=0
+    for packed,valid in ((False,mask),(True,tree)):
+        obj._packed_allowed=valid if packed else None
+        for idx in (0,15,29):
+            key=f'model.layers.{idx}.self_attn'
+            out=obj._softmax(x,valid,key)
+            assert not out.masked_select(~valid).any()
+            for h,step in enumerate(obj.config['formats'][key+'.score']['scale']):
+                for j,v in enumerate(valid[0,0]):
+                    w,gain=oracle(x[0,h,j,v].tolist(),step,cls)
+                    assert out[0,h,j,v].tolist()==w
+                    if gain is not None: assert gain==obj.gain[0,h,j,0]
+                    count+=1
+    print(cls.__name__,count,'rows OK')
+    del obj
+```
+
+FILE phase.py
+```python
+import numpy as np
+from safetensors.numpy import load_file
+a=load_file('results/numerical/shared_smooth/artifact_fold/coefficients.safetensors')
+R=np.stack([a['rope.cos'],a['rope.sin']]).astype(np.int64)
+p=np.arange(512)[:,None]
+w=100000.**(-np.arange(32)/32)
+Y=32767*np.stack([np.cos(p*w),np.sin(p*w)])
+assert np.array_equal(np.rint(Y),R)
+T=np.rint(131068*np.sin(np.arange(257)*np.pi/512)).astype(np.int64)
+W=np.rint((1<<28)*w/(2*np.pi)).astype(np.int64)
+u=(p*W)%(1<<28)
+phase=np.stack([(u+(1<<26))%(1<<28),u])
+neg=phase>>27
+rev=(phase>>26)&1
+i=(phase>>18)&255
+f=phase&262143
+j=np.where(rev,256-i,i)
+d=T[j+1-2*rev]-T[j]
+Z=(1-2*neg)*((T[j]<<18)+f*d)
+lo=Z>>20
+fix=lo+((lo^R)&1)
+print('phase',W.max(),abs(d).max(),abs(Z).max(),abs(Z/2**20-Y).max(),
+      (np.rint(Z/2**20)!=R).sum(),(fix!=R).sum())
+assert np.array_equal(fix,R)
+# Gauss applied first to the original angle tables and then to the rotations
+H=np.rint(4*Y[:,(p//16*16).ravel()]).astype(np.int64)
+B=np.rint((131072/32767)*Y[:,(p%16).ravel()]).clip(-131072,131071).astype(np.int64)
+def three(a,b,c,s):
+    t=(a+b)*c
+    return np.stack([t-b*(c+s),t+a*(s-c)])
+Z3=three(H[0],H[1],B[0],B[1])
+assert np.array_equal(Z3,np.stack([H[0]*B[0]-H[1]*B[1],H[1]*B[0]+H[0]*B[1]]))
+print('Gauss H/B intermediates',abs(H.sum(0)).max(),abs(B.sum(0)).max(),abs(B[1]-B[0]).max())
+np.savetxt(__file__.replace('phase.py','trig.txt'),np.concatenate([R,fix]).reshape(4,-1).T,fmt='%d')
+```
+
+FILE gauss.cpp
+```cpp
+#include <cassert>
+#include <iostream>
+#include <cstdint>
+int main(){
+ int C,S,c,s;
+ int64_t total=0,bad=0;
+ while(std::cin>>C>>S>>c>>s)
+  for(int a=-128;a<128;++a) for(int b=-128;b<128;++b) {
+   const int t=(a+b)*c;
+   bad+=(t-b*(c+s)!=a*C-b*S || t+a*(s-c)!=b*C+a*S);
+   ++total;
+  }
+ std::cout<<total<<" pairs, mismatches "<<bad<<"\n";
+ assert(total==1073741824 && bad==0);
+}
+```
+
+FILE check_kv.py
+```python
+from pathlib import Path
+import torch,sole
+from ptq.evaluation import fast
+fast.configure_runtime()
+torch.set_num_threads(4)
+ev=fast.Evaluator(sole.l4(fast.ARTIFACT),threads=4)
+v=ev.cache(list(range(8)))
+fast.write_json(Path(sole.__file__).with_name('l4.cache.json'),v)
+print(v['regimes'], v['all_codes_equal'],v['all_prefix_preserved'])
+```
+
+FILE check_piqa.py
+```python
+from pathlib import Path
+import torch,sole
+from ptq.evaluation import fast
+fast.configure_runtime()
+torch.set_num_threads(4)
+ev=fast.Evaluator(sole.l4(fast.ARTIFACT),threads=4)
+v=ev.piqa(list(range(919)))
+fast.write_json(Path(sole.__file__).with_name('l4.piqa.json'),v)
+print(v['questions'],v['correct'],v['packed_check'])
 ```
 
 -->
