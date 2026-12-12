@@ -64,7 +64,7 @@ Lệnh calibration exit **0**, `status=PASS`, thời gian **248,840 giây**. To�
 
 | File / hàm | Công dụng |
 | --- | --- |
-| [ptq_fake_quant.py](../ptq_fake_quant.py): `default_config` | Ghi bit, policy, nhóm bật/tắt, weight tying và phần còn FP32; làm đầu vào để tạo lại adapter. |
+| [ptq/calibration/fake_quant.py](../ptq/calibration/fake_quant.py): `default_config` | Ghi bit, policy, nhóm bật/tắt, weight tying và phần còn FP32; làm đầu vào để tạo lại adapter. |
 | `QuantPoint.__init__`, `__call__` | Tạo FakeQuantize/observer đúng trục, kiểm số channel, áp dụng một lần tại điểm biểu diễn và đếm call/token/shape. Callback capture chỉ dùng kiểm vị trí/cache. |
 | `QuantPoint.validate`, `reset_counts` | Kiểm scale/zp và xóa counter phục vụ các phép kiểm độc lập; không sửa qparams. |
 | `PTQAdapter.__init__`, `_add_point`, `_add_weight`, `_bind` | Tìm đúng các Linear, tạo bank quantizer, gắn forward trên instance; giữ tên module và Parameter/weight tying gốc. |
@@ -75,16 +75,16 @@ Lệnh calibration exit **0**, `status=PASS`, thời gian **248,840 giây**. To�
 | `quantized_weight` | Tạo mỗi W một lần khi eval và dùng lại; embedding/head lấy cùng một tensor. Disabled đọc Parameter nguồn. |
 | `point_specs`, `qparam_state` | Ghi coverage/trục/count và snapshot buffer để bắt mọi thay đổi scale/zp/observer khi eval. |
 | `save_qparams`, `load_qparams` | Lưu/đọc scale và zero-point bằng safetensors; kiểm đúng tên điểm, số scale và giá trị; load xóa W cache và giữ observer tắt. |
-| [ptq_calibrate.py](../ptq_calibrate.py): `calibration_cache_cases` | Cố định 8 ID train đầu và hai protocol, tách khỏi cache selection của chặng 1. |
+| [ptq/calibration/calibrate.py](../ptq/calibration/calibrate.py): `calibration_cache_cases` | Cố định 8 ID train đầu và hai protocol, tách khỏi cache selection của chặng 1. |
 | `stream_cache` | Prefill rồi decode từng token với cache mới, mask/vị trí tuyệt đối; chỉ giữ output hiện tại để không lưu logits toàn chuỗi khi thu thống kê/kiểm append. |
 | `calibrate`, `main` | CLI chỉ mở train calibration, chạy đủ full/cache, kiểm coverage/FQoff, freeze và lưu config/qparams/ID/metadata. |
-| [ptq_validate.py](../ptq_validate.py): `parameter_fingerprints` | Đối chiếu giá trị tất cả Parameter trước/sau campaign để phát hiện ghi đè nguồn; đây là oracle bất biến trong test, không phải bộ kiểm revision mỗi lần inference. |
+| [ptq/calibration/validate.py](../ptq/calibration/validate.py): `parameter_fingerprints` | Đối chiếu giá trị tất cả Parameter trước/sau campaign để phát hiện ghi đè nguồn; đây là oracle bất biến trong test, không phải bộ kiểm revision mỗi lần inference. |
 | `assert_state_equal` | So toàn bộ buffer quantizer/observer trước/sau eval đến từng bit. |
 | `disabled_gate` | So native full-forward độc lập với adapter disabled full/cache trên bốn case cũ và 16 protocol selection; chạy trước và sau khi bật candidate. |
 | `probe_cache` | Hook projection/RoPE, tính K sau RoPE độc lập ở layer đầu, xác nhận V sau projection; cache kiểm mọi layer nhận đúng tensor mới, prefix giữ nguyên bit và quantizer không nhận lịch sử lặp lại. |
 | `validate_candidate` | Kiểm full-forward không cache có đủ điểm K/V; hai cửa sổ selection không đổi qparams; lookup/head dùng cùng W; chạy cả hai audited-cache protocol. Không chấm chất lượng để chọn ứng viên. |
 | `validate`, `main` | Ghép before → candidate → after → adapter mới load config/qparams; kiểm bất biến nguồn, logits tái lập và ghi bằng chứng. |
-| [test_ptq_fake_quant.py](../test_ptq_fake_quant.py): `manual_quantize` và các test | Oracle Python/NumPy round/clamp/scale độc lập; dữ liệu âm/0/halfstep/extrema/per-row/per-head, cả 4/8 bit; Llama nhỏ thật kiểm tying, disable, static buffer, cache vị trí và reload. |
+| [tests/test_fake_quant.py](../tests/test_fake_quant.py): `manual_quantize` và các test | Oracle Python/NumPy round/clamp/scale độc lập; dữ liệu âm/0/halfstep/extrema/per-row/per-head, cả 4/8 bit; Llama nhỏ thật kiểm tying, disable, static buffer, cache vị trí và reload. |
 
 Scorer và dữ liệu selection/heldout của chặng 1 không đổi. Các phép kiểm model thật dùng batch 1, không padding, CPU/eager/FP32/eval/inference mode, seed 1234, một compute/inter-op thread, deterministic algorithms và MKLDNN tắt. Không cài thêm dependency ở chặng này.
 
@@ -93,19 +93,19 @@ Scorer và dữ liệu selection/heldout của chặng 1 không đổi. Các ph�
 Chạy từ `src/tinyllm/quantize/`; `timeout` tính bằng giây. Dùng đúng `.venv` của FP32.
 
 ```bash
-timeout 300 .venv/bin/python -m pytest -q test_fp32_reference.py test_ptq.py test_ptq_fake_quant.py
+timeout 300 .venv/bin/python -m pytest -q tests/test_fp32_reference.py tests/test_data_metrics.py tests/test_fake_quant.py
 ```
 
 Kết quả **37 passed**, exit 0, 3,65 giây. Kiểm đồng thời oracle/scorer cũ và module fake-quant mới; không chỉ kiểm các tensor model lớn. Selector giữ toàn bộ kiểm tra chặng 1 và thêm test fake-quant.
 
 ```bash
-timeout 3600 .venv/bin/python ptq_calibrate.py --offline --config configs/w8a8kv8_static.json
+timeout 3600 .venv/bin/python -m ptq.calibration.calibrate --offline --config configs/w8a8kv8_static.json
 ```
 
 Tạo qparams tĩnh bằng đúng train/full/cache coverage đã nêu. `--offline` chỉ lấy checkpoint có sẵn; data lấy từ token IDs cố định. Sau freeze, file config, qparams, IDs và metadata nằm trong `calibration/w8a8kv8_static/`.
 
 ```bash
-timeout 3600 .venv/bin/python ptq_validate.py --offline
+timeout 3600 .venv/bin/python -m ptq.calibration.validate --offline
 ```
 
 Đọc lại config/qparams đã lưu, chạy các gate structural/bất biến/tái lập trên model thật và ghi [stage2_validation.json](../results/ptq/stage2_validation.json). Phép so disabled giữ nguyên bound FP32 của chặng 1; candidate đang bật không bị áp một ngưỡng chất lượng hoặc full/cache FP32 không phù hợp.

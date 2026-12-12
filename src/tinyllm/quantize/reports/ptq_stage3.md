@@ -51,7 +51,7 @@ Chẩn đoán quick trước đó được giữ trong `results/ptq/trials/*.qui
 
 - 35 tests PTQ PASS, exit 0, 3.88 s, timeout 300 s: oracle Python/NumPy rounding/clamp/half-step/zero/negative cho 4/8/12/16; histogram reset/observe/freeze/recalibration; loader/reload; static/dynamic cache và causality; KL direction; payload.
 - Regression cuối cùng chạy cả 5 file test: **55 tests PASS**, exit 0, 8.22 s, timeout 300 s; gồm 20 tests FP32/scorer/data cũ và 35 tests PTQ ở trên. Kiểm diff theo baseline, whitespace cả file untracked và liên kết nội bộ đều đạt.
-- Loader chung kiểm bits/policy/observer/bin/axis/count, gồm direct calls và `ptq_validate.py`. Legacy chỉ dùng đúng semantics MinMax gốc. Đổi W bits chỉ cho khi tính lại W từ source. Đối với Dynamic, flag tường minh chỉ tải W/K/V; test đổi scale A lưu sẵn thành 1e6 và zp 13 vẫn cho logits Dynamic giống bit; static không được dùng ngoại lệ này.
+- Loader chung kiểm bits/policy/observer/bin/axis/count, gồm direct calls và `ptq/calibration/validate.py`. Legacy chỉ dùng đúng semantics MinMax gốc. Đổi W bits chỉ cho khi tính lại W từ source. Đối với Dynamic, flag tường minh chỉ tải W/K/V; test đổi scale A lưu sẵn thành 1e6 và zp 13 vẫn cho logits Dynamic giống bit; static không được dùng ngoại lệ này.
 - Mỗi cấu hình A đã chạy model thật disabled/native full/cache ở 96/512, audited cache ở 32/448, source-weight fingerprints, qparam-state immutability và saved-config/qparam reload full/cache bitwise. Native 3 KV heads, 9 query heads; prefix cache cũ giữ nguyên, token mới quantize một lần trước cache/GQA. Các ca rejected chỉ có structural checks.
 - Có một lỗi harness ở lượt structural Dynamic đầu: thiếu import PTQAdapter tại reload. Đã sửa và chạy lại command thành công; các lượt structural/qualification cuối đều sau sửa. Full PPL không bị ảnh hưởng.
 
@@ -77,26 +77,26 @@ Metadata đang tính scale FP32 và zp int32 tường minh. Archive qparams base
 | `reset_observer`, `finish_observation`, `begin_calibration`, `freeze` | Recreate observer để xóa histogram đúng; tính L2 hoặc percentile một lần, khóa scale/zp trước eval. |
 | `calibration_contract`, `save_qparams`, `load_qparams` | Gắn provenance vào safetensors; chặn reuse sai bits/policy/observer/axis; Dynamic bỏ hoàn toàn A tĩnh bằng nhánh tường minh. |
 | `dynamic_token_fake_quant` | Lấy scale riêng cho hidden vector token hiện tại; không giảm theo batch/token khác, không đọc tương lai. |
-| `ptq_calibrate.calibrate` | Chỉ chạy train/full/cache, kiểm coverage, lưu config/qparams/ID/bin resolution; không lấy stats selection. |
-| `ptq_experiment.load_candidate`, `run` | Recompute W đúng bits; dùng scorer chung cho quick/PPL-only/diagnose; hash qparams và config/ID gắn với metric. |
+| `calibrate` trong [ptq/calibration/calibrate.py](../ptq/calibration/calibrate.py) | Chỉ chạy train/full/cache, kiểm coverage, lưu config/qparams/ID/bin resolution; không lấy stats selection. |
+| `ptq.experiments.sweep.load_candidate`, `run` | Recompute W đúng bits; dùng scorer chung cho quick/PPL-only/diagnose; hash qparams và config/ID gắn với metric. |
 | `validate_weight_qparams` | Oracle NumPy toàn bộ source rows, bắt reuse W8 scale khi W4; chạy trước scoring W4. |
 | `focused_contracts` | Kiểm actual disabled/native, cache location/prefix/new-token, source weights và static state cho cấu hình đã sửa. |
 | `candidate_cache`, `distribution_diagnostic` | Chấm 64 decode targets/regime/window bằng scorer chung; đo full/cache và top1/KL(FP32||candidate) trên 80 hàng/all vocabulary. |
-| `greedy`, `ptq_finalize.run` | Sinh hai prompt cố định, qualify PIQA/decode, lưu candidate và kiểm reload bitwise; chỉ reuse PPL khi config+hash qparams+data IDs khớp. |
+| `greedy`, `ptq.experiments.finalize.run` | Sinh hai prompt cố định, qualify PIQA/decode, lưu candidate và kiểm reload bitwise; chỉ reuse PPL khi config+hash qparams+data IDs khớp. |
 | `storage_inventory` | Đếm W tied một lần, KV native heads, metadata thực và payload từng input A theo8/12/16 bit. |
-| `test_ptq_static_a.py` và tests giữ lại | Oracles độc lập và lifecycle/contract/regression checks, gồm test stale W8 và A động không phụ thuộc A scale đã lưu. |
+| `tests/test_static_a.py` và tests giữ lại | Oracles độc lập và lifecycle/contract/regression checks, gồm test stale W8 và A động không phụ thuộc A scale đã lưu. |
 
 Chạy từ `src/tinyllm/quantize/`. [Execution record](../results/ptq/stage3_execution.json) giữ exact argv, timeout, exit và thời gian cho từng command/candidate; metadata mỗi result giữ backend thực. Không lấy số đo từ tên test/file.
 
 | Lệnh | Mục đích và phạm vi |
 | --- | --- |
-| `timeout 300 .venv/bin/python -m pytest -q test_ptq_fake_quant.py test_ptq_stage3.py test_ptq_static_a.py` |35 tests nêu trên; CPU Llama nhỏ/independent tensor oracles. |
-| `timeout 300 .venv/bin/python -m pytest -q test_fp32_reference.py test_ptq.py test_ptq_fake_quant.py test_ptq_stage3.py test_ptq_static_a.py` |Regression cuối: 55 tests, gồm kiểm scorer/data/FP32 nguyên gốc. |
-| `timeout 1800 .venv/bin/python ptq_calibrate.py --offline --config configs/stage3/NAME.json --output-dir calibration/NAME` |4 calibration mới: Histogram A8, A12, A16, percentile A8. A8 MinMax control giữ bundle cũ. |
-| `timeout 1800 .venv/bin/python ptq_experiment.py ppl --offline --config configs/stage3/NAME.json --qparams BUNDLE --output results/ptq/trials/NAME.ppl.json` |Full64 PPL cho 5 static; Dynamic và W4 cùng CLI, timeout 2400 theo execution record. |
-| `timeout 2400 .venv/bin/python ptq_experiment.py diagnose ...` |Đúng 1 cửa sổ selection/511 targets mỗi cấu hình A, chỉ thu counters để giải thích, không cập nhật qparams. |
-| `timeout 2400 .venv/bin/python ptq_finalize.py ... --structural-only` |Model checks/reload cho các cấu hình fail PPL; không chấm 919 PIQA/16 quality decode. |
-| `timeout 2400 .venv/bin/python ptq_finalize.py ... --ppl-result results/ptq/trials/NAME.ppl.json` |Reuse đúng full PPL, chấm 919 PIQA +16 quality decode, diagnostics/greedy/storage/reload cho ca qua PPL. |
+| `timeout 300 .venv/bin/python -m pytest -q tests/test_fake_quant.py tests/test_stage3.py tests/test_static_a.py` |35 tests nêu trên; CPU Llama nhỏ/independent tensor oracles. |
+| `timeout 300 .venv/bin/python -m pytest -q tests/test_fp32_reference.py tests/test_data_metrics.py tests/test_fake_quant.py tests/test_stage3.py tests/test_static_a.py` |Regression cuối: 55 tests, gồm kiểm scorer/data/FP32 nguyên gốc. |
+| `timeout 1800 .venv/bin/python -m ptq.calibration.calibrate --offline --config configs/stage3/NAME.json --output-dir calibration/NAME` |4 calibration mới: Histogram A8, A12, A16, percentile A8. A8 MinMax control giữ bundle cũ. |
+| `timeout 1800 .venv/bin/python -m ptq.experiments.sweep ppl --offline --config configs/stage3/NAME.json --qparams BUNDLE --output results/ptq/trials/NAME.ppl.json` |Full64 PPL cho 5 static; Dynamic và W4 cùng CLI, timeout 2400 theo execution record. |
+| `timeout 2400 .venv/bin/python -m ptq.experiments.sweep diagnose ...` |Đúng 1 cửa sổ selection/511 targets mỗi cấu hình A, chỉ thu counters để giải thích, không cập nhật qparams. |
+| `timeout 2400 .venv/bin/python -m ptq.experiments.finalize ... --structural-only` |Model checks/reload cho các cấu hình fail PPL; không chấm 919 PIQA/16 quality decode. |
+| `timeout 2400 .venv/bin/python -m ptq.experiments.finalize ... --ppl-result results/ptq/trials/NAME.ppl.json` |Reuse đúng full PPL, chấm 919 PIQA +16 quality decode, diagnostics/greedy/storage/reload cho ca qua PPL. |
 | Inline `safetensors.load_file` + `torch.equal` / so `data_ids.json` |Xác nhận W/K/V bằng bit và cùng train coverage; lưu `static_calibration_checks.json`. |
 
 Tất cả model runs: CPU/eager/FP32, eval/inference, batch1 không padding, L≤512, seed 1234, 1 compute/inter-op thread, deterministic, MKLDNN off; nguồn offline cùng revision FP32. Không có build RTL/integer ở chặng này. Các command kết quả cuối exit 0; quality fail vẫn là execution thành công và được ghi riêng.

@@ -45,7 +45,7 @@ Kiểm tra hợp đồng disabled/native ở prefill 32/448 không có logit nà
 
 Trong các SmoothQuant A8 được chấm full, alpha 0.9 tốt nhất nhưng PPL 23.9578 vẫn kém A8 per-input-channel (23.1162), A12 SmoothQuant alpha 0.5 (22.7594) và baseline W8A16 (22.7587). Do đó sweep này chưa cho lý do đổi cấu hình A8 đã qualify.
 
-Các lệnh mới dùng CPU/eager/FP32, batch 1, seed 1234, một thread, deterministic và MKLDNN off. Calibration alpha 0.7/0.75 đọc bản cô lập của train/selection/cache-case inputs; SHA256 đầu vào và file cache-case sau calibration khớp dữ liệu gốc. [Execution record sweep](../results/ptq/extra/w8a8kv8_smoothquant_alpha_sweep.json) ghi config, qparams hash, argv, thời gian, artifact được dùng lại và phép chạy bị hủy. `ptq_calibrate.py` thu thống kê train và lưu qparams; `ptq_experiment.py quick` sàng lọc 8 cửa sổ; `ptq_experiment.py ppl` chấm đủ 64 cửa sổ. CLI finalizer giữ điều kiện chỉ nhận candidate pass PPL; phép đo downstream alpha 0.9 ở trên dùng lại các hàm evaluator/finalizer dưới dạng diagnostic, không đánh dấu candidate đạt.
+Các lệnh mới dùng CPU/eager/FP32, batch 1, seed 1234, một thread, deterministic và MKLDNN off. Calibration alpha 0.7/0.75 đọc bản cô lập của train/selection/cache-case inputs; SHA256 đầu vào và file cache-case sau calibration khớp dữ liệu gốc. [Execution record sweep](../results/ptq/extra/w8a8kv8_smoothquant_alpha_sweep.json) ghi config, qparams hash, argv, thời gian, artifact được dùng lại và phép chạy bị hủy. `ptq/calibration/calibrate.py` thu thống kê train và lưu qparams; `ptq/experiments/sweep.py quick` sàng lọc 8 cửa sổ; `python -m ptq.experiments.sweep ppl` chấm đủ 64 cửa sổ. CLI finalizer giữ điều kiện chỉ nhận candidate pass PPL; phép đo downstream alpha 0.9 ở trên dùng lại các hàm evaluator/finalizer dưới dạng diagnostic, không đánh dấu candidate đạt.
 
 ## Ý nghĩa phép thử
 
@@ -69,27 +69,27 @@ Scale A per-channel có 150,336 giá trị tổng cộng; ở FP32 scale + int32
 
 | Phần | Công dụng |
 | --- | --- |
-| `QuantPoint` trong `ptq_fake_quant.py` | Hỗ trợ observer per-input-channel: scale vector theo chiều cuối và kiểm số channel lúc chạy; SmoothQuant dùng effective weight đã nhân scale kênh. |
+| `QuantPoint` trong `ptq/calibration/fake_quant.py` | Hỗ trợ observer per-input-channel: scale vector theo chiều cuối và kiểm số channel lúc chạy; SmoothQuant dùng effective weight đã nhân scale kênh. |
 | `PTQAdapter.begin_smooth_calibration` / `finalize_smoothquant` | Thu activation max trên train, kết hợp weight max, tạo scale alpha=0.5; bỏ shared LM head và lưu contract/scale để reload kiểm tra nghiêm ngặt. |
-| `ptq_calibrate.py` | Chạy 64 prefill train + 16 lượt cache train để tạo qparams A/W/K/V và SmoothQuant stats; selection không được dùng trong hiệu chỉnh. |
-| `ptq_experiment.py ppl` | Chạy cùng full-PPL scorer trên 64 cửa sổ selection và ghi config, ID, qparams hash, PPL, thời gian. |
-| `ptq_finalize.py` | Với PPL-pass: kiểm native/disabled, PIQA, 16 cache/decode checks, prompt greedy, storage, source/qparams immutability và reload bitwise. A8 SmoothQuant fail PPL nên không chạy bước qualify. |
-| `test_ptq_a_extensions.py` | Oracle rounding/scale theo channel; kiểm SmoothQuant giữ phép Linear, weight tying, reload từ chối scale sai shape/NaN/0, và inventory tính đúng scale runtime. |
+| `ptq/calibration/calibrate.py` | Chạy 64 prefill train + 16 lượt cache train để tạo qparams A/W/K/V và SmoothQuant stats; selection không được dùng trong hiệu chỉnh. |
+| `python -m ptq.experiments.sweep ppl` | Chạy cùng full-PPL scorer trên 64 cửa sổ selection và ghi config, ID, qparams hash, PPL, thời gian. |
+| `ptq/experiments/finalize.py` | Với PPL-pass: kiểm native/disabled, PIQA, 16 cache/decode checks, prompt greedy, storage, source/qparams immutability và reload bitwise. A8 SmoothQuant fail PPL nên không chạy bước qualify. |
+| `tests/test_a_extensions.py` | Oracle rounding/scale theo channel; kiểm SmoothQuant giữ phép Linear, weight tying, reload từ chối scale sai shape/NaN/0, và inventory tính đúng scale runtime. |
 
 Lệnh chính mỗi cấu hình, chạy từ `src/tinyllm/quantize/`:
 
 ```bash
-timeout 1800 .venv/bin/python ptq_calibrate.py --offline --config configs/extra/NAME.json --output-dir calibration/NAME
-timeout 1800 .venv/bin/python ptq_experiment.py ppl --offline --config configs/extra/NAME.json --qparams calibration/NAME/qparams.safetensors --output results/ptq/extra/NAME.ppl.json
-timeout 2400 .venv/bin/python ptq_finalize.py --offline --config configs/extra/NAME.json --qparams calibration/NAME/qparams.safetensors --ppl-result results/ptq/extra/NAME.ppl.json --candidate-dir candidates/NAME --output results/ptq/extra/NAME.final.json
+timeout 1800 .venv/bin/python -m ptq.calibration.calibrate --offline --config configs/extra/NAME.json --output-dir calibration/NAME
+timeout 1800 .venv/bin/python -m ptq.experiments.sweep ppl --offline --config configs/extra/NAME.json --qparams calibration/NAME/qparams.safetensors --output results/ptq/extra/NAME.ppl.json
+timeout 2400 .venv/bin/python -m ptq.experiments.finalize --offline --config configs/extra/NAME.json --qparams calibration/NAME/qparams.safetensors --ppl-result results/ptq/extra/NAME.ppl.json --candidate-dir candidates/NAME --output results/ptq/extra/NAME.final.json
 ```
 
-`ptq_calibrate.py` tạo tham số chỉ từ train; `ptq_experiment.py ppl` loại nhanh các phương án không qua cổng PPL; `ptq_finalize.py` chấm các cổng còn lại và kiểm khả năng lặp lại sau lưu/nạp. Lệnh finalizer chỉ áp dụng cho ứng viên PPL-pass. Thời gian từng lần, argv đầy đủ, backend và kết quả nằm trong [execution record](../results/ptq/stage3_execution.json). Tất cả campaign chạy CPU/eager/FP32, batch 1, seed 1234, một compute/inter-op thread, deterministic, MKLDNN off. Mỗi calibration mất 289–458 giây; PPL 197–206 giây; finalizer A8/A12 per-channel lần lượt 643.478/633.052 giây, SmoothQuant A12 928.194 giây.
+`ptq/calibration/calibrate.py` tạo tham số chỉ từ train; `python -m ptq.experiments.sweep ppl` loại nhanh các phương án không qua cổng PPL; `ptq/experiments/finalize.py` chấm các cổng còn lại và kiểm khả năng lặp lại sau lưu/nạp. Lệnh finalizer chỉ áp dụng cho ứng viên PPL-pass. Thời gian từng lần, argv đầy đủ, backend và kết quả nằm trong [execution record](../results/ptq/stage3_execution.json). Tất cả campaign chạy CPU/eager/FP32, batch 1, seed 1234, một compute/inter-op thread, deterministic, MKLDNN off. Mỗi calibration mất 289–458 giây; PPL 197–206 giây; finalizer A8/A12 per-channel lần lượt 643.478/633.052 giây, SmoothQuant A12 928.194 giây.
 
 Regression cuối cùng dùng lệnh:
 
 ```bash
-timeout 300 .venv/bin/python -m pytest -q test_fp32_reference.py test_ptq.py test_ptq_fake_quant.py test_ptq_stage3.py test_ptq_static_a.py test_ptq_a_extensions.py
+timeout 300 .venv/bin/python -m pytest -q tests/test_fp32_reference.py tests/test_data_metrics.py tests/test_fake_quant.py tests/test_stage3.py tests/test_static_a.py tests/test_a_extensions.py
 ```
 
 Lệnh regression trên chạy lại sau khi bổ sung kiểm tra SmoothQuant qparams và sửa inventory runtime metadata: **59 passed**, exit 0, 11.62 giây. Các JSON final được cập nhật chỉ từ scale-count đã lưu; không chạy lại model. Đây là fake-quant software evidence, không đo diện tích, timing, năng lượng, integer accumulator hay peak buffer. Tập heldout vẫn chưa được mở.

@@ -60,22 +60,22 @@ Kiểm tra thủ công ba câu đầu selection với định nghĩa task và to
 
 | File / hàm                                        | Công dụng và lý do                                                                                                                                                                                                                                                   |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [ptq_data.py](../ptq_data.py): `wikitext_windows` | Chọn block có seed, lưu vị trí gốc và role; báo lỗi nếu nguồn thiếu 64 block.                                                                                                                                                                                |
+| [ptq/reference/data.py](../ptq/reference/data.py): `wikitext_windows` | Chọn block có seed, lưu vị trí gốc và role; báo lỗi nếu nguồn thiếu 64 block.                                                                                                                                                                                |
 | `encode_choice`                                  | Cố định ranh giới prompt/answer bằng joint tokenization, kiểm prefix không bị đổi bởi BPE.                                                                                                                                                                    |
 | `piqa_halves`                                    | Chia nhóm câu hỏi trước khi loại mẫu quá dài, lưu nhãn và cả hai continuation; ngăn rò câu hỏi sang heldout.                                                                                                                                            |
 | `prepare`, `main`                              | CLI lấy parquet pinned, tokenize, lưu bộ dữ liệu/metadata/cache cases. Chỉ nạp tokenizer, không chạy model.                                                                                                                                                     |
-| [ptq_eval.py](../ptq_eval.py): `score_targets`    | Thực hiện shift và mask bằng khoảng target, trả tổng NLL/count; dùng nguyên hàm cho FP32 và candidate sau này.                                                                                                                                               |
+| [ptq/evaluation/metrics.py](../ptq/evaluation/metrics.py): `score_targets`    | Thực hiện shift và mask bằng khoảng target, trả tổng NLL/count; dùng nguyên hàm cho FP32 và candidate sau này.                                                                                                                                               |
 | `aggregate_nll`                                  | Cộng NLL và số target trước khi lấy exp, tránh sai PPL khi số token khác nhau.                                                                                                                                                                                  |
 | `choose_answer`                                  | Chọn bằng tổng LL, tie 0, từ chối điểm NaN/Inf.                                                                                                                                                                                                                   |
 | `full_logits`                                    | Chạy một chuỗi batch 1, không padding, `use_cache=False`; là đường full forward độc lập với vòng decode.                                                                                                                                                  |
 | `evaluate_ppl`, `evaluate_piqa`                | Lần lượt chấm mỗi cửa sổ/đáp án và giải phóng logits; giữ số đo và ID từng mẫu, không giữ tensor logits toàn tập.                                                                                                                                 |
 | `evaluate_cache`                                 | Cache mới mỗi lượt; gọi vòng prefill/decode có sẵn, so mọi hàng và toàn vocabulary với full forward, rồi chấm đúng 64 target/chế độ.                                                                                                                 |
 | `check_transformers_loss`                        | Dùng `labels=-100` để Transformers tự shift/mask; đối chiếu mean NLL của scorer với loss thư viện trên cùng 64 target.                                                                                                                                    |
-| [ptq_run.py](../ptq_run.py): `run_fp32`, `main` | Cố định backend bằng `fp32_reference.configure_runtime`, chỉ mở selection; chạy loss/PPL/cache/PIQA và ghi kết quả sau khi toàn bộ đạt.                                                                                                                  |
-| [test_ptq.py](../test_ptq.py)                       | Oracle nhỏ tính bằng xác suất/log tay: shift/mask, 64 target gồm target đầu, PPL gộp, tổng LL/tie và case hai đáp án đảo thứ hạng nếu dùng mean LL; kiểm dữ liệu/role/group/length/boundary thật và trường hợp nguồn thiếu/mẫu quá dài. |
-| [test_fp32_reference.py](../test_fp32_reference.py) | Kiểm oracle logits: đúng tolerance/số phần tử, phát hiện vượt bound, đảo vị trí, khác shape, NaN và Inf. Bổ sung file mà README cũ đã tham chiếu.                                                                                                  |
+| [ptq/reference/run.py](../ptq/reference/run.py): `run_fp32`, `main` | Cố định backend bằng `ptq.reference.fp32.configure_runtime`, chỉ mở selection; chạy loss/PPL/cache/PIQA và ghi kết quả sau khi toàn bộ đạt.                                                                                                                  |
+| [tests/test_data_metrics.py](../tests/test_data_metrics.py)                       | Oracle nhỏ tính bằng xác suất/log tay: shift/mask, 64 target gồm target đầu, PPL gộp, tổng LL/tie và case hai đáp án đảo thứ hạng nếu dùng mean LL; kiểm dữ liệu/role/group/length/boundary thật và trường hợp nguồn thiếu/mẫu quá dài. |
+| [tests/test_fp32_reference.py](../tests/test_fp32_reference.py) | Kiểm oracle logits: đúng tolerance/số phần tử, phát hiện vượt bound, đảo vị trí, khác shape, NaN và Inf. Bổ sung file mà README cũ đã tham chiếu.                                                                                                  |
 
-`fp32_reference.py`, `cases.json` và các artifact `reference/` giữ nguyên. Backend vẫn Python 3.12.3, PyTorch 2.6.0+cpu, Transformers 4.49.0, CPU/eager/FP32, `eval`, inference mode, một compute/inter-op thread, seed 1234, deterministic algorithms, MKLDNN tắt. Chỉ thêm `pyarrow==20.0.0` để đọc parquet; không thay phiên bản thư viện nền. Mỗi lúc chỉ giữ logits của một cửa sổ/đáp án hoặc một cặp full/cache.
+`ptq/reference/fp32.py`, `cases.json` và các artifact `reference/` giữ nguyên. Backend vẫn Python 3.12.3, PyTorch 2.6.0+cpu, Transformers 4.49.0, CPU/eager/FP32, `eval`, inference mode, một compute/inter-op thread, seed 1234, deterministic algorithms, MKLDNN tắt. Chỉ thêm `pyarrow==20.0.0` để đọc parquet; không thay phiên bản thư viện nền. Mỗi lúc chỉ giữ logits của một cửa sổ/đáp án hoặc một cặp full/cache.
 
 ## Các lệnh chạy và ý nghĩa
 
@@ -89,28 +89,28 @@ Chạy từ `src/tinyllm/quantize/` trong `.venv` FP32 đã có. Các lệnh dư
 Lệnh đầu cài reader parquet duy nhất được thêm; lệnh sau kiểm dependency không xung đột. Cả hai exit 0; `No broken requirements found`. `requirements.txt` đã ghi pin để máy mới cài đủ bằng lệnh setup README.
 
 ```bash
-timeout 300 .venv/bin/python ptq_data.py
+timeout 300 .venv/bin/python -m ptq.reference.data
 # Lần phát lại từ nguồn đã cache:
-timeout 300 .venv/bin/python ptq_data.py --offline
+timeout 300 .venv/bin/python -m ptq.reference.data --offline
 ```
 
 Tải nguồn pinned và tạo token IDs/role/metadata/cache cases. Exit 0. Cảnh báo tokenizer về chiều dài corpus 2.567.892 token xảy ra trước khi chia block; corpus không được đưa nguyên vào model, mọi đầu vào đánh giá ≤512.
 
 ```bash
-timeout 300 .venv/bin/python ptq_data.py --offline --data-dir /tmp/tinyllm-ptq-stage1-data-replay
+timeout 300 .venv/bin/python -m ptq.reference.data --offline --data-dir /tmp/tinyllm-ptq-stage1-data-replay
 diff -qr data /tmp/tinyllm-ptq-stage1-data-replay
 ```
 
 Dựng lại dữ liệu từ cache vào nơi tạm và so với bộ đã cố định; cả hai exit 0, không có file khác. Đây là phép kiểm tái lập dữ liệu một lần, không thêm cơ chế kiểm revision/hash vào mỗi lượt đánh giá.
 
 ```bash
-timeout 300 .venv/bin/python -m pytest -q test_fp32_reference.py test_ptq.py
+timeout 300 .venv/bin/python -m pytest -q tests/test_fp32_reference.py tests/test_data_metrics.py
 ```
 
 Chạy kiểm oracle/scorer và invariant dữ liệu trên backend thật đang cài; **20 passed**, exit 0, 4,03 giây ở lần chạy sau thay đổi test cuối.
 
 ```bash
-timeout 7200 .venv/bin/python ptq_run.py fp32 --offline
+timeout 7200 .venv/bin/python -m ptq.reference.run fp32 --offline
 ```
 
 Chạy model FP32 thật trên selection: 64 cửa sổ WT, 16 cache runs, 1.838 lượt đáp án PIQA, kèm đối chiếu loss. Kết quả chi tiết và cấu hình runtime nằm trong [results/ptq/fp32.json](../results/ptq/fp32.json). Không chạy lại campaign FP32 cũ vì model, code reference và dependency nền không đổi; campaign mới bổ sung L=512 theo yêu cầu.
