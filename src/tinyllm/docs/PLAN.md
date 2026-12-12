@@ -70,7 +70,7 @@ Contract được chốt theo từng phần ([D03](DECISIONS.md#d03-chốt-contr
 
 ### 3. Xác định contract số học: biểu diễn, độ rộng bit và phép tính nền
 
-Chặng này chốt phần contract mà mọi khối phần cứng dựa vào. Thuật toán phi tuyến ở chặng này là tạm thời; thuật toán chính thức được chọn ở chặng 4 theo [D03](DECISIONS.md#d03-chốt-contract-theo-từng-phần-hàm-phi-tuyến-chọn-trong-lúc-thiết-kế). [Numerical contract v1](design/numerical_contract_v1.md) là kết quả của chặng này.
+Chặng này chốt phần contract mà mọi khối phần cứng dựa vào. Thuật toán phi tuyến ở chặng này là tạm thời; thuật toán chính thức được chọn ở chặng 4 theo [D03](DECISIONS.md#d03-chốt-contract-theo-từng-phần-hàm-phi-tuyến-chọn-trong-lúc-thiết-kế). Chặng này tạo phiên bản v1 của [numerical contract](design/numerical_contract.md). Kết quả chọn v1 được ghi ở [phụ lục A](design/numerical_contract.md#phụ-lục-a-mốc-đối-chiếu-v1).
 
 **Công việc:**
 

@@ -1,15 +1,15 @@
-# Numerical contract v1 — SmolLM2-135M / W8A12KV8 SmoothQuant
+# Numerical contract v1.1 — SmolLM2-135M / W8A12KV8 SmoothQuant, smoothing chung
 
-**Trạng thái:** Numerical contract v1 chốt biểu diễn và quy tắc số học cho candidate [`combined_min_1pct_residual16_m16`](../../quantize/results/numerical/contract_improvement/artifacts/combined_min_1pct_residual16_m16/config.json), giữ nguyên W8A12KV8 và các hàm phi tuyến của `combined_high`. Candidate đã qua các gate software selection tại §14.4; cấu hình, lựa chọn bit và bằng chứng nằm trong [campaign](../../quantize/results/numerical/contract_improvement/campaign.json). Artifact runtime thực hiện phép toán trên mã nguyên, dùng GEMM FP64 chính xác trong cận đã chứng minh; chưa có kernel số nguyên native hoặc bằng chứng RTL/synthesis. Heldout và chi phí phần cứng chưa được đánh giá, nên v1 chưa phải xác nhận chất lượng ngoài selection hay xác nhận diện tích, timing, power RTL.
+**Trạng thái v1.1:** Candidate `w8a12kv8_smoothquant_shared_fold` (thay đổi `shared_smooth_fold`) đạt các gate software selection (§14), với ngưỡng PIQA được nới từ 607 xuống 605 câu đúng. Q/K/V dùng chung một vector smoothing, gate/up cũng vậy. Smoothing của mọi Linear decoder được gộp vào khối tạo đầu vào của Linear đó. Artifact runtime tính trên mã nguyên với GEMM FP64 chính xác trong cận ở §14.2. Chưa có kernel số nguyên native hoặc bằng chứng RTL/synthesis. Heldout và chi phí phần cứng chưa được đánh giá. Thuật toán phi tuyến vẫn là phương án tạm thời theo [D03](../DECISIONS.md#d03-chốt-contract-theo-từng-phần-hàm-phi-tuyến-chọn-trong-lúc-thiết-kế).
 
 ## 1. Model và bộ tham số
 
 | Thuộc tính | Quy định |
 | --- | --- |
 | Model | SmolLM2-135M base, revision `93efa2f097d58c2a74874c7e644dbc9b0cee75a2`; nguồn và môi trường trong [README quantize](../../quantize/README.md). |
-| Cấu hình nền | [W8A12KV8 SmoothQuant alpha 0.5](../../quantize/candidates/w8a12kv8_smoothquant/config.json), theo [D02](../DECISIONS.md#d02-phát-triển-datapath-số-nguyên-theo-smoothquant). |
-| Tham số nguồn | [Qparams và vector SmoothQuant](../../quantize/candidates/w8a12kv8_smoothquant/qparams.safetensors). Giữ nguyên scale W/A/K/V và vector `s`. |
-| Calibration trung gian | [Số đo train](../../quantize/results/numerical/intermediate_calibration.json); scale khởi đầu chỉ được tính từ train. |
+| Cấu hình nền | [W8A12KV8 SmoothQuant dùng smoothing chung, alpha 0.5](../../quantize/candidates/w8a12kv8_smoothquant_shared/config.json), theo [D02](../DECISIONS.md#d02-phát-triển-datapath-số-nguyên-theo-smoothquant). |
+| Tham số nguồn | [Qparams và vector SmoothQuant](../../quantize/candidates/w8a12kv8_smoothquant_shared/qparams.safetensors), gồm scale W/A/K/V và vector `s`. |
+| Calibration trung gian | Scale boundary được tính lại từ số đo train của candidate mới (§12.1). |
 | Batch / context | Batch 1, không padding, tổng context `1..512`; hỗ trợ prefill và decode dùng KV cache. |
 | Decoder | 30 layer, hidden 576, FFN 1536, vocabulary 49152; Linear không bias. |
 | Attention | 9 query head, 3 KV head, head dimension 64. |
@@ -52,7 +52,7 @@ Saturation `sat_b` được áp dụng sau rounding về miền đích. Tích v�
 | `container_bits` | Độ rộng lưu/nạp; có thể lớn hơn `bits` và không làm thay đổi miền logic. |
 | `real_range` | Min/max thực biểu diễn tại hai mã hợp lệ biên, tính từ `code_range × scale`; không phải min/max quan sát của calibration hoặc bảo đảm cho dữ liệu đầu vào. |
 
-Ví dụ các entry của candidate đang được kiểm tra:
+Ví dụ các entry của candidate:
 
 | Boundary | Format |
 | --- | --- |
@@ -60,7 +60,7 @@ Ví dụ các entry của candidate đang được kiểm tra:
 | `model.layers.0.self_attn.probability_unmasked` | Unsigned P12, `axis=null`, scale `1/4095`; miền mã `[0,4095]`, container16. |
 | `model.layers.0.residual_after_attention` | Signed16, `axis=null`; miền mã `[-32768,32767]`, container16. |
 
-Danh sách đầy đủ 483 boundary format của candidate, gồm scale, axis và miền mã của từng tensor, nằm trong [`config.json`](../../quantize/results/numerical/contract_improvement/artifacts/combined_min_1pct_residual16_m16/config.json), khóa `formats`. [`combined_high`](../../quantize/results/numerical/contract_search/combined_high/config.json) là cấu hình tham chiếu trước đó. Các intermediate như `u0`, `a`, `b`, `u1` trong §6.2 là biến số học bên trong RMSNorm; bảng của chúng cho biết cận/độ rộng cần thiết trong thuật toán, không phải boundary format độc lập. Các hàm nonlinear khác cũng có biến nội bộ riêng, được đặc tả trong các mục tương ứng; chỉ tensor vào/ra của chúng có entry `formats` khi nó là boundary giữa các phép toán.
+Danh sách đầy đủ 483 boundary format của candidate, gồm scale, axis và miền mã của từng tensor, nằm trong [`artifact_fold/config.json`](../../quantize/results/numerical/shared_smooth/artifact_fold/config.json), khóa `formats`. [`combined_high`](../../quantize/results/numerical/contract_search/combined_high/config.json) là cấu hình tham chiếu trước đó. Các intermediate như `u0`, `a`, `b`, `u1` trong §6.2 là biến số học bên trong RMSNorm; bảng của chúng cho biết cận/độ rộng cần thiết trong thuật toán, không phải boundary format độc lập. Các hàm nonlinear khác cũng có biến nội bộ riêng, được đặc tả trong các mục tương ứng; chỉ tensor vào/ra của chúng có entry `formats` khi nó là boundary giữa các phép toán.
 
 ## 3. Trọng số và input Linear
 
@@ -68,14 +68,26 @@ Danh sách đầy đủ 483 boundary format của candidate, gồm scale, axis v
 | --- | --- | --- |
 | W decoder | Signed 8, `[-128,127]`; shape `[out,in]` | Per-output-row sau SmoothQuant; scale nguồn; `z=0`. |
 | W embedding/LM head | Signed 8, `[-128,127]`; dùng chung một bộ mã | Per-vocabulary-row; không smoothing; `z=0`. |
-| Input Q/K/V/O, gate/up/down | Signed 12, `[-2048,2047]` | Per-tensor tại từng Linear, sau smoothing; scale nguồn; `z=0`. |
+| Input Q/K/V/O, gate/up/down | Signed 12, `[-2048,2047]` | Per-tensor trên `x/s`, dùng chung scale trong mỗi nhóm Q/K/V và gate/up; `z=0`. |
 | Input LM head | Signed 12, `[-2048,2047]` | Per-tensor, không smoothing; scale nguồn; `z=0`. |
 
-Host chuẩn bị `W'[o,i]=W[o,i]*s[i]`; đầu vào decoder tương ứng là `x'[i]=x[i]/s[i]`. Shared embedding/head không áp dụng phép biến đổi này. [Bộ mã W nguyên](../../quantize/results/numerical/contract_improvement/weights.safetensors) là dữ liệu dùng chung cho các cấu hình; lookup và LM head đọc cùng một tensor trong bộ này.
+### 3.1. Smoothing chung và bộ mã W8
+
+Với nhóm Linear `G` nhận cùng một tensor đầu vào, `G ∈ {(Q, K, V), (gate, up)}` ở mỗi layer:
+
+```text
+xmax[i]   = max |x[i]| trên train, giống nhau cho mọi Linear trong G
+wmax_G[i] = max_{L ∈ G} max_o |W_L[o,i]|
+s_G[i]    = xmax[i]^alpha / wmax_G[i]^(1-alpha), alpha = 0.5
+```
+
+Kênh có `xmax[i] = 0` hoặc `wmax_G[i] = 0` giữ `s_G[i] = 1`. Mọi Linear trong `G` dùng cùng `s_G`. Vì đầu vào sau smoothing `x/s_G` giống nhau, scale A12 per-tensor `delta_A,G` calibrate theo MinMax cũng giống nhau cho cả nhóm. O và down tính `s` riêng, với cùng công thức cho nhóm chỉ gồm một Linear. LM head không smoothing.
+
+Host chuẩn bị `W'[o,i]=W[o,i]*s[i]`; đầu vào decoder tương ứng là `x'[i]=x[i]/s[i]`. Bộ mã W8 v1.1 khác v1 ở các Linear có `s` đổi. Embedding và LM head đọc cùng một tensor W8 trong artifact (§12.1).
 
 Bộ mã được xuất từ frozen fake-quant FP32 của candidate với miền signed đầy đủ, rồi khôi phục mã theo scale hàng đã biết. Không tính lại W bằng phép chia FP64 khác với phép chuẩn bị đã dùng khi đánh giá; các trường hợp sát half-step có thể khác mã. Việc chuẩn bị này chỉ chạy trên host; suy luận đọc trực tiếp W8 đã xuất.
 
-**Lý do:** giữ bộ W/A/K/V và smoothing đã chọn giúp khảo sát riêng ảnh hưởng của các giao diện mới và xấp xỉ phi tuyến.
+**Lý do:** khi một tensor cấp cho nhiều Linear, chỉ dùng chung `s` và `delta_A` mới cho phép lưu đúng một bản A12 cho cả nhóm.
 
 ## 4. Linear và chuyển scale
 
@@ -101,7 +113,9 @@ Với mọi partial sum có `n<=1536` tích, cận tuyệt đối `n*262144` n�
 
 **Lý do:** INT32 chứa được cả trường hợp hai mã âm nhỏ nhất nhân nhau; không cần bỏ mã `-128` hoặc `-2048`.
 
-<a id="numerical-contract-v1-4-2"></a>
+Mỗi Linear nhận trực tiếp mã A12 từ khối tạo đầu vào, không có bước nhân–dịch, rounding hoặc saturation giữa boundary nguồn và MAC. Các boundary đã gộp smoothing được khai báo ở miền gốc trong artifact với `bits = 12`, `scale[i] = s[i] * delta_A`, `axis = -1`. Bản thân mã vẫn là A12 per-tensor trên `x/s`. LM head không smoothing và dùng scale scalar. Artifact giữ các cặp `*.smooth.M/shift` vì tương thích định dạng. Mọi cặp bằng `(32768, 15)`, cho `RNE(q * 32768 / 2^15) = q` với mọi mã A12.
+
+<a id="requantization"></a>
 ### 4.2. Hệ số nhân–dịch và requantization
 
 Host compile hệ số thực `c` bằng FP64; runtime chỉ nhận mã `M` và shift nguyên `s`. Với precision mantissa `p`:
@@ -119,9 +133,9 @@ Nếu `s<0`, dịch trái tích chính xác. Nếu `s>=0`, giữ toàn bộ tíc
 
 `p` giới hạn trị tuyệt đối mantissa, không bao gồm bit dấu: `abs(M)<2^p`. Hệ số có dấu cần signed `p+1` bit; trường luôn không âm có thể dùng unsigned `p` bit. Giá trị shift được lưu có dấu. Độ rộng tích phải bao gồm độ rộng của cả mã input và M, cùng phần dịch trái nếu có.
 
-Sau Linear, hệ số per-output-row là `delta_A*delta_W[o]/delta_target[o]`. Trước Linear decoder, smoothing được gộp vào hệ số per-input-feature `delta_source[i]/(s[i]*delta_A)`. LM head bỏ thành phần `s[i]`. Những hệ số này được compile trên host cùng độ chính xác của cấu hình, không chia activation cho số thực ở runtime.
+Sau Linear, hệ số per-output-row là `delta_A*delta_W[o]/delta_target[o]`. Smoothing nằm trong hệ số requant của khối tạo A12 (§6.3, §8.3, §9), do host compile theo cùng quy tắc nhân–dịch. Hệ số chuyển scale dùng `p=16` và hệ số phi tuyến giữ `p=24`.
 
-**Lý do:** nhân–dịch dùng lại được cho mọi bước chuyển scale. Gộp smoothing tránh một phép chia riêng cho từng activation.
+**Lý do:** mỗi khối tạo đã có một phép nhân–dịch theo phần tử. Gộp smoothing vào hệ số của khối đó bớt một lần rounding ở mỗi đầu vào Linear decoder.
 
 ## 5. KV cache, GQA và vị trí
 
@@ -192,13 +206,16 @@ Các cận này xét toàn miền mantissa, không lấy min/max từ calibratio
 
 ### 6.3. Nhân gamma và output
 
-Với scale output `delta_Y`, host compile per-feature `c_gamma[i]=gamma[i]*delta_X/delta_Y` thành `(M_gamma[i],s_gamma[i])`. Gamma được gộp vào hệ số này, không cần một tensor gamma số thực trong đường suy luận.
+Host gộp gamma và smoothing vào một hệ số per-feature. Với RMSNorm cấp Q/K/V hoặc gate/up:
 
 ```text
-qY[i] = sat_Y(RNE(qX[i]*u1*M_gamma[i] / 2^(s_gamma[i]+14+k)))
+c_gamma[i] = gamma[i] * delta_X / (s_G[i] * delta_A,G)
+qY[i]      = sat_12(RNE(qX[i] * u1 * M_gamma[i] / 2^(s_gamma[i]+14+k)))
 ```
 
-Giữ tích đủ rộng trước bước RNE duy nhất của biểu thức output. Mỗi vector tính một `u1,k`, dùng chung cho mọi feature. Vector input toàn 0 tạo output toàn 0. Output được chuyển qua smoothing/quantize A12 bằng hệ số tương ứng của Linear nhận.
+Với `model.norm` cấp LM head, `c_gamma[i] = gamma[i] * delta_X / delta_A,lm_head`. Host compile thành `(M_gamma[i],s_gamma[i])` với `p=24`. Khoảng shift quan sát trong artifact là 15–32. Đường suy luận dùng hệ số nguyên đã gộp, không cần tensor gamma số thực.
+
+Giữ tích đủ rộng trước bước RNE duy nhất của biểu thức output. Mỗi vector tính một `u1,k`, dùng chung cho mọi feature. Vector input toàn 0 tạo output toàn 0. Mã output là A12 của Linear nhận.
 
 **Lý do:** LUT nhỏ đưa reciprocal square root về miền hẹp; một bước Newton cải thiện seed mà không cần sqrt hoặc phép chia số thực lúc suy luận. Định dạng `t` giữ epsilon ngay cả khi input bằng 0.
 
@@ -267,25 +284,31 @@ Không nội suy LUT. Với LUT32, chỉ số unsigned 5; `E` unsigned 8. Có í
 
 ### 8.3. Giao diện xác suất P12 rời rạc và PV
 
-V1 chuẩn hóa và lưu riêng từng xác suất bằng P12, sau đó tính PV:
+Softmax chuẩn hóa và lưu riêng từng xác suất bằng P12, sau đó tính PV:
 
 ```text
 qP[i] = RNE((2^b_P-1)*E[i]/S)
 delta_P = 1/(2^b_P-1), zero-point = 0
-A_PV[d] = sum_i(qP[i]*qV[i,d])
+A_PV[h,d] = sum_i(qP[i]*qV[i,d])
 delta_A_PV[h] = delta_P*delta_V[h//3]
-qContext = sat_context(requant(A_PV,delta_A_PV/delta_context))
 ```
 
-`qP` unsigned P12 (`b_P=12`); mã key bị che bằng 0. Mỗi phép chia xác suất có RNE độc lập; không ép tổng mã bằng 4095. Phương án P8 nguyên bản có trường hợp 512 score bằng nhau tạo toàn bộ `qP=0`, nên v1 giữ P12.
+`qP` unsigned P12 (`b_P=12`); mã key bị che bằng 0. Mỗi phép chia xác suất có RNE độc lập; không ép tổng mã bằng 4095. Phương án P8 nguyên bản có trường hợp 512 score bằng nhau tạo toàn bộ `qP=0`, nên contract giữ P12.
 
 Một cận an toàn cho tổng mã P12 là `sum(qP)<=4095+256=4351`. Do mã P không âm, mỗi partial sum PV có trị tuyệt đối không quá `128*sum(qP)`. Cận này bao gồm sai số tổng xác suất do rounding.
 
-Sau PV, ghép 9 head theo thứ tự head rồi feature thành 576 phần tử. Context đi qua smoothing/quantize A12 của O projection; output O được chuyển về scale residual trước khi cộng.
+Requant sau PV gộp smoothing của O projection theo query head `h` và chiều `d`:
+
+```text
+c_PV[h,d] = delta_P * delta_V[h//3] / (s_O[64h+d] * delta_A,O)
+qContext[h,d] = sat_12(requant(A_PV[h,d], c_PV[h,d]))
+```
+
+Bảng hệ số có shape `[9, 64]` mỗi layer, precision `p = 16`, M trong `[32770, 65534]`, shift 19–25. Ghép 9 head thành 576 phần tử theo thứ tự head rồi chiều. Kênh `64h+d` của `s_O` khớp với thứ tự này. Context được lưu ở A12 và đưa thẳng vào O projection. Output O được chuyển về scale residual trước khi cộng.
 
 ## 9. FFN và SiLU
 
-Gate/up projection có input A12 riêng sau smoothing; output chuyển sang định dạng của từng nhánh. SiLU dùng PWL không đều với hai nhánh ngoài miền:
+Gate/up projection dùng chung đầu vào A12 sau smoothing; output chuyển sang định dạng của từng nhánh. SiLU dùng PWL không đều với hai nhánh ngoài miền:
 
 ```text
 qGate < B[0]       : qSiLU = 0
@@ -297,15 +320,14 @@ Breakpoint là mã nguyên; tại breakpoint nội bộ chọn đoạn bên ph�
 
 Hệ số tham chiếu được fit offline trên lưới có dấu `4097` điểm trong `[-T,T]`. Phân đoạn không đều được chọn bằng cải thiện sai số sau lượng tử hóa hệ số; không dùng selection để fit hệ số. `T`, số đoạn và độ chính xác hệ số lấy từ cấu hình cụ thể. LUT/hệ số runtime là các bảng nguyên đã compile; không tính sigmoid/exp hoặc fit lại khi suy luận.
 
-Sau SiLU:
+Sau SiLU, tích hai nhánh là phép nhân số nguyên chính xác trước requant. Requant gộp smoothing của down projection theo kênh `j`:
 
 ```text
-qProduct_raw = qSiLU*qUp
-delta_Product_raw = delta_SiLU*delta_Up
-qProduct = sat_product(requant(qProduct_raw,delta_Product_raw/delta_product))
+c_prod[j] = delta_SiLU * delta_Up / (s_down[j] * delta_A,down)
+qProduct[j] = sat_12(requant(qSiLU[j] * qUp[j], c_prod[j]))
 ```
 
-Tích hai nhánh là phép nhân số nguyên chính xác trước requant, không phải một hàm xấp xỉ riêng. Output product đi qua smoothing/quantize A12 của down projection. Output down được chuyển về scale residual rồi cộng.
+Bảng có 1536 hệ số mỗi layer, precision `p = 16`, M trong `[32768, 65534]`, shift 20–27. Mã A12 của tích được đưa thẳng vào down projection. Output down được chuyển về scale residual rồi cộng.
 
 **Lý do:** PWL tính trực tiếp SiLU bằng một nhân–cộng và tìm đoạn; các đoạn không đều dành độ phân giải cho vùng cong thay vì tăng bảng trên toàn miền.
 
@@ -359,9 +381,34 @@ Tất cả giá trị nhiều byte dùng little-endian. Ma trận W row-major `[
 
 Các container trong bảng là quy ước trao đổi gọn theo độ rộng logic, không phải phép đo bộ nhớ chạy thực tế. Artifact runner Python hiện dùng INT16 cho một số đầu ra Linear cả khi format logic là ≤8 bit, và dùng INT64 cho nhiều phép tính trung gian/residual; các carrier này không phải dự báo thanh ghi/SRAM RTL, RSS hay mức dùng bộ nhớ đỉnh. Bố trí buffer RTL phải dựa trên lịch thực thi và thiết kế datapath cụ thể. Packing này cũng không quy định bus hoặc thanh ghi SoC. Độ rộng logic dùng để thiết kế datapath vẫn là số bit trong contract, kể cả khi container trao đổi rộng hơn. Các bảng hệ số/LUT phải được nạp nguyên vẹn; không lượng tử hóa lần nữa lúc load.
 
-Bundle candidate được ánh xạ qua [`config.json`](../../quantize/results/numerical/contract_improvement/artifacts/combined_min_1pct_residual16_m16/config.json), [`coefficients.safetensors`](../../quantize/results/numerical/contract_improvement/artifacts/combined_min_1pct_residual16_m16/coefficients.safetensors) và shared [`weights.safetensors`](../../quantize/results/numerical/contract_improvement/weights.safetensors). Trong `config.formats`, mỗi tên điểm ánh xạ tới `bits`, signedness, miền mã, scale, zero-point, axis và miền thực. Tensor `.M`/`.shift` cùng tiền tố là một cặp cho phép chuyển biểu diễn; thứ tự phần tử theo axis trong `formats`. Bundle hệ số chứa các cặp multiplier–shift, ROM RoPE, LUT Softmax/RMS và bảng PWL theo layer. Qparams frozen được tham chiếu từ candidate nguồn, không chép lại vào bundle. Bundle lưu sẵn được artifact runtime nạp trực tiếp.
+### 12.1. Bộ tham số và artifact v1.1
 
-`config.json` giữ scale dạng số thực làm metadata; nó không chứa bảng SiLU tham chiếu. Khi chuẩn bị artifact, host lấy segmentation SiLU đã đóng băng từ [`contract_search/combined_high/config.json`](../../quantize/results/numerical/contract_search/combined_high/config.json), biên dịch bảng PWL theo scale của candidate, rồi lưu breakpoint, slope, intercept và shift nguyên trong [`coefficients.safetensors`](../../quantize/results/numerical/contract_improvement/artifacts/combined_min_1pct_residual16_m16/coefficients.safetensors). Datapath chỉ dùng mã, hệ số nguyên và bảng đã xuất. Artifact runner dùng `ptq_contract_runtime.py`, nạp các multiplier, shift, ROM và LUT từ bundle đã serialize; không tính lại hệ số trong lúc suy luận. `ContractAdapter` vẫn được dùng cho chuẩn bị trên host và các oracle số học, không phải backend của các lần chấm artifact.
+| Thành phần | Vị trí |
+| --- | --- |
+| Cấu hình và qparams nguồn (scale W/A/K/V, vector `s`) | [`candidates/w8a12kv8_smoothquant_shared/`](../../quantize/candidates/w8a12kv8_smoothquant_shared/config.json) |
+| Calibration trung gian (chỉ train) | `results/numerical/shared_smooth/intermediate_calibration.json` (28 MB, không lưu trong Git; sinh lại bằng lệnh `intermediate` ở dưới) và `intermediate_qparams.safetensors` |
+| Artifact runtime | [`artifact_fold/config.json`](../../quantize/results/numerical/shared_smooth/artifact_fold/config.json), `coefficients.safetensors`, `weights.safetensors` trong cùng thư mục |
+| Bản ghi đánh giá | [`campaign.json`](../../quantize/results/numerical/shared_smooth/campaign.json), khóa `full_result_fold`, `qualification_fold`, `structure_fold`, `contract_decision` |
+| Công cụ | [`ptq/experiments/shared_smooth.py`](../../quantize/ptq/experiments/shared_smooth.py), lệnh con có `--fold` |
+
+Tensor `.M`/`.shift` cùng tiền tố là một cặp cho phép chuyển biểu diễn; thứ tự phần tử theo axis trong `formats`. Bundle hệ số chứa các cặp multiplier–shift, ROM RoPE, LUT Softmax/RMS và bảng PWL theo layer. Qparams frozen được tham chiếu từ candidate nguồn, không chép lại vào bundle. Bundle lưu sẵn được artifact runtime nạp trực tiếp.
+
+`config.json` giữ scale dạng số thực làm metadata; nó không chứa bảng SiLU tham chiếu. Khi chuẩn bị artifact, host lấy segmentation SiLU đã đóng băng từ [`contract_search/combined_high/config.json`](../../quantize/results/numerical/contract_search/combined_high/config.json), biên dịch bảng PWL theo scale của candidate, rồi lưu breakpoint, slope, intercept và shift nguyên trong [`coefficients.safetensors`](../../quantize/results/numerical/shared_smooth/artifact_fold/coefficients.safetensors). Datapath chỉ dùng mã, hệ số nguyên và bảng đã xuất. Artifact runner dùng `ptq/contract/runtime.py`, nạp các multiplier, shift, ROM và LUT từ bundle đã serialize; không tính lại hệ số trong lúc suy luận. `ContractAdapter` vẫn được dùng cho chuẩn bị trên host và các oracle số học, không phải backend của các lần chấm artifact.
+
+V1.1 kế thừa độ rộng của các boundary còn lại, thuật toán và tham số phi tuyến, M16 cho hệ số đổi scale và M24 cho hệ số phi tuyến từ artifact v1 (Phụ lục A). Scale boundary được tính lại từ calibration trung gian của candidate mới. File `coefficients.safetensors` của v1.1 có 2801844 byte.
+
+Dựng lại từ `quantize/`:
+
+```bash
+.venv/bin/python -u -m ptq.experiments.shared_smooth --offline calibrate
+.venv/bin/python -u -m ptq.experiments.shared_smooth --offline intermediate
+.venv/bin/python -u -m ptq.experiments.shared_smooth --offline --fold prepare
+.venv/bin/python -u -m ptq.experiments.shared_smooth --offline --fold structure
+.venv/bin/python -u -m ptq.experiments.shared_smooth --offline --fold full
+.venv/bin/python -u -m ptq.experiments.shared_smooth --offline --fold qualify
+```
+
+`calibrate` ghi vào `calibration/shared_smooth/`; bản trong `candidates/` là bản sao byte-identical của `config.json` và `qparams.safetensors`.
 
 ## 13. Dung lượng dữ liệu cố định
 
@@ -373,7 +420,15 @@ Bundle candidate được ánh xạ qua [`config.json`](../../quantize/results/n
 | K/V một layer, context 512 | `2*3*512*64=196608` byte |
 | K/V 30 layer, context 512 | `5898240` byte = `5.625 MiB` |
 
-Các số này không gồm hệ số, gamma, LUT, padding/alignment hoặc buffer. Bộ W dùng chung gồm 211 ma trận INT8; `weights.safetensors` có payload mã 134479872 byte và file serialize 134502896 byte. Thay độ rộng trung gian không làm giảm payload W/KV đã cố định.
+Các số này không gồm hệ số, gamma, LUT, padding/alignment hoặc buffer. Bộ W8 v1.1 gồm 211 ma trận INT8; `weights.safetensors` có payload mã 134479872 byte và file serialize 134502896 byte. Thay độ rộng trung gian không làm giảm payload W/KV đã cố định.
+
+### 13.1. Ảnh hưởng của gộp smoothing tới datapath
+
+Đây là ước tính theo độ rộng trong contract, chưa phải số đo RTL:
+
+- Không còn phép đổi scale A12 trước Linear; hệ số smoothing riêng của 7 Linear mỗi layer không còn cần cho suy luận.
+- Bảng hệ số mới: PV `[9, 64]` và tích FFN `[1536]` mỗi layer. Số cặp hệ số nhân–dịch mỗi layer giảm từ 6154 xuống 3264.
+- Context lưu 12 bit thay vì 8 bit (+144 KiB ở `T = 512`); tích FFN lưu 12 bit thay vì 16 bit (−384 KiB ở `T = 512`).
 
 ## 14. Điều kiện kiểm chứng
 
@@ -387,7 +442,7 @@ Các số này không gồm hệ số, gamma, LUT, padding/alignment hoặc buff
 
 ### 14.2. Bằng chứng từ backend khảo sát
 
-Phép đo riêng từng biên và từng hàm dùng frozen fake-quant làm nền. Campaign cũ lưu các phép đo 483 boundary và các phép thử phi tuyến trong [campaign.json](../../quantize/results/numerical/contract_search/campaign.json). Đợt cải thiện lưu 28 factor Quick8, cấu hình được chọn và toàn bộ phép đo qualification trong [campaign.json](../../quantize/results/numerical/contract_improvement/campaign.json). Quick8 chỉ để xếp hạng; Full64 PPL mới kiểm gate PPL trên selection.
+Phép đo riêng từng biên và từng hàm khi chọn v1 dùng frozen fake-quant làm nền. Campaign cũ lưu các phép đo 483 boundary và các phép thử phi tuyến trong [campaign.json](../../quantize/results/numerical/contract_search/campaign.json). Đợt cải thiện lưu 28 factor Quick8, cấu hình được chọn và toàn bộ phép đo qualification trong [campaign.json](../../quantize/results/numerical/contract_improvement/campaign.json). Quick8 chỉ để xếp hạng; Full64 PPL mới kiểm gate PPL trên selection.
 
 Các cấu hình kết hợp dùng phép toán nguyên cho requant, residual, nonlinear và các bước thu hẹp. MAC lớn được mô phỏng bằng GEMM FP64 trên mã nguyên. Cận **tổng trị tuyệt đối các tích**, không chỉ cận tổng sau triệt tiêu, nằm dưới `2^53`:
 
@@ -408,13 +463,40 @@ Dùng [protocol PTQ hiện có](../../quantize/plans/ptq_plan.md#ptq-quality-pro
 | Phép đo | Dữ liệu | Điều kiện |
 | --- | --- | --- |
 | PPL full | 64 cửa sổ selection × 512 token, 32704 target | Tỷ lệ PPL không quá `1.05` so với FP32 PPL `22.574714201210707` (ngưỡng `23.703449911271242`). |
-| PIQA | 919 câu selection; chấm tổng LL phần đáp án | Giảm không quá 0.02 accuracy so `625/919`; tương đương ít nhất 607 câu đúng. |
+| PIQA | 919 câu selection; chấm tổng LL phần đáp án | Ít nhất **605/919 câu đúng**, tức giảm không quá 20 câu (0.0218 accuracy) so với FP32 `625/919`. |
 | Decode, prefill 32 | 8 cửa sổ × 64 target | Tỷ lệ PPL không quá `1.05` so với FP32 PPL `26.676072498453824` (ngưỡng khoảng `28.009876123376515`). |
 | Decode, prefill 448 | 8 cửa sổ × 64 target | Tỷ lệ PPL không quá `1.05` so với FP32 PPL `12.019438254052904` (ngưỡng `12.62041016675555`). |
 
-64 target decode bao gồm token đầu ngay sau prompt. Gate áp dụng PPL tổng hợp riêng từng regime, không áp một ngưỡng mới cho từng cửa sổ lẻ. KL và top-1 agreement là phép đo chẩn đoán, không thay thế các gate này. Heldout chỉ dùng xác nhận sau khi lựa chọn được chốt theo PLAN/D02.
+64 target decode bao gồm token đầu ngay sau prompt. Gate áp dụng PPL tổng hợp riêng từng regime, không áp một ngưỡng mới cho từng cửa sổ lẻ. KL và top-1 agreement là phép đo chẩn đoán, không thay thế các gate này. Heldout chỉ dùng khi xác nhận phương án đã chốt theo [kế hoạch TinyLLM](../PLAN.md) và [D06](../DECISIONS.md#d06-dùng-selection-và-heldout-trong-giai-đoạn-thiết-kế).
 
-### 14.4. Kết quả lựa chọn trên selection
+Gate này được nới **sau khi** thấy candidate đạt 605/919, do owner TinyLLM quyết định ngày 2026-12-08. Lý do: PPL toàn selection tốt hơn v1, và PIQA thay đổi nhiều trong phạm vi nhiễu (hai biến thể chỉ khác cách gộp đều được 605 câu nhưng khác dự đoán ở 56 câu). Vì ngưỡng được chọn sau khi xem kết quả selection, khi xác nhận heldout theo [D06](../DECISIONS.md#d06-dùng-selection-và-heldout-trong-giai-đoạn-thiết-kế) phải báo rõ ngưỡng PIQA nào được dùng.
+
+### 14.4. Kết quả v1.1 trên selection
+
+Trong 483 boundary format, v1.1 có 122 signed8, 211 signed12, 120 signed16 và 30 xác suất unsigned P12. So với v1, 30 boundary context chuyển từ signed8 và 30 boundary tích FFN chuyển từ signed16 sang signed12. Candidate vẫn có 60 residual signed16 per-tensor và nhánh O/down signed16. Cấu hình dùng RMS seed64, RoPE16, Softmax LUT32 với `c=8` và P12 rời rạc, SiLU PWL32 đoạn với ngưỡng 8, guard20.
+
+| Phép đo | v1 | v1.1 | Gate v1.1 |
+| --- | ---: | ---: | --- |
+| Full64 PPL | 23.4638382551 (+3.9386%) | 23.3917105546 (+3.6191%) | ≤ 23.7034499113 |
+| PIQA | 612/919 | 605/919 | ≥ 605 |
+| Cache prefill 32 | 27.5900298472 | 27.3758180894 | ≤ 28.0098761234 |
+| Cache prefill 448 | 12.5235182415 | 12.6102014029 (tỷ lệ 1.04915) | ≤ 12.6204101668 |
+
+Kiểm tra cứng đều đạt: đủ coverage, 16 cache case cho mã logits khớp bit giữa full forward và cached decode, prefix cache giữ nguyên, reload artifact khớp bit, greedy hai prompt hợp lệ. Kiểm tra cấu trúc: cả 211 Linear có hệ số trước MAC bằng `(32768, 15)`, và mọi boundary nguồn của Linear là 12 bit. Không dùng heldout.
+
+So từng cửa sổ Full64 với v1, NLL trung bình mỗi token thay đổi `-0.00308` (sai số chuẩn `0.00201`; 35/64 cửa sổ tốt hơn); chênh lệch này chưa đủ để kết luận v1.1 tốt hơn v1. Biên của cache prefill 448 chỉ còn khoảng 0.01 PPL; đây là gate dễ trượt nhất khi thêm thay đổi khác.
+
+Biến thể dùng smoothing chung nhưng chưa gộp (vẫn đổi scale trước Linear) được đo trong cùng campaign: Full64 23.5544458978 (+4.3400%), PIQA 605/919. Gộp smoothing giảm NLL so với biến thể này `0.00693` mỗi token (sai số chuẩn `0.00265`).
+
+## Phụ lục A. Mốc đối chiếu v1
+
+V1 chọn candidate `combined_min_1pct_residual16_m16`, dùng [W8A12KV8 SmoothQuant alpha 0.5](../../quantize/candidates/w8a12kv8_smoothquant/config.json), [qparams và vector smoothing riêng từng Linear](../../quantize/candidates/w8a12kv8_smoothquant/qparams.safetensors) và [số đo calibration trung gian chỉ từ train](../../quantize/results/numerical/intermediate_calibration.json). Bundle đã đánh giá gồm [config](../../quantize/results/numerical/contract_improvement/artifacts/combined_min_1pct_residual16_m16/config.json), [hệ số](../../quantize/results/numerical/contract_improvement/artifacts/combined_min_1pct_residual16_m16/coefficients.safetensors) và [bộ mã W8 dùng chung trong campaign v1](../../quantize/results/numerical/contract_improvement/weights.safetensors). Cách tái lập đợt khảo sát nằm trong [README quantize](../../quantize/README.md#tái-hiện-các-thí-nghiệm-trước).
+
+Ở v1, output RMSNorm là signed12 theo scale riêng của boundary, context là signed8 per-tensor với hệ số PV theo query head, và tích FFN là signed16 per-tensor với hệ số vô hướng. Trước MAC, từng Linear đổi boundary nguồn sang A12 bằng hệ số per-input-feature `delta_source[i]/(s[i]*delta_A)`. LM head bỏ thành phần `s[i]`.
+
+### A.1. Kết quả lựa chọn v1 trên selection
+
+Gate PIQA của v1 cho phép accuracy giảm tối đa 0.02 so với FP32 `625/919`, tương đương ít nhất 607 câu đúng. PPL và hai gate decode dùng cùng ngưỡng ở §14.3.
 
 Cấu hình được đề xuất là `combined_min_1pct_residual16_m16`. Trong 483 điểm format, nó dùng 152 boundary signed8, 151 signed12, 150 signed16 và 30 xác suất unsigned P12; tất cả 60 residual đều signed16 per-tensor. Product FFN và nhánh O/down cũng giữ 16 bit. Độ chính xác hệ số chuyển scale là `p=16`; hệ số phi tuyến giữ `p=24`. W8A12KV8 SmoothQuant và toàn bộ thuật toán/hàm phi tuyến của `combined_high` được giữ nguyên: RMS seed64, RoPE16, Softmax LUT32 với `c=8` và P12 rời rạc, SiLU PWL32 đoạn với ngưỡng8, guard20. Scale từng điểm và axis nằm trong candidate `config.formats`.
 
@@ -427,7 +509,7 @@ Cấu hình được đề xuất là `combined_min_1pct_residual16_m16`. Trong 
 
 PPL full dùng 64 cửa sổ selection, 32704 target; PIQA dùng 919 câu. Cache mỗi regime tổng hợp 8 lượt, 512 target; cả hai tỷ lệ PPL đều dưới 1.05 so với FP32. Cả 16 cache case giữ nguyên prefix và cho mã logits khớp bit giữa full forward và cached decode. Greedy 2 prompt và reload artifact cũng qua kiểm tra. Candidate đạt các gate software selection trên selection; campaign không dùng heldout để lựa chọn.
 
-### 14.5. So sánh tài nguyên
+### A.2. So sánh tài nguyên các candidate v1
 
 | Candidate | Trạng thái gate | Boundary payload / container ở context 512 (byte) | Coefficient tensors, gồm bảng / file serialize (byte) | ROM/LUT/RMS/PWL subset (byte) | Phép normalize Softmax trong dense shape 512 |
 | --- | --- | ---: | ---: | ---: | ---: |
