@@ -6,6 +6,8 @@ tới chọn token, gồm cả bộ điều phối. Phạm vi và vai trò của
 câu hỏi mỗi phần phải trả lời nằm ở [sườn đặc tả](../../notes/compute_core_spec_outline.md).
 Quy trình viết, rà soát, chốt và dựng PDF theo skill
 [design-spec](../../../../../.agents/skills/design-spec/SKILL.md).
+[Ghi chú thiết kế](../../notes/compute_core_rationale.md) giải thích các lựa chọn
+và đánh đổi. Các quy tắc RTL nằm trong các phần đánh số bên dưới.
 
 ## Các file
 

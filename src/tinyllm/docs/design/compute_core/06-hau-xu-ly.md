@@ -5,38 +5,13 @@ ngay_chot:
 
 # Phần 6. Khối hậu xử lý và phi tuyến
 
-## 6.0. Ý chính
-
-Phần này xác định khối hậu xử lý. Khối này nhận mọi kết quả của matmul engine,
-đổi chúng về mã của boundary (tensor có định dạng và scale cố định mà một phép
-xuất ra), tính các hàm phi tuyến đặt sau phép nhân ma trận, rồi ghi kết quả vào
-bộ nhớ.
-
-- Matmul engine xả kết quả theo **mục xả**. Mỗi mục xả gồm 9 tổng 32 bit ở cùng
-  một cột của tile, mỗi tổng của một hàng mảng. Khối hậu xử lý lấy mục xả từ
-  FIFO xả, tối đa một mục mỗi chu kỳ.
-- Khối hậu xử lý là một **đường chung** cho mọi phép, gồm 9 làn. Làn $m$ xử lý
-  kết quả của hàng $m$ của mảng.
-- Mỗi mục xả đi qua lần lượt các bước: đọc hệ số; nhân–dịch rồi bão hòa về định
-  dạng của boundary; khối theo phép (ví dụ RoPE với Q và K); bộ đệm ra. Sau đó
-  kết quả được ghi vào đích: bộ đệm activation, bộ gom KV hoặc đích của khối theo
-  phép.
-- Đường này không dừng giữa chừng. Một mục xả chỉ được lấy khi bộ đệm ra đã có
-  chỗ dành cho nó. Khi phía sau chậm, FIFO xả đầy dần và mảng dừng ở đầu tile kế;
-  kết quả không đổi.
-- Hệ số nhân–dịch nằm trong bộ đệm hệ số chia 9 bank, nên mỗi mục xả đọc được
-  tới 9 hệ số trong một chu kỳ.
-- Mỗi khối phi tuyến trên đường xả có chỗ dành sẵn: tốc độ nhận tối thiểu và độ
-  trễ tối đa (mục 6.7).
-- Mọi kết quả của matmul engine đi qua một điểm quan sát sau bước bão hòa; golden
-  số học so các boundary không được lưu tại điểm này.
-
 ## 6.1. Cấu trúc
 
-Mục này mô tả các tầng của đường hậu xử lý và lý do dùng một đường chung cho mọi
-phép.
+Mọi phép dùng chung đường hậu xử lý 9 làn. Làn $m$ nhận tổng của hàng $m$.
+Mỗi chu kỳ, khối lấy tối đa một [mục xả](04-matmul-os-g.md#473-nội-dung-một-mục-xả)
+từ FIFO xả.
 
-![Đường hậu xử lý. Nét liền màu cam là mục xả đi qua đường; nét liền màu xanh ngọc là hệ số; nét đứt xám là điều khiển. Khối viền đứt là phần không thuộc mục này: FIFO xả thuộc matmul engine; khối theo phép và các đích khác được đặc tả riêng.](figures/build/pp_path.svg)
+![Đường hậu xử lý. Nét cam chỉ mục xả, xanh ngọc chỉ hệ số, nét đứt xám chỉ điều khiển. Các khối viền đứt được đặc tả riêng.](figures/build/pp_path.svg)
 
 | Tầng | Việc | Đặc tả ở |
 |---|--------|--|
@@ -49,78 +24,54 @@ phép.
 
 : Các tầng của đường hậu xử lý.
 
-Các tầng từ đọc hệ số tới hết khối theo phép là một pipeline không dừng, theo
-quy ước của phép tính nền
-([mục 2.3.4](02-so-hoc.md#234-hiện-thực-các-phép-tính-nền)): mục xả đã vào thì
-ra sau một số chu kỳ cố định. Gọi $D_{PP}$ là số chu kỳ từ lúc tầng lấy mục lấy
-một mục xả tới lúc mục ra tương ứng vào bộ đệm ra. $D_{PP}$ phụ thuộc phép, vì
-mỗi phép đi qua một khối theo phép khác nhau.
+Từ đọc hệ số đến hết khối theo phép, pipeline
+[không dừng](02-so-hoc.md#234-hiện-thực-các-phép-tính-nền). $D_{PP}$ là
+số chu kỳ từ khi lấy mục xả đến khi mục tương ứng vào bộ đệm ra.
+Độ trễ này cố định cho từng phép.
 
-**Lý do.**
-
-- Mảng chỉ chạy một phép tại một thời điểm, nên các khối riêng cho từng phép sẽ
-  không bao giờ chạy cùng lúc. Một đường chung chỉ cần một bộ nhân–dịch và một
-  đường ghi vào mỗi bộ nhớ. Mọi kết quả cũng đi qua một điểm, nên một điểm quan
-  sát (mục 6.8) thấy được mọi boundary do matmul engine tạo ra.
-- Nhân–dịch đặt sau FIFO xả. Đặt trước thì FIFO hẹp lại, 16 thay vì 32 bit mỗi
-  kết quả, nhưng việc đọc hệ số phải theo kịp chuỗi thanh ghi đệm của mảng, vốn
-  không dừng được. Lợi chỉ khoảng 2 BRAM36 (ước tính).
-
-> **Mở:** Danh sách cổng, mã hóa nhãn và máy trạng thái của tầng lấy mục, theo
-> mẫu đặc tả module
+> **Mở:** Danh sách cổng, mã hóa nhãn và máy trạng thái của tầng lấy mục
 > ([sườn đặc tả, phần 9](../../notes/compute_core_spec_outline.md#phần-9-giao-diện-giữa-các-khối-bên-trong)).
 
 ## 6.2. Nhân–dịch khi xả
 
-Mỗi kết quả xả là một tổng cộng dồn signed 32 bit, có scale của tích hai toán
-hạng. Tầng nhân–dịch đổi tổng đó về mã của boundary mà phép tạo ra.
-
 ### 6.2.1. Phép tính
 
-Với tổng $a_m$ của làn $m$ và cặp hệ số $(M_m, s_m)$ của làn đó (mục 6.3):
+Tổng signed 32 bit $a_m$ có scale của tích hai toán hạng. Với hệ số
+$(M_m, s_m)$ của làn $m$ ở mục 6.3, mã đầu ra là
 
 $$
 y_m = \mathrm{sat}_F\big(\mathrm{requant}(a_m;\ M_m, s_m)\big)
 $$
 
-Trong đó $\mathrm{requant}$ là phép nhân–dịch
-([mục 2.3.3](02-so-hoc.md#233-nhândịch)), $\mathrm{sat}_F$ là bão hòa về định
-dạng $F$ của phép ([mục 2.3.2](02-so-hoc.md#232-bão-hòa)). Mỗi boundary được làm
-tròn và bão hòa đúng một lần, như numerical contract quy định cho đầu ra của mọi
-Linear, LM head, QK và PV (numerical contract).
+Mỗi kết quả chỉ [nhân–dịch có làm tròn](02-so-hoc.md#233-nhândịch) rồi
+[bão hòa](02-so-hoc.md#232-bão-hòa) một lần (numerical contract).
 
-| Phép | Kết quả ra | $F$ | Một hệ số cho mỗi | Khoảng $s$ trong bộ hệ số |
-|---|---|---|---|---|
-| Q | Đầu ra Q | S8 | Kênh ra | 26–33 |
-| K | Đầu ra K | S8 | Kênh ra | 27–32 |
-| V | Mã V vào KV cache | S8 | Kênh ra | 26–29 |
-| O | Đầu ra O | S16 | Kênh ra | 19–24 |
-| gate | Đầu ra gate | S12 | Kênh ra | 22–28 |
-| up | Đầu ra up | S12 | Kênh ra | 23–28 |
-| down | Đầu ra down | S16 | Kênh ra | 19–25 |
-| LM head | Logits | S8 | Hàng của bộ từ vựng | 25–28 |
-| QK | Score | S8 | Query head | 21–24 |
-| PV | Context | S12 | Query head và chiều | 19–25 |
+| Phép | $F$ | Một hệ số cho mỗi | Khoảng $s$ |
+|---|---|---|---|
+| Q | S8 | Kênh ra | 26–33 |
+| K | S8 | Kênh ra | 27–32 |
+| V | S8 | Kênh ra | 26–29 |
+| O | S16 | Kênh ra | 19–24 |
+| gate | S12 | Kênh ra | 22–28 |
+| up | S12 | Kênh ra | 23–28 |
+| down | S16 | Kênh ra | 19–25 |
+| LM head | S8 | Hàng của bộ từ vựng | 25–28 |
+| QK | S8 | Query head | 21–24 |
+| PV | S12 | Query head và chiều | 19–25 |
 
 : Nhân–dịch khi xả theo phép. Khoảng $s$ đo trên cả 30 layer của bộ tham số ở
 [mục 2.1](02-so-hoc.md#21-phiên-bản-số-học), ngày 2026-12-10. Mọi $M$ ở bảng này
 thuộc lớp đổi scale, unsigned 16 bit.
 
-Kết quả $y_m$ được mở rộng dấu thành 16 bit trước khi sang tầng sau, với mọi
-$F$.
-
-Ví dụ:
-
-- Q, $a_m = 1.000.000$, $M_m = 40.000$, $s_m = 27$:
-  $1.000.000 \cdot 40.000 / 2^{27} = 298{,}02$, làm tròn thành 298, bão hòa S8
-  thành 127.
-- QK, $a_m = -5.000$, $M_m = 50.000$, $s_m = 21$:
-  $-5.000 \cdot 50.000 / 2^{21} = -119{,}21$, làm tròn thành $-119$, nằm trong
-  S8.
+Mở rộng dấu $y_m$ thành 16 bit trước khi sang tầng sau, với mọi $F$.
+Ví dụ với Q, $1.000.000 \cdot 40.000 / 2^{27} \approx 298{,}02$.
+Làm tròn được 298, bão hòa S8 được 127.
+Với QK, $-5.000 \cdot 50.000 / 2^{21} \approx -119{,}21$.
+Làm tròn được $-119$, vẫn trong miền S8.
 
 ### 6.2.2. Độ rộng
 
-| Tín hiệu | Độ rộng | Lý do |
+| Tín hiệu | Độ rộng | Cận hoặc trường dữ liệu |
 |---|---|---|
 | Tổng vào $a_m$ | Signed 30 bit, là 30 bit thấp của kết quả 32 bit trong mục xả | Cận lớn nhất là của down, $\lvert a_m \rvert < 2^{29}$ ([mục 2.4](02-so-hoc.md#24-cộng-dồn)) |
 | $M_m$ | Unsigned 16 bit | Lớp đổi scale |
@@ -131,35 +82,17 @@ Ví dụ:
 
 : Độ rộng ở một làn nhân–dịch.
 
-- 30 bit thấp giữ đúng giá trị của tổng vì cận ở mục 2.4 là cận theo miền mã,
-  đúng với mọi đầu vào.
-- Khoảng $s$ đo được là 19–33, tức 15 giá trị. Số dịch 4 bit chứa được 16 giá
-  trị, nên `S_MIN` = 18 không tốn thêm mạch và cho thêm một giá trị dự phòng.
 - Công cụ đóng gói phải từ chối hệ số dùng khi xả có $s$ ngoài 18…33 hoặc $M$
   ngoài lớp đổi scale ([mục 2.5](02-so-hoc.md#25-cận-và-tràn-số)).
 - Độ trễ của mỗi bản là tham số `LAT` của phép tính nền.
-- Ghi chú hiện thực: toán hạng 30 bit rộng hơn cổng 27 bit của bộ nhân
-  DSP48E2 (AMD UG579), nên mỗi làn dùng 2 DSP48E2, tức 18 DSP48E2 cho cả 9 làn
-  (ước tính).
+- Ước tính 2 DSP48E2 mỗi làn, tổng 18 DSP48E2 cho 9 làn (AMD UG579).
 
 ### 6.2.3. Số bản
 
-Khối có 9 bản nhân–dịch, mỗi làn một bản, nên nhân–dịch được một mục xả mỗi chu
-kỳ.
-
-**Lý do.** QK xả liên tục một mục mỗi chu kỳ, vì tile QK dài 64 chu kỳ và có 64
-mục xả ([mục 4.7.4](04-matmul-os-g.md#474-điều-kiện-bắt-đầu-tile)). Với 3 bản,
-mỗi mục cần 3 chu kỳ. Khi đó mỗi tile QK và PV xả trong ít nhất 192 chu kỳ, và
-prefill 512 token chậm thêm khoảng 31 ms, tức khoảng 9% (ước tính:
-$30 \cdot (294.912 + 16.320)$ chu kỳ thêm cho QK và PV, ở 300 MHz). Decode không
-chậm hơn vì đã bị DDR giới hạn. 9 bản chỉ tốn thêm khoảng 12 DSP48E2 so với 3
-bản.
+[Mỗi làn có một bản nhân–dịch và một bản bão hòa](02-so-hoc.md#263-bản-phép-tính-nền).
+Cả đường nhận được một mục xả mỗi chu kỳ, kể cả khi QK xả liên tục.
 
 ## 6.3. Cấp hệ số
-
-Mỗi kết quả cần một cặp hệ số. Tùy phép, 9 làn dùng chung 1 hệ số, chia nhau 3
-hệ số hoặc dùng 9 hệ số khác nhau. Mục này xác định hệ số của từng làn lấy từ
-đâu.
 
 ### 6.3.1. Hệ số của từng làn
 
@@ -174,14 +107,8 @@ làn $m$.
 | QK | Head $m$ | Thanh ghi hệ số QK $m$ (mục 6.3.2) | 0 |
 | PV | Head $m$, chiều $c$: từ $64m + c$ của bảng context | Bộ đệm hệ số layer, bank $m$ | 9 |
 
-: Nguồn hệ số theo phép. Chế độ chung là một luồng trọng số cho cả mảng; chế độ
-tách là mỗi nhóm 3 hàng một luồng, mỗi vòng tính 3 tile.
-
-Cách chia bank của hai bộ đệm nằm ở
-[mục 3.2.5](03-du-lieu-bo-nho.md#325-bộ-đệm-hệ-số). Mỗi bảng của khối hệ số layer
-bắt đầu ở offset chia hết cho 64, nên mỗi tile 64 kênh chiếm đúng một đoạn 64 từ,
-và các đoạn liền nhau nằm ở các bank liền nhau. Vì vậy 3 tile của một vòng nằm ở
-3 bank khác nhau, và 9 head của bảng context nằm ở 9 bank, head $h$ ở bank $h$.
+: Nguồn hệ số theo [cách chia bank](03-du-lieu-bo-nho.md#325-bộ-đệm-hệ-số).
+Mỗi tile 64 kênh chiếm một đoạn 64 từ. Các đoạn liên tiếp nằm ở các bank liên tiếp.
 
 Ví dụ:
 
@@ -197,22 +124,15 @@ bảo đảm.
 
 ### 6.3.2. Thanh ghi hệ số QK
 
-9 hệ số của bảng điểm QK nằm liền nhau trong một đoạn 64 từ, nên cùng một bank
-và không đọc được trong một chu kỳ. Khối hậu xử lý giữ chúng trong 9 thanh ghi
-32 bit, kèm số layer mà chúng thuộc về.
+Chín hệ số QK nằm cùng bank. Khối giữ chúng trong 9 thanh ghi 32 bit
+kèm số layer. Sau reset, số layer không hợp lệ.
 
-- Trước khi đưa vào pipeline mục xả QK đầu tiên có layer khác số layer của các
-  thanh ghi, tầng lấy mục đọc 9 từ của bảng điểm QK trong 9 chu kỳ liên tiếp,
-  ghi vào thanh ghi $0 \ldots 8$ và cập nhật số layer. Trong 9 chu kỳ này tầng
-  lấy mục không lấy mục xả nào.
-- Sau reset, số layer của các thanh ghi ở trạng thái không hợp lệ.
-
-**Lý do.** 9 thanh ghi rẻ hơn việc giãn bảng điểm QK ra 9 đoạn 64 từ. Mỗi layer
-chỉ mất 9 chu kỳ để nạp.
+Nếu số layer chưa hợp lệ hoặc khác layer của mục QK sắp lấy, tầng lấy mục
+phải nạp lại hệ số trước khi đưa mục vào pipeline. Trong 9 chu kỳ liên tiếp,
+tầng này không lấy mục xả nào, đọc 9 từ theo thứ tự vào thanh ghi
+$0 \ldots 8$ và cập nhật số layer.
 
 ### 6.3.3. Hệ số chưa sẵn sàng
-
-Tầng lấy mục không lấy mục xả khi hệ số của mục đó chưa có trong bộ đệm.
 
 - **Bộ đệm hệ số layer:** layer $\ell$ dùng nửa $\ell \bmod 2$. Mục xả của
   layer $\ell$ chỉ được lấy khi nửa đó đã chứa khối hệ số của layer $\ell$.
@@ -225,10 +145,6 @@ Tầng lấy mục không lấy mục xả khi hệ số của mục đó chưa 
 > ([sườn đặc tả, phần 8](../../notes/compute_core_spec_outline.md#phần-8-bộ-điều-phối)).
 
 ## 6.4. Lấy mục và giữ chỗ
-
-Pipeline của đường hậu xử lý không dừng, nên một mục xả đã lấy phải luôn có chỗ
-ở cuối đường. Tầng lấy mục bảo đảm điều này bằng cách giữ chỗ trong bộ đệm ra
-trước khi lấy.
 
 **Bộ đệm ra** là FIFO `PP_OUT_DEPTH` mục. Mỗi mục ra chứa 9 mã 16 bit cùng
 `drn_mask`, `drn_col` và `drn_tag` của mục xả. Tầng lấy mục giữ bộ đếm
@@ -265,16 +181,6 @@ tile kế, mảng dừng ở đầu tile đó
 
 : Tham số lúc tổng hợp của khối hậu xử lý.
 
-**Lý do.**
-
-- Dừng cả pipeline khi đích không nhận đòi hỏi clock enable tới mọi thanh ghi,
-  với fanout lớn (mục 2.3.4).
-- Không bỏ được bộ đệm ra. Bộ đệm activation có lúc không nhận
-  ([mục 3.2.3](03-du-lieu-bo-nho.md#323-bộ-đệm-activation)), trong khi mục đã vào
-  pipeline không giữ lại được.
-- `PP_OUT_DEPTH` = 32 vì QK và PV cần một mục mỗi chu kỳ (mục 6.6). Độ sâu này đủ
-  khi $D_{PP}$ của hai phép đó không quá 32 chu kỳ.
-
 ## 6.5. Ghi đích
 
 Bộ đệm ra đưa mục ra theo đúng thứ tự vào, với bắt tay valid/ready tới đích của
@@ -290,9 +196,7 @@ quả xả ([mục 4.7.3](04-matmul-os-g.md#473-nội-dung-một-mục-xả)).
 
 : Đích ghi theo phép.
 
-- Bộ gom KV là bộ đệm gom một tile K hoặc V vừa xả để ghi vào KV cache theo từ
-  ([mục 3.2.4](03-du-lieu-bo-nho.md#324-kv-cache)). Giá trị ghi là 8 bit thấp của
-  $y_m$.
+- [Bộ gom KV](03-du-lieu-bo-nho.md#324-kv-cache) nhận 8 bit thấp của $y_m$.
 - Context được ghi nguyên 16 bit vào ô 2 byte của bộ đệm activation. 9 phần tử
   của một mục nằm ở 9 bank khác nhau, nên được ghi trong một chu kỳ.
 - Làn có bit `drn_mask` bằng 0 không được ghi.
@@ -314,10 +218,8 @@ hậu xử lý lấy hết 64 mục xả của tile đó. FIFO xả có 128 mụ
 : Nhịp xả theo phép. Mỗi tile có 64 mục xả. Số chu kỳ mỗi tile theo
 [mục 4.9](04-matmul-os-g.md#49-số-chu-kỳ-và-throughput).
 
-Phần nhân–dịch nhận một mục mỗi chu kỳ (mục 6.2.3). Bộ gom KV và vùng context của
-bộ đệm activation cũng nhận một mục mỗi chu kỳ. Vì vậy với V và PV, khối hậu xử
-lý không làm mảng phải dừng. Các phép còn lại phụ thuộc tốc độ của khối theo
-phép, theo yêu cầu ở mục 6.7.
+Bộ gom KV và vùng context đều nhận được một mục mỗi chu kỳ. Với V và PV,
+khối hậu xử lý không làm mảng dừng. Các phép khác phụ thuộc mục 6.7.
 
 Khi một khối theo phép ghi vào bộ đệm activation ở chế độ tách với $T = 2$ hoặc
 3, mỗi mục cần tối đa 3 chu kỳ ghi do trùng bank. 64 mục cần tối đa 192 chu kỳ,
@@ -325,17 +227,12 @@ Khi một khối theo phép ghi vào bộ đệm activation ở chế độ tác
 
 ## 6.7. Chỗ dành cho khối theo phép
 
-Khối theo phép là phần của đường hậu xử lý tính hàm phi tuyến của phép đang xả,
-ngay sau bước bão hòa. Mục này đặt các yêu cầu mà mọi khối theo phép phải thỏa,
-để khi chọn thuật toán của từng khối thì không phải sửa đường chung.
-
 Mỗi khối theo phép nhận 9 mã 16 bit sau bão hòa của một mục xả, cùng `drn_mask`,
 `drn_col` và `drn_tag`. Với mỗi mục xả, nó đưa ra không quá một mục ra. Mọi khối
 theo phép phải:
 
-- Là pipeline không dừng, có độ trễ cố định theo phép, không quá 64 chu kỳ. Lý
-  do: độ trễ này cộng thẳng vào các điểm chắn giữa các phép, ví dụ K và V của
-  token mới phải vào KV cache trước khi QK bắt đầu.
+- Là pipeline không dừng, độ trễ cố định theo phép, tối đa 64 chu kỳ.
+  K và V của token mới phải vào KV cache trước khi QK bắt đầu.
 - Báo cho tầng lấy mục ở mỗi chu kỳ là nó có nhận mục mới hay không (điều kiện 4
   ở mục 6.4). Khối nhận ít hơn một mục mỗi chu kỳ thì báo theo nhịp của nó.
 - Có nhịp nhận trung bình không thấp hơn bảng dưới, để mảng không phải dừng
@@ -358,10 +255,8 @@ theo phép phải:
 : Chỗ dành cho khối theo phép. Bộ đệm điểm giữ điểm QK của một hàng cho tới khi
 biết max của hàng đó.
 
-Nhịp 1/9 bằng 64 mục xả trong 576 chu kỳ của một tile Linear; nhịp 1/24 tương
-ứng tile down 1.536 chu kỳ. RoPE ghép chiều $d$ với chiều $d + 32$ của cùng head.
-Vì một tile Linear đúng bằng một head, hai mục xả của cột $d$ và $d + 32$ thuộc
-cùng tile và cách nhau 32 mục.
+RoPE ghép chiều $d$ và $d + 32$ của cùng head. Hai cột ở cùng tile,
+cách nhau 32 mục xả.
 
 > **Mở:** Thuật toán, độ rộng, bảng và hiện thực của từng khối theo phép: RoPE,
 > quantize KV8, mặt nạ và max (đoạn Attention); cộng residual và tổng bình
@@ -372,10 +267,8 @@ cùng tile và cách nhau 32 mục.
 
 ## 6.8. Điểm quan sát
 
-Điểm quan sát nằm ngay sau bước bão hòa. Mọi boundary mà matmul engine tạo ra đi
-qua điểm này, kể cả các boundary không được lưu
-([mục 7.2](07-lich-thuc-thi.md#72-gộp-phép-và-tensor-không-lưu)). Golden số học
-so các boundary đó tại đây.
+Golden số học so mọi boundary do matmul engine tạo ra ngay sau bão hòa,
+kể cả [tensor không lưu](07-lich-thuc-thi.md#72-gộp-phép-và-tensor-không-lưu).
 
 - Ở chế độ gỡ lỗi, điểm quan sát chép 9 mã 16 bit sau bão hòa của mỗi mục xả
   thuộc phép được chọn, cùng `drn_mask`, `drn_col` và `drn_tag`, vào bộ đệm quan

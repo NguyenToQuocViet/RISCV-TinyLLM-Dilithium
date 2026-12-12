@@ -159,7 +159,7 @@ Phụ thuộc: thuật toán phi tuyến chốt ở chặng 4 (D03).
 
 Phải xác định:
 
-- Bảng mô tả model: mã nhận dạng, phiên bản định dạng, phiên bản contract, kích thước model, địa chỉ tương đối và độ dài của từng tensor và bảng. Các kiểm tra khi đọc bảng thuộc phần 8.
+- Bảng mô tả model: mã nhận dạng, phiên bản định dạng, kích thước model, địa chỉ tương đối và độ dài của từng tensor và bảng. Các kiểm tra khi đọc bảng thuộc phần 8.
 - Layout trọng số từng ma trận theo đúng thứ tự mảng tiêu thụ: tile 64 đầu ra, 4 nhóm khi decode, chia giữa các kênh nếu S1 là 2 kênh, căn lề, đệm 0.
 - Embedding và LM head dùng chung một bản (contract §3, §11): layout phải phục vụ được cả đọc từng hàng (embedding) lẫn đọc luồng (LM head).
 - Hệ số $M$/shift, gamma đã gộp, ROM RoPE, LUT softmax và RMSNorm, bảng PWL SiLU: layout theo layer.

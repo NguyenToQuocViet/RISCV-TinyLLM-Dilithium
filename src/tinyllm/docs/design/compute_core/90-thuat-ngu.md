@@ -5,21 +5,18 @@ ngay_chot:
 
 # Phụ lục. Thuật ngữ
 
-Mỗi thuật ngữ được giải thích ở lần đầu xuất hiện trong một phần và được ghi
-tại đây. Phần khác trỏ về đây thay vì giải thích lại.
-
-| Thuật ngữ | Nghĩa trong đặc tả này | Xuất hiện lần đầu |
-|---|---|---|
+| Thuật ngữ | Nghĩa trong đặc tả này | Mục liên quan |
+|-------------|-----------------------------|--------|
 | Lõi tính toán (lõi) | Khối RTL thực hiện một lượt suy luận, từ embedding lookup tới chọn token, gồm cả bộ điều phối | 0.1 |
 | Phần vỏ (`tinyllm_top`) | Khối bao quanh lõi, nối lõi với CPU và bộ nhớ của SoC; không thuộc đặc tả này | 0.1 |
 | DMA | Khối tự chép dữ liệu giữa bộ nhớ ngoài và bộ nhớ trên chip, không cần CPU điều khiển từng lần chép | 0.1.1 |
 | Dump | Bản chép một tensor trung gian từ bộ nhớ trên chip ra DDR, để so với golden khi gỡ lỗi | 0.1.1 |
 | MMIO | Cách CPU đọc/ghi thanh ghi của một khối như đọc/ghi một địa chỉ bộ nhớ | 0.1.2 |
-| AXI4, AXI master | Giao thức bus của AMD/Arm; AXI master là bên phát yêu cầu đọc/ghi trên bus này | 0.1.2 |
-| Burst | Một lần gửi địa chỉ trên AXI kèm một chuỗi nhịp dữ liệu liên tiếp | 0.1.2 |
-| CDC | Chuyển tín hiệu an toàn giữa hai miền xung nhịp | 0.1.2 |
-| Interconnect | Mạng nối các khối của SoC với nhau và với bộ điều khiển bộ nhớ | 0.1.2 |
-| MIG | Bộ điều khiển DDR4 do AMD cung cấp | 0.1.2 |
+| AXI4, AXI master | Giao thức bus của AMD/Arm; AXI master là bên phát yêu cầu đọc/ghi trên bus này | 0.1.3 |
+| Burst | Một lần gửi địa chỉ trên AXI kèm một chuỗi nhịp dữ liệu liên tiếp | 0.1.3 |
+| CDC | Chuyển tín hiệu an toàn giữa hai miền xung nhịp | 0.1.4 |
+| Interconnect | Mạng nối các khối của SoC với nhau và với bộ điều khiển bộ nhớ | 0.1.4 |
+| MIG | Bộ điều khiển DDR4 do AMD cung cấp | 0.1.4 |
 | Bắt tay valid/ready | Cách truyền dữ liệu: một lần chuyển xảy ra ở cạnh lên có `valid = 1` và `ready = 1`; bên phát giữ dữ liệu cho tới lúc đó | 0.2.1 |
 | Lệnh | Một lần chuyển trên cổng lệnh của lõi, yêu cầu chạy một lượt; không phải lệnh máy của CPU | 0.2.2 |
 | Lượt | Một lần lõi chạy cho $T$ token liên tiếp, bắt đầu từ vị trí $L_{prev}$, theo một lệnh | 0.2.2 |
@@ -32,7 +29,6 @@ tại đây. Phần khác trỏ về đây thay vì giải thích lại.
 | `ui_clk` | Xung nhịp ở giao diện người dùng của MIG | 0.3 |
 | Băng thông duy trì | Băng thông đo trên một lần đọc dài, đã trừ thời gian DRAM refresh, đổi hàng, đổi chiều đọc/ghi | 0.3 |
 | Độ trễ đọc | Thời gian từ lúc phát yêu cầu đọc tới lúc nhận từ dữ liệu đầu tiên | 0.3 |
-| FMAX | Tần số tối đa của một khối phần cứng riêng lẻ | 0.3 |
 | Matmul engine | Khối thực hiện mọi phép nhân ma trận của lõi: Linear, LM head, QK, PV | 0.1.1 |
 | Bộ đệm nạp trước | Bộ nhớ trên chip giữ trọng số mà DMA đã đọc từ DDR, chờ matmul engine dùng | 0.1.1 |
 | Bộ đệm activation | Nhóm bộ nhớ trên chip giữ các tensor trung gian của một lượt, trừ K và V | 0.1.1 |
@@ -51,9 +47,9 @@ tại đây. Phần khác trỏ về đây thay vì giải thích lại.
 | Bão hòa | Đưa giá trị ngoài miền mã về cận gần nhất của miền | 2.3.2 |
 | Nhân–dịch (requant) | Đổi mã sang scale khác: nhân với hệ số nguyên $M$ rồi dịch $s$ bit có làm tròn RNE | 2.3.3 |
 | Phép tính nền | Module con dùng chung: RNE, bão hòa, nhân–dịch; pipeline độ trễ cố định, không có clock enable và bắt tay | 2.3.4 |
-| Output-stationary | Cách tính trong đó mỗi PE giữ và cộng dồn một phần tử kết quả tại chỗ cho tới khi xong | 4.0 |
+| Output-stationary | Cách tính trong đó mỗi PE giữ và cộng dồn một phần tử kết quả tại chỗ cho tới khi xong | 4.1.1 |
 | Cascade (DSP48E2) | Đường nối riêng giữa hai DSP kề nhau trong cùng một cột DSP của chip | 4.3.1 |
-| PE | Một phần tử của mảng nhân–cộng: một DSP48E2 cộng dồn và một thanh ghi đệm | 4.1.1 |
+| PE | Một phần tử của mảng nhân–cộng: một DSP48E2 cộng dồn và một thanh ghi đệm | 4.3.1 |
 | Nhóm, bộ chọn nhóm | $R$ hàng liền nhau của mảng; bộ chọn ở đầu nhóm lấy trọng số từ nhóm trên hoặc từ luồng riêng | 4.2.1 |
 | Chế độ chung, chế độ tách | Một luồng trọng số cho cả mảng; mỗi nhóm một luồng trọng số | 4.2.2 |
 | Tile đầu ra | 64 phần tử đầu ra liền nhau của một Linear, tính từ 64 hàng của W | 4.2.2 |
@@ -66,7 +62,6 @@ tại đây. Phần khác trỏ về đây thay vì giải thích lại.
 | Làn xả | Đầu ra của chuỗi thanh ghi đệm của một hàng, ở cột 0 | 4.3.3 |
 | Làn cấp | Một trong 9 đường tính toán hạng activation của bộ cấp cạnh trái | 4.5 |
 | Cây phát chung | Cây thanh ghi đưa toán hạng activation của một hàng tới 64 cột trong cùng chu kỳ | 4.4.1 |
-| SRL | Thanh ghi dịch dựng trong một LUT của FPGA; một LUT trễ được tối đa 32 chu kỳ | 4.4.1 |
 | Nắn lệch, FIFO xả | Trễ các làn xả để 9 làn ra cùng chu kỳ; hàng đợi giữa đường xả và khối hậu xử lý | 4.7.2 |
 | Mục (DDR) | Một ma trận, khối hệ số hoặc bảng trong DDR; bảng mô tả model ghi loại, địa chỉ và độ dài của nó | 3.1.1 |
 | Bản ghi embedding | 640 byte trong DDR chứa một hàng của bộ mã W dùng chung và hệ số đổi hàng đó sang residual | 3.1.4 |
@@ -81,8 +76,8 @@ tại đây. Phần khác trỏ về đây thay vì giải thích lại.
 | Đoạn 64 từ | 64 từ liền nhau của khối hệ số layer, bắt đầu ở chỉ số chia hết cho 64; đơn vị chia bank của bộ đệm hệ số | 3.2.5 |
 | Ngăn | 1.024 từ của bộ đệm hệ số LM head, chứa đúng một yêu cầu đọc DMA 4 KiB | 3.2.5 |
 | Mục xả | Một lần xả của mảng: 9 tổng 32 bit ở cùng một cột của tile, kèm mặt nạ, cột và nhãn | 4.7.3 |
-| Khối hậu xử lý | Khối nhận mọi kết quả của matmul engine, đổi về mã của boundary, tính hàm phi tuyến sau phép nhân ma trận và ghi kết quả vào bộ nhớ | 6.0 |
-| Đường hậu xử lý | Pipeline 9 làn dùng chung cho mọi phép trong khối hậu xử lý; làn $m$ xử lý kết quả của hàng $m$ | 6.0 |
+| Khối hậu xử lý | Khối nhận mọi kết quả của matmul engine, đổi về mã của boundary, tính hàm phi tuyến sau phép nhân ma trận và ghi kết quả vào bộ nhớ | 6.1 |
+| Đường hậu xử lý | Pipeline 9 làn dùng chung cho mọi phép trong khối hậu xử lý; làn $m$ xử lý kết quả của hàng $m$ | 6.1 |
 | Khối theo phép | Phần của đường hậu xử lý tính hàm phi tuyến của phép đang xả, ngay sau bước bão hòa | 6.1 |
 | Bộ đệm ra | FIFO ở cuối đường hậu xử lý, giữ mục đã tính xong tới khi đích nhận | 6.1 |
 | Giữ chỗ | Tầng lấy mục chỉ lấy một mục xả khi đã dành được cho nó một chỗ trong bộ đệm ra | 6.4 |
