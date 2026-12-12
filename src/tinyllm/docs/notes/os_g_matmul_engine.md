@@ -9,7 +9,7 @@ date: 2026-11-19
 - Khi sinh văn bản, **decode chiếm khoảng 93% thời gian** và bị giới hạn bởi tốc độ đọc trọng số từ DDR. OS-G cho prefill dùng chung trọng số trên cả mảng, còn decode biến 4 nhóm thành 4 engine nhân ma trận–vector ăn trọng số nhanh gấp 4 lần DDR, che được mọi lúc phải chờ.
 - Đây là **đề xuất**: số học bám numerical contract v1; số thời gian và tài nguyên là ước tính, chưa có RTL.
 
-Ký hiệu nguồn trong ghi chú: *contract §x* là mục của [numerical_contract_v1.md](../design/numerical_contract_v1.md) (đã kiểm chứng bằng phần mềm); *ước tính* là tính từ công thức ở mục 4; *kiến thức chung* là tài liệu FPGA hoặc bài báo.
+Ký hiệu nguồn trong ghi chú: *contract §x* là mục của [numerical contract](../design/numerical_contract.md) (mốc v1 ở phụ lục A, đã kiểm chứng bằng phần mềm); *ước tính* là tính từ công thức ở mục 4; *kiến thức chung* là tài liệu FPGA hoặc bài báo.
 
 # Trực giác: trọng số đi trên băng chuyền
 
@@ -135,7 +135,7 @@ Hình vẽ dữ liệu vào/ra mảng cho từng phép, cả prefill và decode,
 
 ## Số học và scale
 
-**Scale** là hệ số đổi mã số nguyên về giá trị thật: giá trị $\approx$ scale × mã. Số học của engine bám contract v1. Phần mềm tham chiếu là `quantize/ptq_contract_runtime.py`; RTL phải khớp nó từng bit.
+**Scale** là hệ số đổi mã số nguyên về giá trị thật: giá trị $\approx$ scale × mã. Số học của engine bám contract v1. Phần mềm tham chiếu là `quantize/ptq/contract/runtime.py`; RTL phải khớp nó từng bit.
 
 | Thành phần | Quy định | Nguồn |
 |--------|--------------------|----------|
@@ -227,14 +227,14 @@ Hai lựa chọn sau ảnh hưởng tốc độ decode nhiều hơn mọi chi ti
 
 - **12 bit không phải do chất lượng bắt buộc**: A8 theo nhóm 64 kênh, scale động, cộng SmoothQuant còn nhỉnh hơn A12.
 - **Trên DSP48E2, A8 không làm giảm số DSP**: nhân 8 × 8 hay 12 × 8 đều tốn đúng một khối DSP. A8 chỉ có lợi khi ghép được 2 phép nhân vào một DSP. Cách ghép là đặt hai số 8 bit vào cổng 27 bit, cách nhau 18–19 bit, nhân với một toán hạng chung. Phần thấp chỉ cộng được khoảng 7–15 tích trước khi tràn, nên phải tách tổng ra ngoài định kỳ (kiến thức chung; FlightLLM gọi khối này là Overflow Adjust Unit).
-- **Các kiểu A8 ghép được trong mảng OS** là một scale hoặc theo token. Kiểu tốt nhất trong số đó là theo token (+2,11%), quá sát ngưỡng 5% khi contract số nguyên v1 đã dùng khoảng 3,9% (contract §14.4).
+- **Các kiểu A8 ghép được trong mảng OS** là một scale hoặc theo token. Kiểu tốt nhất trong số đó là theo token (+2,11%), quá sát ngưỡng 5% khi contract số nguyên v1 đã dùng khoảng 3,9% (contract §A.1).
 - **Dịch bit trong DSP không miễn phí về chất lượng**: hai kiểu dùng scale lũy thừa 2 (MX, Tender) đều kém hơn kiểu scale tự do tương ứng.
 - **Kết luận**: A12 một scale là điểm rẻ nhất trên FPGA (không mạch scale, không đổi số DSP, chất lượng tốt). Cặp "A8 nhóm 64 + WS" để dành nếu sau này chuyển sang ASIC hoặc nếu DSP trở thành giới hạn.
 
 ## Vì sao không giảm softmax xuống P11
 
 - **Không cần**: cổng A của DSP rộng 27 bit, nên giữ 12 bit cho xác suất cũng không tốn thêm DSP.
-- **Có cách tốt hơn**: đưa $E$ (8 bit) thẳng vào PV và chia $S$ một lần mỗi hàng (mục 3.5). Số phép chuẩn hóa giảm 8 lần: từ $9 \cdot 512 \cdot 512 = 2.359.296$ xuống $9 \cdot 512 \cdot 64 = 294.912$ mỗi layer (contract §14.5). Ngoài ra bớt được một lần làm tròn.
+- **Có cách tốt hơn**: đưa $E$ (8 bit) thẳng vào PV và chia $S$ một lần mỗi hàng (mục 3.5). Số phép chuẩn hóa giảm 8 lần: từ $9 \cdot 512 \cdot 512 = 2.359.296$ xuống $9 \cdot 512 \cdot 64 = 294.912$ mỗi layer (contract §A.2). Ngoài ra bớt được một lần làm tròn.
 - **Cần kiểm chứng riêng**: phương án `combined_guarded_fused` từng có softmax ghép nhưng trượt PPL, vì đổi đồng thời RMSNorm, RoPE, SiLU và nhiều độ rộng khác. Phần softmax ghép chưa từng được đo riêng.
 
 ## Chưa được chứng minh và việc tiếp theo

@@ -366,4 +366,4 @@ K và V của các token trong lượt đến từ đường xả của Linear K
 
 : Quyết định của đợt 2, phần 3.
 
-Nguồn: phần 4 (mục 4.5–4.8, 4.10), phần 0 (S4), numerical contract v1.1 §8 (độ rộng context và product), AMD UG573 (URAM288). Kiểm tra xung đột bank: liệt kê mọi mẫu truy cập ở bảng đầu với $T = 512$ và $T = 1, 2, 3$, đếm số phần tử lớn nhất trong một bank.
+Nguồn: phần 4 (mục 4.5–4.8, 4.10), phần 0 (S4), numerical contract §13.1 (độ rộng context và product), AMD UG573 (URAM288). Kiểm tra xung đột bank: liệt kê mọi mẫu truy cập ở bảng đầu với $T = 512$ và $T = 1, 2, 3$, đếm số phần tử lớn nhất trong một bank.

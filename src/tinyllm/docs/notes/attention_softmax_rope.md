@@ -83,7 +83,7 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
 \end{tikzpicture}
 \caption{Mảng bận tính QK nên chưa thể đồng thời nhân V cho chính hàng đó.}
 \end{figure}
-\src{Đề xuất chưa đo trên FPGA. Xem \texttt{docs/design/compute\_core/}, bản nháp §3.2, §4.8–4.9, §6.7, §7.2 và \texttt{numerical\_contract\_v1.1.md} §4.2. S là có dấu, U là không dấu, A12 là kích hoạt có dấu 12 bit.}
+\src{Đề xuất chưa đo trên FPGA. Xem \texttt{docs/design/compute\_core/}, bản nháp §3.2, §4.8–4.9, §6.7, §7.2 và \texttt{numerical\_contract.md} §8.3. S là có dấu, U là không dấu, A12 là kích hoạt có dấu 12 bit.}
 \attnpage
 ```
 
@@ -211,7 +211,7 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
 - Khi đổi mô hình, kiểm hết bảng. Nếu lệch mã, dùng ROM đầy đủ.
 
 ```{=latex}
-\src{RNE làm tròn gần nhất, hòa chọn chẵn. Bão hòa S18 giữ miền $[-131072,131071]$. Đo bằng số nguyên 64 bit và FP64 trên \texttt{artifact\_fold/coefficients.safetensors}, hai bảng \texttt{rope.cos}, \texttt{rope.sin}. Quy tắc gốc ở \texttt{numerical\_contract\_v1.md} §7.}
+\src{RNE làm tròn gần nhất, hòa chọn chẵn. Bão hòa S18 giữ miền $[-131072,131071]$. Đo bằng số nguyên 64 bit và FP64 trên \texttt{artifact\_fold/coefficients.safetensors}, hai bảng \texttt{rope.cos}, \texttt{rope.sin}. Quy tắc gốc ở \texttt{numerical\_contract.md} §7.}
 \attnpage
 ```
 
@@ -402,7 +402,7 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
 - Khi max tăng, không nhân lại các mã mũ đã làm tròn. Chẳng hạn $236^2/255$ làm tròn thành 218, khác 219.
 
 ```{=latex}
-\src{Đối chiếu \texttt{numerical\_contract\_v1.md} §8.2–3, v1.1 §4.2 và \paper{2307.08691}{FlashAttention-2} §3.1. Hệ số $R$ U17 là biến thể đánh giá ở đây.}
+\src{Đối chiếu \texttt{numerical\_contract.md} §8.2–8.3 và \paper{2307.08691}{FlashAttention-2} §3.1. Hệ số $R$ U17 là biến thể đánh giá ở đây.}
 \attnpage
 ```
 
@@ -546,7 +546,7 @@ date: "Đề xuất cho đoạn 2 · 12/12/2026"
 \end{figure}
 ```
 
-- I · P12 là mốc v1.1 §7. Xét ngưỡng §6 trước khi làm tròn, giữ nguyên trọng số.
+- I · P12 là mốc v1.1 ở contract §14.4. Xét ngưỡng §14.3 trước khi làm tròn, giữ nguyên trọng số.
 - I · E8 qua ngưỡng, thêm 7 câu đúng. D · E8 trượt KV 448 dù mũ chính xác hơn.
 - Chưa kiểm tra lại sinh tham lam và nạp mô hình. Chưa dùng tập kiểm tra cuối.
 
@@ -776,7 +776,8 @@ Thư mục chạy là src/tinyllm/quantize với .venv của dự án, bộ tham
 results/numerical/shared_smooth/artifact_fold và dữ liệu selection.
 Chỉ dùng tập chọn và đầu vào tổng hợp cố định. Không chấm tập kiểm tra cuối.
 Giữ bảng chuẩn results/nonlinear/fasteval/baseline_v1.1.json khi chạy.
-Mã SHA-256 của các tệp đầu vào được dùng để nhận diện phiên bản.
+Mã SHA-256 bên dưới ứng với tệp gốc ở commit 21de3be. Các lệnh tái lập
+và import bên dưới dùng bố cục gói ptq hiện tại.
 
 168898cc6fb59442910a7f2bb4fd6e85b0e0f7ea3311372beff01f86190a6770  ptq_fast_eval.py
 9c58bcb05a63345986322761a7152e3c2425d06a17524f4af5bb5eb83eecfe21  ptq_fast_runtime.py
@@ -787,7 +788,7 @@ c8d7aaafa1016db51c3e197142aaa6c3b1f7f4fd85a0dfaa9c2cd316c013407f  weights.safete
 
 Các lệnh dưới đây tách mã vào thư mục tạm. Mỗi kết quả nằm trong một tệp JSON.
 e8 dùng I · E8, directp dùng D · P12, direct dùng D · E8.
-I · P12 lấy từ numerical_contract_v1.1.md §7.
+I · P12 lấy từ numerical_contract.md §14.4.
 Hai biến thể e8, directp hoàn tất giao thức full. Với direct, bước PPL
 hoàn tất 64 cửa sổ (4 cửa sổ dùng lại từ quick4) rồi tiến trình bị
 dừng khi chấm PIQA. Không ghi nhận điểm PIQA hay coi lượt full đó
@@ -810,19 +811,19 @@ done
 g++ -std=c++17 -O3 -march=native "$D/rotate.cpp" -o "$D/rotate"
 "$D/rotate" < "$D/angle.txt"
 for variant in e8 directp; do
-    .venv/bin/python -u ptq_fast_eval.py --variant variants:$variant --mode full --threads 4 --out "$D/$variant.json"
+    .venv/bin/python -u -m ptq.evaluation.fast --variant variants:$variant --mode full --threads 4 --out "$D/$variant.json"
 done
 ```
 
 ```bash
 run_combined() {
-    nice -n 15 .venv/bin/python -u ptq_fast_eval.py --variant variants:direct --variant-key D8-R17 --threads 2 "$@"
+    nice -n 15 .venv/bin/python -u -m ptq.evaluation.fast --variant variants:direct --variant-key D8-R17 --threads 2 "$@"
 }
 .venv/bin/python - <<'PYTHON'
 from pathlib import Path
 import os
 import torch
-import ptq_fast_eval as ev
+import ptq.evaluation.fast as ev
 import variants
 ev.configure_runtime()
 torch.set_num_threads(2)
@@ -837,7 +838,7 @@ run_combined --mode full --reuse "$D/quick.json" --out "$D/direct.json"
 
 FILE variants.py
 ```python
-from ptq_fast_runtime import FastContractRuntime
+from ptq.contract.fast_runtime import FastContractRuntime
 import torch
 class Stream(FastContractRuntime):
     direct=False
@@ -954,9 +955,9 @@ FILE check_variant.py
 ```python
 import torch
 from variants import Stream,Direct,DirectP
-from ptq_fast_eval import ARTIFACT
-from ptq_integer import round_divide
-from ptq_contract_runtime import ContractRuntime
+from ptq.evaluation.fast import ARTIFACT
+from ptq.contract.integer import round_divide
+from ptq.contract.runtime import ContractRuntime
 torch.set_num_threads(1)
 s=torch.arange(255,130561)
 k=torch.tensor([int(v).bit_length()+4 for v in s.tolist()])

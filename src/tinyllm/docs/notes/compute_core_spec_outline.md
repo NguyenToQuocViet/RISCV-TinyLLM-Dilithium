@@ -9,7 +9,7 @@ date: 2026-11-28
 - Đây là **sườn, chưa phải đặc tả**. Giá trị ghi ở đây là đề xuất hoặc trỏ tới nguồn hiện có, không phải quyết định. Đặc tả được viết tại [design/compute_core/](../design/compute_core/README.md), mỗi phần ở đây ứng với một file cùng số; sườn là danh sách câu hỏi mà file đó phải trả lời.
 - Phần vỏ `tinyllm_top`, tích hợp SoC và firmware không thuộc đặc tả này; các mục của chúng được theo dõi ở [PLAN chặng 7](../PLAN.md#7-chuẩn-bị-phần-mềm-và-tích-hợp-vào-soc).
 
-Nguồn được trích: *contract §x* là [numerical contract v1](../design/numerical_contract_v1.md); *OS-G* là [os_g_matmul_engine.md](os_g_matmul_engine.md); *dataflow* là [os_g_dataflow.md](os_g_dataflow.md); D0x là [DECISIONS.md](../DECISIONS.md).
+Nguồn được trích: *contract §x* là [numerical contract](../design/numerical_contract.md); *OS-G* là [os_g_matmul_engine.md](os_g_matmul_engine.md); *dataflow* là [os_g_dataflow.md](os_g_dataflow.md); D0x là [DECISIONS.md](../DECISIONS.md).
 
 ## Thứ tự làm các phần
 
@@ -248,7 +248,7 @@ Với mỗi khối, phải xác định: thuật toán (mục contract); định
 | Khối | Contract |
 |---|---|
 | Requant khi xả: theo cột (W) hoặc theo hàng (head, $1/S$) | §4.2 |
-| Smoothing gộp vào hệ số requant của khối tạo đầu vào Linear | v1.1 §4 |
+| Smoothing gộp vào hệ số requant của khối tạo đầu vào Linear | §6.3, §8.3, §9 |
 | Cộng residual với 20 guard bit | §10 |
 | RMSNorm: tổng bình phương (cần đủ vector trước khi xuất), LOD, LUT seed, một bước Newton, gamma | §6 |
 | RoPE: ROM $512 \times 32$, cặp $j$ và $j+32$, chia $D_C$ có RNE | §7 |

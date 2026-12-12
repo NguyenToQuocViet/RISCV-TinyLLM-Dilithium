@@ -6,7 +6,7 @@ Nothing here edits the spec; everything is a proposal. Numbers are quoted with t
 
 ## 0. How to read this
 
-Baseline (contract v1.1, from `numerical_contract_v1.md` 6-9 and the brief): RMSNorm = sum x^2 -> LOD + seed LUT64 + 1 Newton, gamma folded per feature; RoPE = ROM 512 x 32 (C,S 16-bit);
+Baseline (contract v1.1, from [numerical contract §§6–9](../design/numerical_contract.md) and the brief): RMSNorm = sum x^2 -> LOD + seed LUT64 + 1 Newton, gamma folded per feature; RoPE = ROM 512 x 32 (C,S 16-bit);
 softmax = max-subtract, exp LUT32 (c=8, E u8, no interpolation), S u17, **per-element divide to P12**, then PV; SiLU = non-uniform PWL 32 segments, T=8; residual guard 20 bits.
 Drain rules (part 06 6.7): accept rate Q/K RoPE 1/9, QK 1 entry/cycle, O/down 1/9 and 1/24, gate/up 1/9, argmax 1/9.
 

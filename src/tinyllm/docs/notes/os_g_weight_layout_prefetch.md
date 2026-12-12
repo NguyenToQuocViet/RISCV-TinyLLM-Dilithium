@@ -374,4 +374,4 @@ Cách đọc hệ số trên chip (mỗi chu kỳ 1 cặp cho Linear chung, 3 c�
 
 : Quyết định của đợt 1, phần 3.
 
-Nguồn số liệu: phần 0 (S1–S4, mục 0.2.4), phần 4 (mục 4.6, 4.8, 4.9), numerical contract v1 §3, §11–13 và v1.1 §5, §8; file hệ số ở trên; AMD UG573 cho cấu trúc BRAM36 và URAM288.
+Nguồn số liệu: phần 0 (S1–S4, mục 0.2.4), phần 4 (mục 4.6, 4.8, 4.9), numerical contract §3, §11–13 và §13.1; file hệ số ở trên; AMD UG573 cho cấu trúc BRAM36 và URAM288.
