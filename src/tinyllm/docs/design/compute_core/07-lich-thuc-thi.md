@@ -52,7 +52,7 @@ giữ một phần trong bộ đệm riêng.
 Bộ cấp cạnh trái đọc trực tiếp A12, không thêm lượt đổi scale.
 [Smoothing đã gộp vào khối tạo A12](02-so-hoc.md#22-biểu-diễn-số).
 
-> **Mở:** Các boundary còn lại: đầu ra RMSNorm, Q sau RoPE, xác suất softmax,
+> **Mở:** Các boundary còn lại: đầu ra RMSNorm, Q sau RoPE,
 > residual, đầu ra SiLU, tích hai nhánh FFN, đầu ra embedding. Mỗi boundary ghi
 > nơi lưu và điểm so với golden khi đoạn tương ứng chọn chỗ gộp: đoạn Attention,
 > đoạn RMSNorm và residual, đoạn FFN, đoạn Embedding và argmax

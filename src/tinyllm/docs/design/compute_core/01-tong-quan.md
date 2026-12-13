@@ -17,9 +17,9 @@ bộ đệm activation, KV cache và nhóm hệ số, bảng tra.
 |---|---|---|
 | Linear, LM head | Đầu vào của phép | W từ bộ đệm nạp trước |
 | QK | Q | K từ KV cache |
-| PV | Xác suất softmax | V từ KV cache |
+| PV | Giá trị mũ $E$ của softmax | V từ KV cache |
 
-: Nguồn toán hạng. Lựa chọn biểu diễn xác suất còn mở ở [mục 4.5.1](04-matmul-os-g.md#451-nguồn-theo-phép).
+: Nguồn toán hạng. Toán hạng của PV là giá trị mũ $E$ 8 bit theo numerical contract 1.2 ([mục 4.5.1](04-matmul-os-g.md#451-nguồn-theo-phép)).
 
 ## 1.2. Các đường dữ liệu và điều khiển
 

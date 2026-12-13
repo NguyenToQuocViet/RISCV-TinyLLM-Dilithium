@@ -1,0 +1,9930 @@
+{
+ "source": {
+  "digest": "729992df961cb4a6e73125219dc4688506f8d2f91bd1f7eb60f955ed88c65589",
+  "variant_key": null,
+  "factory": [
+   "ptq.contract.fast_runtime",
+   "load_fast_contract"
+  ],
+  "name": "ptq.contract.fast_runtime:load_fast_contract",
+  "piqa_path": "packed",
+  "batch_size": 4,
+  "threads": 4,
+  "torch": "2.6.0+cpu"
+ },
+ "contract": "v1.2 artifact_fold",
+ "full64": {
+  "ppl": 23.4265626307012,
+  "nll": 103144.1819347911,
+  "tokens": 32704,
+  "per_window": [
+   {
+    "id": "wikitext2:validation:480",
+    "nll": 1849.325625005411,
+    "tokens": 511,
+    "kv": {
+     "32": 298.9229517914355,
+     "448": 195.70927484775893
+    }
+   },
+   {
+    "id": "wikitext2:validation:314",
+    "nll": 1298.1342352199354,
+    "tokens": 511,
+    "kv": {
+     "32": 116.37631886537565,
+     "448": 108.61903772705409
+    }
+   },
+   {
+    "id": "wikitext2:validation:416",
+    "nll": 1632.4595293363382,
+    "tokens": 511,
+    "kv": {
+     "32": 211.83632626198232,
+     "448": 155.21496467027464
+    }
+   },
+   {
+    "id": "wikitext2:validation:202",
+    "nll": 1594.0659551890567,
+    "tokens": 511,
+    "kv": {
+     "32": 255.387188507244,
+     "448": 211.52817847486585
+    }
+   },
+   {
+    "id": "wikitext2:validation:40",
+    "nll": 1391.2222497233888,
+    "tokens": 511,
+    "kv": {
+     "32": 153.53910812921822,
+     "448": 151.3017577637802
+    }
+   },
+   {
+    "id": "wikitext2:validation:208",
+    "nll": 1412.3179450375028,
+    "tokens": 511,
+    "kv": {
+     "32": 188.83764540450647,
+     "448": 100.51293721073307
+    }
+   },
+   {
+    "id": "wikitext2:validation:275",
+    "nll": 1638.0212335824035,
+    "tokens": 511,
+    "kv": {
+     "32": 226.13472880539484,
+     "448": 180.7193271331489
+    }
+   },
+   {
+    "id": "wikitext2:validation:481",
+    "nll": 1719.0574453948648,
+    "tokens": 511,
+    "kv": {
+     "32": 245.1712020151317,
+     "448": 196.3068638216355
+    }
+   },
+   {
+    "id": "wikitext2:validation:387",
+    "nll": 1480.2749962838425,
+    "tokens": 511,
+    "kv": {
+     "32": 169.32752880934277,
+     "448": 168.14289128861856
+    }
+   },
+   {
+    "id": "wikitext2:validation:205",
+    "nll": 1376.4691886749206,
+    "tokens": 511,
+    "kv": {
+     "32": 244.71618797816336,
+     "448": 139.6197970758658
+    }
+   },
+   {
+    "id": "wikitext2:validation:507",
+    "nll": 1667.8340094226005,
+    "tokens": 511,
+    "kv": {
+     "32": 213.8898801235482,
+     "448": 201.33245963411173
+    }
+   },
+   {
+    "id": "wikitext2:validation:158",
+    "nll": 1648.7546708893497,
+    "tokens": 511,
+    "kv": {
+     "32": 221.7277930174023,
+     "448": 187.59804224735126
+    }
+   },
+   {
+    "id": "wikitext2:validation:415",
+    "nll": 1657.3072878152598,
+    "tokens": 511,
+    "kv": {
+     "32": 266.8412887593731,
+     "448": 166.2614430594258
+    }
+   },
+   {
+    "id": "wikitext2:validation:517",
+    "nll": 1583.528087778992,
+    "tokens": 511,
+    "kv": {
+     "32": 233.38718084059656,
+     "448": 131.68813816341572
+    }
+   },
+   {
+    "id": "wikitext2:validation:319",
+    "nll": 1916.625172961736,
+    "tokens": 511,
+    "kv": {
+     "32": 241.71802964480594,
+     "448": 217.15645326580852
+    }
+   },
+   {
+    "id": "wikitext2:validation:487",
+    "nll": 1797.3713705457048,
+    "tokens": 511,
+    "kv": {
+     "32": 295.54503719322383,
+     "448": 184.59898537071422
+    }
+   },
+   {
+    "id": "wikitext2:validation:423",
+    "nll": 1578.1945273952442,
+    "tokens": 511,
+    "kv": {
+     "32": 268.3127757962793,
+     "448": 160.7979944742401
+    }
+   },
+   {
+    "id": "wikitext2:validation:462",
+    "nll": 1872.2810123114614,
+    "tokens": 511,
+    "kv": {
+     "32": 244.47353065945208,
+     "448": 157.23796499328455
+    }
+   },
+   {
+    "id": "wikitext2:validation:288",
+    "nll": 1569.0753178846207,
+    "tokens": 511,
+    "kv": {
+     "32": 165.55533277709037,
+     "448": 235.40110545570496
+    }
+   },
+   {
+    "id": "wikitext2:validation:214",
+    "nll": 1514.297908736713,
+    "tokens": 511,
+    "kv": {
+     "32": 260.90968212578446,
+     "448": 195.57055313925957
+    }
+   },
+   {
+    "id": "wikitext2:validation:130",
+    "nll": 1517.08126537723,
+    "tokens": 511,
+    "kv": {
+     "32": 225.18770724977367,
+     "448": 201.98913318407722
+    }
+   },
+   {
+    "id": "wikitext2:validation:219",
+    "nll": 1470.582777063013,
+    "tokens": 511,
+    "kv": {
+     "32": 201.9144234971609,
+     "448": 118.97455841640476
+    }
+   },
+   {
+    "id": "wikitext2:validation:268",
+    "nll": 1573.0395110821264,
+    "tokens": 511,
+    "kv": {
+     "32": 163.66483950271504,
+     "448": 150.6031592895306
+    }
+   },
+   {
+    "id": "wikitext2:validation:291",
+    "nll": 1839.4477504001989,
+    "tokens": 511,
+    "kv": {
+     "32": 249.54182608425617,
+     "448": 191.21799731301144
+    }
+   },
+   {
+    "id": "wikitext2:validation:271",
+    "nll": 1400.9943364601932,
+    "tokens": 511,
+    "kv": {
+     "32": 221.0261505190283,
+     "448": 156.1222717440105
+    }
+   },
+   {
+    "id": "wikitext2:validation:257",
+    "nll": 1847.0444336120854,
+    "tokens": 511,
+    "kv": {
+     "32": 243.9933968782425,
+     "448": 225.82396829826757
+    }
+   },
+   {
+    "id": "wikitext2:validation:21",
+    "nll": 1331.955087240829,
+    "tokens": 511,
+    "kv": {
+     "32": 138.78718109772308,
+     "448": 175.66252169529616
+    }
+   },
+   {
+    "id": "wikitext2:validation:309",
+    "nll": 1697.3500825801166,
+    "tokens": 511,
+    "kv": {
+     "32": 222.75768986344337,
+     "448": 169.35740600677673
+    }
+   },
+   {
+    "id": "wikitext2:validation:115",
+    "nll": 1522.6021069326816,
+    "tokens": 511,
+    "kv": {
+     "32": 176.6865763161186,
+     "448": 181.9773115105927
+    }
+   },
+   {
+    "id": "wikitext2:validation:357",
+    "nll": 1700.6684714627918,
+    "tokens": 511,
+    "kv": {
+     "32": 223.19736482948065,
+     "448": 167.12124903313816
+    }
+   },
+   {
+    "id": "wikitext2:validation:256",
+    "nll": 1804.329025876359,
+    "tokens": 511,
+    "kv": {
+     "32": 193.25230366038159,
+     "448": 223.50834515690804
+    }
+   },
+   {
+    "id": "wikitext2:validation:34",
+    "nll": 1420.708702280419,
+    "tokens": 511,
+    "kv": {
+     "32": 202.4180460992502,
+     "448": 149.28615351160988
+    }
+   },
+   {
+    "id": "wikitext2:validation:434",
+    "nll": 1641.1033146123664,
+    "tokens": 511,
+    "kv": {
+     "32": 248.73806753801182,
+     "448": 192.44227893440984
+    }
+   },
+   {
+    "id": "wikitext2:validation:495",
+    "nll": 1779.4849539042043,
+    "tokens": 511,
+    "kv": {
+     "32": 259.85270820511505,
+     "448": 195.48153521772474
+    }
+   },
+   {
+    "id": "wikitext2:validation:226",
+    "nll": 1481.572540250083,
+    "tokens": 511,
+    "kv": {
+     "32": 164.6634718986461,
+     "448": 157.5303708165884
+    }
+   },
+   {
+    "id": "wikitext2:validation:386",
+    "nll": 1661.7594713350409,
+    "tokens": 511,
+    "kv": {
+     "32": 210.05661412514746,
+     "448": 235.77124548470601
+    }
+   },
+   {
+    "id": "wikitext2:validation:13",
+    "nll": 1375.3608937224435,
+    "tokens": 511,
+    "kv": {
+     "32": 199.2828693378833,
+     "448": 189.237952436024
+    }
+   },
+   {
+    "id": "wikitext2:validation:181",
+    "nll": 1438.128767058195,
+    "tokens": 511,
+    "kv": {
+     "32": 198.4371607513749,
+     "448": 142.33742368896492
+    }
+   },
+   {
+    "id": "wikitext2:validation:172",
+    "nll": 1735.353311816667,
+    "tokens": 511,
+    "kv": {
+     "32": 204.52090578246862,
+     "448": 250.18157988562598
+    }
+   },
+   {
+    "id": "wikitext2:validation:373",
+    "nll": 1510.484777701582,
+    "tokens": 511,
+    "kv": {
+     "32": 214.67430862691253,
+     "448": 163.12544832081767
+    }
+   },
+   {
+    "id": "wikitext2:validation:126",
+    "nll": 1719.990863126528,
+    "tokens": 511,
+    "kv": {
+     "32": 219.43057025317103,
+     "448": 156.585970249027
+    }
+   },
+   {
+    "id": "wikitext2:validation:414",
+    "nll": 1672.348243100918,
+    "tokens": 511,
+    "kv": {
+     "32": 205.44573729205877,
+     "448": 202.20312074001413
+    }
+   },
+   {
+    "id": "wikitext2:validation:99",
+    "nll": 1522.255293167138,
+    "tokens": 511,
+    "kv": {
+     "32": 199.124692984391,
+     "448": 221.62262660259148
+    }
+   },
+   {
+    "id": "wikitext2:validation:301",
+    "nll": 1746.0571562646655,
+    "tokens": 511,
+    "kv": {
+     "32": 260.3104329109192,
+     "448": 175.03706092666835
+    }
+   },
+   {
+    "id": "wikitext2:validation:497",
+    "nll": 1555.8835278968327,
+    "tokens": 511,
+    "kv": {
+     "32": 229.66727310419083,
+     "448": 186.3478484703228
+    }
+   },
+   {
+    "id": "wikitext2:validation:305",
+    "nll": 1584.6296683438122,
+    "tokens": 511,
+    "kv": {
+     "32": 240.777170361951,
+     "448": 163.78104783594608
+    }
+   },
+   {
+    "id": "wikitext2:validation:201",
+    "nll": 1343.5631751879118,
+    "tokens": 511,
+    "kv": {
+     "32": 215.4652349613607,
+     "448": 123.43492588726804
+    }
+   },
+   {
+    "id": "wikitext2:validation:475",
+    "nll": 1744.2346654850408,
+    "tokens": 511,
+    "kv": {
+     "32": 278.46880614518886,
+     "448": 192.0525410696864
+    }
+   },
+   {
+    "id": "wikitext2:validation:255",
+    "nll": 1687.0965385448653,
+    "tokens": 511,
+    "kv": {
+     "32": 231.68416760861874,
+     "448": 185.04573255521245
+    }
+   },
+   {
+    "id": "wikitext2:validation:484",
+    "nll": 1492.628001812649,
+    "tokens": 511,
+    "kv": {
+     "32": 278.4651938918978,
+     "448": 100.8774992962135
+    }
+   },
+   {
+    "id": "wikitext2:validation:306",
+    "nll": 1566.3805018371204,
+    "tokens": 511,
+    "kv": {
+     "32": 198.08868835493922,
+     "448": 177.28599601553287
+    }
+   },
+   {
+    "id": "wikitext2:validation:426",
+    "nll": 1682.972259263668,
+    "tokens": 511,
+    "kv": {
+     "32": 259.2239775042981,
+     "448": 193.94342158203654
+    }
+   },
+   {
+    "id": "wikitext2:validation:82",
+    "nll": 1516.984877655399,
+    "tokens": 511,
+    "kv": {
+     "32": 257.00651110708714,
+     "448": 147.29816656687763
+    }
+   },
+   {
+    "id": "wikitext2:validation:216",
+    "nll": 1691.4587201641916,
+    "tokens": 511,
+    "kv": {
+     "32": 221.60987477563322,
+     "448": 231.00271445512772
+    }
+   },
+   {
+    "id": "wikitext2:validation:470",
+    "nll": 1601.8511107654776,
+    "tokens": 511,
+    "kv": {
+     "32": 278.14784238114953,
+     "448": 239.71728982729837
+    }
+   },
+   {
+    "id": "wikitext2:validation:346",
+    "nll": 1562.4569518300414,
+    "tokens": 511,
+    "kv": {
+     "32": 204.0110467732884,
+     "448": 167.9634189326316
+    }
+   },
+   {
+    "id": "wikitext2:validation:474",
+    "nll": 1764.9613290600246,
+    "tokens": 511,
+    "kv": {
+     "32": 282.6457161139697,
+     "448": 151.89350402727723
+    }
+   },
+   {
+    "id": "wikitext2:validation:109",
+    "nll": 1580.0829954019282,
+    "tokens": 511,
+    "kv": {
+     "32": 225.02541570924222,
+     "448": 193.3760383380577
+    }
+   },
+   {
+    "id": "wikitext2:validation:75",
+    "nll": 1926.170071092667,
+    "tokens": 511,
+    "kv": {
+     "32": 270.3902443796396,
+     "448": 234.2755283634324
+    }
+   },
+   {
+    "id": "wikitext2:validation:195",
+    "nll": 1557.5349088968942,
+    "tokens": 511,
+    "kv": {
+     "32": 172.57099343463778,
+     "448": 182.8924299875507
+    }
+   },
+   {
+    "id": "wikitext2:validation:283",
+    "nll": 1587.8255012645786,
+    "tokens": 511,
+    "kv": {
+     "32": 209.320832925383,
+     "448": 184.98201364499982
+    }
+   },
+   {
+    "id": "wikitext2:validation:490",
+    "nll": 1967.3602522015572,
+    "tokens": 511,
+    "kv": {
+     "32": 241.5076366555877,
+     "448": 253.61848043091595
+    }
+   },
+   {
+    "id": "wikitext2:validation:369",
+    "nll": 1525.5483963322622,
+    "tokens": 511,
+    "kv": {
+     "32": 242.16221518069506,
+     "448": 181.26654869504273
+    }
+   },
+   {
+    "id": "wikitext2:validation:156",
+    "nll": 1598.2375761369476,
+    "tokens": 511,
+    "kv": {
+     "32": 222.0447764918208,
+     "448": 174.36090433452046
+    }
+   }
+  ]
+ },
+ "kv64": {
+  "32": {
+   "windows": 64,
+   "tokens": 4096,
+   "nll": 14327.858380669604,
+   "ppl": 33.04969374922794
+  },
+  "448": {
+   "windows": 64,
+   "tokens": 4096,
+   "nll": 11503.93490859579,
+   "ppl": 16.586313354211846
+  }
+ },
+ "gates": {
+  "ppl_ratio_vs_fp32": 1.0377346274197707,
+  "ppl_pass_5pct": true,
+  "ppl_pass_8pct": true,
+  "piqa_correct": 612,
+  "piqa_pass": true,
+  "kv64_ratio_vs_fp32": {
+   "32": 1.0317888403088442,
+   "448": 1.0394182011709998
+  },
+  "kv64_pass_5pct": true,
+  "kv64_pass_8pct": true,
+  "pass_v1_2": true,
+  "hard_checks": {
+   "cache_codes_equal": true,
+   "cache_prefix_preserved": true
+  }
+ },
+ "piqa": {
+  "correct": 612,
+  "per_question": [
+   {
+    "id": "piqa:validation:320",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -50.916989708319306,
+     -47.05026461556554
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:234",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -333.15858337655663,
+     -334.7205117158592
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1094",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -42.48610380291939,
+     -20.383624598383904
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1456",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -61.44610843807459,
+     -71.34101755917072
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1762",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -141.95644292235374,
+     -143.78099232539535
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1111",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -28.913737058639526,
+     -28.47414779663086
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1122",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -41.91725492477417,
+     -45.3095965385437
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:468",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -94.1627946794033,
+     -52.46513441205025
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1638",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -25.14024767279625,
+     -48.1506362259388
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1011",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -24.022607147693634,
+     -11.269969761371613
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1487",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -11.391468822956085,
+     -14.340595722198486
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1781",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -188.98505244473927,
+     -190.87837955844589
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1098",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -79.84872201830149,
+     -78.29846086725593
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:437",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -299.05780106806196,
+     -274.10972731240327
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1349",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -17.194875180721283,
+     -25.419676899909973
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1234",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -143.5143737643957,
+     -143.59302416443825
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:153",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -94.32582938671112,
+     -94.99081391096115
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:383",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -42.91398620605469,
+     -44.93874788284302
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:703",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -15.43999695777893,
+     -21.002745866775513
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1401",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -34.46592465043068,
+     -32.00089835561812
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:571",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -38.59025168418884,
+     -34.61852955818176
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1538",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -49.29063539206982,
+     -73.12080816924572
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:127",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -14.739041569409892,
+     -11.417875654995441
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:104",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -21.15411786735058,
+     -69.33937913179398
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:184",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -11.64039556728676,
+     -25.290275394916534
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1686",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -100.01051870067022,
+     -133.03353942043032
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:83",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -82.28169456217438,
+     -87.56457190588117
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:366",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -23.816531896591187,
+     -37.069002747535706
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:506",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -48.67371451854706,
+     -49.03760230541229
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1763",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -49.85778284072876,
+     -47.27777934074402
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1651",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -45.890253245830536,
+     -34.5780283678323
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1182",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -52.05923020839691,
+     -45.249568581581116
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:672",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -73.05458484590054,
+     -68.99452877044678
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:254",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -43.686409782618284,
+     -44.44770873710513
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:929",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -67.00595873594284,
+     -64.27192279696465
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:299",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -64.07712525129318,
+     -66.921118080616
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:809",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -34.90215754508972,
+     -32.09181356430054
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:952",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -43.33936643600464,
+     -44.83380126953125
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:339",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -16.437143802642822,
+     -16.26254117488861
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:557",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -67.81940826773643,
+     -81.9533544704318
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1062",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -13.439831073395908,
+     -19.73469648323953
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1316",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -22.884925082325935,
+     -21.867226794362068
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1237",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -70.44181255018339,
+     -91.50302064791322
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1720",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -64.65813553333282,
+     -53.9121453166008
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1719",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -80.46247866749763,
+     -86.07839759811759
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1748",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -38.93439320474863,
+     -35.00933728646487
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:546",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -36.71694368403405,
+     -47.75888812541962
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:960",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -130.29893082845956,
+     -121.13098508538678
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1020",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -148.31334394589067,
+     -139.08410495892167
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:627",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -73.97719025611877,
+     -79.49588076770306
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:408",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -27.961289882659912,
+     -27.787163734436035
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:857",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -39.128820180892944,
+     -36.052693385630846
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1505",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -21.212269216775894,
+     -24.639508932828903
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1162",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -212.3940796777606,
+     -194.03253274597228
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1308",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -47.76542013883591,
+     -36.4910249710083
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1148",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -74.56286688894033,
+     -68.0006545111537
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1780",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -42.802646577358246,
+     -37.30127677321434
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1172",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -38.97462213598192,
+     -31.025501608848572
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:722",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -65.54053344018757,
+     -68.58913227915764
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1554",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -470.70222998966346,
+     -441.2197986818501
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:56",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -22.527456507086754,
+     -26.25144563615322
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1837",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -13.979473700746894,
+     -20.88341107685119
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:227",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -31.827820425271057,
+     -27.41485332674347
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:966",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -118.48064386099577,
+     -101.98874588962644
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:128",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -54.21000537276268,
+     -66.71719217300415
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:183",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -39.8828661441803,
+     -41.587340116500854
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1749",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -68.28647620324045,
+     -70.4070693757385
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:946",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -69.57483920454979,
+     -73.3254556208849
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:394",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -100.30364005919546,
+     -68.26650682091713
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1679",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -48.16518124938011,
+     -42.892711877822876
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1788",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -48.79332849383354,
+     -43.53532314300537
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:260",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -48.51761335134506,
+     -48.96954807266593
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:631",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -62.46062857401557,
+     -52.73510567843914
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:583",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -66.47973717749119,
+     -53.27646400849335
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:937",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -108.42146653681993,
+     -106.20462155342102
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:980",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -45.929962292313576,
+     -44.783556401729584
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1739",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -168.16095418296754,
+     -154.68725315388292
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1388",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -33.161354660987854,
+     -33.38635540008545
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1157",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -71.03694706130773,
+     -64.65778908133507
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1428",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -211.59797342959791,
+     -194.66186669655144
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:828",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -161.2049439251423,
+     -164.595990806818
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1742",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -72.52585187740624,
+     -102.71191267669201
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1631",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -24.554023265838623,
+     -35.3300815820694
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:940",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -43.103143110871315,
+     -42.08438175916672
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1752",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -123.6178161194548,
+     -128.8466269141063
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:615",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -15.955211877822876,
+     -75.77842447906733
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1228",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -31.926037788391113,
+     -36.24887800216675
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1775",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -64.31541872024536,
+     -61.06726264953613
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1663",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -64.63281244039536,
+     -49.15515468176454
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1528",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -17.89594066143036,
+     -17.60504448413849
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:301",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -10.384814977645874,
+     -11.434369368478656
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1478",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -246.91917133051902,
+     -250.0866636224091
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1750",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -23.57336789369583,
+     -22.320656448602676
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1297",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -34.8502629250288,
+     -28.452688613906503
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:804",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -20.885551929473877,
+     -25.10152603685856
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1652",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -51.38679584860802,
+     -65.11126234661788
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:801",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -118.4776401501149,
+     -117.24652995914221
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1565",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -97.05646296450868,
+     -86.85780737968162
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1232",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -102.22309835182386,
+     -100.28900642620283
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:268",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -62.096233777701855,
+     -58.74776058644056
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:512",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -77.48227804899216,
+     -64.01658289134502
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:257",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -35.1529261097312,
+     -36.23594059795141
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:63",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -27.099275410175323,
+     -27.20097726583481
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:611",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -93.06481877714396,
+     -110.77812182158232
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:114",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -22.18602119386196,
+     -13.468353256583214
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:566",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -14.05078911781311,
+     -17.82626450713724
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1445",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -37.400448352098465,
+     -33.95065236091614
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1771",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -28.636264085769653,
+     -35.79325771331787
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1598",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -32.29310968518257,
+     -31.38918587565422
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1103",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -26.016329902457073,
+     -22.612062678439543
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1626",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -53.35656091570854,
+     -48.81297165155411
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:975",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -31.617516547441483,
+     -57.56865733861923
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:757",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -71.02407585084438,
+     -36.40757788717747
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:461",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -16.402825832366943,
+     -20.804689288139343
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:720",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -34.64340364933014,
+     -35.6231050491333
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1797",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -41.43635547161102,
+     -41.57796776294708
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1304",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -111.13648068532348,
+     -119.0738688595593
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:981",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -29.150097250938416,
+     -32.411293268203735
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1809",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -51.79919983446598,
+     -42.37615457549691
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:51",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -94.28474115487188,
+     -80.24342640955001
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:964",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -48.988342793658376,
+     -54.28231792896986
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1282",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -115.90025746077299,
+     -139.3715900927782
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1030",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -107.07708705961704,
+     -108.23367400467396
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1346",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -12.567710936069489,
+     -11.797711551189423
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1685",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -42.027721643447876,
+     -46.66162705421448
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:423",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -24.86345735192299,
+     -23.886526256799698
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:934",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -158.20352443121374,
+     -154.67908679507673
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1352",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -37.81128251552582,
+     -21.018794059753418
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:377",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -27.529823452234268,
+     -23.224308282136917
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1700",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -14.137093186378479,
+     -13.308117151260376
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1784",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -41.32222002744675,
+     -41.05658137798309
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:661",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -98.93670374527574,
+     -91.38015544321388
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:97",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -68.0761489868164,
+     -54.179983627051115
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:967",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -46.28841182217002,
+     -45.07365783676505
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1736",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -74.83472318248823,
+     -83.16989224450663
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:208",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -152.08836567401886,
+     -153.77439777553082
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:726",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -17.384463522583246,
+     -16.52671417966485
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1095",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -100.18175352644175,
+     -107.08497649151832
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:298",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -37.470156356692314,
+     -48.947651103138924
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:811",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -112.0143649566453,
+     -114.74543666653335
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:67",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -32.149870812892914,
+     -19.32209950685501
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:863",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -18.39720053039491,
+     -25.808653519954532
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1177",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -67.77074322802946,
+     -71.24844858236611
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1731",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -21.66997553780675,
+     -34.446484320797026
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:818",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -148.26069149805699,
+     -174.34590953646693
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1761",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -29.196061074733734,
+     -27.019703447818756
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:343",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -34.104238867759705,
+     -27.130540795624256
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:456",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -50.39964738488197,
+     -46.10356989502907
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:527",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -18.40951581299305,
+     -25.811604380607605
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:884",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -77.39591776579618,
+     -73.69926677644253
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:432",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -25.46506643295288,
+     -29.510427460074425
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:575",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -133.35571250715293,
+     -156.26187562546693
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:31",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -24.66849249601364,
+     -26.1880545578897
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:837",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -14.38865578174591,
+     -12.437379019334912
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1551",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -27.212746500968933,
+     -22.681572258472443
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:727",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -80.77723912149668,
+     -84.33562693744898
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:289",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -73.39604341983795,
+     -50.332011103630066
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:986",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -130.4757440686226,
+     -131.36703578475863
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1566",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -125.4415028989315,
+     -127.75555586069822
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1089",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -13.120572656393051,
+     -13.452027201652527
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1013",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -33.72953474894166,
+     -28.391654141247272
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1702",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -57.82579976320267,
+     -66.49209207296371
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1437",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -54.528709799051285,
+     -60.0270072221756
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1135",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -52.860548079013824,
+     -56.288647413253784
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1529",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -22.91474023461342,
+     -18.08929717540741
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1818",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -84.99362176656723,
+     -88.14746689796448
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:920",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -139.72028617653996,
+     -155.82238376978785
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:771",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -195.05724902288057,
+     -313.06437955237925
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:419",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -72.95177790522575,
+     -59.52687706402503
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:255",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -73.74372536689043,
+     -38.52942680567503
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1777",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -128.56383567594457,
+     -125.72548745397944
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:200",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -37.82316942419857,
+     -37.501379165798426
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1145",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -164.94296157360077,
+     -164.52981674671173
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1154",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -63.18303070217371,
+     -68.54560218006372
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1035",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -97.88350581019768,
+     -88.5288312509656
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:405",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -118.04036664962769,
+     -112.36426988244057
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1263",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -44.76391959190369,
+     -40.122339725494385
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:994",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -136.26621677167714,
+     -142.8187240883708
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:359",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -15.712549552321434,
+     -20.233444467186928
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1824",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -60.63227331638336,
+     -61.45958650112152
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:137",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -198.65400457713986,
+     -199.74290222499985
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1798",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -61.33545004017651,
+     -58.584715800359845
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:22",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -228.6278642041143,
+     -110.37757606804371
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1520",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -54.646140767261386,
+     -54.723316486226395
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:593",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -29.906309753656387,
+     -25.018614888191223
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1026",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -35.74064254760742,
+     -33.70571231842041
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1636",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -47.71238212287426,
+     -48.611874632537365
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1309",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -189.0891333669424,
+     -219.20304604619741
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1075",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -19.961717903614044,
+     -26.533008575439453
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:483",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -63.696291372179985,
+     -62.5733747035265
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:45",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -36.79257249832153,
+     -36.86930727958679
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:688",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -24.991769790649414,
+     -29.08599042892456
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1550",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -73.74607637524605,
+     -62.12618890404701
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:873",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -27.71370705962181,
+     -36.029104113578796
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1829",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -8.365825414657593,
+     -7.466073974967003
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:382",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -70.80438035726547,
+     -61.45815980434418
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:389",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -33.306890189647675,
+     -29.185926653444767
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1637",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -38.259015679359436,
+     -40.8134343624115
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1313",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -31.744717880152166,
+     -28.902040250599384
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:710",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -109.48894070461392,
+     -124.80756267905235
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1567",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -68.58794683194719,
+     -55.66865517641418
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1562",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -27.54389899969101,
+     -49.4536190032959
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1571",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -13.541638255119324,
+     -42.34985710680485
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1578",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -32.29789900779724,
+     -31.171606063842773
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:673",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -83.64812642335892,
+     -85.18982267379761
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1010",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -84.78319582343102,
+     -79.81773522496223
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:493",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -37.23662090301514,
+     -37.53487992286682
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1323",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -61.87562274071388,
+     -107.31897702696733
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1305",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -54.35112211108208,
+     -58.47343008965254
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:332",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -81.929073880543,
+     -157.04462722688913
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:253",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -110.78764968633186,
+     -98.16021707176697
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:477",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -108.38736593723297,
+     -86.71463838219643
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1617",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -45.82247441262007,
+     -61.981600653380156
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:436",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -76.29291550070047,
+     -77.20557281933725
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:840",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -57.21736240386963,
+     -44.35823392868042
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1051",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -44.0690336227417,
+     -50.077571749687195
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:746",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -40.08094900101423,
+     -38.56815764307976
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1792",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -16.564184188842773,
+     -35.92606060113758
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:293",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -51.70340039022267,
+     -45.515161568298936
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1299",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -81.64431336522102,
+     -82.79648131132126
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1610",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -27.257444739341736,
+     -29.173296570777893
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:326",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -136.36982561275363,
+     -134.4396470040083
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:47",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -61.083399147726595,
+     -73.7229483500123
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1475",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -93.90458911657333,
+     -85.13009121268988
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:93",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -51.678163051605225,
+     -55.20467345416546
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1635",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -40.024306774139404,
+     -43.48855519294739
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:665",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -31.284985560923815,
+     -29.399775251746178
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:943",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -63.91699010133743,
+     -63.42812204360962
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:730",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -55.40704169124365,
+     -37.97711791843176
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1462",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -36.97096160799265,
+     -19.052231788635254
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1056",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -177.36067082360387,
+     -172.056839030236
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1422",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -41.10486103594303,
+     -39.4756590873003
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:905",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -29.27472686767578,
+     -31.15827465057373
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1209",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -35.83223342895508,
+     -38.88130712509155
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:23",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -75.69143531331792,
+     -75.83694351185113
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:489",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -48.11876940727234,
+     -49.94957709312439
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:595",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -17.450916051864624,
+     -13.493523955345154
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1419",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -36.15911138057709,
+     -39.553238704800606
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1434",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -9.206553995609283,
+     -8.786063194274902
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:953",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -135.88784229874727,
+     -130.3412314587622
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:865",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -16.945990085601807,
+     -15.325185716152191
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:224",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -34.22181487083435,
+     -46.62081101536751
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1143",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -64.31757705658674,
+     -64.38560693711042
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:760",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -143.48482542485,
+     -149.17559177055955
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:737",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -116.158462356776,
+     -109.07543320581317
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1755",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -64.09638461470604,
+     -71.78455527126789
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1466",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -26.686418533325195,
+     -30.05992031097412
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:407",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -19.08842933177948,
+     -29.73083782196045
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:552",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -31.448749542236328,
+     -32.812408447265625
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:663",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -43.02570033073425,
+     -50.48658108711243
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:561",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -36.14167460799217,
+     -28.519349217414856
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1684",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -30.659996263682842,
+     -32.28326880931854
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1412",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -164.70550075452775,
+     -160.80358223896474
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:155",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -58.18225104175508,
+     -69.00206423457712
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:26",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -29.890792436897755,
+     -25.814976811408997
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1140",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -186.42285693297163,
+     -193.8199347743648
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:218",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -66.72967398166656,
+     -50.76849687099457
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1294",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -47.41177162528038,
+     -41.655615389347076
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:392",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -17.786352545022964,
+     -10.000221967697144
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:858",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -28.968577295541763,
+     -25.06665888428688
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:851",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -23.9756737947464,
+     -26.06774127483368
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:342",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -23.9906165599823,
+     -20.98634910583496
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1337",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -23.473083972930908,
+     -21.82780309394002
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:334",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -51.09911961853504,
+     -34.9984425008297
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1079",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -65.08854654431343,
+     -73.91082444787025
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1219",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -187.1981971921923,
+     -173.7069963794056
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:275",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -129.83863902185112,
+     -130.19344511721283
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1606",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -19.526339933276176,
+     -19.199729710817337
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:941",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -27.33159076794982,
+     -31.932616531848907
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1164",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -39.15307338535786,
+     -38.03575378656387
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1371",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -15.191641926765442,
+     -27.738459795713425
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:675",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -78.08881932497025,
+     -79.40658096969128
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1005",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -170.64349684119225,
+     -145.13214714080095
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:160",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -89.6329862549901,
+     -93.74706250056624
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:594",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -33.20800029672682,
+     -37.184239560738206
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1262",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -123.17169612646103,
+     -128.98684928566217
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:402",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -66.75499111413956,
+     -43.4778551235795
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:499",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -74.0972518925555,
+     -84.8003436634317
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:528",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -40.8567858338356,
+     -39.207301914691925
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:188",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -83.39765149354935,
+     -72.0336311981082
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1053",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -50.01760220527649,
+     -72.533831872046
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:979",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -91.27403196902014,
+     -72.1825228817761
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1479",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -54.43249391019344,
+     -54.69695742428303
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:413",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -56.100221048574895,
+     -73.4825516808778
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:295",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -68.30422711372375,
+     -53.18729131668806
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1358",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -44.03160557150841,
+     -33.561126636341214
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1064",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -30.65977591276169,
+     -25.921042798494454
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1112",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -270.26841746643186,
+     -271.2213109470904
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1665",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -251.95386358513497,
+     -218.72041976545006
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:833",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -53.86356711387634,
+     -51.42140221595764
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:84",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -50.5562683865428,
+     -57.594066680409014
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:677",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -43.59845258947462,
+     -54.87681472301483
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1785",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -71.22456847969443,
+     -71.2657093340531
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:694",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -53.08183437585831,
+     -54.06259036064148
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1698",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -66.93578603863716,
+     -68.42706155776978
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:139",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -250.98447732720524,
+     -247.06368039920926
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1642",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -45.34680652618408,
+     -47.14953804016113
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:637",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -94.31857625767589,
+     -75.38964849710464
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:212",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -53.50108267366886,
+     -71.98153014481068
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1187",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -107.0919907647185,
+     -116.42275802849326
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1769",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -23.49675691127777,
+     -20.46420757472515
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1740",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -37.67254289984703,
+     -36.5373894572258
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:830",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -31.44976168870926,
+     -29.519856572151184
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1427",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -42.22742486000061,
+     -34.57491838932037
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:589",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -39.46580648422241,
+     -49.32354545593262
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1099",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -71.55072796856984,
+     -84.06540661957115
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:194",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -30.541274565737695,
+     -26.626491694070864
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:149",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -23.007074177265167,
+     -27.515079736709595
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:429",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -46.78653535246849,
+     -53.87270276248455
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:701",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -29.31576180458069,
+     -47.721566915512085
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:341",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -321.8380007860251,
+     -303.40106999501586
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:714",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -40.941043853759766,
+     -44.43976557254791
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1009",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -51.87957106530666,
+     -46.68782153725624
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1826",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -49.09293930977583,
+     -42.393482618033886
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:150",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -88.78629441559315,
+     -71.89257703721523
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:824",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -103.51475842297077,
+     -103.15095542743802
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:420",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -179.61624419689178,
+     -181.7552555948496
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:696",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -55.763187646865845,
+     -53.88169598579407
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:43",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -29.131088733673096,
+     -30.490392208099365
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:501",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -134.70585218071938,
+     -123.0343625843525
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:195",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -155.6373420925811,
+     -164.99938267469406
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1472",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -19.902658939361572,
+     -18.399933457374573
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1165",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -32.88874113559723,
+     -29.860107719898224
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:932",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -153.9206741899252,
+     -147.66849054396152
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1037",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -84.36013853549957,
+     -105.85868726670742
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1709",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -72.92967426776886,
+     -70.48670542240143
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:728",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -25.714017421007156,
+     -22.39058157801628
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:435",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -51.06306129693985,
+     -64.08598029613495
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1270",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -24.398311406373978,
+     -29.804007470607758
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1363",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -84.35342841595411,
+     -79.69072853028774
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1527",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -22.82010555267334,
+     -24.871744513511658
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1255",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -162.70909306494286,
+     -163.72107911466446
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:449",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -92.36388836055994,
+     -97.82794747501612
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:825",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -111.52140626311302,
+     -113.88441424258053
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:61",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -78.4755799472332,
+     -82.53421061579138
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:796",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -131.422753514722,
+     -128.84823061712086
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1405",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -91.47879682853818,
+     -66.93001117184758
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1819",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -120.25226957211271,
+     -117.87558201735374
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:750",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -60.20553352078423,
+     -52.91997958673164
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:647",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -259.272274954812,
+     -208.74985583229864
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:885",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -39.66021343320608,
+     -47.175688337534666
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1836",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -60.88814921397716,
+     -58.128330565290526
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:211",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -33.1309095621109,
+     -74.80947530269623
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1458",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -35.803364768624306,
+     -35.515841752290726
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1200",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -28.187138378620148,
+     -33.2630158662796
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:80",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -71.90944682853296,
+     -76.37849993165582
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1261",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -30.946403741836548,
+     -29.671278715133667
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:68",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -97.02891290187836,
+     -101.89210641384125
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:459",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -37.54443049430847,
+     -40.38817858695984
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:309",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -104.02157515659928,
+     -93.29055107757449
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1024",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -57.06648261845112,
+     -45.05993821314769
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:638",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -33.41587807238102,
+     -19.649735412560403
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:157",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -33.01751932501793,
+     -32.86926159262657
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:891",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -55.10095226764679,
+     -59.967834152281284
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1653",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -37.423634795472026,
+     -35.327507010195404
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1484",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -21.341310024261475,
+     -25.323097467422485
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:907",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -319.68559953104705,
+     -317.8401592520531
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1765",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -26.659422874450684,
+     -22.392402470111847
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:607",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -242.1481508091092,
+     -227.46215622033924
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1384",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -50.29655510187149,
+     -48.8844034075737
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1556",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -32.07543730735779,
+     -36.67530369758606
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:300",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -30.54388079047203,
+     -44.54113605618477
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1447",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -23.76938334107399,
+     -21.288586169481277
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:835",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -101.98735188669525,
+     -100.67477167374454
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:687",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -400.93277679244056,
+     -432.8405098714866
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:509",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -22.85166752594523,
+     -24.59217749920208
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:151",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -18.93551654368639,
+     -18.58079642802477
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:995",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -21.045378031616565,
+     -25.88580134836957
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:361",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -44.47608485817909,
+     -41.458473831415176
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:962",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -100.15076975617558,
+     -108.21011926513165
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:447",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -24.892262279987335,
+     -49.08379912376404
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1208",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -85.51294386386871,
+     -89.33305412530899
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:976",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -220.6273022298701,
+     -213.1256006024778
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:248",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -24.140094459056854,
+     -66.14281903207302
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1574",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -75.82595536112785,
+     -72.8735537789762
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:324",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -13.360339760780334,
+     -19.664380252361298
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1068",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -53.88580122590065,
+     -49.15095892548561
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1430",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -34.74892807006836,
+     -33.360323905944824
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1517",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -47.33054757118225,
+     -55.818206548690796
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1795",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -71.43587388878223,
+     -81.59433829784393
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:282",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -269.62650939059677,
+     -281.1662903558463
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1477",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -55.46351779066026,
+     -51.72650941088796
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:766",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -189.34629555791616,
+     -193.1631334722042
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1544",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -94.00841662473977,
+     -68.94850587891415
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:520",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -224.1013649662491,
+     -214.34959292015992
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:754",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -39.64860075712204,
+     -42.27361713349819
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:144",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -28.636902332305908,
+     -30.887784481048584
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1116",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -21.897236824035645,
+     -18.074269592761993
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:504",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -41.72719551436603,
+     -37.66403806209564
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:170",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -28.668100088834763,
+     -30.23821672797203
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:29",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -303.43732731509954,
+     -284.229187768884
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1641",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -44.47986190021038,
+     -70.962830722332
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:469",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -31.211580097675323,
+     -33.93279594182968
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1176",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -53.50593124050647,
+     -49.384867176413536
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:894",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -43.410963010042906,
+     -86.04579921998084
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1287",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -94.99689344811486,
+     -90.57698566251202
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1290",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -33.291326120495796,
+     -36.164587274193764
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:813",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -72.75238190591335,
+     -79.68631733953953
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1717",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -301.3430446209386,
+     -305.414736752864
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1807",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -29.245561122894287,
+     -30.336953222751617
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:244",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -122.76353335380554,
+     -47.80635181069374
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1821",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -37.63615071773529,
+     -37.13007652759552
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1276",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -266.79903624799044,
+     -261.44796675383986
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:310",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -102.15729033946991,
+     -94.68523555994034
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:864",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -175.99770484032342,
+     -142.1134170613368
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:121",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -26.794977977871895,
+     -29.840663086622953
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1622",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -44.611818368081,
+     -62.58190162386745
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1057",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -35.30631524324417,
+     -29.594279885292053
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:196",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -12.531583726406097,
+     -16.635687589645386
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:101",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -41.568017080426216,
+     -58.55187511444092
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:523",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -55.310101963579655,
+     -39.586683966219425
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1185",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -67.14967194283963,
+     -67.4277083716006
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:491",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -77.41261695325375,
+     -76.07742056250572
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:283",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -170.08092689071782,
+     -173.07558471313678
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:36",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -79.8214501440525,
+     -89.37558123469353
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1800",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -46.88086557388306,
+     -43.27961015701294
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:120",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -29.638157904148102,
+     -49.55039256811142
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:106",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -75.43486711382866,
+     -82.2422804236412
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:970",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -65.30424516275525,
+     -66.13340225443244
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1611",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -32.552860736846924,
+     -51.985100507736206
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1593",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -82.95105681056157,
+     -88.76687082881108
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:764",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -56.44940948113799,
+     -56.38141719996929
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:573",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -25.838600397109985,
+     -46.43807399272919
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:99",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -85.20796340703964,
+     -98.02492590434849
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:416",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -133.5731795458123,
+     -150.21000560559332
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1418",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -44.67303573898971,
+     -45.520681692287326
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1357",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -85.0703937173821,
+     -87.66313276300207
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1549",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -26.29875373840332,
+     -24.8216495513916
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:237",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -93.48251008900115,
+     -116.64619168266654
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1721",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -43.49433183670044,
+     -36.233277320861816
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1783",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -22.980209350585938,
+     -22.67066240310669
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:443",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -34.43897420167923,
+     -57.75150257349014
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:78",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -184.613693210762,
+     -175.15658417670056
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:108",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -47.63727164268494,
+     -58.831204652786255
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:165",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -69.34522299468517,
+     -69.3973620403558
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:454",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -35.27576680108905,
+     -34.68287439271808
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:60",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -84.66705971956253,
+     -86.76697543263435
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:95",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -86.64575716666877,
+     -83.24991585221142
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1042",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -30.05358836054802,
+     -51.728091882076114
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:271",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -54.227991223335266,
+     -53.34544336795807
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1347",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -35.108524799346924,
+     -38.99403619766235
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1561",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -31.222012042999268,
+     -34.00015115737915
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:414",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -99.7202528968919,
+     -108.2825966135133
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:152",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -98.25254642404616,
+     -101.03306871280074
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:412",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -71.66691516339779,
+     -73.58435316383839
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1671",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -78.57601924240589,
+     -78.38583172857761
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:362",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -32.66972351074219,
+     -68.71313555818051
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:445",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -37.151534497737885,
+     -37.11262094974518
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:534",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -140.38678592815995,
+     -137.06012748926878
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:13",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -47.990939915180206,
+     -44.96343404054642
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:270",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -64.31992149353027,
+     -89.33446025848389
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:646",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -42.19112038612366,
+     -35.87458109855652
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1718",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -292.62703669816256,
+     -258.288805693388
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1120",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -62.33947319537401,
+     -85.1090825162828
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:219",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -77.25012722238898,
+     -83.12466290220618
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:370",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -16.50980317592621,
+     -13.588976621627808
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1572",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -32.10797595977783,
+     -36.17654800415039
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:124",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -40.375096559524536,
+     -40.441177666187286
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:758",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -53.743283385410905,
+     -60.54132431000471
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1081",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -54.71231234073639,
+     -47.867077469825745
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1633",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -67.62680780887604,
+     -67.94909102842212
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:850",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -47.903196573257446,
+     -40.754159912467
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:12",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -56.000384986400604,
+     -35.12091203033924
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1084",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -101.72630330431275,
+     -104.12031562067568
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1348",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -32.18462407588959,
+     -33.73768988251686
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:439",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -34.91769814491272,
+     -36.11010766029358
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1225",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -145.86815009266138,
+     -139.06188833713531
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:87",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -113.05340402200818,
+     -89.2036464959383
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:372",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -25.097554981708527,
+     -31.12779214978218
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:133",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -27.900098199024796,
+     -29.561432922258973
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1463",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -79.11755341733806,
+     -76.24562181555666
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:956",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -23.31526279449463,
+     -33.85043731331825
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1239",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -24.821503281593323,
+     -23.472274899482727
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:216",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -54.12579001672566,
+     -54.83591891825199
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:670",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -139.19423378817737,
+     -140.06504854559898
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1380",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -130.63322228819015,
+     -147.3298896571796
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1403",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -171.9250322431326,
+     -174.1954229399562
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1295",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -58.54946109652519,
+     -55.91028153896332
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1448",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -61.901338547468185,
+     -62.94744876027107
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:315",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -29.989649653434753,
+     -30.714669287204742
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:65",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -86.41112311184406,
+     -110.53134435415268
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:886",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -70.93753480911255,
+     -43.545527435839176
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1201",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -24.305233597755432,
+     -26.106345385313034
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1361",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -158.83552740205778,
+     -126.9493150128983
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:409",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -88.67866480350494,
+     -73.78580832481384
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1191",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -162.16865465138108,
+     -162.43064500857145
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1760",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -29.727727949619293,
+     -45.12598007917404
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1235",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -59.051405161619186,
+     -66.7534376680851
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1044",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -83.4299764111638,
+     -88.54794639721513
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1581",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -147.83303807722405,
+     -137.3983647916466
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1233",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -56.37173843383789,
+     -47.685436367988586
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1691",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -190.1555378958583,
+     -174.29656312987208
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:397",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -76.23914614319801,
+     -70.92558971047401
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1674",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -68.48819497600198,
+     -57.59808884933591
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1338",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -56.01304789632559,
+     -47.43075925856829
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1379",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -165.0847811922431,
+     -165.53162278980017
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1613",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -62.319552570581436,
+     -63.342524856328964
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:800",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -93.83600673824549,
+     -86.86429879069328
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1306",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -35.81456160545349,
+     -33.818607330322266
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1608",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -38.660094261169434,
+     -40.73155987262726
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:854",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -91.57134157419205,
+     -86.75719021447003
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:862",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -34.92376483976841,
+     -33.822329580783844
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1012",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -36.360381960868835,
+     -24.107266455888748
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1542",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -96.40309622883797,
+     -96.70477345585823
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:936",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -84.41977257467806,
+     -82.97544607520103
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1137",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -25.0160231590271,
+     -26.836280465126038
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:369",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -17.65406233072281,
+     -14.717263579368591
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1704",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -37.02190623432398,
+     -31.829288870096207
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1128",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -53.83105216920376,
+     -46.365978479385376
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1210",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -51.1099088601768,
+     -46.90066173672676
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1605",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -20.426887810230255,
+     -17.257009387016296
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:715",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -28.694486781954765,
+     -27.668398901820183
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:693",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -36.48514127731323,
+     -46.40260553359985
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:797",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -32.40537506341934,
+     -33.17814481258392
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1345",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -192.86947704316117,
+     -193.31897235894576
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:987",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -94.89760233834386,
+     -135.6544693298638
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1102",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -11.53191339969635,
+     -20.545605906751007
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1245",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -11.823821164667606,
+     -10.786865413188934
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:917",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -17.2963964343071,
+     -20.72970086336136
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1812",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -76.29411773011088,
+     -100.01777568086982
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1413",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -73.30138786563475,
+     -68.20916628080886
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1543",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -40.71824861317873,
+     -24.71109575778246
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1183",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -42.43522477436636,
+     -46.00271949458693
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:531",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -21.677045941352844,
+     -22.78262424468994
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1007",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -193.37119118403643,
+     -189.0121618937701
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:783",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -95.25351652503014,
+     -80.46510406583548
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1411",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -82.96814390143845,
+     -85.58843204402365
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1483",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -81.57914712280035,
+     -93.79776640236378
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1336",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -118.52508208155632,
+     -117.81457516551018
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:545",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -66.78754215687513,
+     -71.59168416075408
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1414",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -114.4307366455032,
+     -125.82747243289487
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:330",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -91.67347358167171,
+     -86.89870843291283
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1766",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -68.63649117946625,
+     -56.152717316523194
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1612",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -124.46222142502666,
+     -133.02869625017047
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:888",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -32.57375011779368,
+     -31.246432304382324
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:391",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -73.18524630367756,
+     -69.67946868389845
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:756",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -30.646175384521484,
+     -31.713793754577637
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:781",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -200.37175898998976,
+     -211.60289856046438
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:111",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -44.96957153081894,
+     -40.30124365538359
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1521",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -54.619912162423134,
+     -64.66826345026493
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1326",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -87.89271959662437,
+     -68.34277847409248
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1340",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -39.0057338476181,
+     -35.24215841293335
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:368",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -44.687887616455555,
+     -47.90083583444357
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1368",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -38.83707928657532,
+     -35.60042953491211
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:272",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -43.224074609577656,
+     -29.35677969455719
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1738",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -31.383143082261086,
+     -33.608138769865036
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1211",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -17.16023743338883,
+     -29.880597412586212
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1271",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -76.06528225541115,
+     -75.08937337994576
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:827",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -87.09299693722278,
+     -79.0968071250245
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:442",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -235.73443640605547,
+     -231.63233108853456
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:770",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -65.93190097808838,
+     -56.73201107978821
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1158",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -22.126097202301025,
+     -20.041825026273727
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1573",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -27.66614616289735,
+     -27.578224156051874
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1061",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -23.90044179558754,
+     -63.893078684806824
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:156",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -28.85276609659195,
+     -34.877646684646606
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:455",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -161.71012873505242,
+     -173.7260969588533
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:378",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -15.715438485145569,
+     -8.234815061092377
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1436",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -51.031286865472794,
+     -44.57994982600212
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1620",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -37.69674623012543,
+     -34.29047441482544
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:131",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -43.18096137046814,
+     -43.070898830890656
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1374",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -24.738731920719147,
+     -27.32693302631378
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:34",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -76.43420567642897,
+     -112.08833069074899
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1355",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -151.64029425382614,
+     -148.5270383656025
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:924",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -12.980515122413635,
+     -8.014437556266785
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:28",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -41.606513142585754,
+     -38.68119192123413
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:604",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -26.68722478672862,
+     -23.969303369696718
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1093",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -216.1262527210638,
+     -219.06535166152753
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:993",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -80.86744320392609,
+     -151.96802833711263
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:401",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -82.27337249275297,
+     -79.15251948684454
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:951",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -56.2962167263031,
+     -47.27079966664314
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:843",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -104.23240970820189,
+     -104.80627758055925
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1247",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -50.31733391433954,
+     -47.0480837021023
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1810",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -53.175088956952095,
+     -61.19869315624237
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1492",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -36.28414964675903,
+     -42.635801911354065
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:488",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -25.214654624462128,
+     -33.080164432525635
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1480",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -49.76554545760155,
+     -44.83000311255455
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:554",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -132.72936757653952,
+     -126.14142686128616
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1195",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -50.569387063384056,
+     -44.901594430208206
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1205",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -20.21601782925427,
+     -26.805855944752693
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:10",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -27.75649693980813,
+     -35.37742790952325
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1197",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -22.2939395904541,
+     -22.339310884475708
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:0",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -98.64826410636306,
+     -103.06640020385385
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:541",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -108.3697276119201,
+     -103.4700506987283
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1311",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -103.44123740890063,
+     -113.8075879245589
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:6",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -168.0036120414734,
+     -145.3399819433689
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1406",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -23.613806009292603,
+     -20.583104074001312
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:40",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -62.54152389988303,
+     -64.24281549081206
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:612",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -94.58202532678843,
+     -94.86263372004032
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1152",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -22.721584372222424,
+     -22.462387502077036
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:85",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -197.65922240220243,
+     -180.52384771342622
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1396",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -29.03615891933441,
+     -27.99155557155609
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:664",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -88.77379062771797,
+     -89.10891161859035
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:634",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -46.84596925973892,
+     -37.70699203014374
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:258",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -13.181486964225769,
+     -12.56185132265091
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1019",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -80.26703604869545,
+     -71.80230419989675
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:77",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -62.894081592559814,
+     -54.15658795833588
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1136",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -338.6421483985614,
+     -344.26057335035875
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:555",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -50.648488223552704,
+     -52.59270125627518
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:524",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -25.762975573539734,
+     -33.44798290729523
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1541",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -13.483913660049438,
+     -17.60291016101837
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:245",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -74.09816316887736,
+     -74.5718456003815
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1460",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -37.47346189618111,
+     -33.26913898810744
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1181",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -30.243735194206238,
+     -30.772978127002716
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:805",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -64.60612565279007,
+     -57.373127883300185
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:82",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -91.2560794595629,
+     -74.16965452767909
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:118",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -23.116281747817993,
+     -17.531997323036194
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1772",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -90.82321197912097,
+     -97.94374503567815
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:999",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -306.15039852354676,
+     -307.4655463406816
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:538",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -91.9894352555275,
+     -91.95096318423748
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:507",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -53.031896349042654,
+     -48.205402083694935
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:290",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -107.4190744869411,
+     -124.38395103812218
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1747",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -247.25204144930467,
+     -264.4611318013631
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:845",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -52.88738878071308,
+     -53.25333672761917
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:109",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -70.81079977750778,
+     -69.7554184506298
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:337",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -133.1272416311549,
+     -126.92626708198804
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1105",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -75.43419817090034,
+     -78.89176493883133
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:652",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -108.22181565128267,
+     -112.04763710312545
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:717",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -79.2481318092905,
+     -77.66221322165802
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:171",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -27.048676524311304,
+     -36.487656593322754
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:898",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -71.68768057227135,
+     -73.18195825815201
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:186",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -30.8071671128273,
+     -48.397854685783386
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1150",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -33.59218141436577,
+     -36.856472849845886
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:54",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -29.225690307095647,
+     -57.70878225564957
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1596",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -32.769882953725755,
+     -33.607179558835924
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:662",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -38.72050288319588,
+     -36.13073655962944
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1303",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -102.05186245590448,
+     -100.88499457389116
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:815",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -41.53079790621996,
+     -42.166316755115986
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1342",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -108.00390976644121,
+     -106.35317832208239
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:384",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -50.89646244049072,
+     -43.14216333627701
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:535",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -56.33838176727295,
+     -56.69666284322739
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1151",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -126.75958907604218,
+     -108.7741180807352
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:119",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -59.802791967988014,
+     -64.10152877867222
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:494",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -98.70420472318074,
+     -79.43067689420423
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:232",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -47.01917594624683,
+     -51.58322467608377
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:39",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -48.38116932660341,
+     -45.760268442332745
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:349",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -75.39038054645061,
+     -86.94776846468449
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:247",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -47.76755062676966,
+     -49.567461140453815
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1548",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -34.34618037939072,
+     -44.77623322606087
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1285",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -26.500916451215744,
+     -54.19041985273361
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1096",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -26.71768283843994,
+     -14.066307857632637
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:422",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -31.12541675567627,
+     -34.07475674152374
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1312",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -36.710856914520264,
+     -37.08829069137573
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:62",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -148.41753800935112,
+     -153.33301870175637
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:530",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -39.44722771644592,
+     -33.146558562642895
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:579",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -26.35168594121933,
+     -51.399612843990326
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:140",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -46.0719183832407,
+     -38.42920155078173
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:630",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -59.83564209938049,
+     -54.03234076499939
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1275",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -27.875176787376404,
+     -26.996151357889175
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1109",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -33.45884609222412,
+     -32.684303402900696
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1539",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -36.47452901303768,
+     -25.83293317258358
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:752",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -9.474409818649292,
+     -11.189104318618774
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:704",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -22.483813881874084,
+     -16.273115515708923
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:544",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -21.337425351142883,
+     -21.304357945919037
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:768",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -147.74180335277924,
+     -152.78043173317565
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1036",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -46.20700269937515,
+     -46.034072894603014
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:731",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -28.857340559363365,
+     -30.328765954822302
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:556",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -92.4478046814911,
+     -106.76448002143297
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:514",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -48.61540603637695,
+     -60.45237839221954
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:836",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -104.63235469534993,
+     -106.25389628484845
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:73",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -154.9251839965582,
+     -166.60483994334936
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:984",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -27.921006947755814,
+     -41.66211861371994
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1123",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -45.72226646915078,
+     -83.96252191095846
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1144",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -50.074603855609894,
+     -47.30884802341461
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1114",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -9.294729271903634,
+     -14.311516225337982
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:550",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -58.89322044234723,
+     -50.176746412413195
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1359",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -31.487473898683675,
+     -32.64307027414907
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:251",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -99.07531808316708,
+     -70.97097572335042
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:296",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -18.50082778930664,
+     -31.295862197875977
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1277",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -72.28276245016605,
+     -61.11801221454516
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:601",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -9.185099005699158,
+     -14.17775022983551
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:415",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -6.023377895355225,
+     -8.980873227119446
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1625",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -13.377350442111492,
+     -27.73440896719694
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:838",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -44.75640049576759,
+     -53.99426794052124
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1161",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -35.83335370570421,
+     -36.569265231490135
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:945",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -33.40924513479695,
+     -30.16590318083763
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:158",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -47.37574564293027,
+     -45.51253931596875
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1189",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -89.35429909825325,
+     -87.30695630609989
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1654",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -72.35146003961563,
+     -48.9905062019825
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:919",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -12.618719577789307,
+     -7.631308078765869
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1171",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -33.569245517253876,
+     -38.142002671957016
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1274",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -50.00386303663254,
+     -73.58613994717598
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1602",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -115.55583893341827,
+     -118.37550318075228
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1813",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -30.834226608276367,
+     -35.64686298370361
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:102",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -26.033916434273124,
+     -32.58358311653137
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1442",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -36.61020290851593,
+     -31.47620391845703
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:210",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -94.00611652433872,
+     -88.07402338087559
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1515",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -22.36319527029991,
+     -14.339179694652557
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1666",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -368.036459621042,
+     -369.7346586845815
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:279",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -26.2833594083786,
+     -22.844861328601837
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1833",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -81.50831121392548,
+     -79.15788120217621
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:581",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -79.06665658950806,
+     -84.26310666464269
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:831",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -19.29550465941429,
+     -20.867815852165222
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:590",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -41.258331544697285,
+     -31.721569254994392
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:762",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -95.42181596073351,
+     -97.2502727947176
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1186",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -56.92070174217224,
+     -57.64042389392853
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1291",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -29.161014080047607,
+     -42.37631821632385
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:903",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -215.7821402689442,
+     -219.80372174736112
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1676",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -42.930004723370075,
+     -39.942493200302124
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:75",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -212.9469806549023,
+     -178.67493319511414
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:490",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -36.86182999610901,
+     -55.834351778030396
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:798",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -36.38672578334808,
+     -33.226706862449646
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1787",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -75.82865339075215,
+     -82.71227743779309
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:388",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -33.16258493065834,
+     -44.1351323723793
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1647",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -60.29071093350649,
+     -61.74368063424481
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1632",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -77.61278992146254,
+     -82.18868689984083
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:428",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -21.646119840443134,
+     -23.5094575881958
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:452",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -33.78114265203476,
+     -37.41220474243164
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1381",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -44.180489748716354,
+     -52.678167432546616
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:742",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -44.09092628955841,
+     -37.91737461090088
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1754",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -41.61341144144535,
+     -26.030469003133476
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:897",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -71.47936496487819,
+     -62.61333151510917
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:789",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -20.881763316690922,
+     -23.07113769184798
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1193",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -276.5162535153795,
+     -256.40967315016314
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:126",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -218.97323959838832,
+     -218.48803003912326
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1481",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -45.89596003293991,
+     -45.70655897259712
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:640",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -115.84066770970821,
+     -75.82990492135286
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:910",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -28.764923319220543,
+     -27.514935478568077
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1329",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -30.003138676285744,
+     -29.673087432980537
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:713",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -46.5746752358973,
+     -38.728028152137995
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:785",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -153.68027118593454,
+     -170.09923414327204
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:567",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -53.32991620898247,
+     -59.13842210918665
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:479",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -26.39750051498413,
+     -24.3684720993042
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:681",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -40.01492923498154,
+     -39.13501501083374
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1646",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -42.52724742889404,
+     -42.028355062007904
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:147",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -74.83509646356106,
+     -68.67598555237055
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1713",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -25.764395266771317,
+     -25.56004326045513
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:893",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -28.077268958091736,
+     -34.08230185508728
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:955",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -59.35120279341936,
+     -46.270746514201164
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1045",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -49.012143563479185,
+     -64.90395388752222
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:205",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -60.14726501703262,
+     -48.25969687104225
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:240",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -79.69970387965441,
+     -61.9979645665735
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:990",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -64.88801154494286,
+     -67.5097092576325
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:802",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -17.272794902324677,
+     -60.87844894826412
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1256",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -28.0155428647995,
+     -33.729469776153564
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:8",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -72.91874586045742,
+     -79.97530932724476
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1073",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -156.44375590793788,
+     -158.13725413382053
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:679",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -200.44185211346485,
+     -206.34793753820122
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:816",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -30.829169750213623,
+     -29.47422194480896
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:464",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -38.263808488845825,
+     -33.817305624485016
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:585",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -57.40106841176748,
+     -67.97103518247604
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:58",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -31.352677810937166,
+     -35.00033991411328
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1545",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -69.59139555227011,
+     -66.18195893173106
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1027",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -105.80598090961576,
+     -96.64897818118334
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1320",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -148.62548182392493,
+     -139.58632644859608
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:4",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -37.7019719183445,
+     -45.23467442393303
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:20",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -80.88085792213678,
+     -86.34683665260673
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1341",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -33.87766835093498,
+     -35.81026276946068
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1126",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -19.575401782989502,
+     -35.34126788377762
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1457",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -130.063466290012,
+     -131.68962235748768
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:417",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -34.2153589874506,
+     -33.73602273315191
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:492",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -72.67545914277434,
+     -74.30730509757996
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1404",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -72.83802035450935,
+     -79.25652158260345
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1510",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -41.61688342690468,
+     -42.215856075286865
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1690",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -66.8275990486145,
+     -70.09735077619553
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:799",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -43.77632549405098,
+     -45.110768320038915
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1041",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -124.32246986823156,
+     -135.34261040994897
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:498",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -33.44730278849602,
+     -40.96939176041633
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1192",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -28.394378185272217,
+     -29.714361667633057
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:316",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -92.21510094031692,
+     -98.73705868050456
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:373",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -215.3993327410426,
+     -203.18937448202632
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1115",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -38.75257217884064,
+     -32.710678935050964
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:872",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -52.65351086854935,
+     -76.19491623342037
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:777",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -26.462184734642506,
+     -28.36572713404894
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1202",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -143.3691078349948,
+     -158.38382804766297
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:996",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -36.547097474336624,
+     -51.17378616333008
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:736",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -27.93397718667984,
+     -26.003377497196198
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:732",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -28.1429533213377,
+     -41.470423579216
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1827",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -32.62198281288147,
+     -29.705379962921143
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1395",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -36.335095435380936,
+     -36.11770185828209
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1753",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -136.64746464416385,
+     -133.95427260547876
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1441",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -97.4712498486042,
+     -92.77981594204903
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1124",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -33.56829818803817,
+     -36.735212713014334
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:709",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -15.560836553573608,
+     -31.422447472810745
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:794",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -21.602402180433273,
+     -30.63686403632164
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1364",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -31.00102424621582,
+     -19.681250423192978
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1016",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -32.42940316069871,
+     -32.05274628289044
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1733",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -28.517189413309097,
+     -19.632645934820175
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1706",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -32.015469551086426,
+     -29.555513858795166
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:944",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -46.08912907540798,
+     -41.25938557088375
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:228",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -35.44885963574052,
+     -34.72894376516342
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1552",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -29.286706149578094,
+     -25.72232449054718
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:168",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -177.52581255251425,
+     -143.2485773700755
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:502",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -64.55429656803608,
+     -72.43329538404942
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:834",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -76.72929265163839,
+     -68.35872306488454
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:982",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -19.62349597737193,
+     -15.300894676707685
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1060",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -26.76248389482498,
+     -24.97903999686241
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1507",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -13.27728545665741,
+     -9.54294827580452
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:381",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -133.5711004305631,
+     -130.06976841576397
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1356",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -72.32195284450427,
+     -73.54517739731818
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1085",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -36.68581108376384,
+     -36.43258449435234
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1184",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -33.759292244911194,
+     -33.236042737960815
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:868",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -28.387104738503695,
+     -27.583606231957674
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:820",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -11.449978579301387,
+     -16.9355345107615
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1820",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -51.2250075340271,
+     -53.263297617435455
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1082",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -43.48864281177521,
+     -50.39032161235809
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:563",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -45.57744365930557,
+     -31.999121487140656
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:444",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -51.58501076698303,
+     -116.80897946190089
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1031",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -74.29068736732006,
+     -86.5541328638792
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:657",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -109.08564015757293,
+     -104.23118831310421
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1474",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -168.15229452215135,
+     -153.3219396630302
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:705",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -66.3791131824255,
+     -66.49131682515144
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:222",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -11.884237825870514,
+     -15.118363708257675
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1376",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -380.68252268980723,
+     -374.8370039091096
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:739",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -43.99264430999756,
+     -57.98139309883118
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1132",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -40.824913024902344,
+     -35.2998251914978
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:911",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -40.329305773600936,
+     -32.866707026958466
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1246",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -30.783744037151337,
+     -38.442779675126076
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1318",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -25.098989486694336,
+     -32.224355936050415
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:352",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -63.183695152401924,
+     -64.90526347607374
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1206",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -10.253850936889648,
+     -10.56883405521512
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:55",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -96.75805079936981,
+     -104.67568629980087
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1708",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -122.71565717458725,
+     -133.81459852308035
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1236",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -35.72477366030216,
+     -45.669340431690216
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1703",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -15.148447036743164,
+     -19.361684560775757
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:793",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -46.33093482523691,
+     -49.49489288695622
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:849",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -105.62200444936752,
+     -100.62314081192017
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1141",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -25.942359924316406,
+     -25.641179084777832
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1512",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -32.46944027580321,
+     -24.33901084959507
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1801",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -34.426171481609344,
+     -23.890924394130707
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:197",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -30.319521963596344,
+     -30.87984663248062
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:570",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -57.42709445953369,
+     -39.501272559165955
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:173",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -28.268090695142746,
+     -19.734383679926395
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:565",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -97.98258893936872,
+     -97.36370487511158
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1125",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -17.361549496650696,
+     -25.343228921294212
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:887",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -60.384108155965805,
+     -72.65394547581673
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:440",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -160.31291997805238,
+     -164.79418167378753
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1778",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -185.05290151527151,
+     -166.18548823194578
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1431",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -65.60147651284933,
+     -68.47254332154989
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1375",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -71.74948705360293,
+     -66.24509923160076
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:656",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -69.35494002699852,
+     -69.20840322971344
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1600",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -25.26358163356781,
+     -28.8492089509964
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:226",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -56.68384665250778,
+     -64.71455995738506
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:784",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -47.28576019406319,
+     -47.53293861448765
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:515",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -193.6697988822125,
+     -193.12740078754723
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:689",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -50.9210714250803,
+     -45.81348890066147
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1367",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -403.3368155658245,
+     -387.32990050315857
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1173",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -42.65972876548767,
+     -46.50509572029114
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1496",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -86.3553584915353,
+     -25.88645601272583
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1586",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -31.702066525816917,
+     -34.952270835638046
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1681",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -11.189536333084106,
+     -15.091454982757568
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1595",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -19.96532940864563,
+     -20.19607201218605
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:169",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -34.664763391017914,
+     -42.61442679166794
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:829",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -272.7429938693531,
+     -284.2657763645984
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1229",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -94.17895940924063,
+     -79.61818161839619
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:807",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -18.275175094604492,
+     -18.324974060058594
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1281",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -57.26554883643985,
+     -55.60884613916278
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:274",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -148.25078390911222,
+     -160.26015417650342
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:667",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -175.6635570526123,
+     -178.08839869499207
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:354",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -134.86025807168335,
+     -139.20824090763927
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:965",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -41.39319299161434,
+     -26.156980127096176
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:364",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -43.199883580207825,
+     -52.12063159421086
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:249",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -63.95762672275305,
+     -74.230046287179
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1526",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -83.33959180495003,
+     -73.75361132679973
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:588",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -54.778767094016075,
+     -52.593679554760456
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1134",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -24.53551072627306,
+     -24.42943239212036
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:331",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -72.03630836121738,
+     -54.7940627313219
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1580",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -25.315219908952713,
+     -32.61782914400101
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1002",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -245.92139685549773,
+     -246.03958437032998
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:842",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -146.57902629394084,
+     -141.91606290102936
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1522",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -62.17884873598814,
+     -65.85270794481039
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1692",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -39.41932827234268,
+     -45.88563856482506
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:744",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -44.44661355018616,
+     -44.49099588394165
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:202",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -34.461573138833046,
+     -32.15664691850543
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:626",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -54.76233410835266,
+     -57.399320125579834
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:691",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -32.092570781707764,
+     -31.649728298187256
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:265",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -146.4408809747547,
+     -146.82448336295784
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1015",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -19.11991521716118,
+     -24.88183581829071
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1767",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -38.52671813964844,
+     -51.41209417581558
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:676",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -55.11684460192919,
+     -58.836614802479744
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:839",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -23.37975764274597,
+     -46.36162883043289
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:776",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -360.1572922170162,
+     -351.8925639912486
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1324",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -29.85272851586342,
+     -30.634730339050293
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1350",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -94.0775705575943,
+     -65.024633185938
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1088",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -49.93442910909653,
+     -149.3113258033991
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1576",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -25.354594707489014,
+     -27.961950540542603
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1066",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -23.687176302075386,
+     -28.29741445183754
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:481",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -63.76035883370787,
+     -64.21275271102786
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:193",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -50.87047431617975,
+     -43.088500913232565
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1523",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -30.47881892323494,
+     -36.928379476070404
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:485",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -36.29827602952719,
+     -28.86527505889535
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1695",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -73.64037451893091,
+     -62.22838452458382
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:49",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -28.471760727465153,
+     -29.378580268472433
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:639",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -42.674028577283025,
+     -34.51547163911164
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:448",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -109.02305564284325,
+     -76.93706459738314
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1301",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -32.82809221744537,
+     -33.905946016311646
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:624",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -139.11607622751035,
+     -143.7114782894496
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1683",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -248.7805335316807,
+     -203.29944521561265
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1588",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -33.456160485744476,
+     -26.280513644218445
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1773",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -53.18563787639141,
+     -60.559234760701656
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:15",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -44.47679603099823,
+     -48.334482938051224
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:379",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -8.959664463996887,
+     -8.250223994255066
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:592",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -95.21750360529404,
+     -83.8037742646411
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:179",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -29.295401421375573,
+     -48.57301703095436
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:853",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -58.45383447408676,
+     -62.74380940198898
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:390",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -97.91208735108376,
+     -90.79776453971863
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:345",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -42.19771218299866,
+     -67.80290532112122
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1139",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -24.700326919555664,
+     -19.3669236600399
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1264",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -49.60619020462036,
+     -43.728121757507324
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1811",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -57.862857948988676,
+     -49.92542439326644
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:351",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -53.29129220917821,
+     -52.2059682905674
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1142",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -41.47194707207382,
+     -34.096826523542404
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1446",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -26.750044524669647,
+     -23.304892122745514
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:871",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -174.4996461342089,
+     -177.24372649146244
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1727",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -13.621384620666504,
+     -10.098399356007576
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1587",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -31.286636769771576,
+     -42.83839309215546
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:438",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -78.48866450693458,
+     -79.97464755084366
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1059",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -56.68485549092293,
+     -66.00579297542572
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:782",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -60.41935323551297,
+     -60.34355944767594
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:122",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -54.706785917282104,
+     -47.01249718666077
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:622",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -26.20069891901221,
+     -24.465603418066166
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1038",
+    "label": 0,
+    "prediction": 1,
+    "log_likelihoods": [
+     -65.67412847653031,
+     -62.32849634066224
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1531",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -48.90822025202215,
+     -57.20653207600117
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:181",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -28.27205264568329,
+     -29.81674826145172
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:642",
+    "label": 0,
+    "prediction": 0,
+    "log_likelihoods": [
+     -32.1246799826622,
+     -38.05822676420212
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1188",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -111.33141869306564,
+     -106.80789248645306
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:1794",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -46.2825288772583,
+     -40.99455165863037
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:57",
+    "label": 1,
+    "prediction": 0,
+    "log_likelihoods": [
+     -19.48128765821457,
+     -69.52912625670433
+    ],
+    "correct": false
+   },
+   {
+    "id": "piqa:validation:1564",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -79.76720243319869,
+     -69.61052178964019
+    ],
+    "correct": true
+   },
+   {
+    "id": "piqa:validation:238",
+    "label": 1,
+    "prediction": 1,
+    "log_likelihoods": [
+     -57.43746145069599,
+     -43.387469745241106
+    ],
+    "correct": true
+   }
+  ]
+ },
+ "cache": {
+  "regimes": {
+   "32": 27.464693529938117,
+   "448": 12.66562071204271
+  },
+  "runs": [
+   {
+    "id": "wikitext2:validation:480",
+    "prefill": 32,
+    "nll": 298.9229517914355,
+    "tokens": 64
+   },
+   {
+    "id": "wikitext2:validation:480",
+    "prefill": 448,
+    "nll": 195.70927484775893,
+    "tokens": 64
+   },
+   {
+    "id": "wikitext2:validation:314",
+    "prefill": 32,
+    "nll": 116.37631886537565,
+    "tokens": 64
+   },
+   {
+    "id": "wikitext2:validation:314",
+    "prefill": 448,
+    "nll": 108.61903772705409,
+    "tokens": 64
+   },
+   {
+    "id": "wikitext2:validation:416",
+    "prefill": 32,
+    "nll": 211.83632626198232,
+    "tokens": 64
+   },
+   {
+    "id": "wikitext2:validation:416",
+    "prefill": 448,
+    "nll": 155.21496467027464,
+    "tokens": 64
+   },
+   {
+    "id": "wikitext2:validation:202",
+    "prefill": 32,
+    "nll": 255.387188507244,
+    "tokens": 64
+   },
+   {
+    "id": "wikitext2:validation:202",
+    "prefill": 448,
+    "nll": 211.52817847486585,
+    "tokens": 64
+   },
+   {
+    "id": "wikitext2:validation:40",
+    "prefill": 32,
+    "nll": 153.53910812921822,
+    "tokens": 64
+   },
+   {
+    "id": "wikitext2:validation:40",
+    "prefill": 448,
+    "nll": 151.3017577637802,
+    "tokens": 64
+   },
+   {
+    "id": "wikitext2:validation:208",
+    "prefill": 32,
+    "nll": 188.83764540450647,
+    "tokens": 64
+   },
+   {
+    "id": "wikitext2:validation:208",
+    "prefill": 448,
+    "nll": 100.51293721073307,
+    "tokens": 64
+   },
+   {
+    "id": "wikitext2:validation:275",
+    "prefill": 32,
+    "nll": 226.13472880539484,
+    "tokens": 64
+   },
+   {
+    "id": "wikitext2:validation:275",
+    "prefill": 448,
+    "nll": 180.7193271331489,
+    "tokens": 64
+   },
+   {
+    "id": "wikitext2:validation:481",
+    "prefill": 32,
+    "nll": 245.1712020151317,
+    "tokens": 64
+   },
+   {
+    "id": "wikitext2:validation:481",
+    "prefill": 448,
+    "nll": 196.3068638216355,
+    "tokens": 64
+   }
+  ]
+ }
+}

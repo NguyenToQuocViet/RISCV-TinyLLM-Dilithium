@@ -15,7 +15,7 @@ three exact substitutions, each guarded by a bound check with a fallback to the 
 
 Extra entry points: ``forward_rows`` (LM head only on selected rows) and ``packed_forward``
 (several sequences sharing a prefix packed in one call with a tree attention mask). Both are
-exact for any runtime whose attention depends only on the allowed key set (true for v1.1);
+exact for any runtime whose attention depends only on the allowed key set (true for v1.1 and v1.2);
 ``ptq.evaluation.fast`` checks this per variant before using them.
 """
 from pathlib import Path
@@ -26,6 +26,7 @@ import torch.nn.functional as F
 
 from ptq.contract.runtime import ArtifactCache, ContractRuntime, RuntimeFormat
 from ptq.contract.integer import multiply_shift, round_divide, round_divide_scalar, round_shift
+from ptq.contract import softmax as softmax_contract
 
 FP32_EXACT = 1 << 24      # every integer with |x| <= 2**24 is exact in FP32
 FP64_EXACT = 1 << 53
@@ -279,7 +280,7 @@ class FastContractRuntime(ContractRuntime):
         shift = self.coefficients["embedding.to_residual.shift"].to(torch.int64)[ids].unsqueeze(-1)
         return exact_multiply_shift(raw, multiplier, shift).clamp(*self._format("model.embed_tokens.output").bounds)
 
-    # ----- nonlinear blocks (v1.1 algorithms, fast exact arithmetic) ---------------------------
+    # ----- nonlinear blocks (contract algorithms, fast exact arithmetic) ------------------------
     def _rms(self, name, codes, source_format):
         aligned = self.config.get("aligned_norm_inputs", {}).get(name)
         if source_format.axis is not None:
@@ -332,6 +333,22 @@ class FastContractRuntime(ContractRuntime):
         # For narrow scores, tabulate the exact delta -> index -> exp per head.
         # Never substitute a table for a variant's own _softmax implementation.
         fmt = self._format(prefix+".score")
+        if self.softmax_direct_e8:
+            # v1.2: E = T_h[d] (0 for d >= table length); the row sum S is kept for the E8 step.
+            if prefix not in self._exp_tables:
+                table = self.coefficients[softmax_contract.table_name(prefix)].to(torch.float64)
+                padded = torch.zeros((self.query_heads, max(1 << fmt.bits, table.shape[-1])), dtype=torch.float64)
+                padded[:, :table.shape[-1]] = table
+                self._exp_tables[prefix] = padded
+            top = scores.masked_fill(~allowed, fmt.bounds[0]).amax(-1, keepdim=True)
+            delta = (top-scores).clamp_min_(0).long()
+            heads = torch.arange(self.query_heads).view(1, -1, 1, 1)
+            exp = self._exp_tables[prefix][heads, delta].masked_fill_(~allowed, 0)
+            denominator = exp.sum(-1, keepdim=True)
+            if not torch.all(denominator >= softmax_contract.EXP_MAX):
+                raise ArithmeticError("softmax denominator invariant")
+            self._softmax_denominator = denominator
+            return exp
         if fmt.bits <= 8:
             if prefix not in self._exp_tables:
                 delta = torch.arange(1 << fmt.bits).view(1, 1, 1, -1).expand(1, self.query_heads, 1, -1)
@@ -437,15 +454,31 @@ class FastContractRuntime(ContractRuntime):
             dot = exact_matmul(grouped_q, k[:, :, :length].transpose(-2, -1))
             dot = dot.reshape(batch, self.query_heads, rows, length)
             score = self._apply(dot, prefix+".qk_to_score", axis=1, clamp=self._format(prefix+".score").bounds)
+            self._softmax_denominator = None
             probabilities = self._softmax(score, allowed[..., start:end, :length], prefix)
             grouped_p = probabilities.reshape(batch, self.kv_heads, self.groups*rows, length)
             pv = exact_matmul(grouped_p, v[:, :, :length]).reshape(batch, self.query_heads, rows, self.head_dim)
+            if self.softmax_direct_e8:
+                pv = self._e8_normalize(pv, self._softmax_denominator)
             # A variant may use per-row statistics from its immediately preceding softmax.
             chunks.append(self._apply(pv, prefix+".pv_to_context", axis=1,
                                       clamp=self._format(prefix+".context").bounds))
         pv = chunks[0] if len(chunks) == 1 else torch.cat(chunks, dim=2)
         context = pv.transpose(1, 2).contiguous().reshape(batch, seq, self.hidden_size)
         return self._linear(prefix+".o_proj", context, token0)
+
+    def _e8_normalize(self, accumulator, denominator):
+        """U = RNE(A*R/2^k), R = RNE(4095*2^k/S): exact in FP64 since |A*R| < 2**41."""
+        if denominator is None:
+            raise RuntimeError("E8 normalization needs the row sums of this call's _softmax")
+        shift = softmax_contract.floor_log2(denominator.to(torch.int64))+int(self.softmax["ratio_shift_offset"])
+        numerator = ((1 << int(self.softmax["probability_bits"]))-1)*torch.pow(2., shift.to(torch.float64))
+        ratio = exact_round_divide(numerator, denominator, as_float=True)
+        if _maxabs(accumulator)*_maxabs(ratio) >= FP64_EXACT:
+            return softmax_contract.e8_normalize(accumulator.to(torch.int64), denominator.to(torch.int64),
+                                                 self.softmax["probability_bits"],
+                                                 self.softmax["ratio_shift_offset"]).to(torch.float64)
+        return torch.round(accumulator*(ratio*_pow2(shift)))
 
     def _allowed(self, positions, batch, seq, key_length, attention_mask):
         if self._packed_allowed is not None:
@@ -616,7 +649,7 @@ class FastContractRuntime(ContractRuntime):
     def packed_forward(self, ids, positions, allowed, rows):
         """One no-cache forward over a packed token list with explicit positions and a [T, T]
         boolean attention mask; LM head only on ``rows``. Exact iff the runtime's attention result
-        for a query depends only on its allowed key set (and key order), as in v1.1."""
+        for a query depends only on its allowed key set (and key order), as in v1.1 and v1.2."""
         ids = torch.as_tensor(ids, dtype=torch.long).reshape(1, -1)
         positions = torch.as_tensor(positions, dtype=torch.int64).reshape(-1)
         if int(positions.max()) >= 512:

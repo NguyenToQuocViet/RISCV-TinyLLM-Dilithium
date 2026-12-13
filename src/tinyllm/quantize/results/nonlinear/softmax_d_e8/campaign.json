@@ -1,0 +1,251 @@
+{
+ "question": "Softmax exponential table for E8: I (v1.1 LUT32 via score_to_index) or D (direct per-head table)",
+ "decision": {
+  "date": "2026-12-13",
+  "by": "TinyLLM owner",
+  "chosen": "D-E8",
+  "gate_change": "KV decode gate measured on all 64 selection windows (numerical_contract.md \u00a714.3)",
+  "note": "D-E8 failed the 8-case KV448 gate (ratio 1.0538); the owner accepted D-E8 and changed the KV gate after seeing these results."
+ },
+ "artifact": "v1.1 artifact_fold at commit f49713b (results/numerical/shared_smooth/artifact_fold); both variants share every tensor except the Softmax",
+ "backend": "ptq.evaluation.fast full mode, 4 threads, PyTorch 2.6 CPU, no reuse; variants in softmax_variants.py",
+ "heldout_used": false,
+ "official_8case_protocol": {
+  "i_e8": {
+   "ppl64": 23.475108175918482,
+   "piqa_correct": 612,
+   "cache8_ppl": {
+    "32": 27.211083549948455,
+    "448": 12.587253315647484
+   },
+   "cache8_codes_equal": true,
+   "cache8_prefix_preserved": true,
+   "identity_digest": "a46f4540cca1af3de0208ba10e544d278112c0586eb6b1ea2920c8430cc569f4",
+   "seconds": 854.3
+  },
+  "d_e8": {
+   "ppl64": 23.4265626307012,
+   "piqa_correct": 612,
+   "cache8_ppl": {
+    "32": 27.464693529938117,
+    "448": 12.66562071204271
+   },
+   "cache8_codes_equal": true,
+   "cache8_prefix_preserved": true,
+   "identity_digest": "a46f4540cca1af3de0208ba10e544d278112c0586eb6b1ea2920c8430cc569f4",
+   "seconds": 855.5
+  }
+ },
+ "kv64_and_paired": {
+  "gates": {
+   "i_e8": {
+    "status": "complete",
+    "ppl64": 23.475108175918482,
+    "piqa": 612,
+    "kv32": 27.211083549948455,
+    "kv448": 12.587253315647484,
+    "ratios": {
+     "ppl64": 1.0398850663925343,
+     "kv32": 1.0200558403612692,
+     "kv448": 1.047241397608837
+    },
+    "codes_equal": true,
+    "prefix": true,
+    "pass_v1_1": true,
+    "pass_strict": true,
+    "pass_relaxed": true
+   },
+   "d_e8": {
+    "status": "complete",
+    "ppl64": 23.4265626307012,
+    "piqa": 612,
+    "kv32": 27.464693529938117,
+    "kv448": 12.66562071204271,
+    "ratios": {
+     "ppl64": 1.0377346274197707,
+     "kv32": 1.0295628613068886,
+     "kv448": 1.0537614524349268
+    },
+    "codes_equal": true,
+    "prefix": true,
+    "pass_v1_1": false,
+    "pass_strict": false,
+    "pass_relaxed": true
+   }
+  },
+  "paired": {
+   "D_minus_I_e8": {
+    "ppl64": {
+     "mean_nll_per_token": -0.002070099496178671,
+     "ci95": [
+      -0.005925565106787823,
+      0.0018311146527171312
+     ],
+     "se": 0.0019852601342894407,
+     "ppl_ratio": 0.9979320416820445,
+     "windows_better": 35,
+     "windows": 64
+    },
+    "kv_ext32": {
+     "mean_nll_per_token": -0.006448486070507187,
+     "ci95": [
+      -0.018751140284158918,
+      0.006229365460071265
+     ],
+     "se": 0.006365233308543736,
+     "ppl_ratio": 0.9935722607965451,
+     "windows_better": 37,
+     "windows": 64
+    },
+    "kv8_32": {
+     "mean_nll_per_token": 0.00927693440752364,
+     "ci95": [
+      -0.027621692903267103,
+      0.04693169904136586
+     ],
+     "se": 0.019202563811318935,
+     "ppl_ratio": 1.0093200985372057,
+     "windows_better": 3,
+     "windows": 8
+    },
+    "kv_ext448": {
+     "mean_nll_per_token": -0.0011489735214045282,
+     "ci95": [
+      -0.011256253774019287,
+      0.008978691161028117
+     ],
+     "se": 0.005098401698300448,
+     "ppl_ratio": 0.9988516862959435,
+     "windows_better": 33,
+     "windows": 64
+    },
+    "kv8_448": {
+     "mean_nll_per_token": 0.006206631996292344,
+     "ci95": [
+      -0.020563367931216447,
+      0.0311548787329059
+     ],
+     "se": 0.013291383866245697,
+     "ppl_ratio": 1.0062259330475065,
+     "windows_better": 3,
+     "windows": 8
+    },
+    "piqa": {
+     "I": 612,
+     "D": 612,
+     "only_first": 29,
+     "only_second": 29,
+     "p_two_sided": 1.0
+    }
+   }
+  },
+  "kv_ext": {
+   "32": {
+    "fp32": 32.031451066417056,
+    "i_e8": {
+     "ppl": 33.263502870674,
+     "ratio": 1.0384638148831375
+    },
+    "d_e8": {
+     "ppl": 33.04969374922794,
+     "ratio": 1.0317888403088442
+    }
+   },
+   "448": {
+    "fp32": 15.957305091950328,
+    "i_e8": {
+     "ppl": 16.60538154139692,
+     "ratio": 1.0406131515135042
+    },
+    "d_e8": {
+     "ppl": 16.586313354211846,
+     "ratio": 1.0394182011709998
+    }
+   }
+  },
+  "diagnostics": {
+   "i_e8": {
+    "kl_fp32_to_variant": 0.03617270727725827,
+    "top1_agreement": 0.8794642857142857
+   },
+   "d_e8": {
+    "kl_fp32_to_variant": 0.035625409398374934,
+    "top1_agreement": 0.8798312133072407
+   }
+  },
+  "checks": {
+   "i_e8_paired_rows_match_full64": 0.0,
+   "d_e8_paired_rows_match_full64": 0.0,
+   "fp32_kv32_8case_rebuilt": [
+    26.67607716876767,
+    26.676072498453824
+   ],
+   "i_e8_kv32_rows_vs_cached": 0.0,
+   "d_e8_kv32_rows_vs_cached": 0.0,
+   "fp32_kv448_8case_rebuilt": [
+    12.019434668663957,
+    12.019438254052904
+   ],
+   "i_e8_kv448_rows_vs_cached": 0.0,
+   "d_e8_kv448_rows_vs_cached": 0.0
+  }
+ },
+ "config_selection_replay": {
+  "status": "stopped by owner after 13 of 29 artifacts",
+  "method": "v1 factor screen (contract_improvement) rerun with D-P12 and I-P12 on selection windows 0..7; I replay matched the stored screen",
+  "families_completed": [
+   "context",
+   "embedding",
+   "gate_up",
+   "k_pre",
+   "logits",
+   "norm"
+  ],
+  "same_widths_selected_for_completed_families": true,
+  "runs": {
+   "i_p12": {
+    "combined_high_quick8_ppl": 20.95995389152768,
+    "relative_ppl_increase": {
+     "residual_w20": 0.004121166420755911,
+     "residual_w18": 0.007445109904298907,
+     "residual_w16": 0.020807002193993746,
+     "boundary_context_w12": 0.005931605512611931,
+     "boundary_context_w8": 0.008309830276262675,
+     "boundary_embedding_w12": 0.006287216974226754,
+     "boundary_embedding_w8": 0.005753960209036791,
+     "boundary_gate_up_w12": 0.0046639264282747495,
+     "boundary_gate_up_w8": 0.038568950264763965,
+     "boundary_k_pre_w12": 0.004357515181289186,
+     "boundary_k_pre_w8": 0.0051539318522008225,
+     "boundary_logits_w12": 5.175132158471132e-05,
+     "boundary_logits_w8": 0.003664739307932204,
+     "boundary_norm_w12": 0.000725133376982756,
+     "boundary_norm_w8": 0.18562643107764112,
+     "boundary_product_w12": 0.04958037019320084
+    }
+   },
+   "d_p12": {
+    "combined_high_quick8_ppl": 21.04851817562907,
+    "relative_ppl_increase": {
+     "residual_w20": 0.0015755308289415366,
+     "residual_w18": -0.0016960022270152328,
+     "residual_w16": 0.019709785018202503,
+     "boundary_context_w12": -0.001154729821853689,
+     "boundary_context_w8": -0.0013156668354728073,
+     "boundary_embedding_w12": 4.060875754820726e-05,
+     "boundary_embedding_w8": -0.0007409097073252358,
+     "boundary_gate_up_w12": 0.0006226596684215977,
+     "boundary_gate_up_w8": 0.02687115490675661,
+     "boundary_k_pre_w12": 0.001543943327850431,
+     "boundary_k_pre_w8": 0.002231032940980069,
+     "boundary_logits_w12": -6.770145894389401e-06,
+     "boundary_logits_w8": 0.001593853452811913,
+     "boundary_norm_w12": 0.0003849766197540206,
+     "boundary_norm_w8": 0.17399459943559806,
+     "boundary_product_w12": 0.0462810692479556
+    }
+   }
+  }
+ },
+ "reproduction": "Restore the v1.1 artifact_fold config.json and coefficients.safetensors from commit f49713b into a folder with the v1.1 weights; from quantize/: PYTHONPATH=results/nonlinear/softmax_d_e8:. .venv/bin/python -m ptq.evaluation.fast --mode full --artifact <v1.1 config> --variant softmax_variants:<i_e8|d_e8> --variant-key <name> --out <json>; run_paired.py <out.json> i_e8 d_e8 with TINYLLM_ARTIFACT=<v1.1 config>; analyze_paired.py reads full_<v>.json and paired.json beside it."
+}

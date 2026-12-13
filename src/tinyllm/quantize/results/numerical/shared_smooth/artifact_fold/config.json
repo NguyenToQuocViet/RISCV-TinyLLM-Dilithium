@@ -99739,9 +99739,11 @@
       "coefficient_bits": 16
     },
     "softmax": {
-      "entries": 32,
-      "c": 8,
-      "probability_bits": 12
+      "algorithm": "direct_e8",
+      "exp_bits": 8,
+      "table_entries": 128,
+      "probability_bits": 12,
+      "ratio_shift_offset": 5
     },
     "silu": {
       "segments": 32,
@@ -99755,7 +99757,7 @@
   "mac_exactness_bound": "integer product absolute sums <2**53: Linear1536*2048*128; QK64*2**23*128; PV512*65535*128",
   "check_mac": true,
   "scale_rescale_bits": 16,
-  "name": "w8a12kv8_smoothquant_shared_fold",
+  "name": "w8a12kv8_smoothquant_shared_fold_d_e8",
   "formats": {
     "lm_head.output": {
       "bits": 8,
@@ -110361,22 +110363,6 @@
       "real_range": {
         "minimum": -2.640596389770508,
         "maximum": 2.6405158051638864
-      },
-      "container_bits": 16
-    },
-    "model.layers.0.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
       },
       "container_bits": 16
     },
@@ -122794,22 +122780,6 @@
       },
       "container_bits": 16
     },
-    "model.layers.1.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
-      },
-      "container_bits": 16
-    },
     "model.layers.1.self_attn.q_proj.output": {
       "bits": 8,
       "signed": true,
@@ -135221,22 +135191,6 @@
       "real_range": {
         "minimum": -13.18046357615894,
         "maximum": 13.180061340332031
-      },
-      "container_bits": 16
-    },
-    "model.layers.10.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
       },
       "container_bits": 16
     },
@@ -147654,22 +147608,6 @@
       },
       "container_bits": 16
     },
-    "model.layers.11.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
-      },
-      "container_bits": 16
-    },
     "model.layers.11.self_attn.q_proj.output": {
       "bits": 8,
       "signed": true,
@@ -160081,22 +160019,6 @@
       "real_range": {
         "minimum": -16.219981231116673,
         "maximum": 16.219486236572266
-      },
-      "container_bits": 16
-    },
-    "model.layers.12.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
       },
       "container_bits": 16
     },
@@ -172514,22 +172436,6 @@
       },
       "container_bits": 16
     },
-    "model.layers.13.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
-      },
-      "container_bits": 16
-    },
     "model.layers.13.self_attn.q_proj.output": {
       "bits": 8,
       "signed": true,
@@ -184941,22 +184847,6 @@
       "real_range": {
         "minimum": -27.047336115604114,
         "maximum": 27.046510696411133
-      },
-      "container_bits": 16
-    },
-    "model.layers.14.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
       },
       "container_bits": 16
     },
@@ -197374,22 +197264,6 @@
       },
       "container_bits": 16
     },
-    "model.layers.15.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
-      },
-      "container_bits": 16
-    },
     "model.layers.15.self_attn.q_proj.output": {
       "bits": 8,
       "signed": true,
@@ -209801,22 +209675,6 @@
       "real_range": {
         "minimum": -25.305398724326302,
         "maximum": 25.30462646484375
-      },
-      "container_bits": 16
-    },
-    "model.layers.16.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
       },
       "container_bits": 16
     },
@@ -222234,22 +222092,6 @@
       },
       "container_bits": 16
     },
-    "model.layers.17.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
-      },
-      "container_bits": 16
-    },
     "model.layers.17.self_attn.q_proj.output": {
       "bits": 8,
       "signed": true,
@@ -234661,22 +234503,6 @@
       "real_range": {
         "minimum": -39.708883938108464,
         "maximum": 39.707672119140625
-      },
-      "container_bits": 16
-    },
-    "model.layers.18.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
       },
       "container_bits": 16
     },
@@ -247094,22 +246920,6 @@
       },
       "container_bits": 16
     },
-    "model.layers.19.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
-      },
-      "container_bits": 16
-    },
     "model.layers.19.self_attn.q_proj.output": {
       "bits": 8,
       "signed": true,
@@ -259521,22 +259331,6 @@
       "real_range": {
         "minimum": -9.472983489486374,
         "maximum": 9.472694396972656
-      },
-      "container_bits": 16
-    },
-    "model.layers.2.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
       },
       "container_bits": 16
     },
@@ -271954,22 +271748,6 @@
       },
       "container_bits": 16
     },
-    "model.layers.20.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
-      },
-      "container_bits": 16
-    },
     "model.layers.20.self_attn.q_proj.output": {
       "bits": 8,
       "signed": true,
@@ -284381,22 +284159,6 @@
       "real_range": {
         "minimum": -43.33307138279366,
         "maximum": 43.331748962402344
-      },
-      "container_bits": 16
-    },
-    "model.layers.21.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
       },
       "container_bits": 16
     },
@@ -296814,22 +296576,6 @@
       },
       "container_bits": 16
     },
-    "model.layers.22.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
-      },
-      "container_bits": 16
-    },
     "model.layers.22.self_attn.q_proj.output": {
       "bits": 8,
       "signed": true,
@@ -309241,22 +308987,6 @@
       "real_range": {
         "minimum": -65.38505966368602,
         "maximum": 65.38306427001953
-      },
-      "container_bits": 16
-    },
-    "model.layers.23.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
       },
       "container_bits": 16
     },
@@ -321674,22 +321404,6 @@
       },
       "container_bits": 16
     },
-    "model.layers.24.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
-      },
-      "container_bits": 16
-    },
     "model.layers.24.self_attn.q_proj.output": {
       "bits": 8,
       "signed": true,
@@ -334101,22 +333815,6 @@
       "real_range": {
         "minimum": -50.29631946775719,
         "maximum": 50.29478454589844
-      },
-      "container_bits": 16
-    },
-    "model.layers.25.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
       },
       "container_bits": 16
     },
@@ -346534,22 +346232,6 @@
       },
       "container_bits": 16
     },
-    "model.layers.26.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
-      },
-      "container_bits": 16
-    },
     "model.layers.26.self_attn.q_proj.output": {
       "bits": 8,
       "signed": true,
@@ -358961,22 +358643,6 @@
       "real_range": {
         "minimum": -145.3713339640492,
         "maximum": 145.3668975830078
-      },
-      "container_bits": 16
-    },
-    "model.layers.27.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
       },
       "container_bits": 16
     },
@@ -371394,22 +371060,6 @@
       },
       "container_bits": 16
     },
-    "model.layers.28.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
-      },
-      "container_bits": 16
-    },
     "model.layers.28.self_attn.q_proj.output": {
       "bits": 8,
       "signed": true,
@@ -383821,22 +383471,6 @@
       "real_range": {
         "minimum": -94.0691146850586,
         "maximum": 94.06624392350204
-      },
-      "container_bits": 16
-    },
-    "model.layers.29.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
       },
       "container_bits": 16
     },
@@ -396254,22 +395888,6 @@
       },
       "container_bits": 16
     },
-    "model.layers.3.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
-      },
-      "container_bits": 16
-    },
     "model.layers.3.self_attn.q_proj.output": {
       "bits": 8,
       "signed": true,
@@ -408681,22 +408299,6 @@
       "real_range": {
         "minimum": -8.541873931884766,
         "maximum": 8.541613254579715
-      },
-      "container_bits": 16
-    },
-    "model.layers.4.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
       },
       "container_bits": 16
     },
@@ -421114,22 +420716,6 @@
       },
       "container_bits": 16
     },
-    "model.layers.5.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
-      },
-      "container_bits": 16
-    },
     "model.layers.5.self_attn.q_proj.output": {
       "bits": 8,
       "signed": true,
@@ -433541,22 +433127,6 @@
       "real_range": {
         "minimum": -13.267558633686331,
         "maximum": 13.2671537399292
-      },
-      "container_bits": 16
-    },
-    "model.layers.6.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
       },
       "container_bits": 16
     },
@@ -445974,22 +445544,6 @@
       },
       "container_bits": 16
     },
-    "model.layers.7.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
-      },
-      "container_bits": 16
-    },
     "model.layers.7.self_attn.q_proj.output": {
       "bits": 8,
       "signed": true,
@@ -458404,22 +457958,6 @@
       },
       "container_bits": 16
     },
-    "model.layers.8.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
-      },
-      "container_bits": 16
-    },
     "model.layers.8.self_attn.q_proj.output": {
       "bits": 8,
       "signed": true,
@@ -470831,22 +470369,6 @@
       "real_range": {
         "minimum": -11.960110400708029,
         "maximum": 11.959745407104492
-      },
-      "container_bits": 16
-    },
-    "model.layers.9.self_attn.probability_unmasked": {
-      "bits": 12,
-      "signed": false,
-      "scale": 0.0002442002442002442,
-      "axis": null,
-      "zero_point": 0,
-      "code_range": [
-        0,
-        4095
-      ],
-      "real_range": {
-        "minimum": 0.0,
-        "maximum": 1.0
       },
       "container_bits": 16
     },

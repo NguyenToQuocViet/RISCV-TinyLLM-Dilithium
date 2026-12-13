@@ -124,8 +124,8 @@ ngoài DSP (AMD UG579).
 
 : Cấu hình DSP48E2 của PE.
 
-Bộ cấp cạnh trái mở rộng dấu A12, Q8 và mở rộng bằng 0 cho P12 hoặc
-giá trị mũ 8 bit. Độ rộng cổng B là 18 bit. Cận tổng khi xả ở
+Bộ cấp cạnh trái mở rộng dấu A12, Q8 và mở rộng bằng 0 cho giá trị mũ
+$E$ 8 bit. Độ rộng cổng B là 18 bit. Cận tổng khi xả ở
 [mục 2.4](02-so-hoc.md#24-cộng-dồn).
 
 ### 4.3.2. Điều khiển và bắt đầu tile mới
@@ -268,8 +268,10 @@ toán hạng 18 bit cùng ba bit điều khiển.
   9 phần tử theo thứ tự làn trong một chu kỳ, không xung đột cổng.
   Linear chung đọc 9 token cùng kênh, QK đọc 9 head cùng chiều.
 
-> **Mở:** Toán hạng xác suất của PV là P12 hay giá trị mũ $E$, và khối chuyển
-> điểm sang toán hạng này (đoạn Attention).
+Toán hạng xác suất của PV là giá trị mũ $E$ unsigned 8 bit (numerical
+contract 1.2, §8.3).
+
+> **Mở:** Khối chuyển điểm QK sang toán hạng $E$ (đoạn Attention).
 
 > **Mở:** RMSNorm trên đường cấp, nếu đoạn RMSNorm và residual chọn gộp
 > RMSNorm vào đường cấp (đoạn RMSNorm và residual).

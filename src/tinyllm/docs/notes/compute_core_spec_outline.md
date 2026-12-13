@@ -144,7 +144,7 @@ Phải xác định:
 
 Phải xác định:
 
-- Phiên bản và candidate áp dụng theo [numerical contract v1.1](../design/numerical_contract.md). Candidate hiện hành là [`w8a12kv8_smoothquant_shared_fold`](../../quantize/results/numerical/shared_smooth/artifact_fold/config.json), dùng bộ tham số nguồn `w8a12kv8_smoothquant_shared`. Q/K/V dùng chung một vector smoothing, gate/up dùng chung một vector khác.
+- Phiên bản và candidate áp dụng theo [numerical contract v1.2](../design/numerical_contract.md). Candidate hiện hành là [`w8a12kv8_smoothquant_shared_fold_d_e8`](../../quantize/results/numerical/shared_smooth/artifact_fold/config.json), dùng bộ tham số nguồn `w8a12kv8_smoothquant_shared`. Q/K/V dùng chung một vector smoothing, gate/up dùng chung một vector khác. Softmax dùng bảng mũ trực tiếp và chuẩn hóa sau EV (E8).
 - Bảng ánh xạ từ mỗi boundary trong `config.formats` sang module tạo ra và module nhận; độ rộng logic lớn nhất ở từng cổng datapath.
 - Các phép tính nền dùng chung (RNE, `rshift_RNE`, saturation, requant theo cặp $M$, shift): cổng, độ rộng tích, số tầng pipeline, độ trễ, số bản sao theo throughput ở phần 6.
 - Ghi rõ mọi khác biệt số học so với contract hiện hành và điểm đối chiếu với golden bị ảnh hưởng. Trước khi hiện thực RTL, cập nhật và đánh giá thay đổi theo bước 3 (D03, D05, D06).
@@ -177,7 +177,7 @@ Danh sách tối thiểu:
 - Bộ đệm nạp trước trọng số (OS-G mục "Kích thước khởi đầu").
 - Bộ đệm activation: residual, input Linear A12 sau smoothing, Q, K/V mới trước khi ghi cache, context, gate/up, product. Dung lượng tăng theo $T$; ví dụ residual signed16 ở $T = 512$ cần 576 KiB. Phải chọn giữ cả $T$ token trên chip hay chia prefill thành đoạn (liên quan B2).
 - KV cache: K lưu theo chiều trong từng khối 64 key, V lưu theo token (OS-G mục "Attention trên OS-G"); địa chỉ theo (layer, head KV, vị trí, chiều); ghi theo byte.
-- Bộ đệm điểm QK của một khối hàng (để tìm max trước PV) và bộ đệm toán hạng PV (P12 theo contract hiện hành hoặc $E$ nếu chọn softmax ghép).
+- Bộ đệm điểm QK của một khối hàng (để tìm max trước PV) và bộ đệm toán hạng PV (giá trị mũ $E$ 8 bit theo contract v1.2).
 - Hệ số và LUT: giữ sẵn trên chip hay đọc theo từng layer (PLAN chặng 4).
 - Trạng thái argmax; logits nếu B4 yêu cầu.
 
@@ -253,7 +253,7 @@ Với mỗi khối, phải xác định: thuật toán (mục contract); định
 | RMSNorm: tổng bình phương (cần đủ vector trước khi xuất), LOD, LUT seed, một bước Newton, gamma | §6 |
 | RoPE: ROM $512 \times 32$, cặp $j$ và $j+32$, chia $D_C$ có RNE | §7 |
 | Quantize KV8 và ghi cache | §5 |
-| Softmax: max theo hàng trên key hợp lệ, chỉ số LUT, $E$, $S$, chuẩn hóa về P12 theo contract hiện hành. Phương án dùng trực tiếp $E$ cho PV rồi chuẩn hóa khi xả còn đang xét | §8 |
+| Softmax: max theo hàng trên key hợp lệ, bảng mũ theo head tra bằng hiệu điểm, $E$, $S$; $E$ đi thẳng vào PV, chuẩn hóa theo hàng bằng $R$ sau PV (E8) | §8 |
 | Causal mask và mặt nạ tile lẻ | §5, §8 |
 | SiLU PWL, nhân hai nhánh, requant | §9 |
 | Embedding: đọc hàng, đổi scale | §11 |

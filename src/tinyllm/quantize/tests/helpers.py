@@ -6,6 +6,7 @@ import torch
 from transformers import LlamaConfig, LlamaForCausalLM
 
 from ptq.contract import adapter as contract
+from ptq.contract import softmax as softmax_contract
 from ptq.contract.runtime import ContractRuntime
 
 
@@ -33,7 +34,8 @@ def tiny_model():
         tie_word_embeddings=True, attn_implementation="eager")).eval()
 
 
-def small_artifact_runtime():
+def small_artifact_runtime(softmax="index_p12"):
+    """One-layer artifact; softmax="direct_e8" gives the contract v1.2 Softmax instead of IndexSoftmax P12."""
     hidden, intermediate, vocab, query_heads, kv_heads, head_dim = 4, 6, 7, 2, 1, 2
     formats = {}
 
@@ -135,4 +137,13 @@ def small_artifact_runtime():
         "nonlinear_contract":{"rms_t_fractional_bits":40},
         "aligned_norm_inputs":{},
     }
+    if softmax == "direct_e8":
+        attention = "model.layers.0.self_attn"
+        del coefficients["softmax.exp_lut"], coefficients[attention+".score_to_index.M"], \
+            coefficients[attention+".score_to_index.shift"], formats[attention+".probability_unmasked"]
+        coefficients[softmax_contract.table_name(attention)] = softmax_contract.direct_exp_table(
+            formats[attention+".score"]["scale"], formats[attention+".score"]["bits"])
+        config["nonlinear"]["softmax"] = dict(softmax_contract.DIRECT_E8)
+    elif softmax != "index_p12":
+        raise ValueError(softmax)
     return ContractRuntime.from_tensors(config, weights, coefficients)

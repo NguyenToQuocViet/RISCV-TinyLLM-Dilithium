@@ -25,6 +25,7 @@ from ptq.contract.adapter import (ContractAdapter, Format, compile_silu, encode,
                           encode_multiplier, point_family, rope_rom, rms_seed_lut,
                           round_divide_scalar, softmax_lut)
 from ptq.contract.runtime import load_prepared_contract
+from ptq.contract import softmax as softmax_contract
 
 _SCALE_RESCALE_SUFFIXES = (".smooth", ".output", ".to_v_cache", ".to_residual",
                            ".align_input", ".left_to_guard", ".right_to_guard",
@@ -599,10 +600,12 @@ class ArtifactCompiler:
         frozen = self.frozen_nonlinear
         trial_nonlinear = config["nonlinear"]
         trial_rms = trial_nonlinear.get("rms", {})
+        # Contract v1.2 replaces only the Softmax (direct table, E8); the other functions stay frozen.
+        direct_e8 = softmax_contract.is_direct_e8(trial_nonlinear.get("softmax", {}))
         if (trial_rms.get("seed_entries", 64) != 64
                 or trial_rms.get("t_fractional_bits", 40) != 40
                 or trial_nonlinear.get("rope", {}).get("coefficient_bits") != frozen["rope"]["coefficient_bits"]
-                or trial_nonlinear.get("softmax", {}) != frozen["softmax"]
+                or (trial_nonlinear.get("softmax", {}) != frozen["softmax"] and not direct_e8)
                 or trial_nonlinear.get("silu", {}) != frozen["silu"]):
             raise ValueError("only the combined_high nonlinear configuration is allowed in this campaign")
 
@@ -611,7 +614,8 @@ class ArtifactCompiler:
         reused_fixed_tensors = 0
         if use_frozen_artifacts:
             for name,value in self.prepared_baseline_coefficients.items():
-                if (name.startswith(("rope.","softmax.","rms.")) or name.endswith(".epsilon")):
+                if (name.startswith(("rope.","rms.")) or name.endswith(".epsilon")
+                        or (name.startswith("softmax.") and not direct_e8)):
                     bundle[name] = value.clone()
                     reused_fixed_tensors += 1
 
@@ -629,7 +633,7 @@ class ArtifactCompiler:
             bundle["rope.cos"] = cosine.to(torch.int8 if rope_bits == 8 else torch.int16)
             bundle["rope.sin"] = sine.to(torch.int8 if rope_bits == 8 else torch.int16)
         softmax = config["nonlinear"]["softmax"]
-        if not use_frozen_artifacts:
+        if not use_frozen_artifacts and not direct_e8:
             bundle["softmax.exp_lut"] = softmax_lut(softmax["c"], softmax["entries"]).to(torch.uint8)
         rms_options = config["nonlinear"]["rms"]
         seed_entries = rms_options.get("seed_entries", 64)
@@ -738,7 +742,11 @@ class ArtifactCompiler:
             coefficient(attention+".q_rope_to_qk", qpre/qpost)
             coefficient(attention+".k_rope_to_cache", kpre/kcache)
             coefficient(attention+".qk_to_score", qpost*kcache.repeat_interleave(3)/8/score)
-            coefficient(attention+".score_to_index", score*(softmax["entries"]-1)/softmax["c"])
+            if direct_e8:
+                bundle[softmax_contract.table_name(attention)] = softmax_contract.direct_exp_table(
+                    score, self.adapter.formats[attention+".score"].bits, softmax["table_entries"]).contiguous()
+            else:
+                coefficient(attention+".score_to_index", score*(softmax["entries"]-1)/softmax["c"])
             probability_denominator = (1 << softmax["probability_bits"])-1
             context_scale = torch.as_tensor(self.adapter.formats[attention+".context"].scale, dtype=torch.float64)
             pv_scale = vcache.repeat_interleave(3)/probability_denominator
@@ -762,6 +770,8 @@ class ArtifactCompiler:
                         "vocab_size":49152,"query_heads":9,"kv_heads":3,
                         "head_dim":64,"rope_theta":100000.0,"max_positions":512}:
             raise ValueError(f"model geometry differs from the reviewed contract: {geometry}")
+        if direct_e8:  # E8 has no stored probability boundary
+            formats = {name: spec for name, spec in formats.items() if not name.endswith(".probability_unmasked")}
         prepared = {**config, "formats":formats, "model":geometry,
                     "linear_input_bits":int(self.baseline.config["activation_bits"]),
                     **({"token0":{"enabled":True}} if self.baseline.token0 else {}),

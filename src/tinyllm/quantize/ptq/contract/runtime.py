@@ -14,6 +14,7 @@ import torch.nn.functional as F
 from safetensors.torch import load_file
 
 from ptq.contract.integer import multiply_shift, round_divide, round_divide_scalar, round_shift
+from ptq.contract import softmax as softmax_contract
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,8 @@ class ContractRuntime:
         self.head_dim = int(self.model["head_dim"])
         self.groups = self.query_heads // self.kv_heads
         self.softmax = config["nonlinear"]["softmax"]
+        # v1.2: direct exponential table and E8 normalization; older artifacts keep IndexSoftmax P12.
+        self.softmax_direct_e8 = softmax_contract.is_direct_e8(self.softmax)
         # Artifact v1 không có hai khóa này: A12 và không tách token 0.
         self.linear_input_bits = int(config.get("linear_input_bits", 12))
         self.token0 = bool(config.get("token0", {}).get("enabled"))
@@ -102,7 +105,9 @@ class ContractRuntime:
 
     def _check_required_artifacts(self):
         required_weights = {"shared_embedding_lm_head.weight"}
-        required = {"rope.cos", "rope.sin", "softmax.exp_lut", "rms.seed_lut"}
+        required = {"rope.cos", "rope.sin", "rms.seed_lut"}
+        if not self.softmax_direct_e8:
+            required.add("softmax.exp_lut")
         required.update(("embedding.to_residual.M", "embedding.to_residual.shift"))
         linear_names = ["lm_head"]
         for index in range(self.layer_count):
@@ -113,8 +118,12 @@ class ContractRuntime:
                                 ("gate_proj", "up_proj", "down_proj"))
             attention = prefix+".self_attn"
             required.update(attention+"."+name+suffix for name in
-                            ("q_rope_to_qk", "k_rope_to_cache", "qk_to_score",
-                             "score_to_index", "pv_to_context") for suffix in (".M", ".shift"))
+                            ("q_rope_to_qk", "k_rope_to_cache", "qk_to_score", "pv_to_context")
+                            for suffix in (".M", ".shift"))
+            if self.softmax_direct_e8:
+                required.add(softmax_contract.table_name(attention))
+            else:
+                required.update((attention+".score_to_index.M", attention+".score_to_index.shift"))
             for residual in (prefix+".residual_after_attention", prefix+".residual_after_ffn"):
                 required.update(residual+"."+branch+suffix for branch in ("left_to_guard", "right_to_guard")
                                 for suffix in (".M", ".shift"))
@@ -281,8 +290,17 @@ class ContractRuntime:
                           round_divide(b*cosine+a*sine, bound)), dim=-1)
 
     def _softmax(self, scores, allowed, prefix):
+        """P12 codes (IndexSoftmax, v1.1) or U8 exponentials E (v1.2; row sums kept for E8)."""
         maximum = scores.masked_fill(~allowed, torch.iinfo(torch.int64).min).amax(-1, keepdim=True)
         difference = maximum-scores
+        if self.softmax_direct_e8:
+            table = self.coefficients[softmax_contract.table_name(prefix)]
+            exponential = softmax_contract.direct_exp(table, difference, allowed)
+            denominator = exponential.sum(-1, keepdim=True)
+            if not torch.all(denominator >= softmax_contract.EXP_MAX):
+                raise ArithmeticError("softmax denominator invariant")
+            self._softmax_denominator = denominator
+            return exponential
         indices = self._apply(difference, prefix+".score_to_index", axis=1).clamp(0, self.softmax["entries"]-1)
         exponential = self.coefficients["softmax.exp_lut"].to(torch.int64)[indices].masked_fill(~allowed, 0)
         denominator = exponential.sum(-1, keepdim=True)
@@ -327,6 +345,9 @@ class ContractRuntime:
                 allowed &= mask[:, None, None, :key_length].bool()
         probabilities = self._softmax(score, allowed, prefix)
         pv = torch.matmul(probabilities.to(torch.float64), repeated_v.to(torch.float64)).round().to(torch.int64)
+        if self.softmax_direct_e8:
+            pv = softmax_contract.e8_normalize(pv, self._softmax_denominator,
+                                               self.softmax["probability_bits"], self.softmax["ratio_shift_offset"])
         pv = self._apply(pv, prefix+".pv_to_context", axis=1,
                          clamp=self._format(prefix+".context").bounds)
         context = pv.transpose(1, 2).contiguous().reshape(batch, seq, self.hidden_size)

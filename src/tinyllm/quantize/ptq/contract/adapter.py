@@ -526,6 +526,8 @@ class ContractAdapter:
         # Do not quantize finite mask sentinels.
         scores = self.point(prefix+".score", scores)
         options = self.active_nonlinear("softmax", prefix+".softmax")
+        if options and options.get("algorithm") is not None:
+            raise NotImplementedError("contract v1.2 Softmax (direct table, E8) runs only in the artifact runtime")
         if options:
             score_fmt = self.nonlinear_format(prefix+".score")
             score_codes = encode(scores, score_fmt, self.trial.get("coefficient_bits", 24))[0]

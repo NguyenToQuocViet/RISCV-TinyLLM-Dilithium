@@ -257,7 +257,7 @@ RoPE ghép chiều $d$ và $d + 32$ của cùng head. Hai cột ở cùng tile,
 cách nhau 32 mục xả.
 
 Các cận sau suy ra từ [miền mã](02-so-hoc.md#22-biểu-diễn-số) của
-numerical contract 1.1, trước khi chọn cách hiện thực từng hàm.
+numerical contract 1.2, trước khi chọn cách hiện thực từng hàm.
 
 - Với điểm QK S8, hiệu giữa điểm hợp lệ lớn nhất và một điểm hợp lệ cùng hàng
   nằm trong $[0,255]$, cần 8 bit không dấu.

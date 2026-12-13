@@ -5,7 +5,7 @@ from pathlib import Path
 
 from ptq import ROOT
 
-PIQA_MINIMUM_V11 = 605  # numerical_contract.md §14.3 (v1.1)
+PIQA_MINIMUM_V11 = 605  # numerical_contract.md §14.3 (v1.1, kept in v1.2)
 
 
 def selection_digest(artifact, sources=()):

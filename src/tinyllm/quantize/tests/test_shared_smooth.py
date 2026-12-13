@@ -64,3 +64,10 @@ def test_shared_campaign_uses_versioned_piqa_threshold(fold, threshold):
     gates = campaign.report[campaign.key("qualification")]["gates"]
     assert gates["piqa"]["minimum_correct"] == threshold
     assert gates["pass"] is fold
+
+
+@pytest.mark.parametrize("argv", [["--fold", "full"], ["--fold", "qualify"], ["verify"]])
+def test_v12_fold_artifact_uses_fast_gate_and_verify(argv):
+    from ptq.experiments.shared_smooth import main
+    with pytest.raises(SystemExit):
+        main(argv)

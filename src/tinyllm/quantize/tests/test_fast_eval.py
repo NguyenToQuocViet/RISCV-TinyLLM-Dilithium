@@ -201,6 +201,10 @@ def test_cache_reuses_only_identical_full_forward_and_counts_every_code(monkeypa
     assert len(result["runs"]) == 4
     assert result["all_prefix_preserved"] and result["all_codes_equal"]
     assert all(r["full_nll"] == r["nll"] for r in result["runs"])
+    # KV64 rows scored from the full forward equal the real cached decode NLL of the same window.
+    rows = {r["id"]: r for r in resumed["per_window"]}
+    assert all(rows[r["id"]]["kv"][str(r["prefill"])] == r["nll"] for r in result["runs"])
+    assert fast_eval.kv64(resumed["per_window"])["448"]["windows"] == 2
     assert evaluator.cache([0, 1], result["runs"])["reused"] == 4
     assert len(calls) == 4
 
@@ -219,13 +223,22 @@ def test_cli_loads_default_runtime_and_artifact_outside_quantize(tmp_path, monke
     assert fast_eval.ARTIFACT.is_file() and fast_eval.BASELINE.is_file()
 
 
-def test_v11_threshold_and_v1_history():
+def test_v12_kv64_gate_and_v1_history():
     from ptq.evaluation.selection import PIQA_MINIMUM_V11
-    cache = {k: {"ppl": v} for k, v in fast_eval.CACHE_PPL_REFERENCES.items()}
+    fp32 = {"32": {"ppl": 30., "windows": 64}, "448": {"ppl": 15., "windows": 64}}
+    kv = {k: {"ppl": v["ppl"]*1.05, "windows": 64} for k, v in fp32.items()}
     ppl = fast_eval.FP32_PPL
     assert PIQA_MINIMUM_V11 == 605
-    assert fast_eval.gates(ppl, 605, cache)["pass_v1_1"]
-    assert not fast_eval.gates(ppl, 604, cache)["pass_v1_1"]
+    assert fast_eval.gates(ppl, 605, kv, fp32)["pass_v1_2"]
+    assert not fast_eval.gates(ppl, 604, kv, fp32)["pass_v1_2"]
+    worse = {**kv, "448": {"ppl": 15.*1.0501, "windows": 64}}
+    gate = fast_eval.gates(ppl, 605, worse, fp32)
+    assert not gate["pass_v1_2"] and gate["kv64_pass_8pct"]
+    with pytest.raises(ValueError, match="64"):
+        fast_eval.gates(ppl, 605, {**kv, "32": {"ppl": 1., "windows": 8}}, fp32)
+    stored = fast_eval.read_json(fast_eval.FP32_KV64)["regimes"]
+    assert all(stored[k]["windows"] == 64 and stored[k]["tokens"] == 4096 for k in ("32", "448"))
+    cache = {k: {"ppl": v} for k, v in fast_eval.CACHE_PPL_REFERENCES.items()}
     assert search.qualification_gates(ppl, 605, cache, ppl, piqa_minimum=PIQA_MINIMUM_V11)["pass"]
     assert not search.qualification_gates(ppl, 605, cache, ppl)["pass"]
 

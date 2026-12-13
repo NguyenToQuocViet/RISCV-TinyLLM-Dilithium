@@ -1,7 +1,7 @@
 # Lượng tử hóa SmolLM2-135M
 
-Luồng hiện hành dùng [numerical contract v1.1](../docs/design/numerical_contract.md)
-với W8A12KV8 và smoothing đã gộp. Chỉ hiệu chỉnh trên tập train và chấm trên tập selection.
+Luồng hiện hành dùng [numerical contract v1.2](../docs/design/numerical_contract.md)
+với W8A12KV8, smoothing đã gộp và Softmax bảng mũ trực tiếp, chuẩn hóa sau EV. Chỉ hiệu chỉnh trên tập train và chấm trên tập selection.
 Giữ riêng tập heldout.
 
 ## Tìm mã nguồn
@@ -36,35 +36,36 @@ trong [artifact_fold/](results/numerical/shared_smooth/artifact_fold/). Nếu đ
 **Khi mới tải kho mã**, Git không có trọng số. Chạy `.venv/bin/python -m ptq.reference.fp32 fetch`
 để tải đúng phiên bản mô hình được cố định trong [ptq/reference/fp32.py](ptq/reference/fp32.py).
 Sau đó chạy bốn bước `calibrate`, `intermediate`, `--fold prepare` và `--fold structure`
-theo [mục 12.1 của contract](../docs/design/numerical_contract.md#121-bộ-tham-số-và-artifact-v11).
+theo [mục 12.1 của contract](../docs/design/numerical_contract.md#121-bộ-tham-số-và-artifact-v12).
 Các bước này có thể ghi lại tệp cùng tên trong `results/numerical/shared_smooth/`.
 
-## Chấm v1.1
+## Chấm v1.2
 
 Để chấm đầy đủ, chạy một lệnh. Thư mục `results/local/` dành cho kết quả cá nhân và được Git bỏ qua.
 
 ```bash
-.venv/bin/python -m ptq.evaluation.fast --mode full --out results/local/v11.full.json
+.venv/bin/python -m ptq.evaluation.fast --mode full --out results/local/v12.full.json
 ```
 
 | Mốc | Cửa sổ PPL | PIQA | Kiểm tra KV cache |
 | --- | ---: | ---: | --- |
 | `quick4`, `quick8`, `quick16` | 4, 8 hoặc 16 | — | — |
 | `screen` | 16 | 230 câu | Ca 0 và 4, mỗi ca hai độ dài |
-| `full` | 64 | 919 câu | 8 ca × prefill 32 và 448, mỗi lượt decode 64 token |
+| `full` | 64 | 919 câu | Gate KV64: 64 cửa sổ × prefill 32 và 448, decode 64 token; kiểm tra cứng trên 8 ca giải mã bằng cache |
 
-Chỉ kết luận đạt khi `full` trả về `status=complete` và `gates.pass_v1_1=true`.
-[Ngưỡng v1.1](../docs/design/numerical_contract.md#143-quality-gate-trên-selection) yêu cầu PIQA **ít nhất 605/919**,
-đồng thời kiểm tra PPL, mã logits và tiền tố KV. Xem [kết quả chuẩn](results/nonlinear/fasteval/baseline_v1.1.json)
-và [thời gian đã đo](results/nonlinear/fasteval/timing_v1.1.json).
+Chỉ kết luận đạt khi `full` trả về `status=complete` và `gates.pass_v1_2=true`.
+[Ngưỡng v1.2](../docs/design/numerical_contract.md#143-quality-gate-trên-selection) yêu cầu PIQA **ít nhất 605/919**,
+PPL và KV64 không vượt 1,05 lần FP32, mã logits và tiền tố KV khớp. Gate KV64 cần [mốc FP32](results/nonlinear/fasteval/fp32_kv64.json);
+nếu thiếu, tạo bằng `--fp32-kv64`. Xem [kết quả chuẩn](results/nonlinear/fasteval/baseline_v1.2.json).
+[Thời gian đã đo](results/nonlinear/fasteval/timing_v1.1.json) và [kết quả chuẩn v1.1](results/nonlinear/fasteval/baseline_v1.1.json) là của artifact v1.1.
 
 Khi sàng lọc nhiều phương án, có thể chấm tăng dần và dùng lại các phép đo đã hoàn tất.
 
 ```bash
 OUT=results/local
-.venv/bin/python -m ptq.evaluation.fast --mode quick4 --out "$OUT/v11.quick4.json"
-.venv/bin/python -m ptq.evaluation.fast --mode screen --reuse "$OUT/v11.quick4.json" --out "$OUT/v11.screen.json"
-.venv/bin/python -m ptq.evaluation.fast --mode full --reuse "$OUT/v11.screen.json" --out "$OUT/v11.full.json"
+.venv/bin/python -m ptq.evaluation.fast --mode quick4 --out "$OUT/v12.quick4.json"
+.venv/bin/python -m ptq.evaluation.fast --mode screen --reuse "$OUT/v12.quick4.json" --out "$OUT/v12.screen.json"
+.venv/bin/python -m ptq.evaluation.fast --mode full --reuse "$OUT/v12.screen.json" --out "$OUT/v12.full.json"
 ```
 
 - `--reuse` yêu cầu cùng mã nguồn, dữ liệu, bộ tham số, biến thể và cấu hình chạy.
@@ -74,8 +75,8 @@ OUT=results/local
 - `--stop-on-fail` dừng khi chắc chắn trượt PPL hoặc PIQA. Kết quả dừng sớm không dùng lại được.
 - `--threads` và `--batch-size` mặc định đều là 4. Dùng `--piqa-path full` để chấm riêng từng đáp án
   nếu thuật toán phụ thuộc vào cả các vị trí bị che.
-- Để kiểm tra thêm sinh văn bản greedy và nạp lại bộ tham số, chạy `--fold full` rồi `--fold qualify`
-  theo mục 12.1 của contract. Luồng này cần chạy lại bước `full` khi kết quả cũ thiếu mã băm hoặc mã băm thay đổi.
+- Để kiểm tra thêm runtime tham chiếu so với runtime nhanh, sinh văn bản greedy và nạp lại bộ tham số,
+  chạy `.venv/bin/python -m ptq.experiments.shared_smooth --offline --fold verify` theo mục 12.1 của contract.
 
 ## Tái hiện các thí nghiệm trước
 

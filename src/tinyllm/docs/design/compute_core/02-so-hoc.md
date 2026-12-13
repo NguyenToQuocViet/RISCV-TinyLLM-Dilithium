@@ -7,7 +7,7 @@ ngay_chot:
 
 ## 2.1. Phiên bản số học
 
-Lõi dùng numerical contract 1.1 với bộ tham số `w8a12kv8_smoothquant_shared`,
+Lõi dùng numerical contract 1.2 với bộ tham số `w8a12kv8_smoothquant_shared`,
 artifact `shared_smooth/artifact_fold`. Golden số học tính trên số nguyên
 và xuất mã từng boundary (mục 2.2). RTL phải khớp từng bit tại mọi điểm so.
 
@@ -15,7 +15,7 @@ và xuất mã từng boundary (mục 2.2). RTL phải khớp từng bit tại m
 bảng tra nạp từ DDR được phép đổi mà không tổng hợp lại nếu thỏa mục 2.3.3
 và 2.5.
 
-> **Mở:** Contract v2 thay phiên bản 1.1 khi các hàm phi tuyến và chỗ gộp phép
+> **Mở:** Contract v2 thay phiên bản 1.2 khi các hàm phi tuyến và chỗ gộp phép
 > được chốt trong vòng thiết kế các phần 3–7. Mục này đổi tên phiên bản khi
 > contract v2 đóng băng; các khác biệt ghi ở mục 2.7
 > ([sườn đặc tả, thứ tự làm các phần](../../notes/compute_core_spec_outline.md#thứ-tự-làm-các-phần)).
@@ -41,7 +41,6 @@ contract).
 | S8 | $[-128, 127]$ | 122 | Đầu ra Q và K, Q sau RoPE, score QK, đầu ra embedding, logits |
 | S12 | $[-2048, 2047]$ | 211 | Đầu ra RMSNorm, gate, up, SiLU, context, tích hai nhánh FFN |
 | S16 | $[-32768, 32767]$ | 120 | Residual, đầu ra O và down |
-| U12 | $[0, 4095]$ | 30 | Xác suất softmax |
 
 : Định dạng boundary. Số boundary đếm trên cả 30 layer, theo bộ tham số ở mục
 2.1.
@@ -152,7 +151,7 @@ hai lớp hệ số:
 | Lớp | $p$ | Mã $M$ | Khoảng $s$ trong bộ hệ số | Dùng cho |
 |----|--|------|-----|---------------|
 | Đổi scale | 16 | Unsigned 16 bit, $[32768, 65535]$ | $-11$ … $33$ | Đầu ra mọi Linear và LM head; Q và K sau RoPE; score QK; context, đã gộp smoothing của O; V vào cache; tích hai nhánh FFN, đã gộp smoothing của down; đưa hai nhánh residual về dạng có bit bảo vệ; embedding |
-| Phi tuyến | 24 | Signed 25 bit, $2^{23} \le \lvert M \rvert \le 2^{24} - 1$ | $-6$ … $32$ | RMSNorm (đổi tổng bình phương sang trung bình; nhân gamma, đã gộp smoothing của Linear nhận); tạo chỉ số bảng tra softmax; nhánh dương của SiLU |
+| Phi tuyến | 24 | Signed 25 bit, $2^{23} \le \lvert M \rvert \le 2^{24} - 1$ | $-6$ … $32$ | RMSNorm (đổi tổng bình phương sang trung bình; nhân gamma, đã gộp smoothing của Linear nhận); nhánh dương của SiLU |
 
 : Hai lớp hệ số nhân–dịch. Khoảng $s$ trích từ bộ hệ số của bộ tham số ở mục
 2.1, ngày 2026-12-11. Bộ hệ số còn giữ các cặp smoothing $(32768, 15)$ để giữ
@@ -210,18 +209,14 @@ quả hợp lệ, các bit [47:32] của tổng đều bằng bit 31.
 | Q, K, V, O, gate, up, LM head | A12 × W8 | 576 | $[-262016, 262144]$ | $[-150921216, 150994944]$ | 29 bit |
 | Down | A12 × W8 | 1.536 | $[-262016, 262144]$ | $[-402456576, 402653184]$ | 30 bit |
 | QK | Q8 × K8 | 64 | $[-16256, 16384]$ | $[-1040384, 1048576]$ | 22 bit |
-| PV | P12 × V8 | Tới 512 | $[-524160, 520065]$ | $[-556928, 552577]$ | 21 bit |
+| PV | E8 × V8 | Tới 512 | $[-32640, 32385]$ | $[-16711680, 16581120]$ | 25 bit |
 
 : Cận cộng dồn, xét toàn miền mã của toán hạng.
 
-Cận của PV không phải số tích nhân cận của một tích. Tổng các mã xác suất của
-một hàng không vượt $4095 + 256 = 4351$ (numerical contract), và mã xác suất
-không âm. Vì vậy mọi tổng con của PV có trị tuyệt đối không quá
-$128 \cdot 4351 = 556928$.
-
-> **Mở:** Cận của PV phụ thuộc cách chuẩn hóa softmax và đổi nếu mục 2.7 ghi
-> nhận softmax ghép
-> ([sườn đặc tả, phần 2](../../notes/compute_core_spec_outline.md#phần-2-số-học)).
+Toán hạng activation của PV là giá trị mũ $E$ unsigned 8 bit, chưa chuẩn hóa
+(numerical contract, §8.3). Tổng $S$ các giá trị $E$ của một hàng không vượt
+$512 \cdot 255 = 130560$, và $E$ không âm. Vì vậy mọi tổng con của PV có trị
+tuyệt đối không quá $128 \cdot S \le 16711680$.
 
 ## 2.5. Cận và tràn số
 
@@ -271,7 +266,7 @@ nơi lưu và điểm so với golden.
 | Cổng | Dữ liệu | Độ rộng logic lớn nhất |
 |-----|---|------|
 | Toán hạng trọng số vào mảng | W, K, V | Signed 8 bit |
-| Toán hạng activation vào mảng | A12, Q, xác suất P12 | 13 bit có dấu, đủ chứa A12 signed 12 bit và P12 unsigned 12 bit |
+| Toán hạng activation vào mảng | A12, Q, giá trị mũ $E$ | 12 bit có dấu, đủ chứa A12 signed 12 bit và $E$ unsigned 8 bit |
 | Tổng trong mục xả | Tổng cộng dồn | Signed 32 bit; 30 bit thấp đủ chứa mọi cận ở mục 2.4 |
 | Hệ số nhân–dịch khi xả | $M$, $s'$ | Unsigned 16 bit, unsigned 4 bit |
 | Kết quả nhân–dịch khi xả | Mã của boundary | Signed 16 bit |
@@ -296,12 +291,8 @@ nơi lưu và điểm so với golden.
 
 ## 2.7. Khác biệt so với numerical contract
 
-Mục này liệt kê mọi chỗ lõi tính khác numerical contract phiên bản 1.1. Mỗi khác
+Mục này liệt kê mọi chỗ lõi tính khác numerical contract phiên bản 1.2. Mỗi khác
 biệt ghi: phép bị đổi, công thức mới, các boundary bị ảnh hưởng và điểm so với
-golden số học thay cho boundary không còn. Hiện chưa có khác biệt nào.
-
-> **Mở:** Ứng viên đầu tiên là softmax ghép: nhân trực tiếp giá trị mũ $E$ vào
-> PV rồi chuẩn hóa theo hàng bằng $1/S$ khi xả, thay cho chuẩn hóa từng xác suất
-> về 12 bit. Một khác biệt chỉ được ghi vào đây sau khi đã chấm riêng trên
-> selection
-> ([ghi chú OS-G](../../notes/os_g_matmul_engine.md#softmax-ghép-vào-pv)).
+golden số học thay cho boundary không còn. Hiện chưa có khác biệt nào. Softmax
+ghép (nhân $E$ vào PV rồi chuẩn hóa theo hàng) là quy tắc của contract 1.2, không
+phải khác biệt.

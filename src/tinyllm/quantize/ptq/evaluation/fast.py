@@ -1,14 +1,16 @@
-"""Fast accuracy evaluation of integer-contract variants (screen and full v1.1 gate protocol).
+"""Fast accuracy evaluation of integer-contract variants (screen and full v1.2 gate protocol).
 
 A variant is a factory ``factory(config_path) -> runtime`` returning a ``FastContractRuntime``
-(or subclass) instance; the default is the v1.1 baseline. Modes:
+(or subclass) instance; the default is the v1.2 artifact. Modes:
 
 * quick4/quick8/quick16: nested PPL-only prefixes of the screen windows.
 * ``screen``: 16 selection windows (every 4th of the 64), a fixed PIQA subset (every 4th of the
   919 questions -> 230), and cache cases 0 and 4 in both regimes. Reports paired deltas against the
-  stored v1.1 baseline (``results/nonlinear/fasteval/baseline_v1.1.json``).
-* ``full``: the v1.1 gate protocol: Full64 PPL, PIQA 919, cache prefill 32/448 on all 8 cases with
-  full-vs-cache logit-code equality and prefix checks. Greedy/reload checks are not repeated.
+  stored baseline (``results/nonlinear/fasteval/baseline_v1.2.json``) when it exists.
+* ``full``: the v1.2 gate protocol: Full64 PPL, PIQA 919 and KV64 decode PPL (prefill 32/448, decode 64,
+  on all 64 windows, scored from the Full64 rows). The 8 cache cases are run with real cached decode as
+  hard checks (logit codes equal to the full forward, prefix kept). Greedy/reload checks are not repeated.
+  ``--fp32-kv64`` writes the FP32 KV64 reference used by the gate.
 
 Scoring reproduces ``ptq.evaluation.metrics.score_targets`` on identical logit rows. PIQA batches trees of similar
 length after an exactness check against the plain full-forward path. ``--piqa-path full`` forces the plain path.
@@ -36,10 +38,13 @@ from ptq.evaluation.selection import PIQA_MINIMUM_V11 as PIQA_MINIMUM_CORRECT, s
 from ptq.reference.fp32 import configure_runtime
 
 ARTIFACT = ROOT/"results/numerical/shared_smooth/artifact_fold/config.json"
-BASELINE = ROOT/"results/nonlinear/fasteval/baseline_v1.1.json"
-CAMPAIGN = ROOT/"results/numerical/shared_smooth/campaign.json"
+BASELINE = ROOT/"results/nonlinear/fasteval/baseline_v1.2.json"
+FP32_KV64 = ROOT/"results/nonlinear/fasteval/fp32_kv64.json"
 FP32_PPL = 22.574714201210707          # results/ptq/fp32.json ppl.ppl
-CACHE_PPL_REFERENCES = {"32": 26.676072498453824, "448": 12.019438254052904}  # ptq.contract.search
+CACHE_PPL_REFERENCES = {"32": 26.676072498453824, "448": 12.019438254052904}  # ptq.contract.search, 8 cases
+KV_PREFILLS = (32, 448)                # numerical_contract.md §14.3: KV64 gate, 64 decode targets each
+KV_DECODE = 64
+GATE_LIMIT, RELAXED_LIMIT = 1.05, 1.08
 QUICK = {"quick4": 4, "quick8": 8, "quick16": 16}
 SCREEN_WINDOWS = tuple(range(0, 64, 4))
 SCREEN_PIQA_STRIDE = 4
@@ -74,23 +79,59 @@ def load_variant(spec):
     return getattr(importlib.import_module(module_name), attr or "load_fast_contract")
 
 
-def build_baseline(path=BASELINE):
-    """Extract the recorded v1.1 per-window / per-question / per-case numbers (campaign.json)."""
-    campaign = read_json(CAMPAIGN)
-    full = campaign["full_result_fold"]["full_ppl"]
-    qual = campaign["qualification_fold"]
+def kv_rows(logits, ids):
+    """Decode NLL of each KV regime from full-forward rows: targets p..p+63 use rows p-1..p+62.
+
+    Equal to cached decode because cached logit codes are bit-equal to the full forward (hard check)."""
+    if len(ids) < max(KV_PREFILLS)+KV_DECODE:
+        return None
+    return {str(p): score_rows(logits[p-1:p-1+KV_DECODE], ids[p:p+KV_DECODE]) for p in KV_PREFILLS}
+
+
+def kv64(rows):
+    """Aggregate KV decode PPL per regime over the windows that carry ``kv`` rows."""
+    rows = [r for r in rows if r.get("kv")]
+    out = {}
+    for p in KV_PREFILLS:
+        nll = sum(r["kv"][str(p)] for r in rows)
+        out[str(p)] = {"windows": len(rows), "tokens": KV_DECODE*len(rows), "nll": nll,
+                       "ppl": math.exp(nll/(KV_DECODE*len(rows))) if rows else float("nan")}
+    return out
+
+
+def fp32_kv64_reference(path=FP32_KV64, cache_dir=None):
+    """FP32 KV64 reference on all 64 selection windows (same rows and scorer as the gate)."""
+    from ptq.reference import fp32
+    configure_runtime()
+    model, _ = fp32.load_model(fp32.source_snapshot(cache_dir or ROOT/".cache/huggingface", True))
+    selection = read_json(ROOT/"data/wikitext_selection.json")
+    rows = []
+    with torch.inference_mode():
+        for record in selection:
+            ids = record["input_ids"]
+            logits = model(input_ids=torch.tensor([ids])).logits[0]
+            rows.append({"id": record["id"], "kv": kv_rows(logits, ids)})
+    result = {"source": "ptq.evaluation.fast --fp32-kv64 (FP32 eager CPU, full forward per window)",
+              "regimes": kv64(rows), "per_window": rows, "heldout_used": False}
+    write_json(path, result)
+    return result
+
+
+def baseline_from_result(result, path=BASELINE):
+    """Store a completed full evaluation as the paired-comparison baseline."""
+    if result.get("mode") != "full" or result.get("status") != "complete":
+        raise ValueError("only a completed full evaluation can become the baseline")
     baseline = {
-        "source": "results/numerical/shared_smooth/campaign.json (full_result_fold, qualification_fold)",
-        "contract": "v1.1 artifact_fold",
-        "full64": {"ppl": full["ppl"], "nll": full["nll"], "tokens": full["tokens"],
-                   "per_window": [{"id": r["id"], "nll": r["nll"], "tokens": r["tokens"]} for r in full["per_window"]]},
-        "piqa": {"correct": qual["piqa"]["correct"],
-                 "per_question": [{"id": r["id"], "label": r["label"], "prediction": r["prediction"],
-                                   "log_likelihoods": r["log_likelihoods"], "correct": r["correct"]}
-                                  for r in qual["piqa"]["per_question"]]},
-        "cache": {"regimes": {k: v["ppl"] for k, v in qual["cache"]["regimes"].items()},
-                  "runs": [{"id": r["id"], "prefill": r["prefill"], "nll": r["nll"], "tokens": r["tokens"]}
-                           for r in qual["cache"]["runs"]]},
+        "source": result["identity"], "contract": "v1.2 artifact_fold",
+        "full64": {k: result["ppl"][k] for k in ("ppl", "nll", "tokens")} | {
+            "per_window": [{"id": r["id"], "nll": r["nll"], "tokens": r["tokens"], "kv": r["kv"]}
+                           for r in result["ppl"]["per_window"]]},
+        "kv64": result["kv64"], "gates": result["gates"],
+        "piqa": {"correct": result["piqa"]["correct"],
+                 "per_question": [{k: r[k] for k in ("id", "label", "prediction", "log_likelihoods", "correct")}
+                                  for r in result["piqa"]["per_question"]]},
+        "cache": {"regimes": {k: v["ppl"] for k, v in result["cache"]["regimes"].items()},
+                  "runs": [{k: r[k] for k in ("id", "prefill", "nll", "tokens")} for r in result["cache"]["runs"]]},
     }
     write_json(path, baseline)
     return baseline
@@ -147,7 +188,8 @@ class Evaluator:
             if key in keep:
                 start = keep[key]
                 self.full_references[key] = (codes, score_rows(logits[start-1:-1], ids[start:]))
-            rows.append({"id": record["id"], "nll": score_rows(logits[:-1], ids[1:]), "tokens": len(ids)-1})
+            rows.append({"id": record["id"], "nll": score_rows(logits[:-1], ids[1:]), "tokens": len(ids)-1,
+                         "kv": kv_rows(logits, ids)})
             del logits, codes
             if count % 8 == 0:
                 self.log(f"PPL {count}/{len(indices)} {time.monotonic()-started:.0f}s")
@@ -341,14 +383,19 @@ def compare_cache(result, baseline):
     return out
 
 
-def gates(ppl, piqa_correct, cache_regimes):
+def gates(ppl, piqa_correct, kv_regimes, fp32_kv=None):
+    """v1.2 gate (numerical_contract.md §14.3): PPL64, PIQA and KV64 ratios against FP32."""
+    fp32_kv = fp32_kv or read_json(FP32_KV64)["regimes"]
     ratio = ppl/FP32_PPL
-    cache = {k: cache_regimes[k]["ppl"]/CACHE_PPL_REFERENCES[k] for k in ("32", "448")}
-    return {"ppl_ratio_vs_fp32": ratio, "ppl_pass_5pct": ratio <= 1.05, "ppl_pass_8pct": ratio <= 1.08,
+    kv = {k: kv_regimes[k]["ppl"]/fp32_kv[k]["ppl"] for k in ("32", "448")}
+    if any(kv_regimes[k]["windows"] != 64 or fp32_kv[k]["windows"] != 64 for k in kv):
+        raise ValueError("the KV64 gate needs all 64 selection windows")
+    return {"ppl_ratio_vs_fp32": ratio, "ppl_pass_5pct": ratio <= GATE_LIMIT, "ppl_pass_8pct": ratio <= RELAXED_LIMIT,
             "piqa_correct": piqa_correct, "piqa_pass": piqa_correct >= PIQA_MINIMUM_CORRECT,
-            "cache_ratio_vs_fp32": cache, "cache_pass_5pct": all(v <= 1.05 for v in cache.values()),
-            "cache_pass_8pct": all(v <= 1.08 for v in cache.values()),
-            "pass_v1_1": ratio <= 1.05 and piqa_correct >= PIQA_MINIMUM_CORRECT and all(v <= 1.05 for v in cache.values())}
+            "kv64_ratio_vs_fp32": kv, "kv64_pass_5pct": all(v <= GATE_LIMIT for v in kv.values()),
+            "kv64_pass_8pct": all(v <= RELAXED_LIMIT for v in kv.values()),
+            "pass_v1_2": ratio <= GATE_LIMIT and piqa_correct >= PIQA_MINIMUM_CORRECT
+                         and all(v <= GATE_LIMIT for v in kv.values())}
 
 
 def _previous(path, identity):
@@ -372,7 +419,7 @@ def evaluate(variant_factory, mode="screen", output_json=None, *, artifact=ARTIF
     for key in fast_runtime.STATS:
         fast_runtime.STATS[key] = 0
     torch.set_num_threads(threads)
-    baseline = read_json(BASELINE) if BASELINE.is_file() else build_baseline()
+    baseline = read_json(BASELINE) if BASELINE.is_file() else None  # paired deltas need a stored baseline
     started = time.monotonic()
     runtime = variant_factory(Path(artifact))
     if not isinstance(runtime, fast_runtime.FastContractRuntime):
@@ -393,7 +440,8 @@ def evaluate(variant_factory, mode="screen", output_json=None, *, artifact=ARTIF
     result = {"mode": mode, "identity": identity, "status": "running",
               "variant": name or getattr(variant_factory, "__qualname__", str(variant_factory)),
               "runtime_class": type(runtime).__qualname__, "artifact": str(artifact), "threads": threads,
-              "heldout_used": False, "baseline": str(BASELINE.relative_to(ROOT))}
+              "heldout_used": False,
+              "baseline": str(BASELINE.relative_to(ROOT)) if baseline else None}
     if mode in QUICK:
         windows, questions, cases = list(SCREEN_WINDOWS[:QUICK[mode]]), [], []
     elif mode == "screen":
@@ -419,10 +467,11 @@ def evaluate(variant_factory, mode="screen", output_json=None, *, artifact=ARTIF
     old_ids = {row["id"] for row in old_cache}
     keep = [i for i in cases if evaluator.cases[i]["id"] not in old_ids]
     ppl = evaluator.ppl(windows, previous.get("ppl", {}).get("per_window", []), keep)
-    result["ppl"] = {**ppl, "paired_vs_v1_1": paired_ppl(ppl["per_window"], baseline)}
-    p = result["ppl"]["paired_vs_v1_1"]
-    log(f"PPL {ppl['ppl']:.10f} on {ppl['windows']} windows; delta/token {p['delta_mean_nll_per_window']:+.5f} "
-        f"(SE {p['delta_se']:.5f}), better {p['windows_better']}/{p['windows']}, {ppl['seconds']}s")
+    result["ppl"] = {**ppl, "paired_vs_baseline": paired_ppl(ppl["per_window"], baseline) if baseline else None}
+    p = result["ppl"]["paired_vs_baseline"]
+    log(f"PPL {ppl['ppl']:.10f} on {ppl['windows']} windows" + (
+        f"; delta/token {p['delta_mean_nll_per_window']:+.5f} (SE {p['delta_se']:.5f}), "
+        f"better {p['windows_better']}/{p['windows']}" if p else "") + f", {ppl['seconds']}s")
     if mode in QUICK:
         return finish("complete")
     early = mode == "full" and stop_on_fail
@@ -432,22 +481,25 @@ def evaluate(variant_factory, mode="screen", output_json=None, *, artifact=ARTIF
     old_piqa = previous.get("piqa", {})
     reuse_questions = old_piqa.get("per_question", []) if old_piqa.get("path") == piqa_path else []
     piqa = evaluator.piqa(questions, reuse_questions, stop_on_fail=early)
-    result["piqa"] = {**piqa, "paired_vs_v1_1": compare_piqa(piqa["per_question"], baseline)}
-    c = result["piqa"]["paired_vs_v1_1"]
-    log(f"PIQA {piqa['correct']}/{piqa['questions']} (baseline {c['baseline_correct_same_questions']}; "
-        f"lost {c['lost']}, gained {c['gained']}), path {piqa['path']}, {piqa['seconds']}s")
+    result["piqa"] = {**piqa, "paired_vs_baseline": compare_piqa(piqa["per_question"], baseline) if baseline else None}
+    c = result["piqa"]["paired_vs_baseline"]
+    log(f"PIQA {piqa['correct']}/{piqa['questions']}" + (
+        f" (baseline {c['baseline_correct_same_questions']}; lost {c['lost']}, gained {c['gained']})" if c else "")
+        + f", path {piqa['path']}, {piqa['seconds']}s")
     if early and piqa["correct"] + 919 - piqa["questions"] < PIQA_MINIMUM_CORRECT:
         return finish("rejected_piqa")
     save()
     cache = evaluator.cache(cases, old_cache)
-    result["cache"] = {**cache, "paired_vs_v1_1": compare_cache(cache, baseline)}
+    result["cache"] = {**cache, "paired_vs_baseline": compare_cache(cache, baseline) if baseline else None}
     log(f"CACHE ppl32 {cache['regimes']['32']['ppl']:.10f} ppl448 {cache['regimes']['448']['ppl']:.10f} "
         f"codes_equal {cache['all_codes_equal']} prefix {cache['all_prefix_preserved']}, {cache['seconds']}s")
     if mode == "full":
-        result["gates"] = gates(ppl["ppl"], piqa["correct"], cache["regimes"])
+        result["kv64"] = kv64(ppl["per_window"])
+        log(f"KV64 ppl32 {result['kv64']['32']['ppl']:.10f} ppl448 {result['kv64']['448']['ppl']:.10f}")
+        result["gates"] = gates(ppl["ppl"], piqa["correct"], result["kv64"])
         result["gates"]["hard_checks"] = {"cache_codes_equal": cache["all_codes_equal"],
                                           "cache_prefix_preserved": cache["all_prefix_preserved"]}
-        result["gates"]["pass_v1_1"] &= all(result["gates"]["hard_checks"].values())
+        result["gates"]["pass_v1_2"] &= all(result["gates"]["hard_checks"].values())
         log(f"GATES {result['gates']}")
     return finish("complete")
 
@@ -457,7 +509,9 @@ def main(argv=None):
     parser.add_argument("--variant", default="ptq.contract.fast_runtime:load_fast_contract",
                         help="module:factory; factory(config_path) returns a FastContractRuntime")
     parser.add_argument("--mode", choices=(*QUICK, "screen", "full"), default="screen")
-    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--fp32-kv64", action="store_true", help=f"write the FP32 KV64 reference to {FP32_KV64.name}")
+    parser.add_argument("--write-baseline", type=Path, help="store a completed full result as the paired baseline")
     parser.add_argument("--artifact", type=Path, default=ARTIFACT)
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--piqa-path", choices=("packed", "full"), default="packed")
@@ -467,6 +521,15 @@ def main(argv=None):
     parser.add_argument("--variant-key", help="version of external inputs for a custom factory")
     parser.add_argument("--stop-on-fail", action="store_true", help="skip remaining work on a certain full gate failure")
     args = parser.parse_args(argv)
+    if args.fp32_kv64:
+        regimes = fp32_kv64_reference()["regimes"]
+        print({k: v["ppl"] for k, v in regimes.items()})
+        return 0
+    if args.write_baseline:
+        baseline_from_result(read_json(args.write_baseline))
+        return 0
+    if args.out is None:
+        parser.error("--out is required")
     log = lambda message: print(f"[{time.strftime('%H:%M:%S')}] {message}", flush=True)
     evaluate(load_variant(args.variant), args.mode, args.out, artifact=args.artifact, threads=args.threads,
              piqa_path=args.piqa_path, name=args.name or args.variant, log=log, batch_size=args.batch_size,

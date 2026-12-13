@@ -33,7 +33,7 @@ ngay_chot:
 | Bộ đệm activation | Nhóm bộ nhớ trên chip giữ các tensor trung gian của một lượt, trừ K và V | 0.1.1 |
 | KV cache | Bộ nhớ trên chip giữ K và V của mọi vị trí đã tính, giữ lại giữa các lượt | 0.1.1 |
 | Bảng tra (LUT) | Bảng giá trị tính trước trên máy tính; phần cứng đọc giá trị theo chỉ số thay vì tính hàm | 0.1.1 |
-| Toán hạng trọng số, toán hạng activation | Hai đầu vào của mỗi phép nhân ma trận: W, K hoặc V; và đầu vào Linear, Q hoặc xác suất softmax | 1.1 |
+| Toán hạng trọng số, toán hạng activation | Hai đầu vào của mỗi phép nhân ma trận: W, K hoặc V; và đầu vào Linear, Q hoặc giá trị mũ $E$ của softmax | 1.1 |
 | Xả | Đưa các tổng đã cộng xong ra khỏi matmul engine | 1.1 |
 | Mảng nhân–cộng | Lưới $M \times N$ phần tử nhân–cộng trong matmul engine | 1.3.1 |
 | Tham số lúc tổng hợp | Tham số cố định khi tổng hợp mạch; đổi giá trị phải tổng hợp lại | 1.3.1 |
