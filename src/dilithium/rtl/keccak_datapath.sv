@@ -2,12 +2,9 @@
 // Module      : keccak_datapath
 // Description : Holds one resumable Keccak-f[1600] sponge state.
 // Author      : Nguyen Van Hung
-// Date        : 2026-10-09
+// Date        : 2026-12-08
 //------------------------------------------------------------------------------
 
-// This datapath intentionally owns state only while one CI operation runs.
-// keccak_control loads a context state at command start and exposes state_o at
-// done so the future CI wrapper can store it in its context RAM.
 module keccak_datapath (
     input  logic          clk,
     input  logic          rst,
@@ -33,8 +30,6 @@ module keccak_datapath (
     logic [1599:0] round_state;
     logic [63:0]   round_constant;
 
-    // Byte zero is the least-significant byte of lane (x=0,y=0). This is the
-    // byte order of the SHAKE MMIO byte array and FIPS 204.
     function automatic logic [1599:0] xor_input_bytes(
         input logic [1599:0] state_in,
         input logic [7:0]    start_byte,
@@ -102,8 +97,6 @@ module keccak_datapath (
 
     always_comb begin
         xor_state = xor_input_bytes(state_r, byte_pos, word_i, word_bytes);
-        // SHAKE domain suffix 0x1f and multi-rate final bit 0x80. XOR makes
-        // the single-byte final case naturally become 0x9f.
         final_state = xor_one_byte(
             xor_one_byte(state_r, byte_pos, 8'h1f), rate_bytes - 1'b1, 8'h80
         );

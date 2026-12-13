@@ -2,7 +2,7 @@
 // Module      : keccak_pkg
 // Description : Defines Keccak parameters, types and helper functions.
 // Author      : Nguyen Van Hung
-// Date        : 2026-09-11
+// Date        : 2026-12-07
 //------------------------------------------------------------------------------
 
 package keccak_pkg;
@@ -22,22 +22,15 @@ package keccak_pkg;
     localparam int CTR_FULL           = 64;
     localparam int CTR_SIZE           = CTR_FULL;
 
-    // CI-facing SHAKE operations.  These values match funct3 in the SHAKE
-    // instruction group; the wrapper translates funct7 before driving the
-    // Keccak leaf engine.
     localparam logic [2:0] KECCAK_OP_INIT_ABSORB_128 = 3'd0;
     localparam logic [2:0] KECCAK_OP_INIT_ABSORB_256 = 3'd1;
     localparam logic [2:0] KECCAK_OP_FINALIZE        = 3'd2;
     localparam logic [2:0] KECCAK_OP_SQUEEZE         = 3'd3;
     localparam logic [2:0] KECCAK_OP_ABSORB          = 3'd4;
 
-    // The mode encoding retains the legacy SHAKE values so existing Keccak
-    // primitives and any future wrapper can share the same representation.
     localparam logic [1:0] KECCAK_MODE_SHAKE128 = 2'b10;
     localparam logic [1:0] KECCAK_MODE_SHAKE256 = 2'b11;
 
-    // A context is owned by the wrapper.  The leaf engine receives a context
-    // on command start and returns its replacement on done.
     localparam logic [1:0] KECCAK_PHASE_EMPTY   = 2'd0;
     localparam logic [1:0] KECCAK_PHASE_ABSORB  = 2'd1;
     localparam logic [1:0] KECCAK_PHASE_SQUEEZE = 2'd2;

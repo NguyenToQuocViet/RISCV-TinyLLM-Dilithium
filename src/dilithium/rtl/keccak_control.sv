@@ -2,13 +2,9 @@
 // Module      : keccak_control
 // Description : Sequences resumable SHAKE absorb, finalize and squeeze steps.
 // Author      : Nguyen Van Hung
-// Date        : 2026-11-13
+// Date        : 2026-12-09
 //------------------------------------------------------------------------------
 
-// This is a leaf-engine controller, not a CI wrapper. The wrapper owns context
-// RAM and validates descriptor addresses. For every accepted operation it
-// presents one saved context here and stores {state_o, mode_o, phase_o, pos_o}
-// when done is asserted.
 module keccak_control (
     input  logic          clk,
     input  logic          rst,
@@ -83,9 +79,6 @@ module keccak_control (
                     command_is_legal = keccak_mode_valid(ctx_mode_i) &&
                                        ctx_phase_i == KECCAK_PHASE_ABSORB &&
                                        ctx_pos_i < rate &&
-                                       // A non-word-aligned segment is only
-                                       // allowed as the final segment before
-                                       // FINALIZE, never before another ABSORB.
                                        ((ctx_pos_i[2:0] == 3'd0) ||
                                         (cmd_len_bytes == 16'd0));
 
@@ -201,8 +194,6 @@ module keccak_control (
                 ABSORB_WORD: begin
                     if (in_valid && in_ready) begin
                         if (pos_r + consume_bytes > rate_bytes_r) begin
-                            // This cannot occur for a descriptor obeying the
-                            // documented 64-bit alignment rule.
                             cstate <= ERROR;
                         end else begin
                             bytes_left_r <= bytes_left_r - consume_bytes;

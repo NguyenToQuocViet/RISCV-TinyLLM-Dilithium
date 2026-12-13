@@ -2,16 +2,9 @@
 // Module      : keccak_top
 // Description : Resumable SHAKE leaf engine for CI contexts.
 // Author      : Nguyen Van Hung
-// Date        : 2026-10-24
+// Date        : 2026-12-10
 //------------------------------------------------------------------------------
 
-// Command interface contract for the future CI wrapper:
-//   INIT_ABSORB_128/256: cmd_len_bytes input bytes are read from in_data.
-//   ABSORB:              resumes ctx_state_i/mode/phase/pos and reads bytes.
-//   FINALIZE:            adds SHAKE padding; cmd_len_bytes must be zero.
-//   SQUEEZE:             writes exactly one rate block (168/136 bytes).
-// The wrapper owns ctx_id, descriptor checking and context RAM. This leaf does
-// not expose an ISA, MMIO addresses or a ctx_id port.
 module keccak_top (
     input  logic          clk,
     input  logic          rst,

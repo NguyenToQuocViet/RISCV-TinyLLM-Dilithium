@@ -2,7 +2,7 @@
 // Module      : tb_keccak_top
 // Description : Tests resumable SHAKE CI leaf operations.
 // Author      : Nguyen Van Hung
-// Date        : 2026-11-19
+// Date        : 2026-12-11
 //------------------------------------------------------------------------------
 `timescale 1ns/1ps
 
@@ -107,7 +107,6 @@ module tb_keccak_top;
         repeat (2) @(posedge clk);
         rst = 1'b0;
 
-        // SHAKE128("") first eight bytes are 7f 9c 2b a4 e8 8f 82 7d.
         issue(KECCAK_OP_INIT_ABSORB_128, 16'd0, '0,
               KECCAK_MODE_SHAKE128, KECCAK_PHASE_EMPTY, 8'd0);
         collect_context();
@@ -124,8 +123,6 @@ module tb_keccak_top;
         if (!saw_first_word || first_squeeze_word !== 64'h7d82_8fe8_a42b_9c7f)
             $fatal(1, "SHAKE128 empty-string output byte order/value mismatch");
 
-        // ABSORB after FINALIZE is an out-of-order command and must fail
-        // without a context write by the future wrapper.
         issue(KECCAK_OP_ABSORB, 16'd8, saved_state, saved_mode, saved_phase, saved_pos);
         while (!done) @(posedge clk);
         if (!error)

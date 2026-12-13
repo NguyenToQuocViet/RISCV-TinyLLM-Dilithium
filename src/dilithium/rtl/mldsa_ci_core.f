@@ -3,6 +3,7 @@
 sha3_pkg.sv
 keccak_pkg.sv
 mldsa_params_pkg.sv
+mldsa_ci_pkg.sv
 address_resolver.sv
 address_unit.sv
 Barrett_8380417.sv
@@ -45,3 +46,4 @@ twiddle_resolver.sv
 uncenter_coeff.sv
 usehint.sv
 zero_strip.sv
+mldsa_ci_wrapper.sv
