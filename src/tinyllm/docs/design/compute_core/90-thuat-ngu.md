@@ -10,7 +10,6 @@ ngay_chot:
 | Lõi tính toán (lõi) | Khối RTL thực hiện một lượt suy luận, từ embedding lookup tới chọn token, gồm cả bộ điều phối | 0.1 |
 | Phần vỏ (`tinyllm_top`) | Khối bao quanh lõi, nối lõi với CPU và bộ nhớ của SoC; không thuộc đặc tả này | 0.1 |
 | DMA | Khối tự chép dữ liệu giữa bộ nhớ ngoài và bộ nhớ trên chip, không cần CPU điều khiển từng lần chép | 0.1.1 |
-| Dump | Bản chép một tensor trung gian từ bộ nhớ trên chip ra DDR, để so với golden khi gỡ lỗi | 0.1.1 |
 | MMIO | Cách CPU đọc/ghi thanh ghi của một khối như đọc/ghi một địa chỉ bộ nhớ | 0.1.2 |
 | AXI4, AXI master | Giao thức bus của AMD/Arm; AXI master là bên phát yêu cầu đọc/ghi trên bus này | 0.1.3 |
 | Burst | Một lần gửi địa chỉ trên AXI kèm một chuỗi nhịp dữ liệu liên tiếp | 0.1.3 |
@@ -82,7 +81,7 @@ ngay_chot:
 | Bộ đệm ra | FIFO ở cuối đường hậu xử lý, giữ mục đã tính xong tới khi đích nhận | 6.1 |
 | Giữ chỗ | Tầng lấy mục chỉ lấy một mục xả khi đã dành được cho nó một chỗ trong bộ đệm ra | 6.4 |
 | Bộ đệm điểm | Bộ đệm giữ điểm QK của một hàng tới khi biết max của hàng đó | 6.7 |
-| Điểm quan sát | Điểm ngay sau bước bão hòa, nơi golden số học so mọi boundary do matmul engine tạo ra | 6.8 |
+| Điểm quan sát | Điểm ngay sau bước bão hòa, nơi testbench so mọi boundary do matmul engine tạo ra với golden số học | 6.8 |
 | Tensor không lưu | Boundary không được ghi vào bộ đệm activation hay DDR, mà đi thẳng vào khối theo phép | 7.2 |
 
 > **Mở:** Bổ sung thuật ngữ khi viết các phần.

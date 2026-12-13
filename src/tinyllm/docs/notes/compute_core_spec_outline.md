@@ -64,7 +64,7 @@ Lõi chỉ có bốn giao diện, cộng xung nhịp và reset. Mọi chi tiết
 
 **Lệnh và cấu hình**
 
-- Các trường của lệnh: địa chỉ gốc của bảng mô tả model (mục 3.1), $T$, $L_{prev}$, giữ hay xóa KV, chế độ chạy, số token tối đa, token EOS, chế độ gỡ lỗi, địa chỉ vùng ghi dump/logits.
+- Các trường của lệnh: địa chỉ gốc của bảng mô tả model (mục 3.1), $T$, $L_{prev}$, giữ hay xóa KV, chế độ chạy, số token tối đa, token EOS, chế độ gỡ lỗi, địa chỉ vùng ghi logits.
 - Cách nhận lệnh: bắt tay valid/ready; độ sâu hàng đợi lệnh; hành vi khi có lệnh mới lúc đang bận.
 - Kiểm tra hợp lệ tối thiểu: $T \ge 1$, $L_{prev} + T \le 512$ (contract §5).
 - Đề xuất: một lệnh là một lượt tính cho $T$ token bắt đầu từ vị trí $L_{prev}$. Prefill có $T$ bằng độ dài prompt, decode có $T = 1$.
@@ -79,7 +79,7 @@ Lõi chỉ có bốn giao diện, cộng xung nhịp và reset. Mọi chi tiết
 
 - Số cổng (theo S1), độ rộng dữ liệu, độ rộng địa chỉ byte (theo S6).
 - Yêu cầu đọc: địa chỉ, độ dài, căn lề tối thiểu, độ dài tối đa; dữ liệu trả về theo thứ tự hay kèm nhãn; cách báo lỗi phản hồi.
-- Yêu cầu ghi (dump, logits): các trường như trên, mặt nạ byte nếu cần, xác nhận đã ghi xong.
+- Yêu cầu ghi (logits): các trường như trên, mặt nạ byte nếu cần, xác nhận đã ghi xong.
 - Số yêu cầu được phép chờ cùng lúc; quy tắc giữ chỗ trong bộ đệm trước khi phát yêu cầu.
 - Quy tắc bắt buộc: **lõi phải tính đúng với mọi độ trễ và mọi khoảng dừng của luồng dữ liệu**; chỉ hiệu năng được phép phụ thuộc vào băng thông.
 
@@ -113,7 +113,7 @@ Lõi chỉ có bốn giao diện, cộng xung nhịp và reset. Mọi chi tiết
 | B1 | Mức tự chủ của lõi | Bộ điều phối; đường đưa token từ argmax quay lại embedding | Đề xuất: một lệnh chạy trọn một lượt, từ embedding tới argmax. Chế độ tự sinh $N$ token tới EOS là tùy chọn; nếu chọn thì phải sửa phân chia ở [PROJECT §5](../PROJECT.md#5-phân-chia-firmwarecpu-rv32i-và-rtl), nơi firmware đang điều khiển vòng sinh |
 | B2 | Ngữ nghĩa lệnh và KV | Bộ điều phối, KV cache, kiểm tra lỗi | KV giữ lại giữa các lệnh; lõi từ chối $L_{prev} + T > 512$. Còn mở: có cho prefill chia đoạn không ($L_{prev} > 0$, $T > 1$; contract §5 cho phép) |
 | B3 | Chính sách chọn token | Dữ liệu lõi xuất ra | Greedy argmax, hòa thì chọn ID nhỏ nhất (contract §11). Muốn lấy mẫu kiểu khác thì lõi phải xuất logits |
-| B4 | Dữ liệu xuất ngoài token | Cổng ghi, các điểm dump trong lịch chạy | Logits của token cuối, dump tensor theo tên boundary, bộ đếm. Cần để so kết quả trên board với golden (PLAN chặng 8) |
+| B4 | Dữ liệu xuất ngoài token | Cổng ghi | Logits của token cuối, bộ đếm. Không dump tensor trung gian; boundary bên trong so với golden bằng testbench |
 | B5 | Bảng mô tả model trong DDR | DMA, bộ điều phối | Đề xuất: CPU chỉ đưa địa chỉ gốc; lõi tự đọc kích thước và địa chỉ từng tensor (mục 3.1) |
 | B6 | Báo lỗi và dừng | Bộ điều phối, DMA | Danh sách lỗi: cấu hình sai, lỗi phản hồi bộ nhớ, vượt context. Lõi dừng và giữ mã lỗi tới khi được xóa |
 
@@ -134,7 +134,7 @@ Lõi chỉ có bốn giao diện, cộng xung nhịp và reset. Mọi chi tiết
 Phải xác định:
 
 - Sơ đồ khối mức lõi: năm khối ở mục 0.1.1 và kết nối giữa chúng. Không chép lại bảng vai trò ở phần 0; cấu trúc bên trong mỗi khối thuộc phần của khối đó.
-- Các đường dữ liệu chính: trọng số, activation, KV, kết quả, hệ số và LUT, dump và logits; mỗi đường đi qua những khối nào. Độ rộng và băng thông ở mục 3.5.
+- Các đường dữ liệu chính: trọng số, activation, KV, kết quả, hệ số và LUT, logits; mỗi đường đi qua những khối nào. Độ rộng và băng thông ở mục 3.5.
 - Bảng tham số toàn cục. Đây là nơi định nghĩa duy nhất của các tham số. Mỗi tham số ghi: tên, ký hiệu, ý nghĩa, loại (đặt lúc tổng hợp hay đọc từ bảng mô tả lúc chạy), giá trị cho SmolLM2-135M, khoảng hợp lệ, phần chốt giá trị.
   - Lúc tổng hợp: $M$, $N$, $G$, kích thước model tối đa (gồm context length), độ sâu bộ đệm. Tham số cổng bộ nhớ đã định nghĩa ở mục 0.2.4 thì trỏ về, không lặp lại.
   - Lúc chạy: số layer, hidden size, kích thước FFN, số head Q và KV, chiều mỗi head, vocabulary size.
@@ -163,7 +163,7 @@ Phải xác định:
 - Layout trọng số từng ma trận theo đúng thứ tự mảng tiêu thụ: tile 64 đầu ra, 4 nhóm khi decode, chia giữa các kênh nếu S1 là 2 kênh, căn lề, đệm 0.
 - Embedding và LM head dùng chung một bản (contract §3, §11): layout phải phục vụ được cả đọc từng hàng (embedding) lẫn đọc luồng (LM head).
 - Hệ số $M$/shift, gamma đã gộp, ROM RoPE, LUT softmax và RMSNorm, bảng PWL SiLU: layout theo layer.
-- Vùng ghi dump/logits: layout, và ai cấp địa chỉ.
+- Vùng ghi logits: layout.
 - Công cụ đóng gói trên host: có phiên bản, kiểm tra khớp với định dạng trao đổi ở contract §12.
 
 Có sẵn: contract §12–13; OS-G mục "Chữ G và cơ chế đuổi kịp" (xếp trọng số theo thứ tự mảng dùng).
@@ -202,7 +202,7 @@ Với mỗi chỗ thứ tự lưu khác thứ tự mảng dùng, phải xác đ�
 
 Bảng mọi đường dữ liệu giữa DDR, bộ đệm nạp trước, bộ nhớ nội bộ, mảng và khối hậu xử lý. Mỗi đường ghi: nguồn, đích, độ rộng, băng thông cần ở prefill và ở decode, ai điều khiển.
 
-- Bắt buộc có các đường: DDR → bộ đệm nạp trước → cạnh trên; KV cache → cạnh trên; bộ nhớ activation → bộ cấp cạnh trái; xả → hậu xử lý → bộ nhớ activation hoặc KV cache; DDR → hàng embedding; DDR → hệ số và LUT; đường ghi dump và logits.
+- Bắt buộc có các đường: DDR → bộ đệm nạp trước → cạnh trên; KV cache → cạnh trên; bộ nhớ activation → bộ cấp cạnh trái; xả → hậu xử lý → bộ nhớ activation hoặc KV cache; DDR → hàng embedding; DDR → hệ số và LUT; đường ghi logits.
 - Ví dụ yêu cầu băng thông: khi decode QK, 4 nhóm đọc 4 khối key khác nhau, nên KV cache phải cấp 4 × 64 B/chu kỳ. Con số này quyết định cách chia bank URAM.
 
 ## 3.6. Tổng dung lượng
@@ -231,7 +231,7 @@ Có sẵn: OS-G; dataflow.
 
 Phải xác định:
 
-- Các luồng đọc: trọng số ($G$ luồng khi decode, 1 luồng khi prefill), hàng embedding, hệ số và LUT, bảng mô tả. Các luồng ghi: dump, logits.
+- Các luồng đọc: trọng số ($G$ luồng khi decode, 1 luồng khi prefill), hàng embedding, hệ số và LUT, bảng mô tả. Luồng ghi: logits.
 - Phân xử và ưu tiên giữa các luồng trên mỗi cổng.
 - Phát yêu cầu: kích thước, căn lề, số yêu cầu chờ, giữ chỗ trong bộ đệm.
 - Tổ chức bộ đệm nạp trước (FIFO riêng cho từng nhóm hay vòng chung), mức đầy, điều kiện tiêu thụ; đọc trước qua ranh giới giữa các phép và các layer (đọc trước trong lúc mảng chờ attention).
@@ -324,9 +324,8 @@ Phải xác định:
 
 # Phần 10. Quan sát, gỡ lỗi và hiệu năng
 
-- Các điểm dump, ánh xạ tới tên boundary trong `config.formats` (D05).
+- Điểm so khớp của testbench, ánh xạ tới tên boundary trong `config.formats` (D05). Lõi không dump tensor trung gian.
 - Bộ đếm hiệu năng: chu kỳ theo phép và theo layer, chu kỳ mảng chờ trọng số, số byte đọc/ghi, số chu kỳ DDR rảnh.
-- Cách đọc dữ liệu quan sát ra ngoài: qua cổng ghi bộ nhớ hay qua phần vỏ.
 
 # Điều kiện đặc tả đủ để viết RTL
 

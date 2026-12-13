@@ -29,7 +29,7 @@
   \draw[arr] ($(dma.north)+(0.5,0)$) |- node[lbl, pos=0.75, above] {trọng số} (pf.west);
   \draw[arr] (dma.south) |- node[lbl, pos=0.75, above] {hệ số, LUT} (coef.west);
   \draw[arr] (dma.north) |- node[lbl, pos=0.75, above] {bảng mô tả} ($(ctrl.west)+(0,-0.2)$);
-  \draw[arr] (act.west) -- node[lbl, above] {logits,\\dump} (dma.east);
+  \draw[arr] (act.west) -- node[lbl, above] {logits} (dma.east);
 
   % Toán hạng vào matmul engine và kết quả ra khối hậu xử lý
   \draw[arr] (pf.east) -| node[lbl, pos=0.25, above] {W} ($(mm.north)+(-0.9,0)$);

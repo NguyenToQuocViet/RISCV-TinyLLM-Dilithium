@@ -158,8 +158,7 @@ Không đóng gói hệ số smoothing riêng cho đầu vào Linear ([mục 2.2
 
 ### 3.1.6. Vùng ghi
 
-> **Mở:** Layout vùng ghi dump và logits trong DDR, và ai cấp địa chỉ cho vùng
-> này (đoạn Embedding và argmax; phần 10).
+> **Mở:** Layout vùng ghi logits trong DDR (đoạn Embedding và argmax; phần 10).
 
 ### 3.1.7. Công cụ đóng gói
 
@@ -551,7 +550,7 @@ Mỗi token decode đọc từ DDR 134.479.872 byte trọng số, $30 \cdot 36.8
 640 byte embedding, tổng 135.783.040 byte.
 
 > **Mở:** Đường điểm QK sang softmax và sang bộ cấp cạnh trái của PV, đường
-> residual, đường ghi dump và logits, đường đọc bảng mô tả và khối hệ số toàn cục
+> residual, đường ghi logits, đường đọc bảng mô tả và khối hệ số toàn cục
 > (các đoạn sau).
 
 ## 3.6. Tổng dung lượng

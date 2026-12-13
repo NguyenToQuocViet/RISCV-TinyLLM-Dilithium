@@ -158,7 +158,6 @@ Tầng lấy mục lấy một mục xả ở chu kỳ thỏa đủ các điều
 3. Hệ số của mục đã sẵn sàng (mục 6.3.3).
 4. Khối theo phép của phép đó nhận mục mới ở chu kỳ này (mục 6.7).
 5. Không đang nạp thanh ghi hệ số QK (mục 6.3.2).
-6. Nếu phép đang được quan sát: bộ đệm quan sát còn chỗ chưa giữ (mục 6.8).
 
 Khi lấy một mục xả, $n_{giu}$ tăng 1. Khi một mục ra vào bộ đệm ra, $n_{giu}$
 giảm 1. Một mục xả không tạo mục ra thì trả chỗ giữ ở chu kỳ nó rời pipeline.
@@ -177,7 +176,6 @@ tile kế, mảng dừng ở đầu tile đó
 | Tham số | Ý nghĩa | Giá trị | Khoảng hợp lệ |
 |---|---|---|---|
 | `PP_OUT_DEPTH` | Số mục của bộ đệm ra | 32 | Không nhỏ hơn $D_{PP}$ của QK và PV |
-| `PP_OBS_DEPTH` | Số mục của bộ đệm quan sát | 32 | Không nhỏ hơn số chu kỳ từ lúc lấy mục tới tầng bão hòa |
 
 : Tham số lúc tổng hợp của khối hậu xử lý.
 
@@ -283,14 +281,8 @@ numerical contract 1.1, trước khi chọn cách hiện thực từng hàm.
 Golden số học so mọi boundary do matmul engine tạo ra ngay sau bão hòa,
 kể cả [tensor không lưu](07-lich-thuc-thi.md#72-gộp-phép-và-tensor-không-lưu).
 
-- Ở chế độ gỡ lỗi, điểm quan sát chép 9 mã 16 bit sau bão hòa của mỗi mục xả
-  thuộc phép được chọn, cùng `drn_mask`, `drn_col` và `drn_tag`, vào bộ đệm quan
-  sát `PP_OBS_DEPTH` mục. Bộ đệm này đưa dữ liệu tới đường dump.
-- Bộ đệm quan sát được giữ chỗ như bộ đệm ra (điều kiện 6 ở mục 6.4). Vì vậy khi
-  đường dump chậm, đường hậu xử lý chậm theo; kết quả không đổi.
-- Ngoài chế độ gỡ lỗi, điểm quan sát không chép gì và không ảnh hưởng tới đường
-  hậu xử lý.
-
-> **Mở:** Cách chọn phép và layer được quan sát, và đường từ bộ đệm quan sát ra
-> DDR
-> ([sườn đặc tả, phần 10](../../notes/compute_core_spec_outline.md#phần-10-quan-sát-gỡ-lỗi-và-hiệu-năng)).
+- Điểm quan sát là đầu ra tầng bão hòa của mỗi mục xả: 9 mã 16 bit cùng
+  `drn_mask`, `drn_col` và `drn_tag`. Ý nghĩa của từng làn theo nhãn và cột ở
+  [mục 4.7.3](04-matmul-os-g.md#473-nội-dung-một-mục-xả).
+- Testbench đọc trực tiếp các tín hiệu này trong mô phỏng. Lõi không có phần
+  cứng chép dữ liệu tại điểm quan sát.

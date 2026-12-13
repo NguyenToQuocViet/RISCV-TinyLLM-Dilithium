@@ -28,8 +28,8 @@ RMSNorm, LM head và greedy argmax. Mỗi layer gồm hai bước theo thứ t�
 | Bộ điều phối | Nhận lệnh, đọc bảng mô tả model khi lệnh yêu cầu, điều khiển lịch chạy, báo trạng thái và lỗi |
 
 KV cache và activation chỉ nằm trên chip. Trong DDR, lõi chỉ đọc trọng số,
-hệ số, bảng tra và bảng mô tả model. Lõi chỉ ghi logits và bản sao tensor
-trung gian (dump) để phần mềm so với golden.
+hệ số, bảng tra và bảng mô tả model. Lõi chỉ ghi logits của token cuối, khi
+lệnh yêu cầu.
 
 ### 0.1.2. Ngoài lõi
 
@@ -48,20 +48,23 @@ Lõi chỉ phát yêu cầu đọc/ghi gồm địa chỉ byte và độ dài. A
 |---|---|---|---|
 | Lệnh | Nhận lệnh, kiểm tra hợp lệ, giữ trạng thái và mã lỗi | Khối giao tiếp với CPU chuyển yêu cầu của CPU thành lệnh | Cổng lệnh, cổng trạng thái |
 | Token vào và ra | Nhận token vào, xuất token được chọn | Bộ đệm token cho CPU | Cổng token |
-| Báo xong | Tín hiệu bận/xong | Ngắt, hoặc thanh ghi để CPU hỏi vòng | Cổng trạng thái |
+| Báo xong | Tín hiệu bận/xong | Ngắt, hoặc thanh ghi để CPU polling | Cổng trạng thái |
 | Đọc/ghi DDR | Giữ chỗ, giới hạn số yêu cầu chờ, nhận dữ liệu | AXI master, đổi độ rộng, CDC, interconnect, MIG và bộ chọn giữa lõi, bộ nạp và CPU | Cổng bộ nhớ |
 | Lỗi phản hồi bộ nhớ | Dừng và giữ mã lỗi | Đổi `RRESP`, `BRESP` của AXI sang mã lỗi của cổng bộ nhớ | Cổng bộ nhớ |
 | Dữ liệu trong DDR | Định nghĩa định dạng, đọc và kiểm tra bảng mô tả model | Đóng gói, nạp dữ liệu, kể cả hệ số và bảng tra | [Mục 3.1](03-du-lieu-bo-nho.md#31-bố-trí-trong-ddr) |
 | Vòng sinh token | Một lệnh chạy một lượt, từ embedding tới argmax | Firmware lặp lệnh và đưa token vừa chọn vào lệnh kế tiếp | Cổng lệnh, cổng token |
 | Chọn token | Greedy argmax | Cách lấy mẫu khác, chạy trên logits do lõi xuất | Cổng bộ nhớ (ghi logits) |
-| Dump, logits, bộ đếm | Tạo dữ liệu, ghi dump và logits qua cổng bộ nhớ, giữ bộ đếm | Thanh ghi để CPU đọc bộ đếm; so với golden bằng phần mềm | Cổng bộ nhớ, cổng trạng thái |
+| Logits, bộ đếm | Ghi logits qua cổng bộ nhớ, giữ bộ đếm | Thanh ghi để CPU đọc bộ đếm | Cổng bộ nhớ, cổng trạng thái |
 | Reset | Nhận reset đã đồng bộ với xung nhịp lõi | Bộ đồng bộ reset | Tín hiệu reset |
 | Xung nhịp | Một miền xung nhịp; tắt hàng mảng không dùng trong một phép | Tạo xung nhịp; mọi phần tử trên mạng xung nhịp | Tín hiệu xung nhịp |
 
 : Các việc ở ranh giới lõi.
 
-Lõi nạp mọi hệ số và bảng tra (kể cả ROM RoPE) từ DDR theo bảng mô tả model,
-cùng đường với trọng số. Không cố định nội dung lúc tổng hợp.
+Lõi nạp mọi hệ số và bảng tra (kể cả ROM RoPE) từ DDR theo bảng mô tả model.
+DMA đọc chúng qua cổng bộ nhớ giống như trọng số, nhưng ghi vào bộ đệm hệ số
+hoặc bộ nhớ của khối dùng bảng, không ghi vào bộ đệm nạp trước
+([mục 3.2.1](03-du-lieu-bo-nho.md#321-danh-sách)). Nội dung không cố định lúc
+tổng hợp.
 
 ## 0.2. Giao diện của lõi
 
@@ -76,7 +79,7 @@ S1–S6 là giả định hệ thống ở mục 0.3. B0–B6 là quyết địn
   phát giữ nguyên `valid` và dữ liệu cho tới lần chuyển. `valid` không được phụ
   thuộc tổ hợp vào `ready`; `ready` được phép phụ thuộc vào `valid`.
 - **Tính đúng không phụ thuộc thời gian.** Kết quả của một lệnh (token ra,
-  logits, dump, mã lỗi, độ dài cache) chỉ phụ thuộc vào lệnh, token vào, dữ liệu
+  logits, mã lỗi, độ dài cache) chỉ phụ thuộc vào lệnh, token vào, dữ liệu
   trong DDR, bảng mô tả model đang giữ và độ dài cache trước lệnh. Độ trễ phản
   hồi và các khoảng dừng trên mọi cổng chỉ làm thay đổi thời gian chạy.
 - Lõi không giới hạn thời gian chờ (timeout). Nếu bộ nhớ không trả lời, lõi bận tới khi reset.
@@ -101,9 +104,9 @@ Token thứ $j$ có vị trí $L_{prev} + j$, với $0 \le j < T$.
 
 : Tín hiệu cổng lệnh. `MEM_AW`, `MEM_DW` là tham số ở mục 0.2.4.
 
-Lệnh còn mang các trường cho dữ liệu xuất (B4): địa chỉ vùng ghi trong DDR (căn
-theo `MEM_DW/8`), có ghi logits của token cuối hay không, và chọn tensor nào để
-dump. Tên và độ rộng của các trường này chốt ở [phần 10](10-quan-sat.md).
+Lệnh còn mang hai trường cho logits (B4): có ghi logits của token cuối hay
+không, và địa chỉ vùng ghi logits trong DDR (căn theo `MEM_DW/8`). Tên và độ
+rộng của hai trường này chốt ở [phần 10](10-quan-sat.md).
 
 Khi `cmd_load_desc = 1`, lõi đọc và kiểm tra
 [bảng mô tả model](03-du-lieu-bo-nho.md#312-bảng-mô-tả-model), rồi giữ bảng
@@ -240,8 +243,8 @@ Mỗi yêu cầu tương ứng một burst AXI4 INCR đủ độ rộng, tối �
   phát `mem_wr_valid` không phụ thuộc vào `mem_wr_req_ready`.
 - Mỗi yêu cầu ghi nhận đúng một phản hồi, theo thứ tự yêu cầu. Một yêu cầu ghi
   chỉ được coi là xong khi lõi đã nhận phản hồi của nó.
-- Mọi lần ghi là ghi đủ từ; không có mặt nạ byte. Vùng ghi logits và dump được
-  đệm cho đủ từ.
+- Mọi lần ghi là ghi đủ từ; không có mặt nạ byte. Vùng ghi logits được đệm cho đủ
+  từ.
 
 **Mã phản hồi** (`mem_rd_err`, `mem_wr_resp_err`). Mã dùng cùng cách mã hóa với
 `RRESP` và `BRESP` của AXI4, nên AXI master chuyển thẳng được.
@@ -298,8 +301,8 @@ căn lề, bảng mô tả model không hợp lệ, token ngoài từ vựng, l�
 Ở trạng thái lỗi, mã lỗi, vị trí lỗi và `st_err_addr` giữ nguyên tới khi lỗi
 được xóa. Ở trạng thái rỗi và bận, mã lỗi bằng giá trị "không lỗi".
 
-Lõi không có cổng để đọc trực tiếp bộ nhớ trên chip. Dữ liệu gỡ lỗi ra ngoài qua
-dump.
+Lõi không có cổng để đọc trực tiếp bộ nhớ trên chip và không xuất tensor trung
+gian.
 
 ### 0.2.6. Xung nhịp và reset
 
@@ -362,7 +365,7 @@ khi tạo MIG. Lõi dùng phần đầu kênh cho trọng số, hệ số, bản
 | B1 | Mức tự chủ | Firmware lặp lệnh theo mục 0.1.4. Lõi không tự sinh nhiều token |
 | B2 | Lệnh và KV | Giữ KV giữa các lệnh. Xử lý cả $T$ token trong một lượt theo mục 0.2.2 |
 | B3 | Chọn token | Greedy argmax, hòa thì chọn ID nhỏ nhất |
-| B4 | Dữ liệu xuất ngoài token | Logits của token cuối, dump tensor theo tên boundary, bộ đếm hiệu năng |
+| B4 | Dữ liệu xuất ngoài token | Logits của token cuối và bộ đếm hiệu năng. Không xuất tensor trung gian |
 | B5 | Bảng mô tả model | Lệnh chỉ cấp địa chỉ bảng trong DDR. Lõi chỉ đọc lại khi lệnh yêu cầu (mục 0.2.2) |
 | B6 | Báo lỗi và dừng | Với mọi lỗi ở mục 0.2.5, ngừng phát yêu cầu mới, nhận hết phản hồi đang chờ rồi giữ mã lỗi tới khi được xóa |
 
@@ -372,15 +375,13 @@ khi tạo MIG. Lõi dùng phần đầu kênh cho trọng số, hệ số, bản
 [135.783.040 byte](03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển)
 từ DDR với băng thông theo S2.
 
-> **Mở:** Cận trên của thời gian prefill ở B0.
-
 **B2.** Dịch causal mask đi $L_{prev}$ vị trí. Lõi giữ activation của cả
 $T$ token trên chip để mỗi layer chỉ đọc mỗi trọng số một lần. Nếu thiếu
 chỗ, lõi tự chia lượt thành các đợt nhỏ hơn, giữ nguyên giao diện.
 
 ## 0.5. Quy ước RTL chung
 
-- **Ngôn ngữ và công cụ:** SystemVerilog. Tổng hợp và đặt–nối dây bằng Vivado;
+- **Ngôn ngữ và công cụ:** SystemVerilog. Tổng hợp và PnR bằng Vivado;
   mô phỏng bằng Verilator. Phiên bản công cụ chốt khi bắt đầu viết RTL.
 - Reset theo mục 0.2.6. Mọi luồng dữ liệu, kể cả giữa các khối bên trong,
   dùng valid/ready theo mục 0.2.1.

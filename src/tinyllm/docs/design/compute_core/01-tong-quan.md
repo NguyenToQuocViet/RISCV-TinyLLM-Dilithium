@@ -46,7 +46,7 @@ bộ đệm activation, KV cache và nhóm hệ số, bảng tra.
 | Bảng mô tả model | Cổng bộ nhớ → DMA → bộ điều phối | Đọc khi lệnh có `cmd_load_desc = 1` ([mục 0.2.2](00-ranh-gioi.md#022-cổng-lệnh)) |
 | Token vào | Cổng token → bộ điều phối → DMA | Bộ điều phối kiểm tra ID; DMA đọc hàng embedding của token |
 | Token ra | Khối hậu xử lý → cổng token | Kết quả argmax của vị trí cuối của lượt |
-| Logits, dump | Bộ nhớ trên chip → DMA → cổng bộ nhớ | Chỉ ghi qua cổng 0. Khi lệnh yêu cầu logits, khối hậu xử lý ghi logits vào bộ đệm activation trước |
+| Logits | Bộ nhớ trên chip → DMA → cổng bộ nhớ | Chỉ ghi qua cổng 0. Khi lệnh yêu cầu logits, khối hậu xử lý ghi logits vào bộ đệm activation trước |
 
 : Các đường dữ liệu chính.
 
