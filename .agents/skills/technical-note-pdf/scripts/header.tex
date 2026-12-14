@@ -1,0 +1,85 @@
+% Phong cách theo template báo cáo: toán và liên kết màu xanh, bảng booktabs, code kiểu minted "vs".
+\usepackage{xcolor}
+\everymath{\color{blue}}
+\usepackage{fvextra}
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\},breaklines,breakanywhere,fontsize=\small,numbers=left,numbersep=3pt,frame=single,framerule=0.5pt,rulecolor=\color{blue!35},bgcolor=blue!4}
+\usepackage{booktabs,longtable,array,colortbl}
+\renewcommand{\tablename}{Bảng}
+\usepackage{setspace}\setstretch{1.05}
+\usepackage{parskip}
+\usepackage{caption}
+\captionsetup{skip=10pt}
+
+% Bảng màu hình vẽ: xanh HCMUT làm chủ đạo (lấy từ logo hcmut.png), màu phụ dùng tiết chế.
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,shapes.geometric,matrix,patterns,decorations.pathreplacing}
+\definecolor{hcmutdark}{HTML}{032B91}   % xanh đậm: viền, chữ, mũi tên chính
+\definecolor{hcmutblue}{HTML}{1488DB}   % xanh sáng: khối chính, nhấn
+\definecolor{accentteal}{HTML}{1FA39A}  % phụ 1 (cùng tông lạnh): dữ liệu/bộ nhớ
+\definecolor{accentamber}{HTML}{F2A33A} % phụ 2 (tương phản): điểm cần chú ý
+\definecolor{accentred}{HTML}{D6453D}   % chỉ dùng cho lỗi/cảnh báo
+\definecolor{neutralgray}{HTML}{6B7280} % nhãn phụ, nét đứt
+
+% ---------------------------------------------------------------------------
+% Kiểu hình dùng chung cho ghi chú figure-first (mẫu dùng: references/figures.md).
+% Ghi chú cũ tự định nghĩa kiểu cùng tên bằng \tikzset riêng sẽ ghi đè các kiểu dưới đây.
+% Dùng: \begin{tikzpicture}[nb] ... (nb đặt font \footnotesize và tắt màu xanh của \everymath).
+% ---------------------------------------------------------------------------
+\usepackage{float}
+\usepackage{pgfplots}\pgfplotsset{compat=1.18}
+\tikzset{
+  nb/.style={font=\footnotesize, node distance=5mm, execute at begin picture={\everymath{}}},
+  % khối: blk = tính toán (xanh), mem = dữ liệu/bộ nhớ (teal), hot = điểm nhấn (amber),
+  % bad = lỗi/chi phí (đỏ), ghost = tùy chọn/bộ đệm nhỏ (nét đứt)
+  blk/.style={draw=hcmutdark, fill=hcmutblue!10, rounded corners=2pt, text=hcmutdark,
+              minimum height=8mm, minimum width=14mm, align=center, inner sep=2pt},
+  strong/.style={blk, fill=hcmutblue!35, font=\footnotesize\bfseries},
+  mem/.style={blk, draw=accentteal!80!black, fill=accentteal!18},
+  hot/.style={blk, draw=accentamber!85!black, fill=accentamber!20},
+  bad/.style={blk, draw=accentred, fill=accentred!10},
+  ghost/.style={blk, draw=neutralgray, fill=white, dashed},
+  % mũi tên: arr = luồng chính, arrm = dữ liệu, arra = điểm nhấn, arrg = phụ/điều khiển
+  arr/.style={-{Stealth[length=1.8mm,width=1.4mm]}, hcmutdark, line width=0.7pt},
+  arrm/.style={arr, accentteal!85!black},
+  arra/.style={arr, accentamber!85!black},
+  arrg/.style={arr, neutralgray, dashed},
+  % nhãn: wd = độ rộng bit/số trên cạnh, lab = chú thích nhỏ, ttl = tiêu đề panel, kpi = con số kết luận
+  wd/.style={font=\scriptsize, text=neutralgray, inner sep=1pt, fill=white, fill opacity=0.85, text opacity=1},
+  lab/.style={font=\scriptsize, text=neutralgray, align=center, inner sep=1pt},
+  ttl/.style={font=\footnotesize\bfseries, text=hcmutdark, anchor=west},
+  kpi/.style={font=\footnotesize\bfseries, text=hcmutdark, align=center, inner sep=2pt},
+  % ô lưới (mảng PE, ô nhớ, bảng mã): pe = ô thường, peon = ô đang hoạt động, pehot = ô cần chú ý
+  pe/.style={draw=hcmutdark!55, fill=hcmutblue!10, line width=0.4pt, minimum size=5mm, inner sep=0pt, font=\scriptsize, text=hcmutdark},
+  peon/.style={pe, fill=hcmutblue!45},
+  pehot/.style={pe, fill=accentamber!35, draw=accentamber!85!black},
+  pemem/.style={pe, fill=accentteal!22, draw=accentteal!80!black},
+  % bước thuật toán: flow = bước, dec = quyết định
+  flow/.style={blk, minimum width=30mm},
+  dec/.style={draw=accentamber!85!black, fill=accentamber!12, diamond, aspect=2.2, text=hcmutdark,
+              align=center, inner sep=1pt},
+}
+% Dải thời gian theo chu kỳ (1 chu kỳ = \cu = 8 mm; chỉnh bằng \setlength{\cu}{...}):
+% \cyc[kiểu]{hàng}{chu kỳ bắt đầu}{số chu kỳ}{nhãn}; \cyclab{hàng}{tên hàng}; \cycruler{hàng}{số chu kỳ}
+\newlength{\cu}\setlength{\cu}{8mm}
+\newcommand{\cyc}[5][blk]{\node[#1, anchor=north west, minimum width={#4*\cu}, minimum height=5.5mm,
+  inner sep=0pt, font=\scriptsize] at ({#3*\cu},{-#2*6.5mm}) {#5};}
+\newcommand{\cyclab}[2]{\node[lab, anchor=east] at (-1mm,{-#1*6.5mm-2.75mm}) {#2};}
+\newcommand{\cycruler}[2]{\foreach \i in {0,...,#2}{\draw[neutralgray!50, thin] ({\i*\cu},-#1*6.5mm+1mm)--++(0,-1.5mm);
+  \node[lab, anchor=south] at ({\i*\cu+0.5*\cu},-#1*6.5mm+0.8mm) {\i};}}
+% Dấu đánh giá phương án (đèn giao thông, phân biệt được cả khi in đen trắng):
+% \good = tròn teal, \fair = thoi amber, \poor = vuông đỏ
+\DeclareRobustCommand{\good}{\tikz[baseline=-0.6ex]\fill[accentteal] (0,0) circle (1.1mm);}
+\DeclareRobustCommand{\fair}{\tikz[baseline=-0.6ex]\fill[accentamber] (0,1.4mm)--(1.4mm,0)--(0,-1.4mm)--(-1.4mm,0)--cycle;}
+\DeclareRobustCommand{\poor}{\tikz[baseline=-0.6ex]\fill[accentred] (-1mm,-1mm) rectangle (1mm,1mm);}
+% Biểu đồ cột pgfplots: viết [ybar, nbbar, enlarge x limits=0.25, ...] (enlarge phải nằm trong dòng axis); đặc = đã đo, gạch chéo = ước tính (\addplot+[meas] / [est])
+\pgfplotsset{
+  nbbar/.style={bar shift=0pt, width=\linewidth, height=48mm, bar width=7mm,
+    ymajorgrids, grid style={neutralgray!25}, axis lines=left, tick style={neutralgray},
+    tick label style={font=\scriptsize}, label style={font=\scriptsize},
+    nodes near coords, /pgf/number format/assume math mode,
+    every node near coord/.append style={font=\scriptsize, text=hcmutdark},
+    legend style={font=\scriptsize, draw=none, at={(1,1)}, anchor=north east}},
+  meas/.style={draw=hcmutdark, fill=hcmutblue!55},
+  est/.style={draw=hcmutdark, pattern=north east lines, pattern color=hcmutblue},
+  chosen/.style={draw=accentamber!85!black, fill=accentamber!45},
+}
