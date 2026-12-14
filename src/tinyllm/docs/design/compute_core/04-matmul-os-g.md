@@ -1,6 +1,6 @@
 ---
-trang_thai: nháp
-ngay_chot:
+trang_thai: đã chốt
+ngay_chot: 2026-12-14
 ---
 
 # Phần 4. Matmul engine OS-G
@@ -38,16 +38,21 @@ Với [SmolLM2-135M](01-tong-quan.md#132-tham-số-model), mọi Linear và LM h
 Ở 300 MHz, DDR cấp 44,7–57,7 byte mỗi chu kỳ. Ở 250 MHz, cổng 512 bit
 giới hạn ở 64 byte mỗi chu kỳ (16,0 GB/s).
 
-**Prefill, chế độ chung.** Với $K$ tích mỗi kết quả và $n_{out}$ đầu ra
-mỗi Linear, số chu kỳ phát toán hạng cho các Linear của decoder là
+**Prefill với $T\ge4$.** Gọi $I=\lceil T/9\rceil$. Mỗi layer
+trước layer cuối phát toán hạng Linear trong $55.296I$ chu kỳ,
+với $55.296=(9+3+3+9+24+24)\cdot576+9\cdot1.536$.
+Ở layer cuối, chỉ K và V còn dùng đủ $I$ khối token. Các Linear
+khác dùng ba nhóm tách cho token cuối theo mục 4.8.6. Tổng số
+chu kỳ phát của các Linear trong decoder là
 
 $$
-n_L \left\lceil \frac{T}{M} \right\rceil \sum_{\text{Linear}} \frac{n_{out}}{64}\, K
-= 30 \left\lceil \frac{T}{9} \right\rceil \cdot 55.296
+(n_L-1)\cdot55.296I+3.456I+17.280.
 $$
 
-Trong đó $55.296 = (9 + 3 + 3 + 9 + 24 + 24) \cdot 576 + 9 \cdot 1.536$.
-Các chu kỳ ngoài thời gian phát toán hạng được liệt kê ở mục 4.9.
+Trong đó $3.456=6\cdot576$ cho K và V, còn
+$17.280=(55.296-3.456)/3$. Với $T=512$, tổng là 91.618.560
+chu kỳ. Không tính LM head, attention, chu kỳ kết thúc và các
+khoảng chờ ở mục 4.9 vào tổng này.
 
 ## 4.2. Cấu trúc mảng
 
@@ -228,7 +233,9 @@ thanh ghi đầu nhóm hay chuỗi đệm. Toán hạng đã phát vẫn đi ti�
 ### 4.4.5. Đổi phép và đổi chế độ
 
 Mỗi mô tả phép ứng với một lần chạy, như Linear Q của một layer hay QK
-của một token. Sau chu kỳ kết thúc ở mục 4.3.2 có hai trường hợp.
+của một token. Tại đầu đường căn hàng, xét chuyển phép sau khi dành bước kết thúc
+theo [mục 9.4](09-giao-dien-noi-bo.md#94-ghép-hai-toán-hạng).
+Tại đầu ra bộ cấp, sau chu kỳ kết thúc ở mục 4.3.2 có hai trường hợp.
 
 - Nếu giữ chế độ và `row_en`, mảng phát toán hạng đầu của phép kế ngay
   chu kỳ kế tiếp nếu không phải chèn chu kỳ trống theo mục 4.4.4.
@@ -251,16 +258,16 @@ toán hạng 18 bit cùng ba bit điều khiển.
 | Phép | Nguồn | Hàng $m$ nhận ở chỉ số $k$ | Biến đổi |
 |---|---|---|---|
 | Linear, chế độ chung | Đầu vào Linear của khối token $i$, bộ đệm activation | $X[9i + m,\ k]$ | Mở rộng dấu từ 12 bit |
-| Linear, chế độ tách | Đầu vào Linear của $T$ token, bộ đệm activation | Hàng $r$ của mỗi nhóm: $X[r,\ k]$ | Mở rộng dấu từ 12 bit |
+| Linear, chế độ tách | Đầu vào Linear của $T$ token, bộ đệm activation | Hàng $r$ của mỗi nhóm: $X[t_0+r,\ k]$ | Mở rộng dấu từ 12 bit |
 | LM head | Đầu ra final RMSNorm của token cuối | Hàng 0 của mỗi nhóm: $x[k]$ | Mở rộng dấu từ 12 bit |
 | QK | Q sau RoPE của token đang tính | $Q[h = m,\ d = k]$ | Mở rộng dấu từ 8 bit |
 | PV | Khối tạo E, qua FIFO E | Giá trị mũ $E$ của head $m$, key $l = k$ | Mở rộng số 0 |
 
-: Nguồn của bộ cấp cạnh trái.
+: Nguồn của bộ cấp cạnh trái. $t_0$ là token đầu của phép theo mục 8.4.1.
 
 - Duyệt $k$ tăng từ 0 theo thứ tự kênh gốc, kể cả O. Bộ cấp không nhân
   hệ số cho Linear và LM head vì [đầu vào đã là A12](02-so-hoc.md#22-biểu-diễn-số).
-- Với Linear tách, làn $r$ tính một lần cho token $r$ rồi cấp cho các hàng
+- Với Linear tách, làn $r$ tính một lần cho token $t_0+r$ rồi cấp cho các hàng
   $r$, $3+r$, $6+r$. Mỗi hàng $m$ có thanh ghi gốc riêng. Bộ chọn trước
   thanh ghi lấy làn $m$ cho Linear chung, làn $m \bmod 3$ cho Linear tách.
   Mỗi làn lái tối đa ba thanh ghi gốc. Khi QK hoặc PV, mỗi hàng nhận
@@ -274,9 +281,10 @@ toán hạng 18 bit cùng ba bit điều khiển.
 - Toán hạng của PV là giá trị mũ $E$ unsigned 8 bit, chưa chuẩn hóa
   (numerical contract). [Khối tạo E](06-hau-xu-ly.md#6102-khối-tạo-e) đưa 9 giá
   trị mỗi chu kỳ qua FIFO E. Khi FIFO E rỗng, mảng chèn chu kỳ trống (mục 4.4.4).
-
-> **Mở:** RMSNorm trên đường cấp, nếu đoạn RMSNorm và residual chọn gộp
-> RMSNorm vào đường cấp (đoạn RMSNorm và residual).
+- Đầu vào của Q, K, V, gate, up và LM head nằm ở vùng đầu vào Linear, do khối
+  RMSNorm ghi ([mục 6.12](06-hau-xu-ly.md#612-rmsnorm)); bộ cấp không tính
+  RMSNorm. Đầu vào của O nằm ở vùng context, của down ở vùng product
+  ([mục 3.2.3](03-du-lieu-bo-nho.md#323-bộ-đệm-activation)).
 
 ## 4.6. Bộ cấp cạnh trên
 
@@ -331,7 +339,7 @@ FIFO giữ kết quả tới khi khối hậu xử lý nhận bằng
 | `drn_mask` | 9 | Bit $m$ bằng 1 khi kết quả của hàng $m$ có nghĩa |
 | `drn_col` | 6 | Cột $c$ |
 | `drn_last` | 1 | 1 ở cột 63 |
-| `drn_tag` | Theo phần 9 | Nhãn của tile, chép từ mô tả tile lúc phát toán hạng đầu |
+| `drn_tag` | 27 | Nhãn của tile, chép từ mô tả tile lúc phát toán hạng đầu |
 
 : Một mục của FIFO xả.
 
@@ -347,8 +355,8 @@ FIFO giữ kết quả tới khi khối hậu xử lý nhận bằng
 - Kết quả là tổng cộng dồn signed 32 bit. Matmul engine không nhân hệ số nào;
   mọi phép nhân–dịch sau phép nhân ma trận nằm ở khối hậu xử lý.
 
-> **Mở:** Mã hóa của `drn_tag` và của mô tả phép, theo quy ước giao diện giữa các
-> khối ([sườn đặc tả, phần 9](../../notes/compute_core_spec_outline.md#phần-9-giao-diện-giữa-các-khối-bên-trong)).
+Mã hóa và cách lưu nhãn theo [mục 9.5](09-giao-dien-noi-bo.md#95-nhãn-và-fifo-xả).
+Khi Linear tách chỉ chạy token cuối, cộng mốc token trong nhãn vào $r$.
 
 ### 4.7.4. Điều kiện bắt đầu tile
 
@@ -406,8 +414,13 @@ cùng một Linear. Hàng $r$ của nhóm $g$ là token thứ $r$ của lượt.
   của một Linear, và không nhóm nào ngồi không. Số vòng mỗi layer: Q 3, K 1, V 1,
   O 3, gate 8, up 8, down 3, tổng 27.
 
+Bộ điều phối phát một mô tả cho mỗi Linear, riêng gate và up nhận
+từng mô tả cho một tile hoặc vòng của từng nhánh theo
+[mục 8.4.1](08-bo-dieu-phoi.md#841-mô-tả-công-việc). Mỗi mô tả có một
+chu kỳ kết thúc riêng.
+
 Q/K/V dùng chung đầu vào và chạy liền nhau. Tính Q từ tile 0 đến 8,
-rồi K, rồi V. O đọc context theo thứ tự $k = 64h + d$.
+rồi K, rồi V; riêng layer cuối khi prefill theo mục 4.8.6. O đọc context theo thứ tự $k = 64h + d$.
 Không xếp lại cột của $W_O$.
 
 **Gate và up** dùng chung đầu vào, xen kẽ theo cặp cùng chỉ số.
@@ -417,9 +430,10 @@ Không xếp lại cột của $W_O$.
 - **Chế độ tách:** vòng gate $p$ (tile $3p \ldots 3p + 2$), rồi vòng up $p$, rồi
   vòng gate $p + 1$, …, tới vòng up 7. Mỗi vòng vẫn chỉ chứa tile của một Linear.
 
-Khối hậu xử lý giữ kết quả gate theo thứ tự xả và nhân với up cùng token,
-cùng kênh, cùng thứ tự. Cần giữ $T \times 64$ giá trị ở chế độ chung
-hoặc $3 \times 64 \times T$ ở chế độ tách.
+Khi xả gate, khối FFN ghi mã SiLU vào vùng product. Khi xả up, nó đọc lại mã
+SiLU của cùng token và kênh từ đó
+([mục 6.13](06-hau-xu-ly.md#613-ffn)). Vì vậy không cần bộ đệm riêng cho kết quả
+gate.
 
 ### 4.8.2. QK
 
@@ -483,7 +497,40 @@ Nó là một Linear rất lớn với $n_{out} = 49.152$, chạy ở chế đ�
 ### 4.8.5. Chọn chế độ theo $T$
 
 Chọn một lần theo bảng ở mục 4.2.2. Chỉ Linear đổi chế độ khi $T$ đi
-từ 3 lên 4. QK, PV và LM head luôn dùng chế độ tách.
+từ 3 lên 4. QK, PV và LM head luôn dùng chế độ tách. Layer cuối khi prefill
+theo mục 4.8.6.
+
+### 4.8.6. Layer cuối khi prefill
+
+Lõi chỉ cần logits của token cuối, nên ở layer cuối $\ell = n_L - 1$ của lượt
+có $T \ge 2$, chỉ K và V được tính cho mọi token. Các phép khác chỉ tính cho
+token $T - 1$.
+
+| Phép của layer cuối | Token | Chế độ |
+|---|---|---|
+| RMSNorm trước attention | $0 \ldots T - 1$ | — |
+| K, V | $0 \ldots T - 1$ | Theo $T$ (mục 4.8.5) |
+| Q | $T - 1$ | Tách, như $T = 1$ |
+| QK, PV | $T - 1$, với $L = L_{prev} + T$ | Tách |
+| O, residual sau attention | $T - 1$ | Tách, như $T = 1$ |
+| RMSNorm trước FFN | $T - 1$ | Như RMSNorm cuối |
+| gate, up, down, residual sau FFN | $T - 1$ | Tách, như $T = 1$ |
+
+: Các phép của layer cuối khi prefill.
+
+- Thứ tự Linear của layer cuối là K, V, Q, O, gate và up xen kẽ, down. Đặt K, V
+  trước Q để chỉ đổi chế độ một lần trong layer
+  ([mục 5.4.4](05-dma.md#544-đổi-chế-độ)).
+- Trong các phép chỉ tính token $T - 1$, mọi chỗ của đặc tả nói "token thứ $r$
+  của lượt" ở chế độ tách là token $T - 1$, với $r = 0$. Nhãn của tile mang chỉ
+  số token $T - 1$ để khối hậu xử lý tính địa chỉ đích.
+- Residual và đầu vào Linear của các token khác ở layer cuối không được cập nhật.
+  Chúng không được đọc lại trong lượt hay ở lượt sau.
+- Với $T = 1$, bảng trên trùng với cách tính thường.
+
+Ví dụ $T = 512$, $L_{prev} = 0$: K và V chạy chế độ chung cho 57 khối token, rồi
+Q, O, gate, up, down chạy chế độ tách với một token, QK có 8 khối key và PV có
+$L = 512$.
 
 ## 4.9. Số chu kỳ và throughput
 
@@ -516,9 +563,9 @@ $B \lceil T/9 \rceil \ge 64$. Với $B = 44{,}7$–$57{,}7$ ở 300 MHz,
 $(5 + 3 + 16) \cdot 576 + 3 \cdot 1.536 = 18.432$ chu kỳ phát toán hạng
 Linear. Để theo kịp luồng trọng số liên tục, tổng số chu kỳ không nhận
 trọng số trong một layer không được vượt $3.538.944/B - 18.432$.
-Trong mỗi khoảng dừng, [bộ đệm nạp trước](03-du-lieu-bo-nho.md#322-bộ-đệm-nạp-trước)
-phải còn đủ chỗ cho dữ liệu dồn lại và các yêu cầu đang chờ theo
-[S2](00-ranh-gioi.md#03-giả-định-hệ-thống-cần-kiến-trúc-sư-soc-chốt).
+Chỉ tính phần dừng do lịch nội bộ, tách thời gian chờ W. Trong mỗi khoảng dừng, [bộ đệm nạp trước](03-du-lieu-bo-nho.md#322-bộ-đệm-nạp-trước)
+phải còn đủ chỗ cho dữ liệu dồn lại và các yêu cầu đang chờ, theo điều kiện ở
+[mục 5.4.5](05-dma.md#545-điều-kiện-để-ddr-không-phải-chờ).
 Khi mảng nhận lại, nó rút ròng $192 - B$ byte mỗi chu kỳ.
 
 Ví dụ, với $L = 512$, riêng QK và PV chiếm $512 + 512 = 1.024$ chu kỳ
@@ -531,9 +578,9 @@ bộ đệm cần thêm khoảng $1.024 \cdot 57{,}7 \approx 59$ KB trong khoả
 |---|---|---|---|
 | Bộ điều phối → matmul engine | Mô tả phép | valid/ready | Matmul engine nhận mô tả kế sau chu kỳ kết thúc của phép trước |
 | Matmul engine → bộ điều phối | Phép xong: mục cuối của phép đã vào FIFO xả | Xung 1 chu kỳ | Không có |
-| Bộ đệm nạp trước → bộ cấp cạnh trên | 1 hoặc 3 luồng, mỗi luồng 512 bit | valid/ready mỗi luồng | Chu kỳ trống |
+| Bộ đệm nạp trước → bộ cấp cạnh trên | 1 hoặc 3 luồng, mỗi luồng 512 bit | Có dữ liệu theo bộ đếm ở [mục 5.4](05-dma.md#54-luồng-w-và-bộ-đệm-nạp-trước) | Chu kỳ trống |
 | KV cache → bộ cấp cạnh trên | 3 lần đọc 512 bit mỗi chu kỳ, một lần cho mỗi KV head | Độ trễ đọc cố định | Không có: KV cache không bị ghi trong lúc QK, PV |
-| Bộ đệm activation → bộ cấp cạnh trái | 9 phần tử mỗi chu kỳ | valid/ready | Chu kỳ trống |
+| Bộ đệm activation → bộ cấp cạnh trái | 9 phần tử mỗi chu kỳ | valid/ready khi đặt đọc, trả sau `A_LAT` chu kỳ | Chu kỳ trống |
 | Khối tạo E → bộ cấp cạnh trái | 9 giá trị $E$ mỗi chu kỳ, qua FIFO E | valid/ready | Chu kỳ trống |
 | FIFO xả → khối hậu xử lý | Một mục xả (mục 4.7.3) | valid/ready | FIFO đầy dần; mảng dừng ở đầu tile kế (mục 4.7.4) |
 
@@ -553,4 +600,4 @@ bộ đệm cần thêm khoảng $1.024 \cdot 57{,}7 \approx 59$ KB trong khoả
 | Token đang tính, $L$ | QK của token $t$: $L = L_{prev} + t + 1$ |
 | Nguồn của hai bộ cấp | Tile W nào trong bộ đệm nạp trước; layer của KV cache |
 
-: Nội dung của mô tả phép. Mã hóa theo mục Mở ở mục 4.7.3.
+: Nội dung của mô tả phép. Mã hóa theo [mục 9.2.1](09-giao-dien-noi-bo.md#921-cấu-hình).

@@ -12,8 +12,9 @@
   \node[blk, minimum width=40mm, minimum height=9mm] (ctrl) at (6.4,3.4) {Bộ điều phối};
 
   % Ranh giới lõi
+  \coordinate (bot) at (4.6,-3.1);
   \begin{scope}[on background layer]
-    \node[grp, fit=(dma)(pf)(coef)(kv)(mm)(pp)(ctrl), inner sep=4mm] (core) {};
+    \node[grp, fit=(dma)(pf)(coef)(kv)(mm)(pp)(ctrl)(bot), inner sep=4mm] (core) {};
   \end{scope}
   \node[sub, anchor=north west] at ($(core.north west)+(0.1,-0.1)$) {Lõi tính toán};
 
@@ -29,7 +30,6 @@
   \draw[arr] ($(dma.north)+(0.5,0)$) |- node[lbl, pos=0.75, above] {trọng số} (pf.west);
   \draw[arr] (dma.south) |- node[lbl, pos=0.75, above] {hệ số, LUT} (coef.west);
   \draw[arr] (dma.north) |- node[lbl, pos=0.75, above] {bảng mô tả} ($(ctrl.west)+(0,-0.2)$);
-  \draw[arr] (act.west) -- node[lbl, above] {logits} (dma.east);
 
   % Toán hạng vào matmul engine và kết quả ra khối hậu xử lý
   \draw[arr] (pf.east) -| node[lbl, pos=0.25, above] {W} ($(mm.north)+(-0.9,0)$);
@@ -43,6 +43,7 @@
   \draw[arr, {Stealth[length=2mm,width=1.6mm]}-{Stealth[length=2mm,width=1.6mm]}]
     ($(pp.south)+(-0.5,0)$) -- ++(0,-0.6) -| node[lbl, pos=0.25, below] {activation, residual} (act.south);
   \draw[arr] (coef.east) -| node[lbl, pos=0.25, below] {hệ số, LUT} ($(pp.south)+(0.5,0)$);
+  \draw[arr] ($(pp.south)+(0.9,0)$) -- ++(0,-2.4) -| node[lbl, pos=0.25, above] {logits} ($(dma.south)+(-0.4,0)$);
 
   % Token
   \draw[arr] ($(tok.south)+(-0.6,0)$) |- node[lbl, pos=0.15, left] {vào} ($(ctrl.east)+(0,0.2)$);

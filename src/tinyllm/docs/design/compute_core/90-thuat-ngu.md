@@ -1,6 +1,6 @@
 ---
-trang_thai: nháp
-ngay_chot:
+trang_thai: đã chốt
+ngay_chot: 2026-12-14
 ---
 
 # Phụ lục. Thuật ngữ
@@ -42,7 +42,7 @@ ngay_chot:
 | Mã, scale | Giá trị thực $v$ được biểu diễn bằng mã nguyên $q$ và scale $\delta > 0$: $v = \delta \cdot q$ | 2.2 |
 | Boundary | Tensor mà một phép xuất ra và phép kế tiếp nhận vào; có tên, định dạng và scale cố định | 2.2 |
 | Smoothing | Chia mỗi kênh activation vào Linear cho một hệ số riêng, bù bằng trọng số đã nhân trước; trong lõi nằm sẵn trong hệ số nhân–dịch | 2.2 |
-| R192 | Phép xấp xỉ nghịch căn của RMSNorm bằng nội suy tuyến tính trên 192 đoạn | 6.7 |
+| R192 | Phép xấp xỉ nghịch căn của RMSNorm bằng nội suy tuyến tính trên 192 đoạn | 6.12.1 |
 | RNE | Làm tròn tới số nguyên gần nhất; khi đúng nửa thì chọn số chẵn | 2.3.1 |
 | Bão hòa | Đưa giá trị ngoài miền mã về cận gần nhất của miền | 2.3.2 |
 | Nhân–dịch (requant) | Đổi mã sang scale khác: nhân với hệ số nguyên $M$ rồi dịch $s$ bit có làm tròn RNE | 2.3.3 |
@@ -65,7 +65,7 @@ ngay_chot:
 | Nắn lệch, FIFO xả | Trễ các làn xả để 9 làn ra cùng chu kỳ; hàng đợi giữa đường xả và khối hậu xử lý | 4.7.2 |
 | Mục (DDR) | Một ma trận, khối hệ số hoặc bảng trong DDR; bảng mô tả model ghi loại, địa chỉ và độ dài của nó | 3.1.1 |
 | Chiều vật lý | Thứ tự chiều của Q và K sau khi công cụ đóng gói xếp lại hàng W: cột $c$ chứa chiều $\pi(c)$, với $\pi(2j) = j$, $\pi(2j + 1) = j + 32$ | 3.1.3 |
-| Bản ghi embedding | 640 byte trong DDR chứa một hàng của bộ mã W dùng chung và hệ số đổi hàng đó sang residual | 3.1.4 |
+| Bản ghi embedding | 640 byte trong DDR chứa một hàng của bộ mã W dùng chung và hệ số đổi hàng đó sang mã S8 của đầu ra embedding | 3.1.4 |
 | Từ hệ số | Từ 32 bit chứa một cặp nhân–dịch $(M, s)$ | 3.1.5 |
 | Khối hệ số | Các từ hệ số của một layer (khối hệ số layer) hoặc của mọi layer (khối hệ số toàn cục) | 3.1.5 |
 | BRAM36 | Khối nhớ 36 Kb của FPGA; dạng $512 \times 72$ có một cổng đọc và một cổng ghi | 3.2.1 |
@@ -82,7 +82,7 @@ ngay_chot:
 | Khối theo phép | Phần của đường hậu xử lý tính hàm phi tuyến của phép đang xả, ngay sau bước bão hòa | 6.1 |
 | Bộ đệm ra | FIFO ở cuối đường hậu xử lý, giữ mục đã tính xong tới khi đích nhận | 6.1 |
 | Giữ chỗ | Tầng lấy mục chỉ lấy một mục xả khi đã dành được cho nó một chỗ trong bộ đệm ra | 6.4 |
-| Thanh ghi hệ số theo head | 21 thanh ghi giữ hệ số QK, Q sau RoPE và K sau RoPE của layer đang chạy | 6.3.2 |
+| Thanh ghi hệ số theo head | 25 thanh ghi giữ hệ số QK, Q và K sau RoPE cùng bốn hệ số căn nhánh residual | 6.3.2 |
 | Khối RoPE | Khối theo phép của Q và K: quay cặp chiều $(j, j + 32)$ theo vị trí rồi đổi thang về S8 | 6.9 |
 | Bộ tạo C, S | Mạch tính lại mã cos, sin của ROM RoPE từ bảng $\Omega$, bảng $\tau$ và bảng bit sửa | 6.9.2 |
 | Khối QK | Khối theo phép của QK: bỏ key bị che, tìm max của hàng, ghi bộ đệm điểm | 6.10.1 |
@@ -91,6 +91,32 @@ ngay_chot:
 | Bảng mũ | Bảng $T_h$ 128 ô U8 của mỗi query head trong layer; $E = T_h[d]$ | 6.10.2 |
 | Hệ số chuẩn hóa $(R, k)$ | Hệ số của một hàng softmax, tính từ $S$; làn xả PV dùng nó để đưa tổng PV về thang xác suất 12 bit | 6.10.3 |
 | Điểm quan sát | Điểm ngay sau bước bão hòa, nơi testbench so mọi boundary do matmul engine tạo ra với golden số học | 6.8 |
+| Vùng residual | Vùng của bộ đệm activation giữ vector residual của mọi token suốt lượt; mỗi phép cộng residual ghi đè tại chỗ | 3.2.3 |
+| Khối residual | Khối theo phép của O và down: cộng residual và cộng dồn bình phương cho RMSNorm kế | 6.11 |
+| Hệ số căn nhánh | Hệ số nhân–dịch đưa một nhánh của phép cộng residual về thang residual với 8 bit lẻ | 6.11.1 |
+| Bảng tổng bình phương | Bảng giữ tổng bình phương 576 mã residual của mỗi token, cho RMSNorm kế | 6.11.3 |
+| Khối RMSNorm | Khối ngoài đường xả: tính hệ số chuẩn hóa của mỗi token rồi nhân gamma, ghi vùng đầu vào Linear | 6.12 |
+| Hệ số chuẩn hóa $(u, e)$ | Mã nghịch căn U14 và số mũ của một token trong RMSNorm | 6.12.1 |
 | Tensor không lưu | Boundary không được ghi vào bộ đệm activation hay DDR, mà đi thẳng vào khối theo phép | 7.2 |
-
-> **Mở:** Bổ sung thuật ngữ khi viết các phần.
+| Vùng product | Vùng của bộ đệm activation giữ mã SiLU, rồi tích hai nhánh FFN, của mọi token; đầu vào của down | 3.2.3 |
+| Khối FFN | Khối theo phép của gate và up: tra bảng SiLU khi xả gate; nhân hai nhánh và đổi thang khi xả up | 6.13 |
+| Bảng SiLU | Bảng 4.096 mã S12 của mỗi layer; mã SiLU là ô ở vị trí mã gate cộng 2.048 | 6.13.3 |
+| Hệ số tích | Hệ số nhân–dịch của mỗi kênh FFN, đưa tích hai nhánh về mã S12 đầu vào của down | 6.13.1 |
+| Khối ghi embedding | Khối ngoài đường xả: đổi hàng bộ mã W của token vào sang mã S8, ghi vùng residual và tính tổng bình phương | 6.14 |
+| Bộ đệm bản ghi | Bộ đệm hai ngăn giữ bản ghi embedding của hai token liền nhau | 6.14.2 |
+| Khối argmax | Khối theo phép của LM head: chọn token có logit lớn nhất, hòa thì chọn ID nhỏ nhất; gom logits khi lệnh yêu cầu | 6.15 |
+| Bộ đệm logits | Bộ đệm hai ngăn, mỗi ngăn 192 byte, gom logits của một vòng LM head để DMA ghi ra DDR | 6.15.2 |
+| Vùng ghi logits | Vùng DDR do lệnh chỉ định, nhận logits S8 của token cuối theo thứ tự ID | 3.1.6 |
+| Luồng (DMA) | Chuỗi yêu cầu đọc hoặc ghi cùng loại dữ liệu và cùng đích, do một bộ sinh luồng tạo | 5.2 |
+| Bảng yêu cầu chờ | FIFO trong DMA giữ đích, địa chỉ và vị trí của mỗi yêu cầu đọc đã phát mà chưa nhận đủ dữ liệu | 5.1 |
+| Khe | 64 vị trí liền nhau, cùng chỗ ở cả ba làn của bộ đệm nạp trước ở chế độ tách; giữ một mẩu 4 KiB mỗi làn | 5.4.2 |
+| Bộ đệm chuyển độ rộng | FIFO $64 \times 512$ bit trong DMA, nhận dữ liệu của các luồng hẹp và xả 32 bit mỗi chu kỳ vào đích | 5.6 |
+| Từ hẹp | Một phần 32 bit của từ 512 bit, do bộ xả của bộ đệm chuyển độ rộng ghi vào đích | 5.6.2 |
+| Trả nửa hệ số | Thời điểm tầng đọc hệ số đọc xong hệ số cho mục xả cuối của down của layer; nửa hệ số của layer được trả | 5.5 |
+| Giữ layer 0 | Cờ của DMA: nửa 0 đã chứa khối hệ số layer 0 nạp sẵn ở cuối lượt trước | 5.5 |
+| Điểm chờ | Điều kiện dữ liệu hoặc tài nguyên phải thỏa trước khi bước kế tiếp được chạy | 7.1.2 |
+| Mô tả phép | Cấu hình cho một lần chạy của mảng, gồm loại phép, dãy token, chế độ, cận vòng lặp và nguồn toán hạng | 8.4.1 |
+| Thu hồi giao dịch | Ngừng chọn yêu cầu mới, gửi nốt phần đã cam kết và nhận hết phản hồi trước khi báo lỗi | 8.5.2 |
+| Nhãn xả `drn_tag` | Layer, phép, chế độ, token đầu khối và chỉ số tile, vòng hoặc khối key | 9.5.1 |
+| Pha đo | Khoảng thời gian được tính cho một bước của lịch, kể cả khi khối khác đang chạy chồng lấp | 10.3.3 |
+| Bộ đếm bão hòa | Giữ giá trị lớn nhất khi tràn, có cờ báo chung | 10.3.1 |

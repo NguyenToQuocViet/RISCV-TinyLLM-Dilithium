@@ -1,26 +1,26 @@
 ---
-trang_thai: nháp
-ngay_chot:
+trang_thai: đã chốt
+ngay_chot: 2026-12-14
 ---
 
 # Phần 2. Số học
 
 ## 2.1. Phiên bản số học
 
-Lõi dùng numerical contract 1.3. Bộ mã
-`w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut` ở
-`shared_smooth/artifact_fold` được tạo từ `w8a12kv8_smoothquant_shared`.
+Lõi dùng numerical contract 2.0.
+
+- Bộ mã `w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut_g8`.
+- Bộ tham số nguồn `w8a12kv8_smoothquant_shared`.
+- Thư mục lưu `shared_smooth/artifact_fold`.
+
 Golden số học tính trên số nguyên
 và xuất mã từng boundary (mục 2.2). RTL phải khớp từng bit tại mọi điểm so.
+Lõi không tính khác numerical contract ở chỗ nào. Mọi thay đổi số học về sau
+phải vào numerical contract, thành phiên bản 2.x, trước khi hiện thực.
 
 Độ rộng boundary và datapath cố định lúc tổng hợp. Hệ số nhân–dịch, ROM và
 bảng tra nạp từ DDR được phép đổi mà không tổng hợp lại nếu thỏa mục 2.3.3
 và 2.5.
-
-> **Mở:** Bốn hàm phi tuyến đã chốt về số học. Chốt các chỗ gộp phép
-> trong vòng thiết kế các phần 3–7 trước khi đóng băng v2. Ghi mọi khác biệt
-> ở mục 2.7
-> ([sườn đặc tả, thứ tự làm các phần](../../notes/compute_core_spec_outline.md#thứ-tự-làm-các-phần)).
 
 ## 2.2. Biểu diễn số
 
@@ -152,11 +152,11 @@ hai lớp hệ số:
 
 | Lớp | $p$ | Mã $M$ | Khoảng $s$ trong bộ hệ số | Dùng cho |
 |----|--|------|-----|---------------|
-| Đổi scale | 16 | Unsigned 16 bit, $[32768, 65535]$ | $-11$ … $33$ | Đầu ra mọi Linear và LM head; Q và K sau RoPE; score QK; context, đã gộp smoothing của O; V vào cache; tích hai nhánh FFN, đã gộp smoothing của down; đưa hai nhánh residual về dạng có bit bảo vệ; embedding |
+| Đổi scale | 16 | Unsigned 16 bit, $[32768, 65535]$ | $1$ … $33$ | Đầu ra mọi Linear và LM head; Q và K sau RoPE; score QK; context, đã gộp smoothing của O; V vào cache; tích hai nhánh FFN, đã gộp smoothing của down; căn hai nhánh residual về thang residual với 8 bit lẻ; embedding |
 | Phi tuyến | 24 | Signed 25 bit, $2^{23} \le \lvert M \rvert \le 2^{24} - 1$ | $-6$ … $32$ | RMSNorm (đổi tổng bình phương sang trung bình; nhân gamma, đã gộp smoothing của Linear nhận) |
 
 : Hai lớp hệ số nhân–dịch. Khoảng $s$ trích từ bộ hệ số của bộ tham số ở mục
-2.1, ngày 2026-12-13. Bộ hệ số còn giữ các cặp smoothing $(32768, 15)$ để giữ
+2.1, ngày 2026-12-14. Bộ hệ số còn giữ các cặp smoothing $(32768, 15)$ để giữ
 định dạng; các cặp này là phép đồng nhất và lõi không dùng.
 
 **Độ rộng.** Với $q$ signed $W_q$ bit:
@@ -237,9 +237,10 @@ dữ liệu DDR.
 - ROM và bảng tra nằm trong miền quy định tại khối tính hàm, ví dụ bảng RoPE
   tái tạo đúng ROM và bảng mũ có $T_h[0] = 255$
   ([mục 3.1.7](03-du-lieu-bo-nho.md#317-công-cụ-đóng-gói)).
-- Bảng R192 phải cho đúng mã $u$ trên toàn miền $m$ và bảng SiLU phải
+- Bảng R192 phải cho đúng mã $u$ trên toàn miền $w$
+  ([mục 6.12.1](06-hau-xu-ly.md#6121-bước-1-hệ-số-chuẩn-hóa)) và bảng SiLU phải
   tái tạo đủ 4.096 mã S12 của mỗi layer
-  ([mục 6.7](06-hau-xu-ly.md#67-chỗ-dành-cho-khối-theo-phép)).
+  ([mục 6.13.3](06-hau-xu-ly.md#6133-bảng-silu)).
 
 Lõi không phát hiện hay báo lỗi tràn số lúc chạy.
 
@@ -257,7 +258,8 @@ Bảng dưới đây ghi mã tại đầu ra từng khối, kể cả mã chuy�
 nơi lưu và điểm so với golden.
 
 | Phép xả hoặc khối | Mã tạo ra | Module nhận |
-|---|---|---|
+|----------------------|---------------------------------------------|------------------------------|
+| Khối ghi embedding | `model.embed_tokens.output` (S8) | Vùng residual, rồi khối RMSNorm trước attention và phép cộng residual sau attention của layer 0 |
 | RMSNorm trước attention | `input_layernorm.output` (S12) | Đầu vào chung của Q, K, V |
 | RMSNorm trước FFN | `post_attention_layernorm.output` (S12) | Đầu vào chung của gate, up |
 | RMSNorm cuối | `model.norm.output` (S12) | LM head |
@@ -268,11 +270,13 @@ nơi lưu và điểm so với golden.
 | QK | Score (S8) | Khối QK, bộ đệm điểm rồi khối tạo E |
 | Khối tạo E | Giá trị mũ $E$ (U8), biến nội bộ của softmax | FIFO E rồi bộ cấp cạnh trái khi PV |
 | PV | Context (S12), sau chuẩn hóa hàng | Bộ đệm activation rồi bộ cấp cạnh trái khi O |
-| O, down | Đầu ra O, down (S16) | Cộng residual |
-| gate, up | Đầu ra gate, up (S12) | SiLU và nhân hai nhánh |
-| Bảng SiLU | `mlp.silu_output` (S12) | Nhân với up cùng kênh và token |
-| Nhân hai nhánh và đổi thang | `mlp.gate_product` (S12) | Đầu vào của down |
-| LM head | Logits (S8) | Argmax |
+| O, down | Đầu ra O, down (S16) | Khối residual |
+| Khối residual | `residual_after_attention`, `residual_after_ffn` (S16) | Vùng residual, rồi khối RMSNorm và phép cộng residual kế |
+| gate, up | Đầu ra gate, up (S12) | Khối FFN |
+| Khối FFN, khi xả gate | `mlp.silu_output` (S12) | Vùng product, rồi khối FFN khi xả up cùng tile |
+| Khối FFN, khi xả up | `mlp.gate_product` (S12) | Vùng product, rồi bộ cấp cạnh trái khi down |
+| LM head | `lm_head.output`, logits (S8) | Khối argmax; bộ đệm logits khi lệnh yêu cầu |
+| Khối argmax | Token được chọn (unsigned 16 bit), ngoài danh sách boundary | Cổng token |
 
 : Mã giữa các khối. Tên theo layer lược tiền tố `model.layers.`$\ell$`.`.
 
@@ -286,8 +290,13 @@ nơi lưu và điểm so với golden.
 | Hệ số nhân–dịch khi xả | $M$, $s'$ | Unsigned 16 bit, unsigned 4 bit |
 | Kết quả nhân–dịch khi xả | Mã của boundary | Signed 16 bit |
 | Khối hậu xử lý → bộ gom KV | Mã K, mã V | Signed 8 bit |
-| Khối hậu xử lý → bộ đệm activation | Q sau RoPE; context | Signed 8 bit trong ô 1 byte; signed 12 bit trong ô 2 byte |
+| Khối hậu xử lý → bộ đệm activation | Q sau RoPE; context, mã SiLU, tích FFN; residual, mã embedding | Signed 8 bit trong ô 1 byte; signed 12 bit trong ô 2 byte; signed 16 bit và signed 8 bit trong ô 2 byte |
+| Bộ đệm activation → khối residual | Mã residual cũ | Signed 16 bit |
+| Bộ đệm activation $\leftrightarrow$ khối RMSNorm | Mã residual vào; mã A12 ra | Signed 16 bit; signed 12 bit trong ô 2 byte |
 | Thanh ghi chuẩn hóa → làn nhân–dịch | $R$, $k$ của PV | Unsigned 17 bit, unsigned 5 bit |
+| Bộ đệm activation → khối FFN | Mã SiLU | Signed 12 bit |
+| Bảng SiLU → khối FFN | Mã SiLU | Signed 12 bit |
+| Khối argmax → cổng token, bộ đệm logits | Token ID; logit | Unsigned 16 bit; signed 8 bit |
 
 : Độ rộng logic ở các cổng datapath của matmul engine và đường xả.
 
@@ -302,20 +311,17 @@ nơi lưu và điểm so với golden.
 | Nhân–dịch sau RoPE | Khối RoPE ([mục 6.9.4](06-hau-xu-ly.md#694-đổi-thang-về-s8)) | 1 | 15 | 16 | Một kết quả mỗi chu kỳ |
 | Bão hòa về S8 sau RoPE | Khối RoPE | 1 | — | — | Một kết quả mỗi chu kỳ |
 | Chia tạo $R$ | Bộ chia ([mục 6.10.3](06-hau-xu-ly.md#6103-bộ-chia-và-thanh-ghi-chuẩn-hóa)) | 1 | — | — | Một $S$ mỗi chu kỳ |
+| Căn nhánh trái residual | Khối residual ([mục 6.11.1](06-hau-xu-ly.md#6111-phép-tính)) | 9 | 1 | 15 | Một kết quả mỗi chu kỳ |
+| Căn nhánh phải residual | Khối residual | 9 | 6 | 18 | Một kết quả mỗi chu kỳ |
+| $\mathrm{rshift\_RNE}$ 8 bit, bão hòa S16 | Khối residual | 9 | 8 | 8 | Một kết quả mỗi chu kỳ |
+| Đổi tổng bình phương | Khối RMSNorm ([mục 6.12.1](06-hau-xu-ly.md#6121-bước-1-hệ-số-chuẩn-hóa)) | 1 | $-6$ | 19 | Một token mỗi chu kỳ |
+| Tạo $w$ | Khối RMSNorm | 1 | 6 | 52 | Một token mỗi chu kỳ |
+| Nội suy R192 | Khối RMSNorm | 1 | 10 | 10 | Một token mỗi chu kỳ |
+| Nhân gamma | Khối RMSNorm ([mục 6.12.2](06-hau-xu-ly.md#6122-bước-2-nhân-gamma)) | 9 | 20 | 60 | Một kết quả mỗi chu kỳ |
+| Bão hòa về S12 sau RMSNorm | Khối RMSNorm | 9 | — | — | Một kết quả mỗi chu kỳ |
+| Nhân–dịch tích FFN | Khối FFN ([mục 6.13.1](06-hau-xu-ly.md#6131-phép-tính)) | 9 | 20 | 27 | Một kết quả mỗi chu kỳ |
+| Bão hòa về S12 sau tích FFN | Khối FFN | 9 | — | — | Một kết quả mỗi chu kỳ |
+| Nhân–dịch embedding | Khối ghi embedding ([mục 6.14.1](06-hau-xu-ly.md#6141-phép-tính)) | 1 | 15 | 18 | Một kết quả mỗi chu kỳ |
+| Bão hòa về S8 sau embedding | Khối ghi embedding | 1 | — | — | Một kết quả mỗi chu kỳ |
 
-: Các bản phép tính nền.
-
-> **Mở:** Bổ sung các boundary của residual và embedding, cùng cổng và bản
-> phép tính nền cho RMSNorm, residual, SiLU, embedding và argmax theo các đoạn
-> tính toán còn lại và đóng khi vòng thiết kế các phần 3–7 kết thúc
-> ([sườn đặc tả, thứ tự làm các phần](../../notes/compute_core_spec_outline.md#thứ-tự-làm-các-phần)).
-
-## 2.7. Khác biệt so với numerical contract
-
-Mục này liệt kê mọi chỗ lõi tính khác numerical contract phiên bản 1.3. Mỗi khác
-biệt ghi: phép bị đổi, công thức mới, các boundary bị ảnh hưởng và điểm so với
-golden số học thay cho boundary không còn. Hiện chưa có khác biệt nào. Softmax
-ghép (nhân $E$ vào PV rồi chuẩn hóa theo hàng), R192 và bảng SiLU sinh từ
-hàm thực đều thuộc contract 1.3. Bộ tạo C, S của RoPE
-([mục 6.9.2](06-hau-xu-ly.md#692-tạo-c-và-s)) cho đúng mã ROM của contract, nên
-cũng không phải khác biệt.
+: Các bản phép tính nền. Khối argmax chỉ so sánh, không dùng bản nào.

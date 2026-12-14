@@ -1,0 +1,36 @@
+% Khối ghi embedding (mục 6.14) và khối argmax (mục 6.15). Hàng trên: DMA đọc bản ghi
+% embedding vào bộ đệm bản ghi; khối ghi một mã mỗi chu kỳ vào vùng residual và cộng
+% bình phương. Hàng dưới: khối argmax nhận logits khi xả LM head; nét đứt là đường
+% ghi logits, chỉ dùng khi lệnh có cmd_logits_en = 1.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  w/.style={minimum width=20mm, minimum height=10mm},
+  oa/.style={arr, draw=accentamber!85!black},
+  ta/.style={arr, draw=accentteal!85!black},
+  da/.style={arr, dashed, draw=accentamber!85!black},
+]
+  % ---- Hàng 1: embedding, đầu lượt
+  \node[sub, anchor=west] at (-1.0,1.0) {Đầu lượt, mỗi token một bản ghi};
+  \node[ext, w] (ddr1) at (0,0) {DDR: bản ghi\\embedding};
+  \node[mem, w] (rec) at (3.5,0) {Bộ đệm bản ghi\\2 ngăn};
+  \node[hot, w] (emb) at (7.3,0) {Khối ghi\\embedding};
+  \node[mem, w] (res) at (11.6,0) {Bộ đệm activation:\\vùng residual};
+  \node[mem, w] (sq) at (7.3,-1.6) {Bảng tổng\\bình phương};
+  \draw[ta] (ddr1) -- node[lbl, above] {DMA} (rec);
+  \draw[ta] (rec) -- node[lbl, above] {1 byte} (emb);
+  \draw[oa] (emb) -- node[lbl, above] {$x_{t,k}$, cổng B} (res);
+  \draw[oa] (emb) -- node[lbl, right] {$Q_t$} (sq);
+
+  % ---- Hàng 2: argmax khi xả LM head
+  \node[sub, anchor=west] at (-1.0,-2.6) {Khi xả LM head};
+  \node[blk, w] (mm) at (0,-3.6) {Mảng\\LM head};
+  \node[blk, w] (rq) at (3.5,-3.6) {Nhân–dịch\\bão hòa S8};
+  \node[hot, w] (am) at (7.3,-3.6) {Khối argmax\\$(b, u)$};
+  \node[lbl, font=\footnotesize\bfseries] (tok) at (11.6,-3.6) {Cổng token};
+  \node[mem, w] (lgb) at (7.3,-5.3) {Bộ đệm logits\\$2 \times 192$ byte};
+  \node[ext, w] (ddr2) at (11.6,-5.3) {DDR: vùng\\ghi logits};
+  \draw[oa] (mm) -- (rq);
+  \draw[oa] (rq) -- node[lbl, above] {làn 0, 3, 6} (am);
+  \draw[oa] (am) -- node[lbl, above] {$u$} (tok);
+  \draw[da] (am) -- (lgb);
+  \draw[da] (lgb) -- node[lbl, above] {DMA} (ddr2);
+\end{tikzpicture}

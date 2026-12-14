@@ -1,0 +1,27 @@
+\begin{tikzpicture}[x=.95cm,y=1cm,every state/.append style={minimum size=1.6cm},
+  sm/.style={st,minimum size=1.65cm,inner sep=1pt,font=\footnotesize\ttfamily},
+  err/.style={sm,draw=accentred,fill=accentred!6}]
+  \node[sm] (i) at (0,0) {IDLE};
+  \node[sm] (d) at (3.45,0) {DESC};
+  \node[sm] (g) at (6.9,0) {GLOBAL};
+  \node[sm] (e) at (10.35,0) {EMB};
+  \node[sm] (r) at (13.8,0) {RUN};
+  \node[sm] (h) at (13.8,-3.3) {HEAD};
+  \node[sm] (o) at (10.35,-3.3) {OUT};
+  \node[err] (x) at (0,-3.3) {ERROR};
+  \node[err] (b) at (3.45,-3.3) {DRAIN};
+  \draw[arr] (i) -- node[lbl,above]{nạp lại} (d);
+  \draw[arr] (d) -- node[lbl,above]{bảng đúng} (g);
+  \draw[arr] (g) -- node[lbl,above]{đã nạp} (e);
+  \draw[arr] (e) -- node[lbl,above]{đã ghi} (r);
+  \draw[arr] (r) -- node[lbl,left]{nhận mô tả\\LM head} (h);
+  \draw[arr] (h) -- node[lbl,above]{DMA và\\argmax\\xong} (o);
+  \draw[arr] (i.north) -- (0,1.5) -| node[lbl,above,pos=.25]{dùng lại model} (e.north);
+  \draw[arr] (o.north) -- (10.35,-1.52) -| node[lbl,above,pos=.25]{đã nhận token ra} (i.305);
+  \draw[arr,draw=accentred] (i.240) -- node[lbl,right,pos=.67]{lệnh sai} (x.120);
+  \draw[arr] (x.west) -- (-1.55,-3.3) |- (i.west);
+  \node[lbl,rotate=90] at (-1.26,-1.65) {\texttt{err\_clr}};
+  \node[lbl,draw=accentred,dashed,inner sep=5pt] (f) at (7.08,-3.3) {Lỗi trong lượt\\từ DESC đến HEAD};
+  \draw[arr,draw=accentred] (f) -- (b);
+  \draw[arr] (b) -- node[lbl,above]{đã thu hồi} (x);
+\end{tikzpicture}

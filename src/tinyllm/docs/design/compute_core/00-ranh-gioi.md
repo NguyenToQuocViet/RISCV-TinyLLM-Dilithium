@@ -1,6 +1,6 @@
 ---
-trang_thai: rà soát
-ngay_chot:
+trang_thai: đã chốt
+ngay_chot: 2026-12-14
 ---
 
 # Phần 0. Ranh giới lõi và các mục chốt trước
@@ -78,10 +78,10 @@ S1–S6 là giả định hệ thống ở mục 0.3. B0–B6 là quyết địn
   lên mà tại đó `valid = 1` và `ready = 1`. Khi `valid = 1` và `ready = 0`, bên
   phát giữ nguyên `valid` và dữ liệu cho tới lần chuyển. `valid` không được phụ
   thuộc tổ hợp vào `ready`; `ready` được phép phụ thuộc vào `valid`.
-- **Tính đúng không phụ thuộc thời gian.** Kết quả của một lệnh (token ra,
-  logits, mã lỗi, độ dài cache) chỉ phụ thuộc vào lệnh, token vào, dữ liệu
-  trong DDR, bảng mô tả model đang giữ và độ dài cache trước lệnh. Độ trễ phản
-  hồi và các khoảng dừng trên mọi cổng chỉ làm thay đổi thời gian chạy.
+- **Tính đúng không phụ thuộc thời gian.** Với cùng lệnh, token, model và
+  tiền tố KV, khi bộ nhớ không báo lỗi, mọi khoảng dừng chỉ thay đổi thời
+  gian chạy. Nếu có nhiều lỗi độc lập, giữ lỗi phát hiện đầu tiên theo
+  [mục 8.5.3](08-bo-dieu-phoi.md#853-mã-và-vị-trí-lỗi).
 - Lõi không giới hạn thời gian chờ (timeout). Nếu bộ nhớ không trả lời, lõi bận tới khi reset.
 
 ### 0.2.2. Cổng lệnh
@@ -101,19 +101,18 @@ Token thứ $j$ có vị trí $L_{prev} + j$, với $0 \le j < T$.
 | `cmd_model_addr` | vào | `MEM_AW` | Địa chỉ byte của bảng mô tả model trong DDR, căn theo `MEM_DW/8`; chỉ dùng khi `cmd_load_desc = 1` |
 | `cmd_l_prev` | vào | 10 | $L_{prev}$ |
 | `cmd_t` | vào | 10 | $T$ |
+| `cmd_logits_en` | vào | 1 | 1: ghi logits của token cuối vào DDR (B4) |
+| `cmd_logits_addr` | vào | `MEM_AW` | Địa chỉ byte của [vùng ghi logits](03-du-lieu-bo-nho.md#316-vùng-ghi-logits), căn theo `MEM_DW/8`; chỉ dùng khi `cmd_logits_en = 1` |
 
 : Tín hiệu cổng lệnh. `MEM_AW`, `MEM_DW` là tham số ở mục 0.2.4.
-
-Lệnh còn mang hai trường cho logits (B4): có ghi logits của token cuối hay
-không, và địa chỉ vùng ghi logits trong DDR (căn theo `MEM_DW/8`). Tên và độ
-rộng của hai trường này chốt ở [phần 10](10-quan-sat.md).
 
 Khi `cmd_load_desc = 1`, lõi đọc và kiểm tra
 [bảng mô tả model](03-du-lieu-bo-nho.md#312-bảng-mô-tả-model), rồi giữ bảng
 trên chip cho các lệnh sau. Thanh ghi `cache_len` (unsigned 10 bit) đếm số
 vị trí hợp lệ liên tiếp từ đầu KV cache.
 
-**Kiểm tra khi nhận lệnh.** Lệnh hợp lệ khi thỏa cả bốn điều kiện sau:
+**Kiểm tra khi nhận lệnh.** Lệnh phải qua kiểm tra địa chỉ ở
+[mục 8.3.1](08-bo-dieu-phoi.md#831-nhận-lệnh) và thỏa cả bốn điều kiện sau.
 
 1. $T \ge 1$.
 2. $L_{prev} + T \le 512$, độ dài context lớn nhất (numerical contract).
@@ -150,7 +149,7 @@ Lõi không có hàng đợi lệnh. Lệnh đến khi lõi bận phải chờ �
 
 : Tín hiệu cổng token.
 
-- Sau khi nhận một lệnh hợp lệ, lõi nhận đúng $T$ token vào, theo thứ tự vị trí.
+- Với lượt không lỗi, lõi nhận đúng $T$ token vào, theo thứ tự vị trí.
   Lõi được phép giữ `tok_in_ready = 0` bao lâu tùy ý. Bên ngoài phải cấp đủ $T$
   token; nếu thiếu, lõi chờ mãi.
 - Token vào có ID không nhỏ hơn kích thước từ vựng của model là lỗi. Lõi
@@ -163,13 +162,10 @@ Token vào không qua DDR. Lõi không định địa chỉ trong bộ đệm to
 
 ### 0.2.4. Cổng bộ nhớ
 
-Lõi có `MEM_PORTS` cổng bộ nhớ, mỗi cổng gồm một kênh đọc và một kênh ghi. Với
-`MEM_PORTS = 2`, mỗi tín hiệu dưới đây là một mảng hai phần tử. Lõi chỉ ghi qua
-cổng 0.
+Lõi có một cổng bộ nhớ, gồm một kênh đọc và một kênh ghi.
 
 | Tham số | Ý nghĩa | Giá trị | Khoảng hợp lệ |
 |-----------|--------------------|-------|---------|
-| `MEM_PORTS` | Số cổng bộ nhớ | 1 (S1) | 1, 2 |
 | `MEM_DW` | Độ rộng một từ dữ liệu, bit | 512 (S3) | 128, 256, 512 |
 | `MEM_AW` | Độ rộng địa chỉ byte | 31 (S6) | $\ge$ 28 |
 | `MEM_LEN_W` | Độ rộng trường độ dài, bằng $\log_2$ của 32768 / `MEM_DW` | 6 | 6–8 |
@@ -177,7 +173,10 @@ cổng 0.
 | `WR_OUTSTANDING` | Số yêu cầu ghi đang chờ tối đa | 2 | $\ge$ 1 |
 
 : Tham số của cổng bộ nhớ. Cận dưới của `MEM_AW` là ước tính: $2^{28}$ byte =
-256 MiB chứa được 128,25 MiB trọng số cùng hệ số và vùng ghi.
+256 MiB chứa đủ 167.550.976 byte khi xếp liền các vùng theo mục 3.1,
+gồm 128,25 MiB trọng số, 30 MiB bản embedding, 1.548.288 byte hệ số
+theo layer và LM head, 16.384 byte bảng mô tả và khối toàn cục,
+49.152 byte logits.
 
 **Địa chỉ và dữ liệu.**
 
@@ -274,16 +273,14 @@ và phản hồi của các yêu cầu đã phát, rồi mới chuyển sang tr�
 
 : Tín hiệu cổng trạng thái đã xác định độ rộng.
 
-Hai nhóm còn lại chưa chốt tên và độ rộng.
-
-- [Phần 8](08-bo-dieu-phoi.md) quy định mã lỗi, layer và phép đang chạy khi
-  lỗi. Độ rộng trường layer phụ thuộc số layer của model.
+- [Mục 8.5.3](08-bo-dieu-phoi.md#853-mã-và-vị-trí-lỗi) quy định ba trường
+  bổ sung gồm mã lỗi, layer và bước đang chạy.
 - [Phần 10](10-quan-sat.md) liệt kê các bộ đếm hiệu năng. Phần vỏ đọc từng
-  bộ đếm theo chỉ số để ánh xạ vào thanh ghi. Lõi xóa bộ đếm khi nhận lệnh
-  và khi reset.
+  bộ đếm theo chỉ số để ánh xạ vào thanh ghi. Cổng đọc và hiệu lực kết quả theo
+  [mục 10.4](10-quan-sat.md#104-đọc-bộ-đếm).
 
 **Lỗi (B6)** gồm lệnh không hợp lệ (mục 0.2.2), địa chỉ trong lệnh không
-căn lề, bảng mô tả model không hợp lệ, token ngoài từ vựng, lỗi phản hồi
+căn lề hoặc tràn cuối vùng, bảng mô tả model không hợp lệ, token ngoài từ vựng, lỗi phản hồi
 đọc và lỗi phản hồi ghi.
 
 | Trạng thái | `st_busy` | `st_err` | `cmd_ready` | Chuyển sang |
@@ -294,9 +291,9 @@ căn lề, bảng mô tả model không hợp lệ, token ngoài từ vựng, l�
 
 : Trạng thái của lõi.
 
-**Lượt xong** khi thỏa cả ba điều kiện: token ra đã được nhận; mọi yêu cầu ghi
-đã có phản hồi; không còn yêu cầu đọc nào đang chờ. Ở chu kỳ đó lõi phát
-`st_done = 1` và đặt `cache_len` = $L_{prev} + T$.
+**Lượt xong** tại cạnh nhận token ra. Lõi chỉ đưa token ra khi đã có
+kết quả argmax và DMA xong không lỗi. Thời điểm cập nhật `cache_len` và
+phát `st_done` theo [mục 8.5.1](08-bo-dieu-phoi.md#851-trả-token).
 
 Ở trạng thái lỗi, mã lỗi, vị trí lỗi và `st_err_addr` giữ nguyên tới khi lỗi
 được xóa. Ở trạng thái rỗi và bận, mã lỗi bằng giá trị "không lỗi".
@@ -323,14 +320,16 @@ gian.
 
 ## 0.3. Giả định hệ thống cần kiến trúc sư SoC chốt
 
+Phạm vi chốt của tài liệu là thiết kế nội bộ TinyLLM. Các giả định
+S1–S6 cần kiến trúc sư SoC xác nhận trước khi dùng làm cam kết tích hợp.
 Thiết kế lõi dựa trên các giả định sau về SoC và board VCU118. Đại lượng chưa đo
 được ghi thành khoảng. Mọi lựa chọn phần cứng ở các phần sau phải đúng với mọi
 giá trị trong khoảng; số đo trên board chỉ thu hẹp khoảng hiệu năng ở B0.
 
 | # | Giả định | Giá trị | Hệ quả cho lõi |
 |---|----------|-----------------------|------------|
-| S1 | Kênh DDR4 cho TinyLLM | Một kênh DDR4-2400, 64 bit dữ liệu, đỉnh 19,2 GB/s. TinyLLM dùng riêng kênh này khi lõi bận. Khi lõi rỗi, phần vỏ cho bộ nạp trọng số và CPU truy cập kênh này | `MEM_PORTS` = 1 |
-| S2 | Băng thông duy trì và độ trễ đọc | Băng thông 70–90% của đỉnh, tức 13,4–17,3 GB/s; danh định 85%. Độ trễ đọc 100 ns – 1 µs, kể cả lúc DRAM refresh | `RD_OUTSTANDING` = 8; bộ đệm nạp trước 288 KiB |
+| S1 | Kênh DDR4 cho TinyLLM | Một kênh DDR4-2400, 64 bit dữ liệu, đỉnh 19,2 GB/s. TinyLLM dùng riêng kênh này khi lõi bận. Khi lõi rỗi, phần vỏ cho bộ nạp trọng số và CPU truy cập kênh này | Một cổng bộ nhớ |
+| S2 | Băng thông duy trì và độ trễ đọc | Băng thông 70–90% của đỉnh, tức 13,4–17,3 GB/s; danh định 85%. Độ trễ đọc 100 ns – 1 µs, kể cả lúc DRAM refresh | `RD_OUTSTANDING` = 8; bộ đệm nạp trước 192 KiB |
 | S3 | Xung nhịp lõi | `ui_clk` của MIG trên kênh S1: 300 MHz. Khoảng hợp lệ 250–300 MHz | `MEM_DW` = 512; đường dữ liệu bộ nhớ không cần CDC |
 | S4 | Ngân sách tài nguyên | Khoảng một SLR của XCVU9P: $\approx$ 2.280 DSP, $\approx$ 320 khối URAM (11,25 MiB), $\approx$ 720 khối BRAM36 | Mảng nhân–cộng 576 DSP; không giữ LM head trên chip |
 | S5 | Chỗ đặt code, dữ liệu của CPU và bảng tokenizer | Kênh DDR4 còn lại, kèm cache BRAM của CPU | CPU không tranh băng thông kênh S1 khi lõi bận |
@@ -341,10 +340,8 @@ giá trị trong khoảng; số đo trên board chỉ thu hẹp khoảng hiệu 
 **S2.** Đo băng thông duy trì trên một lần đọc dài. Độ trễ đọc tính từ khi
 phát yêu cầu đến khi nhận từ đầu tiên. Với cận trên của S2, lượng dữ liệu
 đang chờ cần đạt ít nhất $17{,}3$ GB/s × 1 µs $\approx$ 17 KB (5 yêu cầu 4 KiB).
-Với 8 yêu cầu, cận dung lượng bộ đệm nạp trước là băng thông nhân thời gian
-dừng nhận trọng số dài nhất, cộng số byte đang chờ. Ước tính
-$17{,}3$ GB/s × 4,3 µs + 32 KiB $\approx$ 105 KiB. Cần kiểm tra lại 4,3 µs theo
-[lịch thực thi](07-lich-thuc-thi.md#71-thứ-tự-và-phụ-thuộc).
+Với 8 yêu cầu, kiểm tra bộ đệm nạp trước 192 KiB theo số khe đã giữ và
+nhịp trả dữ liệu ở [mục 5.4.5](05-dma.md#545-điều-kiện-để-ddr-không-phải-chờ).
 
 **S3.** Ở 300 MHz, phần vỏ chỉ cần CDC trên đường lệnh, token và trạng thái
 sang CPU. Kiểm tra VCCINT của board và timing. Nếu chưa đạt, chỉnh pipeline
@@ -353,7 +350,7 @@ bộ nhớ ở phần vỏ và giữ `MEM_DW = 512`.
 
 **S4 và S6.** Ngân sách ước tính theo một trong ba SLR của XCVU9P (AMD DS890).
 Sau khi cấp 576 DSP cho mảng, còn khoảng 1.700 DSP cho hậu xử lý.
-Đối chiếu bộ nhớ với [mục 3.6](03-du-lieu-bo-nho.md#36-tổng-dung-lượng).
+Đối chiếu bộ nhớ và DSP48E2 với [mục 3.6](03-du-lieu-bo-nho.md#36-tổng-tài-nguyên).
 Chọn kênh DDR4 và SLR khi đặt thiết kế lên board. Xác nhận dung lượng 2 GiB
 khi tạo MIG. Lõi dùng phần đầu kênh cho trọng số, hệ số, bảng mô tả và vùng ghi.
 
@@ -361,7 +358,7 @@ khi tạo MIG. Lõi dùng phần đầu kênh cho trọng số, hệ số, bản
 
 | # | Quyết định | Giá trị |
 |--|----------|------------------------------|
-| B0 | Mục tiêu hiệu năng | Decode 7,8–10,1 ms/token ở 300 MHz với một kênh DDR4. Prefill đo với $T = 512$ trong cùng điều kiện |
+| B0 | Mục tiêu hiệu năng | Decode 7,9–10,2 ms/token ở 300 MHz với một kênh DDR4. Prefill đo với $T = 512$ trong cùng điều kiện |
 | B1 | Mức tự chủ | Firmware lặp lệnh theo mục 0.1.4. Lõi không tự sinh nhiều token |
 | B2 | Lệnh và KV | Giữ KV giữa các lệnh. Xử lý cả $T$ token trong một lượt theo mục 0.2.2 |
 | B3 | Chọn token | Greedy argmax, hòa thì chọn ID nhỏ nhất |
@@ -372,7 +369,7 @@ khi tạo MIG. Lõi dùng phần đầu kênh cho trọng số, hệ số, bản
 : Quyết định ranh giới.
 
 **B0.** Khi decode, mỗi token cần đọc
-[135.783.040 byte](03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển)
+[136.028.800 byte](03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển)
 từ DDR với băng thông theo S2.
 
 **B2.** Dịch causal mask đi $L_{prev}$ vị trí. Lõi giữ activation của cả
@@ -383,8 +380,10 @@ chỗ, lõi tự chia lượt thành các đợt nhỏ hơn, giữ nguyên giao 
 
 - **Ngôn ngữ và công cụ:** SystemVerilog. Tổng hợp và PnR bằng Vivado;
   mô phỏng bằng Verilator. Phiên bản công cụ chốt khi bắt đầu viết RTL.
-- Reset theo mục 0.2.6. Mọi luồng dữ liệu, kể cả giữa các khối bên trong,
-  dùng valid/ready theo mục 0.2.1.
+- Reset theo mục 0.2.6. Luồng có thể chờ dùng valid/ready theo mục 0.2.1.
+  Bên trong lõi, đường có độ trễ cố định và đã bảo đảm nơi nhận
+  chỉ truyền bit hợp lệ. Xung hoàn tất luôn có bên nhận theo
+  [mục 9.1](09-giao-dien-noi-bo.md#91-quy-ước-cổng-và-thời-gian).
 - **Thứ tự byte:** little-endian. Trong một từ rộng, phần tử có chỉ số nhỏ nằm ở bit thấp: phần tử thứ $i$ rộng $w$ bit nằm ở
   bit $[w(i+1)-1 : wi]$.
 - **Đặt tên và package tham số:** chốt khi bắt đầu viết RTL.

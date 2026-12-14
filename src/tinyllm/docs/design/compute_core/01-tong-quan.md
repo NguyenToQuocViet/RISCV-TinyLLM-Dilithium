@@ -1,6 +1,6 @@
 ---
-trang_thai: rà soát
-ngay_chot:
+trang_thai: đã chốt
+ngay_chot: 2026-12-14
 ---
 
 # Phần 1. Tổng quan kiến trúc lõi
@@ -19,7 +19,7 @@ bộ đệm activation, KV cache và nhóm hệ số, bảng tra.
 | QK | Q | K từ KV cache |
 | PV | Giá trị mũ $E$ của softmax | V từ KV cache |
 
-: Nguồn toán hạng. Toán hạng của PV là giá trị mũ $E$ 8 bit theo numerical contract 1.3 ([mục 4.5.1](04-matmul-os-g.md#451-nguồn-theo-phép)).
+: Nguồn toán hạng. Toán hạng của PV là giá trị mũ $E$ 8 bit theo numerical contract ([mục 4.5.1](04-matmul-os-g.md#451-nguồn-theo-phép)).
 
 ## 1.2. Các đường dữ liệu và điều khiển
 
@@ -42,12 +42,13 @@ bộ đệm activation, KV cache và nhóm hệ số, bảng tra.
 | Giá trị mũ $E$ | Khối hậu xử lý → matmul engine | Toán hạng của PV, tạo từ điểm QK ([mục 6.10](06-hau-xu-ly.md#610-softmax)) |
 | Kết quả | Matmul engine → khối hậu xử lý → bộ đệm activation | Kết quả của Linear, QK, PV và LM head. K và V của token mới đi theo đường K, V |
 | Residual | Bộ đệm activation → khối hậu xử lý → bộ đệm activation | Khối hậu xử lý cộng residual với đầu ra O hoặc down rồi ghi lại |
+| RMSNorm | Bộ đệm activation → khối hậu xử lý → bộ đệm activation | Khối RMSNorm đọc vùng residual và ghi đầu vào của Q, K, V, gate, up và LM head |
 | K, V | Khối hậu xử lý → KV cache → matmul engine | K và V của token mới, 8 bit (numerical contract); K đã qua RoPE |
 | Hệ số và bảng tra | Cổng bộ nhớ → DMA → nhóm hệ số và bảng tra → khối dùng hệ số | Hệ số nhân–dịch, RoPE, softmax, RMSNorm, SiLU |
 | Bảng mô tả model | Cổng bộ nhớ → DMA → bộ điều phối | Đọc khi lệnh có `cmd_load_desc = 1` ([mục 0.2.2](00-ranh-gioi.md#022-cổng-lệnh)) |
 | Token vào | Cổng token → bộ điều phối → DMA | Bộ điều phối kiểm tra ID; DMA đọc hàng embedding của token |
 | Token ra | Khối hậu xử lý → cổng token | Kết quả argmax của vị trí cuối của lượt |
-| Logits | Bộ nhớ trên chip → DMA → cổng bộ nhớ | Chỉ ghi qua cổng 0. Khi lệnh yêu cầu logits, khối hậu xử lý ghi logits vào bộ đệm activation trước |
+| Logits | Khối hậu xử lý (bộ đệm logits) → DMA → cổng bộ nhớ | Chỉ ghi khi lệnh có `cmd_logits_en = 1`. Khối argmax gom logits theo từng vòng LM head ([mục 6.15.2](06-hau-xu-ly.md#6152-ghi-logits)) |
 
 : Các đường dữ liệu chính.
 
@@ -64,13 +65,14 @@ bộ đệm activation, KV cache và nhóm hệ số, bảng tra.
 ### 1.3.1. Tham số lúc tổng hợp
 
 | Tên | Ký hiệu | Ý nghĩa | Giá trị | Khoảng hợp lệ |
-|---|---|---|---|---|
+|-----------------------|----------|------------------------|--------------|------------------------|
 | `ARR_ROWS` | $M$ | Số hàng của mảng nhân–cộng trong matmul engine | 9 | $G \cdot R$ ([mục 4.1](04-matmul-os-g.md#41-kích-thước-và-tham-số)) |
 | `ARR_COLS` | $N$ | Số cột của mảng nhân–cộng | 64 | $d_h$ |
 | `ARR_GROUPS` | $G$ | Số nhóm hàng của mảng nhận luồng trọng số riêng khi decode | 3 | $n_{kv}$ |
 | `ARR_GROUP_ROWS` | $R$ | Số hàng mỗi nhóm | 3 | $n_h / n_{kv}$ |
 | `L_MAX` | $L_{max}$ | Số vị trí của KV cache; giới hạn của $L_{prev} + T$ | 512 | 512 |
-| `PREFETCH_BYTES` | — | Dung lượng bộ đệm nạp trước, byte | 294.912 (288 KiB, S2) | Không nhỏ hơn cận ở S2 |
+| `PREFETCH_BYTES` | — | Dung lượng bộ đệm nạp trước, byte | 196.608 (192 KiB) | 196.608; cận ở [mục 5.4.5](05-dma.md#545-điều-kiện-để-ddr-không-phải-chờ) |
+| `DMA_STAGE_WORDS` | — | Số từ 512 bit của bộ đệm chuyển độ rộng trong DMA | 64 | $\ge 64$, độ dài yêu cầu lớn nhất ([mục 5.6](05-dma.md#56-bộ-đệm-chuyển-độ-rộng)) |
 
 : Tham số lúc tổng hợp.
 
@@ -134,3 +136,7 @@ và miền hợp lệ lúc chạy của từng tham số ở mục 1.3.2, cùng 
 - Kích thước mảng nhân–cộng: chọn lại $N$, $G$, $R$ theo ràng buộc ở
   [mục 4.1](04-matmul-os-g.md#41-kích-thước-và-tham-số). Nếu $G \ne n_{kv}$,
   matmul engine cần thêm mạch cộng tổng con PV giữa các nhóm.
+
+Lõi chỉ có một cổng bộ nhớ. Dùng thêm kênh DDR thứ hai để tăng băng thông
+decode cần thêm cổng, cách chia W giữa hai kênh trong bố trí DDR và luồng W
+riêng cho mỗi cổng trong DMA ([phần 5](05-dma.md)).

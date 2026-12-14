@@ -1,0 +1,40 @@
+% Cộng residual và RMSNorm (phần 6, mục 6.11 và 6.12). Hàng trên: khối residual là
+% khối theo phép của O, down; đọc mã cũ, ghi mã mới vào vùng residual và cộng bình
+% phương vào bảng của token. Hàng dưới: bước 1 tạo (u, e) cho mỗi token; bước 2 đọc
+% lại vùng residual, nhân gamma và ghi A12 vào vùng đầu vào Linear.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  w/.style={minimum width=20mm, minimum height=10mm},
+  oa/.style={arr, draw=accentamber!85!black},
+  ta/.style={arr, draw=accentteal!85!black},
+]
+  % ---- Hàng 1: cộng residual khi xả O, down
+  \node[sub, anchor=west] at (-1.0,1.0) {Khi xả O hoặc down};
+  \node[blk, w] (mm) at (0,0) {Mảng\\O, down};
+  \node[blk, w] (rq) at (2.7,0) {Nhân–dịch\\bão hòa S16};
+  \node[hot, w] (res) at (5.4,0) {Khối residual\\(6.11)};
+  \node[mem, w] (rreg) at (10.8,0) {Bộ đệm activation:\\vùng residual};
+  \node[mem, w] (sq) at (5.4,-1.6) {Bảng tổng\\bình phương};
+  \draw[oa] (mm) -- (rq);
+  \draw[oa] (rq) -- node[lbl, above] {$q_R$} (res);
+  \draw[ta] ([yshift=2mm]rreg.west) -- node[lbl, above] {$q_L$, cổng B} ([yshift=2mm]res.east);
+  \draw[oa] ([yshift=-2mm]res.east) -- node[lbl, below] {$y$, cổng B} ([yshift=-2mm]rreg.west);
+  \draw[oa] (res) -- node[lbl, right] {$y^2$} (sq);
+
+  % ---- Hàng 2: RMSNorm sau khi phép ghi residual xong
+  \node[sub, anchor=west] at (-1.0,-2.6) {Sau khi vùng residual ghi xong};
+  \node[mem, w] (r192) at (2.7,-3.6) {Bảng R192\\193 nút};
+  \node[hot, w] (s1) at (5.4,-3.6) {RMSNorm bước 1\\(6.12.1)};
+  \node[mem, w] (uk) at (8.1,-3.6) {Bảng $(u, e)$};
+  \node[hot, w] (s2) at (10.8,-3.6) {RMSNorm bước 2\\(6.12.2)};
+  \node[mem, w] (gam) at (13.5,-3.6) {Gamma\\đã gộp};
+  \node[mem, w] (lin) at (10.8,-5.2) {Bộ đệm activation:\\vùng đầu vào Linear};
+  \node[blk, w] (lf) at (13.5,-5.2) {Bộ cấp\\cạnh trái};
+  \draw[ta] (sq) -- node[lbl, right] {$Q_t$} (s1);
+  \draw[ta] (r192) -- (s1);
+  \draw[oa] (s1) -- (uk);
+  \draw[ta] (uk) -- (s2);
+  \draw[ta] (rreg) -- node[lbl, right] {$q$, cổng A} (s2);
+  \draw[ta] (gam) -- (s2);
+  \draw[oa] (s2) -- node[lbl, right] {A12, cổng B} (lin);
+  \draw[ta] (lin) -- (lf);
+\end{tikzpicture}

@@ -1,0 +1,47 @@
+\begin{tikzpicture}[x=.93cm,y=1cm,
+  run/.style={draw=hcmutdark,fill=hcmutblue!10},
+  buf/.style={draw=accentteal,fill=accentteal!12},
+  gap/.style={draw=neutralgray,dashed},
+  focus/.style={draw=accentamber!80!black,fill=accentamber!18}]
+  \newcommand{\stagebox}[5]{\draw[#1] (#2,#3) rectangle (#4,#3-.58);
+    \node[lbl] at ({(#2+#4)/2},#3-.29) {#5};}
+  \node[lbl,anchor=east] at (-.15,-.29) {Mảng};
+  \stagebox{gap}{0}{0}{1.2}{chờ}
+  \stagebox{run}{1.2}{0}{2.65}{Q}
+  \stagebox{run}{2.65}{0}{3.45}{K}
+  \stagebox{run}{3.45}{0}{4.25}{V}
+  \stagebox{gap}{4.25}{0}{5.05}{}
+  \stagebox{focus}{5.05}{0}{6.15}{QK}
+  \stagebox{gap}{6.15}{0}{6.65}{}
+  \stagebox{focus}{6.65}{0}{7.75}{PV}
+  \stagebox{gap}{7.75}{0}{8.35}{}
+  \stagebox{run}{8.35}{0}{9.45}{O}
+  \stagebox{gap}{9.45}{0}{10.95}{chờ}
+  \stagebox{run}{10.95}{0}{13.05}{gate/up}
+  \stagebox{gap}{13.05}{0}{13.5}{}
+  \stagebox{run}{13.5}{0}{14.6}{down}
+  \draw[<->,hcmutdark] (4.25,.24) -- node[lbl,above]{ngừng lấy W} (8.35,.24);
+  \node[lbl,anchor=east] at (-.15,-1.24) {Hậu xử lý};
+  \stagebox{run}{0}{-.95}{1.2}{Norm}
+  \stagebox{buf}{1.2}{-.95}{2.65}{chép}
+  \stagebox{run}{2.65}{-.95}{4.55}{RoPE}
+  \stagebox{buf}{4.55}{-.95}{5.05}{V}
+  \stagebox{focus}{5.6}{-.95}{6.65}{max}
+  \stagebox{focus}{6.65}{-.95}{7.75}{$E,S$}
+  \stagebox{buf}{7.75}{-.95}{8.35}{C}
+  \stagebox{run}{9.05}{-.95}{9.8}{$+$}
+  \stagebox{run}{9.8}{-.95}{10.95}{Norm}
+  \stagebox{run}{11.35}{-.95}{13.5}{SiLU, tích}
+  \stagebox{run}{14.2}{-.95}{14.95}{$+$}
+  \foreach \pos in {1.2,5.05,6.65,8.35,10.95,13.5}
+    \draw[ctl] (\pos,-.95) -- (\pos,-.58);
+  \node[lbl,anchor=east] at (-.15,-2.19) {DMA};
+  \stagebox{buf}{0}{-1.9}{14.95}{Nạp W và hệ số khi đích còn chỗ, kể cả qua ranh giới layer}
+  \node[lbl,anchor=east] at (-.15,-3.25) {Đệm W};
+  \draw[arr] (0,-3.65) -- (14.95,-3.65);
+  \draw[draw=accentteal,very thick] (0,-3.57) -- (1.2,-2.95) -- (1.75,-3.57) -- (4.25,-3.57)
+    -- (8.35,-2.7) -- (9.12,-3.57) -- (9.45,-3.57) -- (10.95,-3.04) -- (11.38,-3.57)
+    -- (13.05,-3.57) -- (13.5,-3.28) -- (13.74,-3.57) -- (14.6,-3.57);
+  \node[sub,anchor=west] at (4.5,-2.83) {nạp trước};
+  \node[sub,anchor=west] at (8.93,-2.86) {rút nhanh khi tính O};
+\end{tikzpicture}
