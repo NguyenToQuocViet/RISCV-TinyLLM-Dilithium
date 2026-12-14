@@ -1,12 +1,20 @@
 #------------------------------------------------------------------------------
 # Module      : control_unit_cocotb
-# Description : Directed per-operation and rejecting-word checks for the CU leaf.
+# Description : Directed per-operation, rejecting-word and CUSTOM-1 checks for the CU leaf.
 # Author      : Viet Nguyen To Quoc
 # Date        : 2026-10-31
 #------------------------------------------------------------------------------
 
+import os
+
 import cocotb
 from cocotb.triggers import Timer
+
+# Build profile of this run, set by the runner together with the CORE_PROFILE parameter.
+# Values from the build profiles of 5-stage-baseline-core.md: BASE 0, BASE_CI 1.
+PROFILE_BASE = 0
+PROFILE_BASE_CI = 1
+PROFILE = int(os.environ["CORE_PROFILE"])
 
 # Enum codes are literals taken from the accepted leaf records (plan control_unit):
 #   alu_op      4b: ADD 0x0, SUB 0x1, AND 0x2, OR 0x3, XOR 0x4, SLL 0x5, SRL 0x6,
@@ -237,3 +245,57 @@ async def test_rejecting_words(dut):
             mem_en=0,
             control_flow=0b00,   # CF_NONE
         )
+
+
+def custom1_word(funct7, funct3):
+    # dil.add a0, t0, t1 (0x0062_C52B, section 9) with funct7 and funct3 replaced
+    return (funct7 << 25) | (6 << 20) | (5 << 15) | (funct3 << 12) | (10 << 7) | 0b0101011
+
+
+@cocotb.test(skip=PROFILE != PROFILE_BASE_CI)
+async def test_custom1_class_row(dut):
+    # BASE_CI, L10 and CU-D5: every funct7/funct3 of CUSTOM-1 is a CI with the
+    # class table row CUSTOM-1 (CI-A2: a word load). branch_kind is "any", not checked.
+    for funct7 in range(128):
+        for funct3 in range(8):
+            await check_control(dut, custom1_word(funct7, funct3),
+                rs1_used=1, rs2_used=1, reg_write=1, mem_en=1,
+                control_flow=0b00,   # CF_NONE
+                wb_src=1,
+                alu_op=0x0,          # ALU_ADD
+                alu_src_a=0b00,      # ALU_A_RS1
+                alu_src_b=1,         # ALU_B_IMM
+                result_src=0,        # RESULT_ALU
+                mem_write=0,
+                mem_type=0b010,      # MEM_WORD
+                ci=1,
+            )
+
+
+@cocotb.test(skip=PROFILE != PROFILE_BASE_CI)
+async def test_ci_only_for_custom1(dut):
+    # BASE_CI: ci is 1 for CUSTOM-1 only. Sweep the 2^17 combinations of
+    # instruction[31:25], [14:12], [6:0] (CU-D2 space, other bits 0) minus the
+    # CUSTOM-1 opcode 0101011 (L1 + L2), so [6:2]=01010 with [1:0]!=11 is included.
+    for opcode in range(128):
+        if opcode == 0b0101011:
+            continue
+        for funct3 in range(8):
+            for funct7 in range(128):
+                await check_control(dut, (funct7 << 25) | (funct3 << 12) | opcode,
+                    ci=0,
+                )
+
+
+@cocotb.test(skip=PROFILE != PROFILE_BASE)
+async def test_custom1_unsupported_in_base(dut):
+    # BASE, rejecting row L2 (BASE) and CU-D5: CUSTOM-1 is unsupported, so the
+    # four guarded enables are inactive. No other output is an oracle.
+    for funct7 in range(128):
+        for funct3 in range(8):
+            await check_control(dut, custom1_word(funct7, funct3),
+                reg_write=0,
+                mem_en=0,
+                control_flow=0b00,   # CF_NONE
+                ci=0,
+            )

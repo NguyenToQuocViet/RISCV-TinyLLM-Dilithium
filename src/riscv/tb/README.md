@@ -266,7 +266,7 @@ Verilator/cocotb setup and no harness. Depth is the happy path only.
 | --- | --- |
 | `register_file` (clocked, 10 ns) | `test_write_read_all`, `test_data_width`, `test_write_isolation`, `test_bypass_each_port`, `test_bypass_both_ports`, `test_read_during_write`, `test_no_bypass_without_fire`, `test_x0_read`, `test_x0_write_ignored`, `test_consecutive_writes` |
 | `immediate_generator` (combinational) | `test_i_format`, `test_s_format`, `test_b_format`, `test_u_format`, `test_j_format`, `test_shift_immediates` (12 section 7 vectors), plus `test_selection_other_classes` (JALR, LW, AUIPC; Owner addition beyond section 8) |
-| `control_unit` (combinational) | `test_upper_and_jump_ops`, `test_branch_ops`, `test_load_ops`, `test_store_ops`, `test_op_imm_ops`, `test_op_ops`, `test_fence` (38 operation words), `test_rejecting_words` (15 section 7 words) |
+| `control_unit` (combinational) | `test_upper_and_jump_ops`, `test_branch_ops`, `test_load_ops`, `test_store_ops`, `test_op_imm_ops`, `test_op_ops`, `test_fence` (38 operation words), `test_rejecting_words` (15 section 7 words); CUSTOM-1 extension: `test_custom1_class_row`, `test_ci_only_for_custom1`, `test_custom1_unsupported_in_base` (see below) |
 
 Expected values are manual literals at the call site, each traced to a contract
 clause or plan row in the testcase. Enum codes in the CU tests are literals with
@@ -280,7 +280,7 @@ used. Completion requires all 25 cocotb tests to pass.
 rtk proxy .venv/bin/python -m pytest tb/runners/test_register_file.py tb/runners/test_immediate_generator.py tb/runners/test_control_unit.py -v -s
 ```
 
-Artifacts stay in `tb/sim_build/{register_file,immediate_generator,control_unit}/`.
+Artifacts stay in `tb/sim_build/{register_file,immediate_generator,control_unit_p0,control_unit_p1}/`.
 CU C1 (the exhaustive 2^17 sweep of the guarded enables and its predicate) is
 deferred by the Owner and stays PENDING; this pass does not close it. The L9
 rejecting row (`FENCE.I`) cannot fail at the CU leaf: the `FENCE` enables equal
@@ -299,3 +299,32 @@ documents under `docs/designs/` also had uncommitted edits). Python 3.14.8,
 cocotb 2.1.0, pytest 9.1.1 and Verilator 5.046. No RTL change or waived failure;
 a full regression was not run. Result XML:
 `tb/sim_build/<block>/test_<block>.result.xml` (ignored).
+
+### CU CUSTOM-1 extension
+
+Việt approved the CUSTOM-1 plan on 2026-12-14 against
+[control-unit.md](../docs/designs/control-unit.md) with amendments CI-A1 and
+CI-A2 (`Accepted` 2026-12-08). The runner builds `control_unit` twice, with
+`CORE_PROFILE` 0 and 1, into `tb/sim_build/control_unit_p0` and
+`tb/sim_build/control_unit_p1`, and passes the profile to the tests in the
+`CORE_PROFILE` environment variable. Each CUSTOM-1 test is skipped in the other
+profile; the eight tests above run unchanged in both builds.
+
+| Test | Profile | Stimulus | Expected |
+| --- | --- | --- | --- |
+| `test_custom1_class_row` | BASE_CI | `0x0062_C52B` with every `funct7` and `funct3` (1024 words) | Class table row CUSTOM-1 and `ci` 1; `branch_kind` is `any` and not compared |
+| `test_ci_only_for_custom1` | BASE_CI | Every combination of `instruction[31:25]`, `[14:12]` and `[6:0]` except opcode `0101011`, other bits 0 | `ci` 0 |
+| `test_custom1_unsupported_in_base` | BASE | The 1024 words of the first row | `reg_write` 0, `mem_en` 0, `control_flow` `CF_NONE`, `ci` 0 |
+
+The sweeps cover their whole stated space, with no random stimulus. The second
+one closes only the `ci` part of CU C1; the sweep of `reg_write`, `mem_en` and
+`control_flow` stays PENDING. The pass does not establish the
+`ci_funct3`/`ci_funct7` extraction in `decode_stage` or any pipeline behavior.
+
+Verification checkpoint, 2026-12-14 (Asia/Ho_Chi_Minh):
+`rtk proxy .venv/bin/python -m pytest tb/runners/test_control_unit.py -v -s`
+passed both entries: `base` with 9 passed and 2 skipped, `base_ci` with 10 passed
+and 1 skipped. Base RTL revision `da1d2e2`; the tests were uncommitted at the
+run. Five RTL mutants on a copy (profile gate removed, `ci` unguarded, CI
+`mem_type` HALF, `ci` set for `funct3` 111, `ci` only for `funct7` 0) each made
+one of the three tests fail.
