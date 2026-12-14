@@ -1,13 +1,13 @@
-"""Fast accuracy evaluation of integer-contract variants (screen and full v1.3 gate protocol).
+"""Fast accuracy evaluation of integer-contract variants (screen and full gate protocol of contract §14.3).
 
 A variant is a factory ``factory(config_path) -> runtime`` returning a ``FastContractRuntime``
-(or subclass) instance; the default is the v1.3 artifact. Modes:
+(or subclass) instance; the default is the v2.0 artifact. Modes:
 
 * quick4/quick8/quick16: nested PPL-only prefixes of the screen windows.
 * ``screen``: 16 selection windows (every 4th of the 64), a fixed PIQA subset (every 4th of the
   919 questions -> 230), and cache cases 0 and 4 in both regimes. Reports paired deltas against the
-  stored baseline (``results/nonlinear/fasteval/baseline_v1.3.json``) when it exists.
-* ``full``: the v1.3 gate protocol: Full64 PPL, PIQA 919 and KV64 decode PPL (prefill 32/448, decode 64,
+  stored baseline (``results/nonlinear/fasteval/baseline_v2.json``) when it exists.
+* ``full``: the gate protocol introduced in v1.3 and kept in v2.0 (key ``pass_v1_3``): Full64 PPL, PIQA 919 and KV64 decode PPL (prefill 32/448, decode 64,
   on all 64 windows, scored from the Full64 rows). The 8 cache cases are run with real cached decode as
   hard checks (logit codes equal to the full forward, prefix kept). Greedy/reload checks are not repeated.
   ``--fp32-kv64`` writes the FP32 KV64 reference used by the gate.
@@ -38,7 +38,7 @@ from ptq.evaluation.selection import PIQA_MINIMUM_V11 as PIQA_MINIMUM_CORRECT, s
 from ptq.reference.fp32 import configure_runtime
 
 ARTIFACT = ROOT/"results/numerical/shared_smooth/artifact_fold/config.json"
-BASELINE = ROOT/"results/nonlinear/fasteval/baseline_v1.3.json"
+BASELINE = ROOT/"results/nonlinear/fasteval/baseline_v2.json"
 FP32_KV64 = ROOT/"results/nonlinear/fasteval/fp32_kv64.json"
 FP32_PPL = 22.574714201210707          # results/ptq/fp32.json ppl.ppl
 CACHE_PPL_REFERENCES = {"32": 26.676072498453824, "448": 12.019438254052904}  # ptq.contract.search, 8 cases
@@ -121,12 +121,12 @@ def baseline_from_result(result, path=BASELINE):
     """Store a completed full evaluation as the paired-comparison baseline."""
     if result.get("mode") != "full" or result.get("status") != "complete":
         raise ValueError("only a completed full evaluation can become the baseline")
-    if (result["identity"].get("contract_version") != "1.3" or result.get("heldout_used") is not False
+    if (result["identity"].get("contract_version") != "2.0" or result.get("heldout_used") is not False
             or not result.get("gates", {}).get("pass_v1_3")
             or result["identity"]["factory"] != ["ptq.contract.fast_runtime", "load_fast_contract"]):
-        raise ValueError("expected a passing v1.3 artifact evaluation on selection")
+        raise ValueError("expected a passing v2.0 artifact evaluation on selection")
     baseline = {
-        "source": result["identity"], "contract": "v1.3 artifact_fold",
+        "source": result["identity"], "contract": "v2.0 artifact_fold",
         "full64": {k: result["ppl"][k] for k in ("ppl", "nll", "tokens")} | {
             "per_window": [{"id": r["id"], "nll": r["nll"], "tokens": r["tokens"], "kv": r["kv"]}
                            for r in result["ppl"]["per_window"]]},

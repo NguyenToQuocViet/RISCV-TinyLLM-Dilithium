@@ -1,4 +1,4 @@
-"""Integer block references for v1.3. Keys of the results are the observed config.formats boundaries."""
+"""Integer block references for contract v2.0 (RMSNorm and FFN unchanged since v1.3). Keys of the results are the observed config.formats boundaries."""
 import torch
 
 from ptq.contract.integer import multiply_shift, round_divide_scalar

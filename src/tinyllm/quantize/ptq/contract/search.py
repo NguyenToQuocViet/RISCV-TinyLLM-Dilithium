@@ -600,6 +600,10 @@ class ArtifactCompiler:
         frozen = self.frozen_nonlinear
         trial_nonlinear = config["nonlinear"]
         trial_rms = trial_nonlinear.get("rms", {})
+        # Số bit lẻ khi căn hai nhánh residual: 20 tới v1.3, 8 từ v2.0 (contract §10).
+        residual_guard = int(trial_nonlinear.get("residual", {}).get("guard_bits", 20))
+        if residual_guard not in (8, 20):
+            raise ValueError("residual alignment guard must be 8 (v2.0) or 20 (up to v1.3)")
         r192, direct_silu = rms_silu.algorithms(trial_nonlinear)
         direct_e8 = softmax_contract.is_direct_e8(trial_nonlinear.get("softmax", {}))
         if (trial_rms.get("seed_entries", 64) != 64
@@ -763,8 +767,8 @@ class ArtifactCompiler:
                 (layer+".residual_after_attention", "model.embed_tokens.output" if index == 0 else f"model.layers.{index-1}.residual_after_ffn", attention+".o_proj.output"),
                 (layer+".residual_after_ffn", layer+".residual_after_attention", prefix+".down_proj.output")):
                 target_scale = torch.as_tensor(self.adapter.formats[target].scale, dtype=torch.float64)
-                coefficient(target+".left_to_guard", torch.as_tensor(self.adapter.formats[left].scale, dtype=torch.float64)/target_scale*(1 << 20))
-                coefficient(target+".right_to_guard", torch.as_tensor(self.adapter.formats[right].scale, dtype=torch.float64)/target_scale*(1 << 20))
+                coefficient(target+".left_to_guard", torch.as_tensor(self.adapter.formats[left].scale, dtype=torch.float64)/target_scale*(1 << residual_guard))
+                coefficient(target+".right_to_guard", torch.as_tensor(self.adapter.formats[right].scale, dtype=torch.float64)/target_scale*(1 << residual_guard))
         model_config = self.model.config
         geometry = {"layers":len(self.model.model.layers), "hidden_size":int(model_config.hidden_size),
                     "intermediate_size":int(model_config.intermediate_size), "vocab_size":int(model_config.vocab_size),
@@ -795,7 +799,7 @@ class ArtifactCompiler:
                         "frozen_silu_layers_recompiled_for_changed_boundary_scale":recompiled_silu_layers},
                     "nonlinear_contract":{"rms_t_fractional_bits":rms_options.get("t_fractional_bits",40),
                         "rms_m_fractional_bits":16,"rms_u_fractional_bits":14,
-                        "rms_newton_steps":0 if r192 else 1,"residual_alignment_guard_bits":20}}
+                        "rms_newton_steps":0 if r192 else 1,"residual_alignment_guard_bits":residual_guard}}
         if r192 or direct_silu:
             prepared["table_sha256"] = rms_silu.table_hashes(bundle, geometry["layers"], r192, direct_silu)
         for stale in ("frozen_source_qparams", "software_adapter_role", "software_adapter_loads_coefficient_bundle",

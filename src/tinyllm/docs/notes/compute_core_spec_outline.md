@@ -38,7 +38,7 @@ Thứ tự các đoạn:
 
 Lý do gộp mọi phép nhân ma trận vào đoạn 1: yêu cầu lên bộ cấp, đường xả và cách chuyển chế độ của matmul engine đến từ mọi phép (ví dụ QK khi prefill cần xả nhiều kết quả mỗi chu kỳ hơn Linear; cách xếp hàng của prefill attention quyết định độ rộng đọc KV cache). Chỉ xét Linear rồi mới thêm các phép khác thì dễ phải sửa matmul engine ở các đoạn sau.
 
-Một phần trong bước 3 chỉ chốt khi mọi đoạn đã đi qua nó. Cuối bước 3, khi các hàm phi tuyến và chỗ gộp phép đã chốt, đóng băng bản v1.x cuối cùng thành contract v2 (D03).
+Một phần trong bước 3 chỉ chốt khi mọi đoạn đã đi qua nó. Cuối bước 3, khi các hàm phi tuyến và chỗ gộp phép đã chốt, đóng băng bản v1.x cuối cùng thành contract v2 (D03). Bước 3 đã khép ngày 2026-12-14: contract 2.0 là v1.3 cộng phép cộng residual với 8 bit lẻ thay cho 20 (đoạn 3). Từ đây lõi không có khác biệt số học nào so với contract; thay đổi mới phải vào contract trước, thành bản 2.x.
 
 Trong bước 3, kiểm tra ngay hai điều sau khi chọn cách gộp phép và số bản sao của một khối.
 
@@ -144,14 +144,14 @@ Phải xác định:
 
 Phải xác định:
 
-- Phiên bản và candidate áp dụng theo [numerical contract v1.3](../design/numerical_contract.md). Candidate hiện hành là [`w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut`](../../quantize/results/numerical/shared_smooth/artifact_fold/config.json), dùng bộ tham số nguồn `w8a12kv8_smoothquant_shared`. Q/K/V dùng chung một vector smoothing, gate/up dùng chung một vector khác. RMSNorm dùng R192, RoPE dùng hệ số 16 bit, Softmax dùng bảng mũ trực tiếp và chuẩn hóa sau EV (E8), SiLU tra bảng sinh từ hàm thực.
+- Phiên bản và candidate áp dụng theo [numerical contract v2.0](../design/numerical_contract.md). Candidate hiện hành là [`w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut_g8`](../../quantize/results/numerical/shared_smooth/artifact_fold/config.json), dùng bộ tham số nguồn `w8a12kv8_smoothquant_shared`. Q/K/V dùng chung một vector smoothing, gate/up dùng chung một vector khác. RMSNorm dùng R192, RoPE dùng hệ số 16 bit, Softmax dùng bảng mũ trực tiếp và chuẩn hóa sau EV (E8), SiLU tra bảng sinh từ hàm thực, phép cộng residual căn hai nhánh với 8 bit lẻ.
 - Bảng ánh xạ từ mỗi boundary trong `config.formats` sang module tạo ra và module nhận; độ rộng logic lớn nhất ở từng cổng datapath.
 - Các phép tính nền dùng chung (RNE, `rshift_RNE`, saturation, requant theo cặp $M$, shift): cổng, độ rộng tích, số tầng pipeline, độ trễ, số bản sao theo throughput ở phần 6.
-- Ghi rõ mọi khác biệt số học so với contract hiện hành và điểm đối chiếu với golden bị ảnh hưởng. Trước khi hiện thực RTL, cập nhật và đánh giá thay đổi theo bước 3 (D03, D05, D06).
+- Lõi không có khác biệt số học so với contract hiện hành. Thay đổi số học mới được cập nhật vào contract và đánh giá theo D03, D05, D06 trước khi hiện thực RTL.
 - Accumulator: 48 bit trong DSP, 32 bit khi xả (contract §4.1).
 - Cận của toán hạng, tích, tổng và các bước làm tròn, điều kiện thu hẹp mà không mất giá trị (contract §2.2, §4.1, §8). Phân biệt bão hòa theo công thức với tràn số. Nêu điều kiện công cụ đóng gói phải kiểm tra và hành vi của lõi khi dữ liệu nạp vi phạm cận.
 
-Các thuật toán phi tuyến đã chốt trong v1.3. Mọi thay đổi số học khi gộp phép tuân theo D03.
+Các thuật toán phi tuyến đã chốt từ v1.3; v2.0 thêm 8 bit lẻ cho residual. Mọi thay đổi số học khi gộp phép tuân theo D03.
 
 # Phần 3. Dữ liệu và bộ nhớ
 
@@ -177,7 +177,7 @@ Danh sách tối thiểu:
 - Bộ đệm nạp trước trọng số (OS-G mục "Kích thước khởi đầu").
 - Bộ đệm activation: residual, input Linear A12 sau smoothing, Q, K/V mới trước khi ghi cache, context, gate/up, product. Dung lượng tăng theo $T$; ví dụ residual signed16 ở $T = 512$ cần 576 KiB. Phải chọn giữ cả $T$ token trên chip hay chia prefill thành đoạn (liên quan B2).
 - KV cache: K lưu theo chiều trong từng khối 64 key, V lưu theo token (OS-G mục "Attention trên OS-G"); địa chỉ theo (layer, head KV, vị trí, chiều); ghi theo byte.
-- Bộ đệm điểm QK của một khối hàng (để tìm max trước PV) và bộ đệm toán hạng PV (giá trị mũ $E$ 8 bit theo contract v1.3).
+- Bộ đệm điểm QK của một khối hàng (để tìm max trước PV) và bộ đệm toán hạng PV (giá trị mũ $E$ 8 bit theo contract).
 - Hệ số và LUT: giữ sẵn trên chip hay đọc theo từng layer (PLAN chặng 4).
 - Trạng thái argmax; logits nếu B4 yêu cầu.
 
@@ -249,7 +249,7 @@ Với mỗi khối, phải xác định: thuật toán (mục contract); định
 |---|---|
 | Requant khi xả theo kênh ra của Linear và LM head, theo head của QK hoặc theo head và chiều của PV | §4.2, §8.1, §8.3, §11 |
 | Smoothing gộp vào hệ số requant của khối tạo đầu vào Linear | §6.3, §8.3, §9 |
-| Cộng residual với 20 guard bit | §10 |
+| Cộng residual với 8 bit lẻ | §10 |
 | RMSNorm: tổng bình phương (cần đủ vector trước khi xuất), xác định số mũ, nội suy R192, nhân gamma | §6 |
 | RoPE: ROM $512 \times 32$, cặp $j$ và $j+32$, chia $D_C$ có RNE | §7 |
 | Quantize KV8 và ghi cache | §5 |
@@ -313,7 +313,7 @@ Phải xác định:
 - Quan hệ với DMA: ai ra lệnh cho DMA (bộ điều phối ra lệnh theo từng đoạn, hay DMA có chương trình riêng chạy trước); DMA được đọc trước bao xa; đồng bộ bằng gì (mức đầy bộ đệm, credit); phụ thuộc nào chặn việc đọc trước (ví dụ KV của token hiện tại chưa ghi xong).
 - Bắt tay bắt đầu/xong giữa bộ điều phối và các khối; cách bắt đầu phép kế tiếp chồng lên phép đang chạy.
 - Phát hiện lỗi, hủy lệnh, trạng thái sau lỗi, điều kiện nhận lệnh mới (B6).
-- Chế độ gỡ lỗi: dừng sau một layer hoặc một phép, chép tensor ra.
+- Gỡ lỗi theo B4 bằng điểm quan sát trong mô phỏng và bộ đếm. Không dừng phần cứng giữa phép hay chép tensor trung gian ra ngoài.
 - Trạng thái giữ qua các lệnh: cache length, KV.
 
 # Phần 9. Giao diện giữa các khối bên trong

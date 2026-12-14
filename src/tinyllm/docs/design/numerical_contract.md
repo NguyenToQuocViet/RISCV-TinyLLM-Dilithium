@@ -1,10 +1,10 @@
-# Numerical contract v1.3 — SmolLM2-135M / W8A12KV8 SmoothQuant, smoothing chung
+# Numerical contract v2.0 — SmolLM2-135M / W8A12KV8 SmoothQuant, smoothing chung
 
-**Trạng thái v1.3**
+**Trạng thái v2.0**
 
-Ngày 2026-12-13, chủ thiết kế TinyLLM duyệt R192 cho RMSNorm (§6) và bảng SiLU sinh từ hàm thực (§9). Cấu hình `w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut` giữ RoPE16, Softmax D·E8, smoothing chung đã gộp và toàn bộ thang lượng tử hóa của v1.2. Kết quả trên selection và khoảng dư so với ngưỡng nằm ở §14.
+Ngày 2026-12-14, contract được đóng băng thành v2.0 theo [D03](../DECISIONS.md#d03-chốt-contract-theo-từng-phần-hàm-phi-tuyến-chọn-trong-lúc-thiết-kế), khi thiết kế lõi đã chốt mọi hàm phi tuyến và chỗ gộp phép. Cấu hình `w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut_g8` giữ toàn bộ v1.3 (R192, RoPE16, Softmax D·E8, bảng SiLU sinh từ hàm thực, smoothing chung đã gộp, mọi thang lượng tử hóa) và chỉ đổi số bit lẻ khi căn hai nhánh residual từ 20 xuống 8 (§10). Kết quả trên selection và khoảng dư so với ngưỡng nằm ở §14.4.
 
-Cả bốn thuật toán phi tuyến đã chốt về số học. Việc bố trí bảng, đường dữ liệu và chỗ gộp phép thuộc thiết kế lõi. Đóng băng v2 theo [D03](../DECISIONS.md#d03-chốt-contract-theo-từng-phần-hàm-phi-tuyến-chọn-trong-lúc-thiết-kế) sau khi chốt các chỗ gộp. Chưa dùng heldout, chưa có đối chiếu RTL toàn lõi.
+Thay đổi số học sau mốc này tạo bản v2.x. Chưa dùng heldout, chưa có đối chiếu RTL toàn lõi.
 
 ## 1. Model và bộ tham số
 
@@ -334,19 +334,19 @@ Vị trí 0, 2048 và 4095 ứng với mã gate −2048, 0 và 2047. Mở rộng
 
 ## 10. Residual
 
-Định dạng residual có thể khác định dạng nhánh O/down. Để cộng về target scale `delta_R`, dùng 20 guard fractional bit:
+Định dạng residual có thể khác định dạng nhánh O/down. Để cộng về target scale `delta_R`, dùng `g = 8` guard fractional bit:
 
 ```text
-qL_guard = requant(qL,delta_L/delta_R * 2^20)
-qR_guard = requant(qR,delta_right/delta_R * 2^20)
-qResidual = sat_residual(RNE((qL_guard+qR_guard)/2^20))
+qL_guard = requant(qL,delta_L/delta_R * 2^8)
+qR_guard = requant(qR,delta_right/delta_R * 2^8)
+qResidual = sat_residual(RNE((qL_guard+qR_guard)/2^8))
 ```
 
-Mỗi bước align có RNE tại độ chính xác guard; cộng hai mã guard chính xác, rồi RNE và saturation một lần về output. Với đầu vào tối đa S16, hệ số U16 và dịch trái tối đa 11 bit, trị tuyệt đối mỗi nhánh nhỏ hơn `2^42`. S43 đủ cho từng nhánh và S44 đủ cho tổng. Bản mô phỏng dùng container INT64 cho mã guard và tổng, với cận đã kiểm tra để không clipping trung gian hoặc overflow. Scale per-channel được broadcast theo feature; hai nhánh phải được đưa về cùng target scale tại mỗi feature trước phép cộng.
+Mỗi bước align có RNE tại độ chính xác guard; cộng hai mã guard chính xác, rồi RNE và saturation một lần về output. Hệ số align thuộc lớp đổi scale `p = 16` (§4.2). Với bộ tham số hiện hành, số dịch của hệ số align nằm trong `1..15` (nhánh trái) và `6..18` (nhánh phải), nên không có dịch trái. Với đầu vào tối đa S16 và hệ số U16, trị tuyệt đối mỗi nhánh nhỏ hơn `2^30`; S31 đủ cho từng nhánh và S32 đủ cho tổng. Công cụ đóng gói phải từ chối hệ số align có số dịch nhỏ hơn 1. Scale per-channel được broadcast theo feature; hai nhánh phải được đưa về cùng target scale tại mỗi feature trước phép cộng.
 
-Các scale residual của candidate là scalar per-tensor và giữ nguyên giữa prefill/decode. Hai nhánh được requantize theo scale scalar target trước phép cộng; guard giữ 20 bit phần lẻ.
+Các scale residual của candidate là scalar per-tensor và giữ nguyên giữa prefill/decode. Trong `config.json`, `nonlinear_contract.residual_alignment_guard_bits = 8`.
 
-**Lý do:** scale riêng theo channel có thể giữ chi tiết của các feature nhỏ khi một feature có outlier lớn. Guard bit giảm sai số khi hai nhánh gần triệt tiêu nhau.
+**Lý do:** scale riêng theo channel có thể giữ chi tiết của các feature nhỏ khi một feature có outlier lớn. Guard bit giảm sai số khi hai nhánh gần triệt tiêu nhau. Làm tròn mỗi nhánh tới 8 bit lẻ cho sai số tối đa `2^-9` LSB đầu ra, nhỏ so với 0,5 LSB của lần làm tròn cuối; so với 20 bit (v1.x), bộ cộng hẹp đi 12 bit và mọi số dịch dương. Không dùng `g = 0` vì khi nhánh O/down nhỏ hơn residual hàng trăm lần, hai lần làm tròn riêng cho sai số tới 1 LSB.
 
 ## 11. Embedding, logits và chọn token
 
@@ -382,7 +382,7 @@ Tất cả giá trị nhiều byte dùng little-endian. Ma trận W row-major `[
 
 Các container trong bảng là quy ước trao đổi gọn theo độ rộng logic, không phải phép đo bộ nhớ chạy thực tế. Artifact runner Python hiện dùng INT16 cho một số đầu ra Linear cả khi format logic là ≤8 bit, và dùng INT64 cho nhiều phép tính trung gian/residual; các carrier này không phải dự báo thanh ghi/SRAM RTL, RSS hay mức dùng bộ nhớ đỉnh. Bố trí buffer RTL phải dựa trên lịch thực thi và thiết kế datapath cụ thể. Packing này cũng không quy định bus hoặc thanh ghi SoC. Độ rộng logic dùng để thiết kế datapath vẫn là số bit trong contract, kể cả khi container trao đổi rộng hơn. Các bảng hệ số/LUT phải được nạp nguyên vẹn; không lượng tử hóa lần nữa lúc load.
 
-### 12.1. Bộ tham số và artifact v1.3
+### 12.1. Bộ tham số và artifact v2.0
 
 | Thành phần | Vị trí |
 | --- | --- |
@@ -390,18 +390,18 @@ Các container trong bảng là quy ước trao đổi gọn theo độ rộng l
 | Calibration trung gian (chỉ train) | `results/numerical/shared_smooth/intermediate_calibration.json` (28 MB, không lưu trong Git; sinh lại bằng lệnh `intermediate` ở dưới) và `intermediate_qparams.safetensors` |
 | Artifact runtime | [`artifact_fold/config.json`](../../quantize/results/numerical/shared_smooth/artifact_fold/config.json), `coefficients.safetensors`, `weights.safetensors` trong cùng thư mục |
 | Mốc FP32 của gate KV64 | [`fp32_kv64.json`](../../quantize/results/nonlinear/fasteval/fp32_kv64.json) |
-| Bản ghi đánh giá | [Kết quả đầy đủ v1.3](../../quantize/results/nonlinear/fasteval/baseline_v1.3.json) và [campaign.json](../../quantize/results/numerical/shared_smooth/campaign.json), khóa `structure_fold`, `verify_v1_3`, `contract_decision_v1_3`. Các khóa `full_result_fold`, `qualification_fold` và `contract_decision` là bản ghi v1.1 |
+| Bản ghi đánh giá | [Kết quả đầy đủ v2.0](../../quantize/results/nonlinear/fasteval/baseline_v2.json) và [campaign.json](../../quantize/results/numerical/shared_smooth/campaign.json), khóa `artifact_fold`, `structure_fold`, `verify_v2`, `contract_decision_v2`. Các khóa `verify_v1_3`, `contract_decision_v1_3` là bản ghi v1.3; `full_result_fold`, `qualification_fold` và `contract_decision` là bản ghi v1.1 |
 | Bằng chứng chọn R192 và SiLU | [Khảo sát và phép đo riêng từng thay đổi](../notes/rmsnorm_silu_microarchitecture.md) trên mốc v1.2 |
 | Bằng chứng chọn Softmax | [`softmax_d_e8/`](../../quantize/results/nonlinear/softmax_d_e8/campaign.json) |
 | Công cụ | [`ptq/experiments/shared_smooth.py`](../../quantize/ptq/experiments/shared_smooth.py), lệnh con có `--fold`; [`ptq/evaluation/fast.py`](../../quantize/ptq/evaluation/fast.py) chấm gate |
 
-Trong `config.json`, `contract_version="1.3"` là phiên bản số học. `artifact_format="tinyllm_integer_contract_v1"` nhận diện định dạng lưu chung. Các trường `nonlinear.rms.algorithm`, `nonlinear.silu.algorithm` và `nonlinear.softmax.algorithm` lần lượt là `r192`, `silu_lut` và `direct_e8`. RoPE dùng hệ số 16 bit. Mỗi cặp `.M`/`.shift` cùng tiền tố có thứ tự phần tử theo trục ghi trong `formats`.
+Trong `config.json`, `contract_version="2.0"` là phiên bản số học. `artifact_format="tinyllm_integer_contract_v1"` nhận diện định dạng lưu chung. Các trường `nonlinear.rms.algorithm`, `nonlinear.silu.algorithm` và `nonlinear.softmax.algorithm` lần lượt là `r192`, `silu_lut` và `direct_e8`; `nonlinear.residual.guard_bits` và `nonlinear_contract.residual_alignment_guard_bits` bằng 8. RoPE dùng hệ số 16 bit. Mỗi cặp `.M`/`.shift` cùng tiền tố có thứ tự phần tử theo trục ghi trong `formats`.
 
 [Trình sinh trên host](../../quantize/ptq/contract/rms_silu.py) xuất các bảng ở §6, §9 vào [coefficients.safetensors](../../quantize/results/numerical/shared_smooth/artifact_fold/coefficients.safetensors). Giá trị lưu là mã chuẩn. [Runtime tham chiếu](../../quantize/ptq/contract/runtime.py) và [runtime nhanh](../../quantize/ptq/contract/fast_runtime.py) kiểm cấu hình, kích thước, kiểu dữ liệu, miền mã, hai đầu bảng R192, hiệu hai nút kề, `Y_l[2048]=0` và SHA-256 trước khi dùng. Không sinh lại bảng từ scale trong lúc suy luận.
 
 `table_sha256` băm chuỗi byte INT16 little-endian, không tính header. Khóa `rms.r192_nodes` băm 193 nút. Khóa `silu_lut` băm nối tiếp 30 bảng theo thứ tự layer 0…29. Cách đóng gói khác phải khôi phục đúng mọi mã. Thay đổi nút, phép làm tròn hoặc mã SiLU phải được đánh giá theo D03.
 
-So với `w8a12kv8_smoothquant_shared_fold_d_e8` của v1.2, v1.3 bỏ `rms.seed_lut` và 180 tensor `.pwl.`, thêm bảng nút và 30 bảng SiLU. Toàn bộ W8, 453 định dạng cùng thang và 1723 tensor hệ số còn lại khớp từng bit. Dữ liệu tensor hệ số tăng từ 2627678 lên 2860946 byte. Kích thước tệp tăng từ 2831646 lên 3050354 byte.
+So với `w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut` của v1.3, v2.0 chỉ đổi 120 tensor hệ số align residual (`*.left_to_guard`, `*.right_to_guard`) và bốn trường cấu hình (`name`, `contract_version`, `nonlinear`, `nonlinear_contract`). W8, 453 định dạng cùng thang và 1634 tensor hệ số còn lại khớp từng bit. So với v1.2, v1.3 đã bỏ `rms.seed_lut` và 180 tensor `.pwl.`, thêm bảng nút và 30 bảng SiLU.
 
 Dựng lại từ `quantize/`:
 
@@ -411,12 +411,12 @@ Dựng lại từ `quantize/`:
 .venv/bin/python -u -m ptq.experiments.shared_smooth --offline --fold prepare
 .venv/bin/python -u -m ptq.experiments.shared_smooth --offline --fold structure
 .venv/bin/python -u -m ptq.evaluation.fast --fp32-kv64
-.venv/bin/python -u -m ptq.evaluation.fast --mode full --out results/local/v13.full.json
+.venv/bin/python -u -m ptq.evaluation.fast --mode full --out results/local/v2.full.json
 .venv/bin/python -u -m ptq.experiments.shared_smooth --offline --fold verify
-.venv/bin/python -u -m ptq.evaluation.fast --write-baseline results/local/v13.full.json
+.venv/bin/python -u -m ptq.evaluation.fast --write-baseline results/local/v2.full.json
 ```
 
-`--fp32-kv64` chỉ cần khi chưa có mốc FP32. Chỉ dùng `--write-baseline` để cập nhật mốc sau khi `status=complete`, `gates.pass_v1_3=true` và `--fold verify` đạt. Với `--fold`, lệnh `full` và `qualify` của v1.1 bị chặn; artifact không gộp vẫn dùng chúng.
+`--fp32-kv64` chỉ cần khi chưa có mốc FP32. Chỉ dùng `--write-baseline` để cập nhật mốc sau khi `status=complete`, `gates.pass_v1_3=true` và `--fold verify` đạt. Khóa `pass_v1_3` là tên của bộ gate §14.3, có từ v1.3 và giữ nguyên ở v2.0. Với `--fold`, lệnh `full` và `qualify` của v1.1 bị chặn; artifact không gộp vẫn dùng chúng.
 
 `calibrate` ghi vào `calibration/shared_smooth/`; bản trong `candidates/` là bản sao byte-identical của `config.json` và `qparams.safetensors`.
 
@@ -430,7 +430,7 @@ Dựng lại từ `quantize/`:
 | K/V một layer, context 512 | `2*3*512*64=196608` byte |
 | K/V 30 layer, context 512 | `5898240` byte = `5.625 MiB` |
 
-Các số này không gồm hệ số, gamma, LUT, padding/alignment hoặc buffer. Bộ W8 từ v1.1 đến v1.3 gồm 211 ma trận INT8; `weights.safetensors` có payload mã 134479872 byte và file serialize 134502896 byte. Thay độ rộng trung gian không làm giảm payload W/KV đã cố định.
+Các số này không gồm hệ số, gamma, LUT, padding/alignment hoặc buffer. Bộ W8 từ v1.1 đến v2.0 gồm 211 ma trận INT8; `weights.safetensors` có payload mã 134479872 byte và file serialize 134502896 byte. Thay độ rộng trung gian không làm giảm payload W/KV đã cố định.
 
 Bảng R192 dùng chung chứa `193*14=2702` bit, tương đương 338 byte nếu ghép sát, 386 byte trong tệp. SiLU cần `4096*12=49152` bit mỗi layer. Cả 30 bảng chiếm 184320 byte khi ghép sát, 245760 byte trong tệp. Đây là một phần của tổng dung lượng hệ số ở §12.1. Vị trí, cách nén và số bản sao trên FPGA do đặc tả lõi quy định.
 
@@ -452,7 +452,7 @@ Bảng R192 dùng chung chứa `193*14=2702` bit, tương đương 338 byte nế
 - Oracle số học dùng số nguyên đủ rộng hoặc phân số độc lập, gồm số âm, half-step, saturation, cực trị, cancellation, vị trí 0/511, toàn miền nội suy R192, mọi mã gate của từng layer, vector norm 0, attention uniform/peaked và độ dài 512.
 - Load/save không thay mã W/hệ số/LUT hoặc thứ tự feature/head. Greedy dùng cùng quy tắc hòa điểm ở §11.
 
-[Golden hai khối](../../quantize/ptq/contract/golden.py) nhận mã nguyên và bộ hệ số, xuất `*.output` của RMSNorm, `mlp.silu_output` và `mlp.gate_product` theo đúng tên trong `formats`. [Kiểm thử v1.3](../../quantize/tests/test_rms_silu_v13.py) đối chiếu 193 nút bằng căn bậc hai chính xác cao, quét 196608 mã `m` và kiểm 122880 mã SiLU bằng hàm mũ thập phân 50 chữ số. Phép tính phân số độc lập kiểm các vector biên ở cả 61 vị trí RMSNorm và tích FFN trên 30 layer.
+[Golden hai khối](../../quantize/ptq/contract/golden.py) nhận mã nguyên và bộ hệ số, xuất `*.output` của RMSNorm, `mlp.silu_output` và `mlp.gate_product` theo đúng tên trong `formats`. [Kiểm thử số học](../../quantize/tests/test_rms_silu_v13.py) đối chiếu hệ số align residual của 60 phép cộng với công thức `2^8` bằng phân số, đối chiếu 193 nút bằng căn bậc hai chính xác cao, quét 196608 mã `m` và kiểm 122880 mã SiLU bằng hàm mũ thập phân 50 chữ số. Phép tính phân số độc lập kiểm các vector biên ở cả 61 vị trí RMSNorm và tích FFN trên 30 layer.
 
 ### 14.2. Bằng chứng từ backend khảo sát
 
@@ -488,7 +488,20 @@ Gate PIQA được nới **sau khi** thấy candidate v1.1 đạt 605/919, do ow
 
 Gate decode chuyển từ 8 cửa sổ sang KV64 **sau khi** xem kết quả so Softmax, do owner TinyLLM quyết định ngày 2026-12-13. Với gate 8 cửa sổ, bảng mũ trực tiếp (D · E8) trượt prefill 448 (tỷ lệ `1.0538`) còn bảng LUT32 của v1.1 (I · E8) qua (`1.0472`). Trên KV64, cả hai đều qua (D `1.0394`, I `1.0406`); hiệu NLL mỗi token D − I có khoảng tin cậy 95% bootstrap theo cửa sổ chứa 0 ở PPL64, KV64 prefill 32 và 448; PIQA hòa 612–612 (29 câu chỉ một bên đúng mỗi phía). Owner chọn D · E8 vì dễ đặc tả và kiểm chứng hơn, phần cứng như nhau. 64 cửa sổ KV64 là các cửa sổ selection đã dùng cho PPL, không phải dữ liệu validation mới. Khi xác nhận heldout phải báo rõ gate decode nào được dùng. Bằng chứng và giao thức ghi trước nằm trong [`softmax_d_e8/`](../../quantize/results/nonlinear/softmax_d_e8/campaign.json).
 
-### 14.4. Kết quả v1.3 trên selection
+### 14.4. Kết quả v2.0 trên selection
+
+**Đạt cả bốn ngưỡng và mọi kiểm tra bắt buộc.** v2.0 chỉ khác v1.3 ở số bit lẻ của residual, nên đây là phép chấm riêng của thay đổi đó và cũng là lần chấm sau khi gộp.
+
+| Cấu hình | Full64 PPL | PIQA đúng / 919 | KV64, tiền tố 32 | KV64, tiền tố 448 |
+| --- | ---: | ---: | ---: | ---: |
+| [v1.3](../../quantize/results/nonlinear/fasteval/baseline_v1.3.json), residual 20 bit lẻ | 23.412483 | 615 | 33.230684 | 16.496149 |
+| [v2.0](../../quantize/results/nonlinear/fasteval/baseline_v2.json), residual 8 bit lẻ | **23.399280** | **606** | **32.963027** | **16.546455** |
+| Ngưỡng §14.3 | ≤ 23.703450 | ≥ 605 | ≤ 33.633024 | ≤ 16.755170 |
+| Khoảng dư của v2.0 | +0.304170 | +1 | +0.669996 | +0.208716 |
+
+Tỷ lệ PPL so với FP32 lần lượt là 1.03653, 1.02908 và 1.03692. So với v1.3, Full64 tốt hơn ở 34/64 cửa sổ, chênh lệch NLL trung bình mỗi token là −0.000564 với sai số chuẩn 0.001803. PIQA mất 34 câu đúng và thêm 25 câu; chênh lệch 9 câu nằm trong mức dao động đã thấy giữa các biến thể chỉ khác cách làm tròn (§14.3), nhưng khoảng dư PIQA chỉ còn 1 câu. KV64 tiền tố 32 giảm 0.267657 PPL, tiền tố 448 tăng 0.050306. PPL tham khảo trên 8 cửa sổ cache là 27.577108 và 12.524770. Cả 16 lượt giải mã bằng cache khớp mọi mã logits với chạy toàn chuỗi và giữ nguyên tiền tố K/V. `--fold verify` đạt: runtime tham chiếu khớp runtime nhanh, cache, nạp lại khớp từng bit, greedy hai prompt. Không dùng heldout. [Hồ sơ đánh giá](../../quantize/results/numerical/shared_smooth/campaign.json) lưu tại `verify_v2` và `contract_decision_v2`.
+
+#### Kết quả v1.3 trên selection
 
 **Đạt cả bốn ngưỡng và mọi kiểm tra bắt buộc.** Cấu hình v1.3 có 122 boundary S8, 211 S12 và 120 S16. Cả 211 Linear đều nhận trực tiếp A12. Hệ số trước MAC bằng `(32768,15)` ở mọi kênh.
 

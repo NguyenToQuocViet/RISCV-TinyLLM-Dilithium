@@ -75,14 +75,17 @@ class ContractRuntime:
         # Since v1.2: direct exponential table and E8 normalization; older artifacts keep IndexSoftmax P12.
         self.softmax_direct_e8 = softmax_contract.is_direct_e8(self.softmax)
         self.r192, self.direct_silu = rms_silu.algorithms(config["nonlinear"])
-        if config.get("contract_version") == "1.3":
+        # v2.0 khác v1.3 duy nhất ở số bit lẻ khi căn hai nhánh residual (contract §10).
+        version = config.get("contract_version")
+        if version in ("1.3", "2.0"):
             if not (self.r192 and self.direct_silu and self.softmax_direct_e8
                     and config["nonlinear"]["rope"] == {"coefficient_bits": 16}
                     and config.get("nonlinear_contract") == {
                         "rms_t_fractional_bits": 40, "rms_m_fractional_bits": 16,
                         "rms_u_fractional_bits": 14, "rms_newton_steps": 0,
-                        "residual_alignment_guard_bits": 20}):
-                raise ValueError("inconsistent v1.3 nonlinear contract")
+                        "residual_alignment_guard_bits": 20 if version == "1.3" else 8}):
+                raise ValueError(f"inconsistent v{version} nonlinear contract")
+        self.residual_guard = int(config.get("nonlinear_contract", {}).get("residual_alignment_guard_bits", 20))
         # Artifact v1 không có hai khóa này: A12 và không tách token 0.
         self.linear_input_bits = int(config.get("linear_input_bits", 12))
         self.token0 = bool(config.get("token0", {}).get("enabled"))
@@ -425,7 +428,7 @@ class ContractRuntime:
         fmt = self._format(name)
         lhs = self._apply(left, name+".left_to_guard", clamp=None)
         rhs = self._apply(right, name+".right_to_guard", clamp=None)
-        return round_shift(lhs+rhs, 20).clamp(*fmt.bounds)
+        return round_shift(lhs+rhs, self.residual_guard).clamp(*fmt.bounds)
 
     def _forward(self, input_ids, attention_mask=None, position_ids=None,
                  cache_position=None, past_key_values=None, use_cache=False,

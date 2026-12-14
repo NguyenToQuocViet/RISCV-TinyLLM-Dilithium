@@ -1,8 +1,8 @@
 # Lượng tử hóa SmolLM2-135M
 
-Luồng hiện hành dùng [numerical contract v1.3](../docs/design/numerical_contract.md)
-với `w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut`. Bộ tham số giữ smoothing đã gộp,
-RoPE16 và Softmax D·E8, dùng R192 cho RMSNorm và bảng SiLU S12 sinh từ hàm thực. Chỉ hiệu chỉnh trên tập train và chấm trên tập selection.
+Luồng hiện hành dùng [numerical contract v2.0](../docs/design/numerical_contract.md)
+với `w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut_g8`. Bộ tham số giữ smoothing đã gộp,
+RoPE16 và Softmax D·E8, dùng R192 cho RMSNorm, bảng SiLU S12 sinh từ hàm thực và 8 bit lẻ khi cộng residual. Chỉ hiệu chỉnh trên tập train và chấm trên tập selection.
 Giữ riêng tập heldout.
 
 ## Tìm mã nguồn
@@ -37,15 +37,15 @@ trong [artifact_fold/](results/numerical/shared_smooth/artifact_fold/). Nếu đ
 **Khi mới tải kho mã**, Git không có trọng số. Chạy `.venv/bin/python -m ptq.reference.fp32 fetch`
 để tải đúng phiên bản mô hình được cố định trong [ptq/reference/fp32.py](ptq/reference/fp32.py).
 Sau đó chạy bốn bước `calibrate`, `intermediate`, `--fold prepare` và `--fold structure`
-theo [mục 12.1 của contract](../docs/design/numerical_contract.md#121-bộ-tham-số-và-artifact-v13).
+theo [mục 12.1 của contract](../docs/design/numerical_contract.md#121-bộ-tham-số-và-artifact-v20).
 Các bước này có thể ghi lại tệp cùng tên trong `results/numerical/shared_smooth/`.
 
-## Chấm v1.3
+## Chấm v2.0
 
 Để chấm đầy đủ, chạy một lệnh. Thư mục `results/local/` dành cho kết quả cá nhân và được Git bỏ qua.
 
 ```bash
-.venv/bin/python -m ptq.evaluation.fast --mode full --out results/local/v13.full.json
+.venv/bin/python -m ptq.evaluation.fast --mode full --out results/local/v2.full.json
 ```
 
 | Mốc | Cửa sổ PPL | PIQA | Kiểm tra KV cache |
@@ -55,18 +55,18 @@ Các bước này có thể ghi lại tệp cùng tên trong `results/numerical/
 | `full` | 64 | 919 câu | Gate KV64: 64 cửa sổ × prefill 32 và 448, decode 64 token; kiểm tra cứng trên 8 ca giải mã bằng cache |
 
 Chỉ kết luận đạt khi `full` trả về `status=complete` và `gates.pass_v1_3=true`.
-[Ngưỡng v1.3](../docs/design/numerical_contract.md#143-quality-gate-trên-selection) yêu cầu PIQA **ít nhất 605/919**,
+[Ngưỡng](../docs/design/numerical_contract.md#143-quality-gate-trên-selection), có từ v1.3 và giữ nguyên ở v2.0, yêu cầu PIQA **ít nhất 605/919**,
 PPL và KV64 không vượt 1,05 lần FP32, mã logits và tiền tố KV khớp. Gate KV64 cần [mốc FP32](results/nonlinear/fasteval/fp32_kv64.json);
-nếu thiếu, tạo bằng `--fp32-kv64`. Xem [kết quả chuẩn](results/nonlinear/fasteval/baseline_v1.3.json).
+nếu thiếu, tạo bằng `--fp32-kv64`. Xem [kết quả chuẩn](results/nonlinear/fasteval/baseline_v2.json).
 [Thời gian đã đo](results/nonlinear/fasteval/timing_v1.1.json) và [kết quả chuẩn v1.1](results/nonlinear/fasteval/baseline_v1.1.json) là của artifact v1.1.
 
 Khi sàng lọc nhiều phương án, có thể chấm tăng dần và dùng lại các phép đo đã hoàn tất.
 
 ```bash
 OUT=results/local
-.venv/bin/python -m ptq.evaluation.fast --mode quick4 --out "$OUT/v13.quick4.json"
-.venv/bin/python -m ptq.evaluation.fast --mode screen --reuse "$OUT/v13.quick4.json" --out "$OUT/v13.screen.json"
-.venv/bin/python -m ptq.evaluation.fast --mode full --reuse "$OUT/v13.screen.json" --out "$OUT/v13.full.json"
+.venv/bin/python -m ptq.evaluation.fast --mode quick4 --out "$OUT/v2.quick4.json"
+.venv/bin/python -m ptq.evaluation.fast --mode screen --reuse "$OUT/v2.quick4.json" --out "$OUT/v2.screen.json"
+.venv/bin/python -m ptq.evaluation.fast --mode full --reuse "$OUT/v2.screen.json" --out "$OUT/v2.full.json"
 ```
 
 - `--reuse` yêu cầu cùng mã nguồn, dữ liệu, bộ tham số, biến thể và cấu hình chạy.
@@ -86,7 +86,9 @@ OUT=results/local
 
 - [Kết quả chuẩn v1.2](results/nonlinear/fasteval/baseline_v1.2.json) dùng `w8a12kv8_smoothquant_shared_fold_d_e8`
   với Newton và SiLU PWL32. Dùng mã nguồn, lệnh và bộ tham số ở `3ae63f0` trong thư mục riêng để tái lập.
-  Đường dẫn `artifact_fold/` trên nhánh hiện hành chứa v1.3.
+- [Kết quả chuẩn v1.3](results/nonlinear/fasteval/baseline_v1.3.json) dùng `w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut`
+  với 20 bit lẻ cho residual. Dùng mã nguồn, lệnh và bộ tham số ở `c8aa356` để tái lập.
+  Đường dẫn `artifact_fold/` trên nhánh hiện hành chứa v2.0.
 
 - [PTQ](plans/ptq_plan.md) có hướng dẫn riêng cho [dữ liệu và FP32](reports/ptq_stage1.md),
   [hiệu chỉnh và kiểm tra](reports/ptq_stage2.md), [chọn ứng viên](reports/ptq_stage3.md)

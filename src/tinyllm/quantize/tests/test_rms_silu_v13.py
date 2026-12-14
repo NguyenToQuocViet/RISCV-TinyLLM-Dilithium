@@ -1,4 +1,4 @@
-"""Contract v1.3 arithmetic, independently checked against the shipped tables (no W8 download)."""
+"""Contract v2.0 arithmetic (R192 and SiLU from v1.3, residual with 8 guard bits), checked against the shipped tables (no W8 download)."""
 from decimal import Decimal, localcontext
 from fractions import Fraction
 import hashlib
@@ -20,7 +20,7 @@ from .helpers import small_artifact_runtime
 @pytest.fixture(scope="module")
 def tables():
     config = json.loads(ARTIFACT.read_text())
-    assert config["name"] == FOLD_NAME and config["contract_version"] == "1.3"
+    assert config["name"] == FOLD_NAME and config["contract_version"] == "2.0"
     bundle = load_file(ARTIFACT.parent / config["coefficients"])
     # No MAC in the table and RMS tests. Only the weight names are needed by the loaders.
     weights = {name.removesuffix(".smooth.M")+".weight": torch.zeros(1, 1, dtype=torch.int8)
@@ -146,7 +146,7 @@ def test_reject_invalid_artifacts(tables):
     ref = tables[0]
     config, bundle = ref.config, ref.coefficients
     bad = {**config["nonlinear"], "rms": {"seed_entries": 64}}
-    with pytest.raises(ValueError, match="inconsistent v1.3"):
+    with pytest.raises(ValueError, match="inconsistent v2.0"):
         ContractRuntime({**config, "nonlinear": bad}, ref.weights, bundle)
     for key in ("rms.r192_nodes", "model.layers.11.mlp.silu_lut"):
         with pytest.raises(ValueError, match="missing"):
@@ -159,6 +159,39 @@ def test_reject_invalid_artifacts(tables):
             ContractRuntime(config, ref.weights, {**bundle, key: corrupt})
 
 
-def test_old_result_cannot_overwrite_v13_baseline(tmp_path):
-    with pytest.raises(ValueError, match="v1.3"):
+def test_old_result_cannot_overwrite_v2_baseline(tmp_path):
+    with pytest.raises(ValueError, match="v2.0"):
         baseline_from_result({"mode": "full", "status": "complete", "identity": {}}, tmp_path/"old.json")
+
+
+def test_residual_alignment_uses_eight_guard_bits(tables):
+    """Contract §10 v2.0: c = 2^8 * delta_branch / delta_target, M16; y = sat16(RNE((L+R)/2^8))."""
+    reference, fast = tables
+    assert reference.residual_guard == fast.residual_guard == 8
+    for layer in range(30):
+        prefix = f"model.layers.{layer}"
+        pairs = ((prefix+".residual_after_attention",
+                  "model.embed_tokens.output" if layer == 0 else f"model.layers.{layer-1}.residual_after_ffn",
+                  prefix+".self_attn.o_proj.output"),
+                 (prefix+".residual_after_ffn", prefix+".residual_after_attention", prefix+".mlp.down_proj.output"))
+        for target, left, right in pairs:
+            for branch, source in (("left_to_guard", left), ("right_to_guard", right)):
+                ratio = (Fraction(reference.formats[source].scale)*256)/Fraction(reference.formats[target].scale)
+                exponent = 0
+                while ratio >= 1:
+                    ratio, exponent = ratio/2, exponent+1
+                while ratio < Fraction(1, 2):
+                    ratio, exponent = ratio*2, exponent-1
+                scaled = ratio*65536
+                multiplier = int(scaled)+(1 if scaled-int(scaled) > Fraction(1, 2)
+                                          or (scaled-int(scaled) == Fraction(1, 2) and int(scaled) % 2) else 0)
+                shift = 16-exponent
+                if multiplier == 65536:
+                    multiplier, shift = 32768, shift-1
+                name = f"{target}.{branch}"
+                assert int(reference.coefficients[name+".M"]) == multiplier
+                assert int(reference.coefficients[name+".shift"]) == shift
+    # One element checked by hand: layer 0, after attention (spec §6.11.1 example).
+    left, right = torch.tensor([100]), torch.tensor([-2000])
+    for runtime in (reference, fast):
+        assert runtime._residual(0, "attention", left, right).tolist() == [9003]

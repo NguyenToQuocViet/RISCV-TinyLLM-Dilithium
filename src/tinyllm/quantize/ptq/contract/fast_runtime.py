@@ -389,7 +389,7 @@ class FastContractRuntime(ContractRuntime):
         total = lhs+rhs   # exact: both < 2**52 by the _apply bound
         if _maxabs(total) >= FP64_EXACT:
             return ContractRuntime._residual(self, index, kind, left, right)
-        return exact_round_shift(total, 20, as_float=True).clamp(*fmt.bounds).to(torch.int64)
+        return exact_round_shift(total, self.residual_guard, as_float=True).clamp(*fmt.bounds).to(torch.int64)
 
     def _product(self, index, activated, up):
         prefix = f"model.layers.{index}.mlp"

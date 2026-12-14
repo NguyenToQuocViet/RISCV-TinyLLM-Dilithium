@@ -406,7 +406,7 @@
     "relative_ppl_increase_vs_fp32": 0.043399517169810276,
     "ppl_gate_pass": true
   },
-  "last_session_seconds": 89.124,
+  "last_session_seconds": 55.266,
   "qualification": {
     "name": "w8a12kv8_smoothquant_shared",
     "piqa": {
@@ -28051,5 +28051,244 @@
         "ffn_layers": 30
       }
     }
+  },
+  "verify_v2": {
+    "name": "w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut_g8",
+    "digest": "55fa89ab9c19bb60f42a4fad2d9c2079f2510384238e5d3f972ff52cbdfeb8b8",
+    "greedy": [
+      {
+        "prompt_ids": [
+          2918,
+          2441,
+          2481,
+          216,
+          16506,
+          13957,
+          451,
+          1142,
+          17537,
+          3297,
+          511,
+          264,
+          2668,
+          34563,
+          18495,
+          1768,
+          282,
+          260,
+          1502,
+          6030,
+          14582,
+          411,
+          30685,
+          312,
+          3609,
+          282,
+          260,
+          1638,
+          282,
+          14126,
+          1138,
+          9184
+        ],
+        "prompt_text": "izations below ) \n\n\n Along this same vein , allenyl vinyl ketones of the type studied extensively by Marcus Tius of the University of Hawaii show dramatic",
+        "generated_ids": [
+          1971,
+          281,
+          260,
+          2678,
+          282,
+          260,
+          3118,
+          2668,
+          1528,
+          28,
+          284,
+          260,
+          3118,
+          2668,
+          1528,
+          314,
+          1209,
+          1343,
+          288,
+          325,
+          253,
+          1035,
+          1070,
+          599,
+          282,
+          260,
+          2678,
+          282,
+          260,
+          18495,
+          537,
+          30
+        ],
+        "generated_text": " changes in the structure of the carbonyl group, and the carbonyl group is now known to be a very important part of the structure of the ketone.",
+        "total_tokens": 64
+      },
+      {
+        "prompt_ids": [
+          216,
+          33,
+          38,
+          3394,
+          29,
+          48,
+          3241,
+          3586,
+          1673,
+          657,
+          436,
+          260,
+          3403,
+          3133,
+          5118,
+          327,
+          260,
+          9193,
+          3829,
+          281,
+          2601,
+          2493,
+          1673,
+          378,
+          9193,
+          3829,
+          3586,
+          436,
+          298,
+          3394,
+          29,
+          48
+        ],
+        "prompt_text": " 16 @-@ bit version . It was the final game released for the Master System in North America . The Master System version was re @-@",
+        "generated_ids": [
+          5118,
+          281,
+          216,
+          33,
+          41,
+          40,
+          35,
+          1673,
+          378,
+          2798,
+          3586,
+          282,
+          260,
+          3133,
+          436,
+          5118,
+          281,
+          216,
+          33,
+          41,
+          40,
+          34,
+          1673,
+          378,
+          2798,
+          3586,
+          282,
+          260,
+          3133,
+          436,
+          5118,
+          281
+        ],
+        "generated_text": " released in 1983 . The original version of the game was released in 1982 . The original version of the game was released in",
+        "total_tokens": 64
+      }
+    ],
+    "probes": [
+      "selection 0, 512 token",
+      "selection 1, 96 token (cache prefill 32)"
+    ],
+    "checks": {
+      "reference_vs_fast_full_codes_equal": true,
+      "cache_codes_equal_full": true,
+      "cache_prefix_preserved": true,
+      "reload_bitwise_equal": true,
+      "greedy_bounded": true
+    },
+    "status": "passed",
+    "heldout_evaluated": false
+  },
+  "contract_decision_v2": {
+    "date": "2026-12-14",
+    "version": "numerical contract v2.0",
+    "candidate": "w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut_g8",
+    "decision": "Freeze v1.3 plus residual alignment with 8 guard bits (was 20) as contract v2.0, approved by the TinyLLM owner on the condition that every selection gate passes. Selection thresholds unchanged.",
+    "single_change": "residual_alignment_guard_bits 20 -> 8; only the 120 left/right_to_guard coefficient tensors and four config fields differ from v1.3",
+    "gate_result": {
+      "source": "results/nonlinear/fasteval/baseline_v2.json",
+      "pass_v1_3": true,
+      "ppl64": 23.399279964917746,
+      "piqa_correct": 606,
+      "kv64": {
+        "32": 32.96302722247904,
+        "448": 16.546454680236906
+      },
+      "ratios": {
+        "ppl64": 1.036526077644111,
+        "kv64": {
+          "32": 1.0290831706041155,
+          "448": 1.036920368752226
+        }
+      },
+      "margin_to_threshold": {
+        "ppl64": 0.3041699463534968,
+        "piqa_correct": 1,
+        "kv64": {
+          "32": 0.6699963972588705,
+          "448": 0.2087156663109404
+        }
+      },
+      "cache8_ppl": {
+        "32": 27.577108467313252,
+        "448": 12.524770273473967
+      },
+      "hard_checks": {
+        "cache_codes_equal": true,
+        "cache_prefix_preserved": true
+      },
+      "verification": "verify_v2",
+      "structure": "structure_fold"
+    },
+    "paired_vs_v1_3": {
+      "full64": {
+        "windows": 64,
+        "tokens": 32704,
+        "ppl": 23.399279964917746,
+        "baseline_ppl_same_windows": 23.41248269788476,
+        "delta_mean_nll_per_window": -0.0005640775978539217,
+        "delta_se": 0.0018031574301031353,
+        "delta_token_weighted": -0.0005640775978542555,
+        "windows_better": 34,
+        "windows_equal": 0,
+        "projected_full64_ppl_estimate": 23.399279964917753
+      },
+      "piqa": {
+        "v1_3_correct": 615,
+        "v2_correct": 606,
+        "lost": 34,
+        "gained": 25
+      }
+    },
+    "artifact_sha256": {
+      "config.json": "cf5770c3aa005b471fb5c86570bc3dff3cc5a55a14311ae471df13b2da518ade",
+      "coefficients.safetensors": "3566e0face59ab5e9ca93deaa8b3f9e7d890b90818ae90c76a917d965a6ab9ed",
+      "weights.safetensors": "c7cb6163c8c9b83a2d7b944566e6c363effa3d49bc25fa562ce0c83b58534d10"
+    },
+    "backend": {
+      "runtime": "FastContractRuntime",
+      "threads": 4,
+      "piqa_path": "packed batch 4",
+      "torch": "2.6.0+cpu"
+    },
+    "heldout_used": false
   }
 }
