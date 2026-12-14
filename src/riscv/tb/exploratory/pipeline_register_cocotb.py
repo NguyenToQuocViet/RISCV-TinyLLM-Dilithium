@@ -14,18 +14,18 @@ FIELDS = {
     "id_ex_pipeline": {"pc": 32, "rs1_id": 5, "rs2_id": 5, "rs1_value": 32, "rs2_value": 32, "imm": 32,
                        "rd": 5, "reg_write": 1, "mem_en": 1, "mem_write": 1, "mem_type": 3, "wb_src": 1,
                        "alu_op": 4, "alu_src_a": 2, "alu_src_b": 1, "branch_kind": 3,
-                       "control_flow": 2, "result_src": 1},
+                       "control_flow": 2, "result_src": 1, "ci": 1, "ci_funct3": 3, "ci_funct7": 7},
     "ex_mem_pipeline": {"ex_result": 32, "store_data": 32, "rd": 5, "reg_write": 1, "wb_src": 1,
-                        "mem_en": 1, "mem_write": 1, "mem_type": 3},
+                        "mem_en": 1, "mem_write": 1, "mem_type": 3, "ci": 1, "ci_funct3": 3, "ci_funct7": 7},
     "mem_wb_pipeline": {"ex_result": 32, "load_result": 32, "wb_src": 1, "rd": 5, "reg_write": 1},
 }
 
 # pattern literals per width: A = 1010..10 (MSB 1), B = 0101..01, C = all ones, D = zeros
 PATTERN = {
-    "A": {32: 0xAAAA_AAAA, 5: 0b10101, 4: 0b1010, 3: 0b101, 2: 0b10, 1: 0b1},
-    "B": {32: 0x5555_5555, 5: 0b01010, 4: 0b0101, 3: 0b010, 2: 0b01, 1: 0b0},
-    "C": {32: 0xFFFF_FFFF, 5: 0b11111, 4: 0b1111, 3: 0b111, 2: 0b11, 1: 0b1},
-    "D": {32: 0x0000_0000, 5: 0b00000, 4: 0b0000, 3: 0b000, 2: 0b00, 1: 0b0},
+    "A": {32: 0xAAAA_AAAA, 7: 0b1010101, 5: 0b10101, 4: 0b1010, 3: 0b101, 2: 0b10, 1: 0b1},
+    "B": {32: 0x5555_5555, 7: 0b0101010, 5: 0b01010, 4: 0b0101, 3: 0b010, 2: 0b01, 1: 0b0},
+    "C": {32: 0xFFFF_FFFF, 7: 0b1111111, 5: 0b11111, 4: 0b1111, 3: 0b111, 2: 0b11, 1: 0b1},
+    "D": {32: 0x0000_0000, 7: 0b0000000, 5: 0b00000, 4: 0b0000, 3: 0b000, 2: 0b00, 1: 0b0},
 }
 
 
