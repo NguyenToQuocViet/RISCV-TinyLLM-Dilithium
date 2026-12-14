@@ -67,7 +67,7 @@ def test_shared_campaign_uses_versioned_piqa_threshold(fold, threshold):
 
 
 @pytest.mark.parametrize("argv", [["--fold", "full"], ["--fold", "qualify"], ["verify"]])
-def test_v12_fold_artifact_uses_fast_gate_and_verify(argv):
+def test_v13_fold_artifact_uses_fast_gate_and_verify(argv):
     from ptq.experiments.shared_smooth import main
     with pytest.raises(SystemExit):
         main(argv)

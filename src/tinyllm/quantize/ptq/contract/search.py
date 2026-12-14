@@ -25,7 +25,7 @@ from ptq.contract.adapter import (ContractAdapter, Format, compile_silu, encode,
                           encode_multiplier, point_family, rope_rom, rms_seed_lut,
                           round_divide_scalar, softmax_lut)
 from ptq.contract.runtime import load_prepared_contract
-from ptq.contract import softmax as softmax_contract
+from ptq.contract import rms_silu, softmax as softmax_contract
 
 _SCALE_RESCALE_SUFFIXES = (".smooth", ".output", ".to_v_cache", ".to_residual",
                            ".align_input", ".left_to_guard", ".right_to_guard",
@@ -600,21 +600,21 @@ class ArtifactCompiler:
         frozen = self.frozen_nonlinear
         trial_nonlinear = config["nonlinear"]
         trial_rms = trial_nonlinear.get("rms", {})
-        # Contract v1.2 replaces only the Softmax (direct table, E8); the other functions stay frozen.
+        r192, direct_silu = rms_silu.algorithms(trial_nonlinear)
         direct_e8 = softmax_contract.is_direct_e8(trial_nonlinear.get("softmax", {}))
         if (trial_rms.get("seed_entries", 64) != 64
                 or trial_rms.get("t_fractional_bits", 40) != 40
                 or trial_nonlinear.get("rope", {}).get("coefficient_bits") != frozen["rope"]["coefficient_bits"]
                 or (trial_nonlinear.get("softmax", {}) != frozen["softmax"] and not direct_e8)
-                or trial_nonlinear.get("silu", {}) != frozen["silu"]):
-            raise ValueError("only the combined_high nonlinear configuration is allowed in this campaign")
+                or (not direct_silu and trial_nonlinear.get("silu", {}) != frozen["silu"])):
+            raise ValueError("unsupported nonlinear configuration for artifact preparation")
 
         use_frozen_artifacts = (config.get("name") != "combined_high"
                                 and self.prepared_baseline_config is not None)
         reused_fixed_tensors = 0
         if use_frozen_artifacts:
             for name,value in self.prepared_baseline_coefficients.items():
-                if (name.startswith(("rope.","rms.")) or name.endswith(".epsilon")
+                if (name.startswith("rope.") or (name == "rms.seed_lut" and not r192) or name.endswith(".epsilon")
                         or (name.startswith("softmax.") and not direct_e8)):
                     bundle[name] = value.clone()
                     reused_fixed_tensors += 1
@@ -636,10 +636,11 @@ class ArtifactCompiler:
         if not use_frozen_artifacts and not direct_e8:
             bundle["softmax.exp_lut"] = softmax_lut(softmax["c"], softmax["entries"]).to(torch.uint8)
         rms_options = config["nonlinear"]["rms"]
-        seed_entries = rms_options.get("seed_entries", 64)
-        if not use_frozen_artifacts:
-            bundle["rms.seed_lut"] = rms_seed_lut(seed_entries).to(torch.int16)
-        table = deepcopy(self.frozen_silu_table)
+        if r192:
+            bundle[rms_silu.NODES] = rms_silu.r192_nodes()
+        elif not use_frozen_artifacts:
+            bundle["rms.seed_lut"] = rms_seed_lut(rms_options.get("seed_entries", 64)).to(torch.int16)
+        table = None if direct_silu else self.frozen_silu_table
         if config.get("pwl_reference") not in (None, table):
             raise ValueError("SiLU reference must match the frozen combined_high table")
         reused_silu_layers = 0
@@ -715,8 +716,12 @@ class ArtifactCompiler:
                                    np.asarray(baseline_formats.get(silu_name,{}).get("scale"))))
             pwl_fields = ("breakpoints","slopes","intercepts","shifts")
             positive_prefix = prefix+".pwl.positive"
-            if same_silu_scales and all(prefix+".pwl."+field in self.prepared_baseline_coefficients
-                                        for field in pwl_fields):
+            if direct_silu:
+                if any(fmt.bounds != (-2048, 2047) or fmt.axis is not None for fmt in (gate_format, silu_format)):
+                    raise ValueError("direct SiLU requires signed 12-bit per-tensor input and output")
+                bundle[rms_silu.silu_name(index)] = rms_silu.silu_table(gate_format.scale, silu_format.scale)
+            elif same_silu_scales and all(prefix+".pwl."+field in self.prepared_baseline_coefficients
+                                          for field in pwl_fields):
                 for field in pwl_fields:
                     name = prefix+".pwl."+field
                     bundle[name] = self.prepared_baseline_coefficients[name].clone()
@@ -790,7 +795,9 @@ class ArtifactCompiler:
                         "frozen_silu_layers_recompiled_for_changed_boundary_scale":recompiled_silu_layers},
                     "nonlinear_contract":{"rms_t_fractional_bits":rms_options.get("t_fractional_bits",40),
                         "rms_m_fractional_bits":16,"rms_u_fractional_bits":14,
-                        "rms_newton_steps":1,"residual_alignment_guard_bits":20}}
+                        "rms_newton_steps":0 if r192 else 1,"residual_alignment_guard_bits":20}}
+        if r192 or direct_silu:
+            prepared["table_sha256"] = rms_silu.table_hashes(bundle, geometry["layers"], r192, direct_silu)
         for stale in ("frozen_source_qparams", "software_adapter_role", "software_adapter_loads_coefficient_bundle",
                       "coefficient_bundle_validation", "pwl_reference", "pwl_compiled"):
             prepared.pop(stale, None)

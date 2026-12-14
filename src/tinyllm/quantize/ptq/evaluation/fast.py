@@ -1,13 +1,13 @@
-"""Fast accuracy evaluation of integer-contract variants (screen and full v1.2 gate protocol).
+"""Fast accuracy evaluation of integer-contract variants (screen and full v1.3 gate protocol).
 
 A variant is a factory ``factory(config_path) -> runtime`` returning a ``FastContractRuntime``
-(or subclass) instance; the default is the v1.2 artifact. Modes:
+(or subclass) instance; the default is the v1.3 artifact. Modes:
 
 * quick4/quick8/quick16: nested PPL-only prefixes of the screen windows.
 * ``screen``: 16 selection windows (every 4th of the 64), a fixed PIQA subset (every 4th of the
   919 questions -> 230), and cache cases 0 and 4 in both regimes. Reports paired deltas against the
-  stored baseline (``results/nonlinear/fasteval/baseline_v1.2.json``) when it exists.
-* ``full``: the v1.2 gate protocol: Full64 PPL, PIQA 919 and KV64 decode PPL (prefill 32/448, decode 64,
+  stored baseline (``results/nonlinear/fasteval/baseline_v1.3.json``) when it exists.
+* ``full``: the v1.3 gate protocol: Full64 PPL, PIQA 919 and KV64 decode PPL (prefill 32/448, decode 64,
   on all 64 windows, scored from the Full64 rows). The 8 cache cases are run with real cached decode as
   hard checks (logit codes equal to the full forward, prefix kept). Greedy/reload checks are not repeated.
   ``--fp32-kv64`` writes the FP32 KV64 reference used by the gate.
@@ -38,7 +38,7 @@ from ptq.evaluation.selection import PIQA_MINIMUM_V11 as PIQA_MINIMUM_CORRECT, s
 from ptq.reference.fp32 import configure_runtime
 
 ARTIFACT = ROOT/"results/numerical/shared_smooth/artifact_fold/config.json"
-BASELINE = ROOT/"results/nonlinear/fasteval/baseline_v1.2.json"
+BASELINE = ROOT/"results/nonlinear/fasteval/baseline_v1.3.json"
 FP32_KV64 = ROOT/"results/nonlinear/fasteval/fp32_kv64.json"
 FP32_PPL = 22.574714201210707          # results/ptq/fp32.json ppl.ppl
 CACHE_PPL_REFERENCES = {"32": 26.676072498453824, "448": 12.019438254052904}  # ptq.contract.search, 8 cases
@@ -121,8 +121,12 @@ def baseline_from_result(result, path=BASELINE):
     """Store a completed full evaluation as the paired-comparison baseline."""
     if result.get("mode") != "full" or result.get("status") != "complete":
         raise ValueError("only a completed full evaluation can become the baseline")
+    if (result["identity"].get("contract_version") != "1.3" or result.get("heldout_used") is not False
+            or not result.get("gates", {}).get("pass_v1_3")
+            or result["identity"]["factory"] != ["ptq.contract.fast_runtime", "load_fast_contract"]):
+        raise ValueError("expected a passing v1.3 artifact evaluation on selection")
     baseline = {
-        "source": result["identity"], "contract": "v1.2 artifact_fold",
+        "source": result["identity"], "contract": "v1.3 artifact_fold",
         "full64": {k: result["ppl"][k] for k in ("ppl", "nll", "tokens")} | {
             "per_window": [{"id": r["id"], "nll": r["nll"], "tokens": r["tokens"], "kv": r["kv"]}
                            for r in result["ppl"]["per_window"]]},
@@ -384,7 +388,7 @@ def compare_cache(result, baseline):
 
 
 def gates(ppl, piqa_correct, kv_regimes, fp32_kv=None):
-    """v1.2 gate (numerical_contract.md §14.3): PPL64, PIQA and KV64 ratios against FP32."""
+    """v1.3 gate (numerical_contract.md §14.3): PPL64, PIQA and KV64 ratios against FP32."""
     fp32_kv = fp32_kv or read_json(FP32_KV64)["regimes"]
     ratio = ppl/FP32_PPL
     kv = {k: kv_regimes[k]["ppl"]/fp32_kv[k]["ppl"] for k in ("32", "448")}
@@ -394,7 +398,7 @@ def gates(ppl, piqa_correct, kv_regimes, fp32_kv=None):
             "piqa_correct": piqa_correct, "piqa_pass": piqa_correct >= PIQA_MINIMUM_CORRECT,
             "kv64_ratio_vs_fp32": kv, "kv64_pass_5pct": all(v <= GATE_LIMIT for v in kv.values()),
             "kv64_pass_8pct": all(v <= RELAXED_LIMIT for v in kv.values()),
-            "pass_v1_2": ratio <= GATE_LIMIT and piqa_correct >= PIQA_MINIMUM_CORRECT
+            "pass_v1_3": ratio <= GATE_LIMIT and piqa_correct >= PIQA_MINIMUM_CORRECT
                          and all(v <= GATE_LIMIT for v in kv.values())}
 
 
@@ -433,6 +437,7 @@ def evaluate(variant_factory, mode="screen", output_json=None, *, artifact=ARTIF
         if variant_key:
             sources.extend([inspect.getfile(variant_factory), inspect.getfile(type(runtime))])
     identity = {"digest": selection_digest(artifact, sources), "variant_key": variant_key,
+                "contract_version": runtime.config.get("contract_version"), "artifact_name": runtime.config.get("name"),
                 "factory": [variant_factory.__module__, getattr(variant_factory, "__qualname__", str(variant_factory))],
                 "name": name, "piqa_path": piqa_path, "batch_size": batch_size, "threads": threads,
                 "torch": str(torch.__version__)}
@@ -499,7 +504,7 @@ def evaluate(variant_factory, mode="screen", output_json=None, *, artifact=ARTIF
         result["gates"] = gates(ppl["ppl"], piqa["correct"], result["kv64"])
         result["gates"]["hard_checks"] = {"cache_codes_equal": cache["all_codes_equal"],
                                           "cache_prefix_preserved": cache["all_prefix_preserved"]}
-        result["gates"]["pass_v1_2"] &= all(result["gates"]["hard_checks"].values())
+        result["gates"]["pass_v1_3"] &= all(result["gates"]["hard_checks"].values())
         log(f"GATES {result['gates']}")
     return finish("complete")
 

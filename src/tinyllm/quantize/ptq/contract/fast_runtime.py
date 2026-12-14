@@ -15,7 +15,7 @@ three exact substitutions, each guarded by a bound check with a fallback to the 
 
 Extra entry points: ``forward_rows`` (LM head only on selected rows) and ``packed_forward``
 (several sequences sharing a prefix packed in one call with a tree attention mask). Both are
-exact for any runtime whose attention depends only on the allowed key set (true for v1.1 and v1.2);
+exact for any runtime whose attention depends only on the allowed key set (true for v1.1 through v1.3);
 ``ptq.evaluation.fast`` checks this per variant before using them.
 """
 from pathlib import Path
@@ -25,7 +25,7 @@ import torch
 import torch.nn.functional as F
 
 from ptq.contract.runtime import ArtifactCache, ContractRuntime, RuntimeFormat
-from ptq.contract.integer import multiply_shift, round_divide, round_divide_scalar, round_shift
+from ptq.contract.integer import multiply_shift, round_divide, round_shift
 from ptq.contract import softmax as softmax_contract
 
 FP32_EXACT = 1 << 24      # every integer with |x| <= 2**24 is exact in FP32
@@ -281,36 +281,7 @@ class FastContractRuntime(ContractRuntime):
         return exact_multiply_shift(raw, multiplier, shift).clamp(*self._format("model.embed_tokens.output").bounds)
 
     # ----- nonlinear blocks (contract algorithms, fast exact arithmetic) ------------------------
-    def _rms(self, name, codes, source_format):
-        aligned = self.config.get("aligned_norm_inputs", {}).get(name)
-        if source_format.axis is not None:
-            if aligned is None:
-                raise ValueError(f"per-channel RMS input lacks scalar alignment format: {name}")
-            codes = self._apply(codes, name+".align_input", clamp=(-(1 << 23), (1 << 23)-1))
-            source_format = RuntimeFormat.from_json(aligned)
-        output_format = self._format(name+".output")
-        x = codes.reshape(-1, codes.shape[-1]).to(torch.int64)
-        ft = int(self.config.get("nonlinear_contract", {}).get("rms_t_fractional_bits", 40))
-        epsilon = int(self.coefficients[name+".epsilon"])
-        to_t_m, to_t_s = self._coefficient(name+".to_t")
-        to_t_m, to_t_s = int(to_t_m), int(to_t_s)
-        square_sums = (x*x).sum(-1).tolist()
-        ts = [(round_divide_scalar(total*to_t_m, 1 << to_t_s) if to_t_s >= 0 else
-               (total*to_t_m) << -to_t_s) + epsilon for total in square_sums]
-        ks = [(t.bit_length()-1-ft)//2 for t in ts]
-        ms = [round_divide_scalar(t, 1 << (ft+2*k-16)) if ft+2*k-16 >= 0 else
-              t << -(ft+2*k-16) for t, k in zip(ts, ks)]
-        seed_entries = self.coefficients["rms.seed_lut"].numel()
-        m = torch.tensor(ms, dtype=torch.int64).clamp(1 << 16, (4 << 16)-1)
-        index = ((m-(1 << 16))*seed_entries // (3 << 16)).clamp(0, seed_entries-1)
-        seed = self.coefficients["rms.seed_lut"].to(torch.int64)[index]
-        a = seed*seed
-        b = exact_round_shift(m*a, 28)
-        u = exact_round_shift(seed*((3 << 16)-b), 17)
-        gm, gs = self._coefficient(name+".gamma_output")
-        shift = gs.reshape(1, -1)+14+torch.tensor(ks, dtype=torch.int64)[:, None]
-        result = exact_multiply_shift(x*u[:, None], gm.to(torch.int64).reshape(1, -1), shift)
-        return result.clamp(*output_format.bounds).reshape(codes.shape)
+    _rms_multiply = staticmethod(exact_multiply_shift)
 
     def _rope(self, codes, positions):
         if positions.ndim == 1:
@@ -334,7 +305,7 @@ class FastContractRuntime(ContractRuntime):
         # Never substitute a table for a variant's own _softmax implementation.
         fmt = self._format(prefix+".score")
         if self.softmax_direct_e8:
-            # v1.2: E = T_h[d] (0 for d >= table length); the row sum S is kept for the E8 step.
+            # Since v1.2: E = T_h[d] (0 for d >= table length); the row sum S is kept for the E8 step.
             if prefix not in self._exp_tables:
                 table = self.coefficients[softmax_contract.table_name(prefix)].to(torch.float64)
                 padded = torch.zeros((self.query_heads, max(1 << fmt.bits, table.shape[-1])), dtype=torch.float64)
@@ -380,6 +351,8 @@ class FastContractRuntime(ContractRuntime):
         return exact_round_divide(exponential*((1 << bits)-1), denominator, as_float=True)
 
     def _silu(self, index, codes):
+        if self.direct_silu:
+            return super()._silu(index, codes)
         fmt = self._format(f"model.layers.{index}.mlp.gate_proj.output")
         if fmt.bits > 12:
             return self._silu_pwl(index, codes)
@@ -649,7 +622,7 @@ class FastContractRuntime(ContractRuntime):
     def packed_forward(self, ids, positions, allowed, rows):
         """One no-cache forward over a packed token list with explicit positions and a [T, T]
         boolean attention mask; LM head only on ``rows``. Exact iff the runtime's attention result
-        for a query depends only on its allowed key set (and key order), as in v1.1 and v1.2."""
+        for a query depends only on its allowed key set (and key order), as in v1.1 through v1.3."""
         ids = torch.as_tensor(ids, dtype=torch.long).reshape(1, -1)
         positions = torch.as_tensor(positions, dtype=torch.int64).reshape(-1)
         if int(positions.max()) >= 512:

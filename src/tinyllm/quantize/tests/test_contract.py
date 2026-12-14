@@ -218,6 +218,7 @@ def test_artifact_silu_promotes_int16_before_out_of_range_breakpoint_checks():
     multiplier, shift = contract.encode_multiplier(input_scale/output_format.scale, 24)
     prefix = "model.layers.0.mlp.pwl."
     runtime = ContractRuntime.__new__(ContractRuntime)
+    runtime.direct_silu = False
     runtime.coefficients = {
         prefix+"breakpoints": torch.tensor(compiled["breakpoints"], dtype=torch.int32),
         prefix+"slopes": torch.tensor(compiled["slopes"], dtype=torch.int32),
@@ -248,6 +249,7 @@ def test_artifact_silu_uses_serialized_positive_tail_multiplier_in_int16_range()
     tail_start = compiled["breakpoints"][-1]
     assert -(1 << 15) <= tail_start < (1 << 15)-1
     runtime = ContractRuntime.__new__(ContractRuntime)
+    runtime.direct_silu = False
     key = prefix+".pwl."
     multiplier,shift = contract.encode_multiplier(input_scale/output_format.scale,24)
     runtime.coefficients = {key+"breakpoints":torch.tensor(compiled["breakpoints"],dtype=torch.int32),
@@ -267,6 +269,7 @@ def test_artifact_silu_uses_serialized_positive_tail_multiplier_in_int16_range()
     changed = {name:value.clone() for name,value in runtime.coefficients.items()}
     changed[key+"positive.M"].zero_()
     mutated = ContractRuntime.__new__(ContractRuntime)
+    mutated.direct_silu = False
     mutated.coefficients,mutated.formats = changed,runtime.formats
     assert not torch.equal(mutated._silu(index,tail_input),tail_output)
 

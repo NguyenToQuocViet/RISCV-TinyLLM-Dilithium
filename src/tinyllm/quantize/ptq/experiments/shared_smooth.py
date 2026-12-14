@@ -7,8 +7,8 @@ Chỉ dùng dữ liệu train để calibrate và chỉ chấm trên selection; 
 Biến thể `--fold` bỏ hẳn bước quantize A12 ở bộ cấp (spec §4.5.2): boundary nguồn của mỗi Linear
 (đầu ra RMSNorm, context, tích hai nhánh FFN) được đặt thành A12 theo kênh với scale `s*delta_A`, nên
 smoothing được gộp vào RMSNorm/PV/product và hệ số ở bộ cấp đúng bằng 1.
-Artifact `--fold` là artifact của contract v1.2: thêm Softmax bảng mũ trực tiếp và chuẩn hóa E8
-(`ptq/contract/softmax.py`). Gate v1.2 chấm bằng `ptq.evaluation.fast --mode full`; `--fold verify` chạy các
+Artifact `--fold` là artifact của contract v1.3: dùng R192, bảng SiLU trực tiếp
+và Softmax D·E8. Gate v1.3 chấm bằng `ptq.evaluation.fast --mode full`; `--fold verify` chạy các
 kiểm tra cứng còn lại. `full`/`qualify` chỉ dành cho artifact không gộp (mốc v1.1, IndexSoftmax P12).
 Lệnh con: calibrate, intermediate, prepare, structure, full, qualify, verify.
 """
@@ -28,6 +28,7 @@ from ptq.experiments.a8_variants import candidate_config, check_mac
 from ptq.contract.runtime import load_prepared_contract, multiply_shift
 from ptq.contract.fast_runtime import load_fast_contract
 from ptq.contract.softmax import DIRECT_E8
+from ptq.contract.rms_silu import R192, SILU_LUT
 from ptq.contract.search import (ArtifactCampaign, ArtifactCompiler, PIQA_MINIMUM_CORRECT, atomic_json,
                                  qualification_gates)
 from ptq.evaluation.selection import PIQA_MINIMUM_V11, selection_digest
@@ -41,7 +42,7 @@ CALIBRATION = ROOT/"calibration/shared_smooth"
 RESULTS = ROOT/"results/numerical/shared_smooth"
 ARTIFACT = RESULTS/"artifact"
 ARTIFACT_FOLD = RESULTS/"artifact_fold"
-FOLD_NAME = NAME + "_fold_d_e8"  # candidate của contract v1.2
+FOLD_NAME = NAME + "_fold_d_e8_r192_silu_lut"  # candidate của contract v1.3
 IDENTITY = (32768, 15)  # compile(1.0) với M16: RNE(q*32768/2^15) = q
 THREADS = 8
 # Suffix của Linear dùng chung một đầu vào; mỗi nhóm có chung một vector s.
@@ -149,7 +150,9 @@ def prepare_shared(args):
     config = candidate_config(NAME)
     if args.fold:
         config = fold_points(config, compiler.baseline, len(compiler.model.model.layers))
-        config["nonlinear"] = {**config["nonlinear"], "softmax": dict(DIRECT_E8)}
+        config["nonlinear"] = {**config["nonlinear"], "softmax": dict(DIRECT_E8),
+                               "rms": dict(R192), "silu": dict(SILU_LUT)}
+        config["contract_version"] = "1.3"
         config["name"] = FOLD_NAME
     path = compiler.prepare_artifact(config, output, compiler.shared_weights)
     result = {"config": path.relative_to(RESULTS).as_posix(),
@@ -234,7 +237,7 @@ class SharedCampaign(ArtifactCampaign):
         artifact = ARTIFACT_FOLD if self.fold else ARTIFACT
         self.digest = selection_digest(artifact/"config.json", [
             Path(__file__), ROOT/"ptq/contract/search.py", ROOT/"ptq/evaluation/metrics.py",
-            ROOT/"ptq/experiments/finalize.py",
+            ROOT/"ptq/experiments/finalize.py", ROOT/"ptq/contract/fast_runtime.py",
             ROOT/"results/ptq/fp32.json"])
         self.threads = THREADS
         torch.set_num_threads(self.threads)
@@ -272,9 +275,12 @@ class SharedCampaign(ArtifactCampaign):
               f"gate={'PASS' if owner['ppl_gate_pass'] else 'FAIL'}", flush=True)
 
     def run_verify(self):
-        """Kiểm tra cứng của v1.2 ngoài Fast Eval: runtime tham chiếu khớp runtime nhanh, cache, greedy, nạp lại."""
+        """Kiểm tra cứng của v1.3 ngoài Fast Eval: runtime tham chiếu khớp runtime nhanh, cache, greedy, nạp lại."""
         path = ARTIFACT_FOLD/"config.json"
         reference = load_prepared_contract(path)
+        if reference.config["name"] != FOLD_NAME or not (reference.r192 and reference.direct_silu
+                                                         and reference.softmax_direct_e8):
+            raise ValueError("expected the prepared v1.3 artifact")
         fast = load_fast_contract(path)
         codes = lambda r, ids: r(input_ids=torch.tensor([ids]), attention_mask=torch.ones((1, len(ids)), dtype=torch.long),
                                  use_cache=False).logit_codes.clone()
@@ -302,9 +308,11 @@ class SharedCampaign(ArtifactCampaign):
         row.update({"probes": ["selection 0, 512 token", "selection 1, 96 token (cache prefill 32)"],
                     "checks": checks, "status": "passed" if all(checks.values()) else "failed",
                     "heldout_evaluated": False})
-        self.report["verify_v1_2"] = row
+        self.report["verify_v1_3"] = row
         self.save()
         print(f"VERIFY {FOLD_NAME} status={row['status']} {checks}", flush=True)
+        if row["status"] != "passed":
+            raise RuntimeError("failed artifact verification")
 
     def run_qualify(self):
         owner = self.report.get(self.key("full_result"), {})
@@ -362,15 +370,16 @@ def main(argv=None):
                                             "verify"))
     args = parser.parse_args(argv)
     if args.fold and args.command in ("full", "qualify"):
-        parser.error("artifact --fold (v1.2) chấm gate bằng `ptq.evaluation.fast --mode full`, rồi `--fold verify`")
+        parser.error("artifact --fold (v1.3) chấm gate bằng `ptq.evaluation.fast --mode full`, rồi `--fold verify`")
     if args.command == "verify" and not args.fold:
-        parser.error("verify chỉ dành cho artifact --fold (v1.2)")
+        parser.error("verify chỉ dành cho artifact --fold (v1.3)")
     if args.command == "calibrate":
         calibrate_shared(args)
     elif args.command == "intermediate":
         intermediate_shared(args)
     elif args.command == "structure":
-        structure_report(args)
+        if not structure_report(args)["pass"]:
+            return 1
     elif args.command == "prepare":
         configure_runtime()
         prepare_shared(args)

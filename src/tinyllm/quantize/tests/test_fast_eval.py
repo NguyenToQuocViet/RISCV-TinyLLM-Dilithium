@@ -223,17 +223,17 @@ def test_cli_loads_default_runtime_and_artifact_outside_quantize(tmp_path, monke
     assert fast_eval.ARTIFACT.is_file() and fast_eval.BASELINE.is_file()
 
 
-def test_v12_kv64_gate_and_v1_history():
+def test_v13_kv64_gate_and_v1_history():
     from ptq.evaluation.selection import PIQA_MINIMUM_V11
     fp32 = {"32": {"ppl": 30., "windows": 64}, "448": {"ppl": 15., "windows": 64}}
     kv = {k: {"ppl": v["ppl"]*1.05, "windows": 64} for k, v in fp32.items()}
     ppl = fast_eval.FP32_PPL
     assert PIQA_MINIMUM_V11 == 605
-    assert fast_eval.gates(ppl, 605, kv, fp32)["pass_v1_2"]
-    assert not fast_eval.gates(ppl, 604, kv, fp32)["pass_v1_2"]
+    assert fast_eval.gates(ppl, 605, kv, fp32)["pass_v1_3"]
+    assert not fast_eval.gates(ppl, 604, kv, fp32)["pass_v1_3"]
     worse = {**kv, "448": {"ppl": 15.*1.0501, "windows": 64}}
     gate = fast_eval.gates(ppl, 605, worse, fp32)
-    assert not gate["pass_v1_2"] and gate["kv64_pass_8pct"]
+    assert not gate["pass_v1_3"] and gate["kv64_pass_8pct"]
     with pytest.raises(ValueError, match="64"):
         fast_eval.gates(ppl, 605, {**kv, "32": {"ppl": 1., "windows": 8}}, fp32)
     stored = fast_eval.read_json(fast_eval.FP32_KV64)["regimes"]

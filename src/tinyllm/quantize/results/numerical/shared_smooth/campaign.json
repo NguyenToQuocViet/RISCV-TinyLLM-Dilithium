@@ -406,7 +406,7 @@
     "relative_ppl_increase_vs_fp32": 0.043399517169810276,
     "ppl_gate_pass": true
   },
-  "last_session_seconds": 494.152,
+  "last_session_seconds": 89.124,
   "qualification": {
     "name": "w8a12kv8_smoothquant_shared",
     "piqa": {
@@ -13698,7 +13698,7 @@
   },
   "artifact_fold": {
     "config": "artifact_fold/config.json",
-    "preparation_seconds": 3.1
+    "preparation_seconds": 3.6
   },
   "structure_fold": {
     "layers": 30,
@@ -27643,5 +27643,413 @@
       }
     },
     "heldout_used": false
+  },
+  "verify_v1_3": {
+    "name": "w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut",
+    "digest": "495678ab956b080e9bca363487cbd800bd8e3228106565999941142ab5ea2894",
+    "greedy": [
+      {
+        "prompt_ids": [
+          2918,
+          2441,
+          2481,
+          216,
+          16506,
+          13957,
+          451,
+          1142,
+          17537,
+          3297,
+          511,
+          264,
+          2668,
+          34563,
+          18495,
+          1768,
+          282,
+          260,
+          1502,
+          6030,
+          14582,
+          411,
+          30685,
+          312,
+          3609,
+          282,
+          260,
+          1638,
+          282,
+          14126,
+          1138,
+          9184
+        ],
+        "prompt_text": "izations below ) \n\n\n Along this same vein , allenyl vinyl ketones of the type studied extensively by Marcus Tius of the University of Hawaii show dramatic",
+        "generated_ids": [
+          198,
+          198,
+          7469,
+          216,
+          33,
+          30,
+          33,
+          30,
+          33,
+          30,
+          378,
+          2678,
+          282,
+          253,
+          18495,
+          537,
+          30,
+          378,
+          827,
+          29,
+          10266,
+          2678,
+          282,
+          253,
+          18495,
+          537,
+          314,
+          3057,
+          281,
+          260,
+          4110,
+          30
+        ],
+        "generated_text": "\n\nFigure 1.1.1. The structure of a ketone. The two-dimensional structure of a ketone is shown in the figure.",
+        "total_tokens": 64
+      },
+      {
+        "prompt_ids": [
+          216,
+          33,
+          38,
+          3394,
+          29,
+          48,
+          3241,
+          3586,
+          1673,
+          657,
+          436,
+          260,
+          3403,
+          3133,
+          5118,
+          327,
+          260,
+          9193,
+          3829,
+          281,
+          2601,
+          2493,
+          1673,
+          378,
+          9193,
+          3829,
+          3586,
+          436,
+          298,
+          3394,
+          29,
+          48
+        ],
+        "prompt_text": " 16 @-@ bit version . It was the final game released for the Master System in North America . The Master System version was re @-@",
+        "generated_ids": [
+          5118,
+          281,
+          2601,
+          2493,
+          281,
+          216,
+          33,
+          41,
+          41,
+          32,
+          1673,
+          378,
+          9193,
+          3829,
+          3586,
+          436,
+          298,
+          29,
+          28220,
+          821,
+          281,
+          2601,
+          2493,
+          281,
+          216,
+          33,
+          41,
+          41,
+          33,
+          1673,
+          378,
+          9193
+        ],
+        "generated_text": " released in North America in 1990 . The Master System version was re-released in North America in 1991 . The Master",
+        "total_tokens": 64
+      }
+    ],
+    "probes": [
+      "selection 0, 512 token",
+      "selection 1, 96 token (cache prefill 32)"
+    ],
+    "checks": {
+      "reference_vs_fast_full_codes_equal": true,
+      "cache_codes_equal_full": true,
+      "cache_prefix_preserved": true,
+      "reload_bitwise_equal": true,
+      "greedy_bounded": true
+    },
+    "status": "passed",
+    "heldout_evaluated": false
+  },
+  "contract_decision_v1_3": {
+    "date": "2026-12-13",
+    "version": "numerical contract v1.3",
+    "candidate": "w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut",
+    "decision": "R192 and per-layer direct SiLU tables accepted by the TinyLLM owner. v1.2 selection thresholds unchanged.",
+    "separate_changes": {
+      "source": "src/tinyllm/docs/notes/rmsnorm_silu_microarchitecture.md, sections F and G (v1.2 at 3ae63f0, D·E8, RoPE16)",
+      "backend": "Fast Eval full on selection, Python 3.12.3, torch 2.6.0+cpu, PIQA packed batch 4; measured separately before combining, values rounded to six decimals",
+      "digest": "4edfeca2135ad4e9614a212113cf2e2598014ab65393a7f4a8f73aef9290b727",
+      "rms": {
+        "change": "R192 only, keep PWL32",
+        "ppl64": 23.422837,
+        "piqa_correct": 619,
+        "kv64": {
+          "32": 33.296779,
+          "448": 16.644933
+        }
+      },
+      "silu": {
+        "change": "direct SiLU only, keep Newton seed64",
+        "ppl64": 23.414275,
+        "piqa_correct": 613,
+        "kv64": {
+          "32": 33.187115,
+          "448": 16.530357
+        }
+      },
+      "both": {
+        "change": "R192 and direct SiLU",
+        "ppl64": 23.412483,
+        "piqa_correct": 615,
+        "kv64": {
+          "32": 33.230684,
+          "448": 16.496149
+        }
+      }
+    },
+    "artifact_sha256": {
+      "config.json": "0d9b125eb702d96b39623a66885e39ae7a60905497ae735fcc0228e7b7b9c820",
+      "coefficients.safetensors": "fad7f3ef51845939dd3633d96ad37d59b2676092b9ee68382aefae484af54c65",
+      "weights.safetensors": "c8d7aaafa1016db51c3e197142aaa6c3b1f7f4fd85a0dfaa9c2cd316c013407f"
+    },
+    "unchanged_from_v1_2": {
+      "weights_identical": true,
+      "boundary_formats": 453,
+      "coefficient_tensors": 1723
+    },
+    "backend": {
+      "python": "3.12.3",
+      "torch": "2.6.0+cpu",
+      "runtime": "FastContractRuntime",
+      "threads": 4,
+      "verify_reference": "ContractRuntime, FP64 exact-code GEMM",
+      "verify_threads": 8,
+      "exact_path_stats": {
+        "linear_rows_fp32": 18269299,
+        "linear_rows_split": 0,
+        "linear_rows_fp64": 0,
+        "matmul_fp32": 40260,
+        "matmul_fp64": 0,
+        "mul_shift_f64": 285786,
+        "mul_shift_i64": 0,
+        "mul_shift_fallback": 0,
+        "divide_f64": 20130,
+        "divide_fallback": 0
+      }
+    },
+    "gate_result": {
+      "source": "results/nonlinear/fasteval/baseline_v1.3.json",
+      "pass_v1_3": true,
+      "ppl64": 23.41248269788476,
+      "piqa_correct": 615,
+      "kv64": {
+        "32": 33.23068372105624,
+        "448": 16.496149095513346
+      },
+      "ratios": {
+        "ppl64": 1.037110923717879,
+        "kv64": {
+          "32": 1.0374392234729728,
+          "448": 1.0337678574457312
+        }
+      },
+      "margin_to_threshold": {
+        "ppl64": 0.2909672133864838,
+        "piqa_correct": 10,
+        "kv64": {
+          "32": 0.4023398986816744,
+          "448": 0.25902125103450047
+        }
+      },
+      "cache8_ppl": {
+        "32": 27.29289538876963,
+        "448": 12.283410629206696
+      },
+      "hard_checks": {
+        "cache_codes_equal": true,
+        "cache_prefix_preserved": true
+      },
+      "packed_piqa_check": {
+        "questions": 3,
+        "codes_equal": true
+      },
+      "verification": "verify_v1_3",
+      "structure": "structure_fold",
+      "cache_checks": [
+        {
+          "id": "wikitext2:validation:480",
+          "prefill": 32,
+          "different_logit_codes": 0,
+          "cache_prefix_preserved": true
+        },
+        {
+          "id": "wikitext2:validation:480",
+          "prefill": 448,
+          "different_logit_codes": 0,
+          "cache_prefix_preserved": true
+        },
+        {
+          "id": "wikitext2:validation:314",
+          "prefill": 32,
+          "different_logit_codes": 0,
+          "cache_prefix_preserved": true
+        },
+        {
+          "id": "wikitext2:validation:314",
+          "prefill": 448,
+          "different_logit_codes": 0,
+          "cache_prefix_preserved": true
+        },
+        {
+          "id": "wikitext2:validation:416",
+          "prefill": 32,
+          "different_logit_codes": 0,
+          "cache_prefix_preserved": true
+        },
+        {
+          "id": "wikitext2:validation:416",
+          "prefill": 448,
+          "different_logit_codes": 0,
+          "cache_prefix_preserved": true
+        },
+        {
+          "id": "wikitext2:validation:202",
+          "prefill": 32,
+          "different_logit_codes": 0,
+          "cache_prefix_preserved": true
+        },
+        {
+          "id": "wikitext2:validation:202",
+          "prefill": 448,
+          "different_logit_codes": 0,
+          "cache_prefix_preserved": true
+        },
+        {
+          "id": "wikitext2:validation:40",
+          "prefill": 32,
+          "different_logit_codes": 0,
+          "cache_prefix_preserved": true
+        },
+        {
+          "id": "wikitext2:validation:40",
+          "prefill": 448,
+          "different_logit_codes": 0,
+          "cache_prefix_preserved": true
+        },
+        {
+          "id": "wikitext2:validation:208",
+          "prefill": 32,
+          "different_logit_codes": 0,
+          "cache_prefix_preserved": true
+        },
+        {
+          "id": "wikitext2:validation:208",
+          "prefill": 448,
+          "different_logit_codes": 0,
+          "cache_prefix_preserved": true
+        },
+        {
+          "id": "wikitext2:validation:275",
+          "prefill": 32,
+          "different_logit_codes": 0,
+          "cache_prefix_preserved": true
+        },
+        {
+          "id": "wikitext2:validation:275",
+          "prefill": 448,
+          "different_logit_codes": 0,
+          "cache_prefix_preserved": true
+        },
+        {
+          "id": "wikitext2:validation:481",
+          "prefill": 32,
+          "different_logit_codes": 0,
+          "cache_prefix_preserved": true
+        },
+        {
+          "id": "wikitext2:validation:481",
+          "prefill": 448,
+          "different_logit_codes": 0,
+          "cache_prefix_preserved": true
+        }
+      ]
+    },
+    "paired_vs_v1_2": {
+      "ppl64": {
+        "delta_mean_nll_per_window": -0.0006012049623028322,
+        "delta_se": 0.001863638609325739,
+        "windows_better": 33,
+        "windows": 64,
+        "delta_token_weighted": -0.0006012049623027211
+      },
+      "piqa": {
+        "lost": 28,
+        "gained": 31,
+        "net": 3
+      },
+      "kv64_ppl_delta": {
+        "32": 0.18098997182829635,
+        "448": -0.09016425869850053
+      }
+    },
+    "heldout_used": false,
+    "reproduction": {
+      "cwd": "src/tinyllm/quantize",
+      "inputs": "Existing shared calibration and intermediate statistics. OUT denotes the temporary full evaluation JSON. No selection rows reused.",
+      "commands_exit_0": [
+        ".venv/bin/python -u -m ptq.experiments.shared_smooth --offline --fold prepare",
+        ".venv/bin/python -u -m ptq.experiments.shared_smooth --offline --fold structure",
+        ".venv/bin/python -u -m ptq.evaluation.fast --mode full --out \"$OUT\"",
+        ".venv/bin/python -u -m ptq.experiments.shared_smooth --offline --fold verify",
+        ".venv/bin/python -m ptq.evaluation.fast --write-baseline \"$OUT\"",
+        "OMP_NUM_THREADS=2 .venv/bin/python -m pytest -q"
+      ],
+      "tests_passed": 275,
+      "checks": {
+        "r192_mantissas": 196608,
+        "silu_entries": 122880,
+        "norm_sites": 61,
+        "ffn_layers": 30
+      }
+    }
   }
 }

@@ -14,7 +14,7 @@ import torch.nn.functional as F
 from safetensors.torch import load_file
 
 from ptq.contract.integer import multiply_shift, round_divide, round_divide_scalar, round_shift
-from ptq.contract import softmax as softmax_contract
+from ptq.contract import rms_silu, softmax as softmax_contract
 
 
 @dataclass(frozen=True)
@@ -72,8 +72,17 @@ class ContractRuntime:
         self.head_dim = int(self.model["head_dim"])
         self.groups = self.query_heads // self.kv_heads
         self.softmax = config["nonlinear"]["softmax"]
-        # v1.2: direct exponential table and E8 normalization; older artifacts keep IndexSoftmax P12.
+        # Since v1.2: direct exponential table and E8 normalization; older artifacts keep IndexSoftmax P12.
         self.softmax_direct_e8 = softmax_contract.is_direct_e8(self.softmax)
+        self.r192, self.direct_silu = rms_silu.algorithms(config["nonlinear"])
+        if config.get("contract_version") == "1.3":
+            if not (self.r192 and self.direct_silu and self.softmax_direct_e8
+                    and config["nonlinear"]["rope"] == {"coefficient_bits": 16}
+                    and config.get("nonlinear_contract") == {
+                        "rms_t_fractional_bits": 40, "rms_m_fractional_bits": 16,
+                        "rms_u_fractional_bits": 14, "rms_newton_steps": 0,
+                        "residual_alignment_guard_bits": 20}):
+                raise ValueError("inconsistent v1.3 nonlinear contract")
         # Artifact v1 không có hai khóa này: A12 và không tách token 0.
         self.linear_input_bits = int(config.get("linear_input_bits", 12))
         self.token0 = bool(config.get("token0", {}).get("enabled"))
@@ -105,7 +114,7 @@ class ContractRuntime:
 
     def _check_required_artifacts(self):
         required_weights = {"shared_embedding_lm_head.weight"}
-        required = {"rope.cos", "rope.sin", "rms.seed_lut"}
+        required = {"rope.cos", "rope.sin", rms_silu.NODES if self.r192 else "rms.seed_lut"}
         if not self.softmax_direct_e8:
             required.add("softmax.exp_lut")
         required.update(("embedding.to_residual.M", "embedding.to_residual.shift"))
@@ -129,8 +138,11 @@ class ContractRuntime:
                                 for suffix in (".M", ".shift"))
             mlp = prefix+".mlp"
             required.update(mlp+".product"+suffix for suffix in (".M", ".shift"))
-            required.update(mlp+".pwl."+field for field in ("breakpoints", "slopes", "intercepts", "shifts"))
-            required.update(mlp+".pwl.positive"+suffix for suffix in (".M", ".shift"))
+            if self.direct_silu:
+                required.add(rms_silu.silu_name(index))
+            else:
+                required.update(mlp+".pwl."+field for field in ("breakpoints", "slopes", "intercepts", "shifts"))
+                required.update(mlp+".pwl.positive"+suffix for suffix in (".M", ".shift"))
         required.update(f"model.layers.{i}.{norm}.{suffix}"
                         for i in range(self.layer_count) for norm in ("input_layernorm", "post_attention_layernorm")
                         for suffix in ("to_t.M", "to_t.shift", "gamma_output.M", "gamma_output.shift", "epsilon"))
@@ -164,6 +176,34 @@ class ContractRuntime:
                               if self.weights[name].dtype != torch.int8]
         if wrong_weight_dtype:
             raise TypeError("artifact weights must be signed INT8: " + ", ".join(wrong_weight_dtype[:8]))
+
+        if self.r192 or self.direct_silu:
+            self._check_nonlinear_tables()
+
+    def _check_nonlinear_tables(self):
+        if self.r192:
+            nodes = self.coefficients[rms_silu.NODES]
+            if (nodes.dtype != torch.int16 or nodes.shape != (193,) or int(nodes[0]) != 16383
+                    or int(nodes[-1]) != 8192 or "rms.seed_lut" in self.coefficients):
+                raise ValueError("invalid R192 nodes")
+            slopes = nodes[:-1].int() - nodes[1:].int()
+            if int(slopes.min()) < 16 or int(slopes.max()) > 126:
+                raise ValueError("invalid R192 differences")
+        if self.direct_silu:
+            if any(".pwl." in key for key in self.coefficients):
+                raise ValueError("unexpected PWL coefficients for direct SiLU")
+            for i in range(self.layer_count):
+                for suffix in ("gate_proj.output", "silu_output"):
+                    fmt = self._format(f"model.layers.{i}.mlp.{suffix}")
+                    if fmt.bounds != (-2048, 2047) or fmt.axis is not None:
+                        raise ValueError("direct SiLU requires signed 12-bit per-tensor formats")
+                table = self.coefficients[rms_silu.silu_name(i)]
+                if (table.dtype != torch.int16 or table.shape != (4096,) or int(table[2048]) != 0
+                        or int(table.min()) < -2048 or int(table.max()) > 2047):
+                    raise ValueError(f"invalid SiLU table in layer {i}")
+        hashes = rms_silu.table_hashes(self.coefficients, self.layer_count, self.r192, self.direct_silu)
+        if self.config.get("table_sha256") != hashes:
+            raise ValueError("nonlinear table SHA-256 mismatch")
 
     def _format(self, name):
         try:
@@ -246,6 +286,8 @@ class ContractRuntime:
             output[..., start:stop] = codes
         return output
 
+    _rms_multiply = staticmethod(multiply_shift)
+
     def _rms(self, name, codes, source_format):
         aligned = self.config.get("aligned_norm_inputs", {}).get(name)
         if source_format.axis is not None:
@@ -254,7 +296,7 @@ class ContractRuntime:
             codes = self._apply(codes, name+".align_input", clamp=(-(1 << 23), (1 << 23)-1))
             source_format = RuntimeFormat.from_json(aligned)
         output_format = self._format(name+".output")
-        x = codes.reshape(-1, codes.shape[-1])
+        x = codes.reshape(-1, codes.shape[-1]).to(torch.int64)
         ft = int(self.config.get("nonlinear_contract", {}).get("rms_t_fractional_bits", 40))
         epsilon = int(self.coefficients[name+".epsilon"])
         to_t_m, to_t_s = self._coefficient(name+".to_t")
@@ -265,16 +307,19 @@ class ContractRuntime:
         ks = [(t.bit_length()-1-ft)//2 for t in ts]
         ms = [round_divide_scalar(t, 1 << (ft+2*k-16)) if ft+2*k-16 >= 0 else
               t << -(ft+2*k-16) for t, k in zip(ts, ks)]
-        seed_entries = self.coefficients["rms.seed_lut"].numel()
         m = torch.tensor(ms, dtype=torch.int64).clamp(1 << 16, (4 << 16)-1)
-        index = ((m-(1 << 16))*seed_entries // (3 << 16)).clamp(0, seed_entries-1)
-        seed = self.coefficients["rms.seed_lut"].to(torch.int64)[index]
-        a = seed*seed
-        b = round_shift(m*a, 28)
-        u = round_shift(seed*((3 << 16)-b), 17)
+        if self.r192:
+            u = rms_silu.interpolate(m, self.coefficients[rms_silu.NODES])
+        else:
+            seed_entries = self.coefficients["rms.seed_lut"].numel()
+            index = ((m-(1 << 16))*seed_entries // (3 << 16)).clamp(0, seed_entries-1)
+            seed = self.coefficients["rms.seed_lut"].to(torch.int64)[index]
+            a = seed*seed
+            b = round_shift(m*a, 28)
+            u = round_shift(seed*((3 << 16)-b), 17)
         gm, gs = self._coefficient(name+".gamma_output")
         shift = gs.reshape(1, -1)+14+torch.tensor(ks, dtype=torch.int64)[:, None]
-        result = multiply_shift(x*u[:, None], gm.to(torch.int64).reshape(1, -1), shift)
+        result = self._rms_multiply(x*u[:, None], gm.to(torch.int64).reshape(1, -1), shift)
         return result.clamp(*output_format.bounds).reshape(codes.shape)
 
     def _rope(self, codes, positions):
@@ -290,7 +335,7 @@ class ContractRuntime:
                           round_divide(b*cosine+a*sine, bound)), dim=-1)
 
     def _softmax(self, scores, allowed, prefix):
-        """P12 codes (IndexSoftmax, v1.1) or U8 exponentials E (v1.2; row sums kept for E8)."""
+        """P12 codes (IndexSoftmax, v1.1) or U8 exponentials E (since v1.2; row sums kept for E8)."""
         maximum = scores.masked_fill(~allowed, torch.iinfo(torch.int64).min).amax(-1, keepdim=True)
         difference = maximum-scores
         if self.softmax_direct_e8:
@@ -355,6 +400,9 @@ class ContractRuntime:
         return output
 
     def _silu(self, index, codes):
+        if self.direct_silu:
+            # Sign-extend before multiplying with up_proj.
+            return self.coefficients[rms_silu.silu_name(index)][codes.long()+2048].long()
         prefix = f"model.layers.{index}.mlp"
         key = prefix+".pwl."
         # A logical 16-bit input may be held in INT16, while a real-domain

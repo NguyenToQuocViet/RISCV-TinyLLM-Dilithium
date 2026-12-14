@@ -223,6 +223,6 @@ Mục thuộc giao diện dùng chung, sau khi được chấp nhận, được 
 ## Các điểm cần quyết định trước khi chốt thiết kế
 
 1. Mục tiêu tốc độ; mức giảm chất lượng cho phép và độ dài chuỗi hỗ trợ giữ theo quality gate hiện có, trừ khi được thống nhất lại.
-2. Thuật toán và kiến trúc của RMSNorm, RoPE, Softmax và SiLU, cùng phần contract tương ứng.
+2. Vi kiến trúc, bố trí bảng, chỗ gộp phép và điểm so mã còn mở trước khi đóng băng v2. [Contract v1.3](design/numerical_contract.md) đã chốt số học của RMSNorm, RoPE, Softmax và SiLU.
 3. Ranh giới lõi và giả định hệ thống theo phần 0 của [sườn đặc tả](notes/compute_core_spec_outline.md), gồm giới hạn tài nguyên, số kênh và băng thông DDR đo được, cách lưu trọng số/KV trên VCU118.
 4. Phân chia việc giữa phần mềm và phần cứng ở mức ranh giới lõi: mức tự chủ của lõi và chính sách chọn token. Chi tiết giao diện TinyLLM–SoC được quyết ở chặng 7; các mục dùng chung được ghi trong tài liệu quyết định tương ứng.

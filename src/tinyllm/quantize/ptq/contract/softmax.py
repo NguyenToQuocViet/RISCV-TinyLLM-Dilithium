@@ -1,7 +1,7 @@
-"""Softmax of numerical contract v1.2: direct exponential table (D) and normalization after EV (E8).
+"""Softmax of numerical contract v1.2+: direct exponential table (D) and normalization after EV (E8).
 
 Contract v1.1 and earlier artifacts use IndexSoftmax (LUT32 index, P12 before PV); their config has no
-``algorithm`` key and keeps that path. Contract v1.2 sets ``nonlinear.softmax = DIRECT_E8``:
+``algorithm`` key and keeps that path. Contract v1.2+ sets ``nonlinear.softmax = DIRECT_E8``:
 
   d = m - qScore                       (m: row maximum over valid keys)
   E = T_h[d] for d < 128, else 0       T_h[d] = RNE(255*exp(-delta_score[h]*d)), U8 per query head

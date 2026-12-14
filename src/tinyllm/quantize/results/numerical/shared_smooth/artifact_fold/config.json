@@ -99733,7 +99733,9 @@
   },
   "nonlinear": {
     "rms": {
-      "seed_entries": 64
+      "algorithm": "r192",
+      "segments": 192,
+      "t_fractional_bits": 40
     },
     "rope": {
       "coefficient_bits": 16
@@ -99746,8 +99748,8 @@
       "ratio_shift_offset": 5
     },
     "silu": {
-      "segments": 32,
-      "threshold": 8
+      "algorithm": "silu_lut",
+      "entries": 4096
     }
   },
   "integer_coefficients": true,
@@ -99757,7 +99759,8 @@
   "mac_exactness_bound": "integer product absolute sums <2**53: Linear1536*2048*128; QK64*2**23*128; PV512*65535*128",
   "check_mac": true,
   "scale_rescale_bits": 16,
-  "name": "w8a12kv8_smoothquant_shared_fold_d_e8",
+  "name": "w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut",
+  "contract_version": "1.3",
   "formats": {
     "lm_head.output": {
       "bits": 8,
@@ -474198,13 +474201,17 @@
   "preparation_reuse": {
     "fixed_rope_softmax_rms_tensor_count": 0,
     "frozen_silu_layers_reused": 0,
-    "frozen_silu_layers_recompiled_for_changed_boundary_scale": 30
+    "frozen_silu_layers_recompiled_for_changed_boundary_scale": 0
   },
   "nonlinear_contract": {
     "rms_t_fractional_bits": 40,
     "rms_m_fractional_bits": 16,
     "rms_u_fractional_bits": 14,
-    "rms_newton_steps": 1,
+    "rms_newton_steps": 0,
     "residual_alignment_guard_bits": 20
+  },
+  "table_sha256": {
+    "rms.r192_nodes": "6f94379802240376657d1a8f90a9307b53c7b9adad3d530548ce9c9126cffab6",
+    "silu_lut": "5741ae297d2415648270483a72e0ef082eb53d8051f7e93a2985153ffba6e81e"
   }
 }

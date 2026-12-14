@@ -431,6 +431,8 @@ class ContractAdapter:
         options = self.active_nonlinear("rms", name)
         if not options:
             return self.point(name+".output", original(value))
+        if "algorithm" in options:
+            raise NotImplementedError("R192 runs only in the artifact runtime")
         # RMS uses one scalar input scale. Per-channel residual is explicitly
         # aligned once to a 24-bit scalar norm-input format before reduction.
         if hasattr(value,"_contract"):
@@ -527,7 +529,7 @@ class ContractAdapter:
         scores = self.point(prefix+".score", scores)
         options = self.active_nonlinear("softmax", prefix+".softmax")
         if options and options.get("algorithm") is not None:
-            raise NotImplementedError("contract v1.2 Softmax (direct table, E8) runs only in the artifact runtime")
+            raise NotImplementedError("contract v1.2+ Softmax (direct table, E8) runs only in the artifact runtime")
         if options:
             score_fmt = self.nonlinear_format(prefix+".score")
             score_codes = encode(scores, score_fmt, self.trial.get("coefficient_bits", 24))[0]
@@ -562,6 +564,8 @@ class ContractAdapter:
         gate, up = module.gate_proj(value), module.up_proj(value)
         options = self.active_nonlinear("silu", prefix+".silu")
         if options:
+            if "algorithm" in options:
+                raise NotImplementedError("direct SiLU runs only in the artifact runtime")
             codes, fmt = self.as_codes(gate, prefix+".gate_proj.output")
             ofmt = self.nonlinear_format(prefix+".silu_output")
             key = options.get("segments", 16), options.get("threshold", 8), self.trial.get("coefficient_bits", 24)

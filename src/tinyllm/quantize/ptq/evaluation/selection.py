@@ -5,7 +5,7 @@ from pathlib import Path
 
 from ptq import ROOT
 
-PIQA_MINIMUM_V11 = 605  # numerical_contract.md §14.3 (v1.1, kept in v1.2)
+PIQA_MINIMUM_V11 = 605  # numerical_contract.md §14.3 (since v1.1)
 
 
 def selection_digest(artifact, sources=()):
@@ -15,6 +15,7 @@ def selection_digest(artifact, sources=()):
     paths = [artifact, artifact.parent/config["weights"], artifact.parent/config["coefficients"]]
     paths.extend(ROOT/"data"/name for name in ("wikitext_selection.json", "piqa_selection.json", "cache_cases.json"))
     paths.extend((Path(__file__), ROOT/"ptq/contract/runtime.py", ROOT/"ptq/contract/integer.py",
+                  ROOT/"ptq/contract/rms_silu.py", ROOT/"ptq/contract/softmax.py",
                   ROOT/"ptq/reference/fp32.py"))
     digest = hashlib.sha256()
     for path in [*paths, *sources]:
