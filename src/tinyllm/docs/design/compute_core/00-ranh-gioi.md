@@ -60,7 +60,7 @@ Lõi chỉ phát yêu cầu đọc/ghi gồm địa chỉ byte và độ dài. A
 
 : Các việc ở ranh giới lõi.
 
-Lõi nạp mọi hệ số và bảng tra (kể cả ROM RoPE) từ DDR theo bảng mô tả model.
+Lõi nạp mọi hệ số và bảng tra (kể cả bảng RoPE) từ DDR theo bảng mô tả model.
 DMA đọc chúng qua cổng bộ nhớ giống như trọng số, nhưng ghi vào bộ đệm hệ số
 hoặc bộ nhớ của khối dùng bảng, không ghi vào bộ đệm nạp trước
 ([mục 3.2.1](03-du-lieu-bo-nho.md#321-danh-sách)). Nội dung không cố định lúc

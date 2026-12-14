@@ -1,0 +1,44 @@
+% Thứ tự xử lý hai token liên tiếp của attention (phần 6, mục 6.10.4). Trục ngang là
+% thời gian, không theo tỉ lệ. Mảng chạy QK(t), PV(t), QK(t+1); bộ đệm điểm và thanh
+% ghi chuẩn hóa mỗi lúc chỉ giữ một token.
+\begin{tikzpicture}[x=0.85cm, y=1cm,
+  bk/.style={draw=hcmutdark!70, fill=hcmutblue!14, line width=0.4pt},
+  bh/.style={draw=accentamber!85!black, fill=accentamber!25, line width=0.4pt},
+  bm/.style={draw=accentteal!80!black, fill=accentteal!15, line width=0.4pt},
+  bw/.style={draw=neutralgray, fill=white, dashed, line width=0.4pt},
+  rl/.style={font=\footnotesize, text=hcmutdark, anchor=east, align=right},
+  cx/.style={font=\footnotesize, text=hcmutdark},
+]
+  \newcommand{\tlbar}[5]{\draw[#1] (#2,#3) rectangle (#4,#3-0.55); \node[cx] at ({(#2+#4)/2},#3-0.275) {#5};}
+  \node[rl] at (-0.2,-0.275) {Mảng};
+  \tlbar{bk}{0}{0}{3.0}{QK$(t)$}
+  \tlbar{bw}{3.0}{0}{3.8}{chờ}
+  \tlbar{bk}{3.8}{0}{6.6}{PV$(t)$}
+  \tlbar{bk}{6.6}{0}{9.6}{QK$(t + 1)$}
+  \tlbar{bw}{9.6}{0}{10.4}{chờ}
+  \tlbar{bk}{10.4}{0}{13.2}{PV$(t + 1)$}
+
+  \node[rl] at (-0.2,-1.075) {Khối QK};
+  \tlbar{bh}{0.6}{-0.8}{3.6}{xả QK$(t)$, tìm max}
+  \tlbar{bh}{7.2}{-0.8}{10.2}{xả QK$(t + 1)$}
+
+  \node[rl] at (-0.2,-1.875) {Bộ đệm điểm};
+  \tlbar{bm}{0.6}{-1.6}{6.5}{giữ hàng $t$}
+  \tlbar{bm}{7.2}{-1.6}{13.1}{giữ hàng $t + 1$}
+
+  \node[rl] at (-0.2,-2.675) {Khối tạo E};
+  \tlbar{bh}{3.7}{-2.4}{6.5}{$E$, $S$ của $t$}
+  \tlbar{bh}{10.3}{-2.4}{13.1}{$E$, $S$ của $t + 1$}
+
+  \node[rl] at (-0.2,-3.475) {Bộ chia};
+  \tlbar{bk}{6.5}{-3.2}{7.5}{$(R, k)$}
+  \tlbar{bk}{13.1}{-3.2}{14.1}{$(R, k)$}
+
+  \node[rl] at (-0.2,-4.275) {Xả PV};
+  \tlbar{bw}{6.9}{-4.0}{7.5}{}
+  \tlbar{bh}{7.5}{-4.0}{9.3}{xả PV$(t)$}
+  \tlbar{bh}{14.1}{-4.0}{15.6}{PV$(t{+}1)$}
+
+  \draw[ctl] (3.6,-1.35) -- (3.7,-2.4);
+  \node[sub, anchor=west] at (0,-4.95) {Nét đứt xám: chờ dữ liệu. Mục xả PV$(t)$ đứng trong FIFO xả tới khi có $(R, k)$ của token $t$.};
+\end{tikzpicture}

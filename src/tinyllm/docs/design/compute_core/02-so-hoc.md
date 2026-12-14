@@ -7,17 +7,19 @@ ngay_chot:
 
 ## 2.1. Phiên bản số học
 
-Lõi dùng numerical contract 1.2 với bộ tham số `w8a12kv8_smoothquant_shared`,
-artifact `shared_smooth/artifact_fold`. Golden số học tính trên số nguyên
+Lõi dùng numerical contract 1.3. Bộ mã
+`w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut` ở
+`shared_smooth/artifact_fold` được tạo từ `w8a12kv8_smoothquant_shared`.
+Golden số học tính trên số nguyên
 và xuất mã từng boundary (mục 2.2). RTL phải khớp từng bit tại mọi điểm so.
 
 Độ rộng boundary và datapath cố định lúc tổng hợp. Hệ số nhân–dịch, ROM và
 bảng tra nạp từ DDR được phép đổi mà không tổng hợp lại nếu thỏa mục 2.3.3
 và 2.5.
 
-> **Mở:** Contract v2 thay phiên bản 1.2 khi các hàm phi tuyến và chỗ gộp phép
-> được chốt trong vòng thiết kế các phần 3–7. Mục này đổi tên phiên bản khi
-> contract v2 đóng băng; các khác biệt ghi ở mục 2.7
+> **Mở:** Bốn hàm phi tuyến đã chốt về số học. Chốt các chỗ gộp phép
+> trong vòng thiết kế các phần 3–7 trước khi đóng băng v2. Ghi mọi khác biệt
+> ở mục 2.7
 > ([sườn đặc tả, thứ tự làm các phần](../../notes/compute_core_spec_outline.md#thứ-tự-làm-các-phần)).
 
 ## 2.2. Biểu diễn số
@@ -151,10 +153,10 @@ hai lớp hệ số:
 | Lớp | $p$ | Mã $M$ | Khoảng $s$ trong bộ hệ số | Dùng cho |
 |----|--|------|-----|---------------|
 | Đổi scale | 16 | Unsigned 16 bit, $[32768, 65535]$ | $-11$ … $33$ | Đầu ra mọi Linear và LM head; Q và K sau RoPE; score QK; context, đã gộp smoothing của O; V vào cache; tích hai nhánh FFN, đã gộp smoothing của down; đưa hai nhánh residual về dạng có bit bảo vệ; embedding |
-| Phi tuyến | 24 | Signed 25 bit, $2^{23} \le \lvert M \rvert \le 2^{24} - 1$ | $-6$ … $32$ | RMSNorm (đổi tổng bình phương sang trung bình; nhân gamma, đã gộp smoothing của Linear nhận); nhánh dương của SiLU |
+| Phi tuyến | 24 | Signed 25 bit, $2^{23} \le \lvert M \rvert \le 2^{24} - 1$ | $-6$ … $32$ | RMSNorm (đổi tổng bình phương sang trung bình; nhân gamma, đã gộp smoothing của Linear nhận) |
 
 : Hai lớp hệ số nhân–dịch. Khoảng $s$ trích từ bộ hệ số của bộ tham số ở mục
-2.1, ngày 2026-12-11. Bộ hệ số còn giữ các cặp smoothing $(32768, 15)$ để giữ
+2.1, ngày 2026-12-13. Bộ hệ số còn giữ các cặp smoothing $(32768, 15)$ để giữ
 định dạng; các cặp này là phép đồng nhất và lõi không dùng.
 
 **Độ rộng.** Với $q$ signed $W_q$ bit:
@@ -214,7 +216,7 @@ quả hợp lệ, các bit [47:32] của tổng đều bằng bit 31.
 : Cận cộng dồn, xét toàn miền mã của toán hạng.
 
 Toán hạng activation của PV là giá trị mũ $E$ unsigned 8 bit, chưa chuẩn hóa
-(numerical contract, §8.3). Tổng $S$ các giá trị $E$ của một hàng không vượt
+(numerical contract). Tổng $S$ các giá trị $E$ của một hàng không vượt
 $512 \cdot 255 = 130560$, và $E$ không âm. Vì vậy mọi tổng con của PV có trị
 tuyệt đối không quá $128 \cdot S \le 16711680$.
 
@@ -232,7 +234,12 @@ Với cận phụ thuộc dữ liệu nạp, công cụ đóng gói phải kiể
 dữ liệu DDR.
 
 - $M$ thuộc đúng lớp hệ số và $s$ nằm trong `S_MIN`…`S_MAX` của bản nhân–dịch.
-- ROM và bảng tra nằm trong miền quy định tại khối tính hàm.
+- ROM và bảng tra nằm trong miền quy định tại khối tính hàm, ví dụ bảng RoPE
+  tái tạo đúng ROM và bảng mũ có $T_h[0] = 255$
+  ([mục 3.1.7](03-du-lieu-bo-nho.md#317-công-cụ-đóng-gói)).
+- Bảng R192 phải cho đúng mã $u$ trên toàn miền $m$ và bảng SiLU phải
+  tái tạo đủ 4.096 mã S12 của mỗi layer
+  ([mục 6.7](06-hau-xu-ly.md#67-chỗ-dành-cho-khối-theo-phép)).
 
 Lõi không phát hiện hay báo lỗi tràn số lúc chạy.
 
@@ -245,21 +252,29 @@ Lõi không phát hiện hay báo lỗi tràn số lúc chạy.
 
 ### 2.6.1. Module tạo và module nhận
 
-Khối hậu xử lý tạo các mã dưới đây bằng nhân–dịch và bão hòa khi xả.
+Bảng dưới đây ghi mã tại đầu ra từng khối, kể cả mã chuyển thẳng sang khối kế tiếp.
 [Mục 7.2](07-lich-thuc-thi.md#72-gộp-phép-và-tensor-không-lưu) quy định
 nơi lưu và điểm so với golden.
 
-| Phép xả | Mã tạo ra | Module nhận |
+| Phép xả hoặc khối | Mã tạo ra | Module nhận |
 |---|---|---|
-| Q, K | Đầu ra Q, K (S8) | RoPE |
+| RMSNorm trước attention | `input_layernorm.output` (S12) | Đầu vào chung của Q, K, V |
+| RMSNorm trước FFN | `post_attention_layernorm.output` (S12) | Đầu vào chung của gate, up |
+| RMSNorm cuối | `model.norm.output` (S12) | LM head |
+| Q, K | Đầu ra Q, K (S8) | Khối RoPE |
+| Khối RoPE | Q sau RoPE (S8) | Vùng Q rồi bộ cấp cạnh trái khi QK |
+| Khối RoPE | Mã K (S8), ngoài danh sách boundary | Bộ gom KV, KV cache rồi bộ cấp cạnh trên khi QK |
 | V | Mã V (S8) | Bộ gom KV, KV cache rồi bộ cấp cạnh trên khi PV |
-| QK | Score (S8) | Khối theo phép của QK |
-| PV | Context (S12) | Bộ đệm activation rồi bộ cấp cạnh trái khi O |
+| QK | Score (S8) | Khối QK, bộ đệm điểm rồi khối tạo E |
+| Khối tạo E | Giá trị mũ $E$ (U8), biến nội bộ của softmax | FIFO E rồi bộ cấp cạnh trái khi PV |
+| PV | Context (S12), sau chuẩn hóa hàng | Bộ đệm activation rồi bộ cấp cạnh trái khi O |
 | O, down | Đầu ra O, down (S16) | Cộng residual |
 | gate, up | Đầu ra gate, up (S12) | SiLU và nhân hai nhánh |
+| Bảng SiLU | `mlp.silu_output` (S12) | Nhân với up cùng kênh và token |
+| Nhân hai nhánh và đổi thang | `mlp.gate_product` (S12) | Đầu vào của down |
 | LM head | Logits (S8) | Argmax |
 
-: Mã trên đường xả và khối nhận.
+: Mã giữa các khối. Tên theo layer lược tiền tố `model.layers.`$\ell$`.`.
 
 ### 2.6.2. Độ rộng ở cổng datapath
 
@@ -270,8 +285,9 @@ nơi lưu và điểm so với golden.
 | Tổng trong mục xả | Tổng cộng dồn | Signed 32 bit; 30 bit thấp đủ chứa mọi cận ở mục 2.4 |
 | Hệ số nhân–dịch khi xả | $M$, $s'$ | Unsigned 16 bit, unsigned 4 bit |
 | Kết quả nhân–dịch khi xả | Mã của boundary | Signed 16 bit |
-| Khối hậu xử lý → bộ gom KV | Mã V | Signed 8 bit |
-| Khối hậu xử lý → bộ đệm activation | Context | Signed 12 bit, trong ô 16 bit |
+| Khối hậu xử lý → bộ gom KV | Mã K, mã V | Signed 8 bit |
+| Khối hậu xử lý → bộ đệm activation | Q sau RoPE; context | Signed 8 bit trong ô 1 byte; signed 12 bit trong ô 2 byte |
+| Thanh ghi chuẩn hóa → làn nhân–dịch | $R$, $k$ của PV | Unsigned 17 bit, unsigned 5 bit |
 
 : Độ rộng logic ở các cổng datapath của matmul engine và đường xả.
 
@@ -281,18 +297,25 @@ nơi lưu và điểm so với golden.
 |----|-----|--|--|--|---|
 | Nhân–dịch khi xả | Khối hậu xử lý ([mục 6.2](06-hau-xu-ly.md#62-nhândịch-khi-xả)) | 9 | 18 | 33 | Một kết quả mỗi chu kỳ |
 | Bão hòa về S8, S12, S16 khi xả | Khối hậu xử lý | 9 | — | — | Một kết quả mỗi chu kỳ |
+| Chuẩn hóa hàng của PV | Làn nhân–dịch ([mục 6.2.4](06-hau-xu-ly.md#624-chuẩn-hóa-hàng-của-pv)) | 9 | 12 | 21 | Một kết quả mỗi chu kỳ |
+| Chia RNE cho 32.767 | Khối RoPE ([mục 6.9.3](06-hau-xu-ly.md#693-quay-và-chia)) | 1 | — | — | Một kết quả mỗi chu kỳ |
+| Nhân–dịch sau RoPE | Khối RoPE ([mục 6.9.4](06-hau-xu-ly.md#694-đổi-thang-về-s8)) | 1 | 15 | 16 | Một kết quả mỗi chu kỳ |
+| Bão hòa về S8 sau RoPE | Khối RoPE | 1 | — | — | Một kết quả mỗi chu kỳ |
+| Chia tạo $R$ | Bộ chia ([mục 6.10.3](06-hau-xu-ly.md#6103-bộ-chia-và-thanh-ghi-chuẩn-hóa)) | 1 | — | — | Một $S$ mỗi chu kỳ |
 
 : Các bản phép tính nền.
 
-> **Mở:** Boundary, cổng và bản phép tính nền của các khối phi tuyến (RoPE,
-> softmax, RMSNorm, residual, SiLU, embedding, argmax) được thêm theo các đoạn
+> **Mở:** Bổ sung các boundary của residual và embedding, cùng cổng và bản
+> phép tính nền cho RMSNorm, residual, SiLU, embedding và argmax theo các đoạn
 > tính toán còn lại và đóng khi vòng thiết kế các phần 3–7 kết thúc
 > ([sườn đặc tả, thứ tự làm các phần](../../notes/compute_core_spec_outline.md#thứ-tự-làm-các-phần)).
 
 ## 2.7. Khác biệt so với numerical contract
 
-Mục này liệt kê mọi chỗ lõi tính khác numerical contract phiên bản 1.2. Mỗi khác
+Mục này liệt kê mọi chỗ lõi tính khác numerical contract phiên bản 1.3. Mỗi khác
 biệt ghi: phép bị đổi, công thức mới, các boundary bị ảnh hưởng và điểm so với
 golden số học thay cho boundary không còn. Hiện chưa có khác biệt nào. Softmax
-ghép (nhân $E$ vào PV rồi chuẩn hóa theo hàng) là quy tắc của contract 1.2, không
-phải khác biệt.
+ghép (nhân $E$ vào PV rồi chuẩn hóa theo hàng), R192 và bảng SiLU sinh từ
+hàm thực đều thuộc contract 1.3. Bộ tạo C, S của RoPE
+([mục 6.9.2](06-hau-xu-ly.md#692-tạo-c-và-s)) cho đúng mã ROM của contract, nên
+cũng không phải khác biệt.

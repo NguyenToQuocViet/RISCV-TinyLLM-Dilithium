@@ -35,7 +35,8 @@
   \draw[arr] (pf.east) -| node[lbl, pos=0.25, above] {W} ($(mm.north)+(-0.9,0)$);
   \draw[arr] (kv.west) -| node[lbl, pos=0.75, left] {K, V} ($(mm.north)+(0.7,0)$);
   \draw[arr] (act.east) -- node[lbl, above] {activation} (mm.west);
-  \draw[arr] (mm.east) -- node[lbl, above] {kết quả} (pp.west);
+  \draw[arr] ($(mm.east)+(0,0.2)$) -- node[lbl, above] {kết quả} ($(pp.west)+(0,0.2)$);
+  \draw[arr] ($(pp.west)+(0,-0.3)$) -- node[lbl, below] {$E$} ($(mm.east)+(0,-0.3)$);
 
   % Khối hậu xử lý ghi lại bộ nhớ trên chip
   \draw[arr] ($(pp.north)+(-0.5,0)$) |- node[lbl, pos=0.75, above] {K, V\\mới} (kv.east);

@@ -1,0 +1,49 @@
+% Bộ tạo C, S của khối RoPE (phần 6, mục 6.9.2). Hàng trên: pha của cặp (p, j).
+% Hàng giữa: các trường của pha 28 bit. Hàng dưới: tra bảng một phần tư chu kỳ,
+% nội suy tuyến tính, lấy sàn và sửa bit thấp để ra đúng mã của ROM contract.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  w/.style={minimum height=10mm},
+  fld/.style={draw=hcmutdark!70, fill=hcmutblue!8, line width=0.4pt},
+]
+  % ---- Hàng 1: pha
+  \node[lbl, align=left] (in) at (0,0) {$p$ (U9)\\$j$ (U5)};
+  \node[mem, w] (wt) at (2.3,0) {Bảng $\Omega$\\$32 \times$ U26};
+  \node[blk, w] (n1) at (5.6,0) {Bộ nhân N1\\$u = p\, \Omega_j \bmod 2^{28}$};
+  \node[blk, w, align=left] (ph) at (10.0,0) {cos: $\varphi = (u + 2^{26}) \bmod 2^{28}$\\sin: $\varphi = u$};
+  \draw[arr] (in.east) ++(0,-0.2) -- node[lbl, below] {$j$} (wt.west |- 0,-0.2);
+  \draw[arr] (wt) -- node[lbl, above] {$\Omega_j$} (n1);
+  \draw[arr] (in.north) -- ++(0,0.4) -| node[lbl, pos=0.25, above] {$p$} (n1.north);
+  \draw[arr] (n1) -- node[lbl, above] {$u$} (ph);
+
+  % ---- Hàng 2: trường của pha
+  \node[lbl, anchor=east] at (2.9,-1.75) {Pha $\varphi$, 28 bit};
+  \draw[fld] (3.0,-1.45) rectangle (3.8,-2.05);
+  \draw[fld] (3.8,-1.45) rectangle (4.6,-2.05);
+  \draw[fld] (4.6,-1.45) rectangle (8.2,-2.05);
+  \draw[fld] (8.2,-1.45) rectangle (12.2,-2.05);
+  \node[lbl] at (3.4,-1.75) {$\sigma$};
+  \node[lbl] at (4.2,-1.75) {$\mu$};
+  \node[lbl] at (6.4,-1.75) {chỉ số $i$};
+  \node[lbl] at (10.2,-1.75) {phần lẻ $f$};
+  \foreach \x/\b in {3.4/27, 4.2/26, 6.4/{25:18}, 10.2/{17:0}} {
+    \node[sub] at (\x,-1.2) {\b};
+  }
+  \node[sub] at (3.4,-2.35) {dấu};
+  \node[sub] at (4.2,-2.35) {gương};
+
+  % ---- Hàng 3: tra bảng và nội suy
+  \node[blk, w, align=left] (ad) at (1.5,-3.6) {$\mu = 0$: $(i_0, i_1) = (i, i + 1)$\\$\mu = 1$: $(i_0, i_1) = (256 - i, 255 - i)$};
+  \node[mem, w] (tt) at (5.8,-3.6) {Bảng $\tau$\\2 cổng đọc\\$257 \times$ U17};
+  \node[blk, w] (n2) at (10.0,-3.6) {Bộ nhân N2\\$Z = 2^{18} \tau_{i_0} + f\,(\tau_{i_1} - \tau_{i_0})$};
+  \draw[arr] (ad) -- node[lbl, above] {$i_0, i_1$} (tt);
+  \draw[arr] (tt) -- node[lbl, above] {$\tau_{i_0}, \tau_{i_1}$} (n2);
+
+  % ---- Hàng 4: lấy sàn và sửa bit thấp
+  \node[blk, w] (fl) at (10.0,-5.5) {$g = \big\lfloor (\sigma\,?\,{-Z} : Z) / 2^{20} \big\rfloor$};
+  \node[hot, w] (fx) at (5.8,-5.5) {$y = g + \big((g \bmod 2) \oplus \beta\big)$};
+  \node[mem, w] (bt) at (1.5,-5.5) {Bảng bit sửa, $16.384 \times 2$ bit\\địa chỉ $32p + j$};
+  \draw[arr] (n2) -- node[lbl, right] {$Z$} (fl);
+  \draw[arr] (fl) -- node[lbl, above] {$g$} (fx);
+  \draw[arr] (bt) -- node[lbl, above] {$\beta$} (fx);
+  \draw[arr] (fx.south) -- ++(0,-0.55) node[lbl, below] {$C$ hoặc $S$ (S16), đúng mã ROM};
+\end{tikzpicture}

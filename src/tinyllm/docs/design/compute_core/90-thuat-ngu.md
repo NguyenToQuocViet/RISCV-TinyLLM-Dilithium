@@ -42,6 +42,7 @@ ngay_chot:
 | Mã, scale | Giá trị thực $v$ được biểu diễn bằng mã nguyên $q$ và scale $\delta > 0$: $v = \delta \cdot q$ | 2.2 |
 | Boundary | Tensor mà một phép xuất ra và phép kế tiếp nhận vào; có tên, định dạng và scale cố định | 2.2 |
 | Smoothing | Chia mỗi kênh activation vào Linear cho một hệ số riêng, bù bằng trọng số đã nhân trước; trong lõi nằm sẵn trong hệ số nhân–dịch | 2.2 |
+| R192 | Phép xấp xỉ nghịch căn của RMSNorm bằng nội suy tuyến tính trên 192 đoạn | 6.7 |
 | RNE | Làm tròn tới số nguyên gần nhất; khi đúng nửa thì chọn số chẵn | 2.3.1 |
 | Bão hòa | Đưa giá trị ngoài miền mã về cận gần nhất của miền | 2.3.2 |
 | Nhân–dịch (requant) | Đổi mã sang scale khác: nhân với hệ số nguyên $M$ rồi dịch $s$ bit có làm tròn RNE | 2.3.3 |
@@ -63,6 +64,7 @@ ngay_chot:
 | Cây phát chung | Cây thanh ghi đưa toán hạng activation của một hàng tới 64 cột trong cùng chu kỳ | 4.4.1 |
 | Nắn lệch, FIFO xả | Trễ các làn xả để 9 làn ra cùng chu kỳ; hàng đợi giữa đường xả và khối hậu xử lý | 4.7.2 |
 | Mục (DDR) | Một ma trận, khối hệ số hoặc bảng trong DDR; bảng mô tả model ghi loại, địa chỉ và độ dài của nó | 3.1.1 |
+| Chiều vật lý | Thứ tự chiều của Q và K sau khi công cụ đóng gói xếp lại hàng W: cột $c$ chứa chiều $\pi(c)$, với $\pi(2j) = j$, $\pi(2j + 1) = j + 32$ | 3.1.3 |
 | Bản ghi embedding | 640 byte trong DDR chứa một hàng của bộ mã W dùng chung và hệ số đổi hàng đó sang residual | 3.1.4 |
 | Từ hệ số | Từ 32 bit chứa một cặp nhân–dịch $(M, s)$ | 3.1.5 |
 | Khối hệ số | Các từ hệ số của một layer (khối hệ số layer) hoặc của mọi layer (khối hệ số toàn cục) | 3.1.5 |
@@ -80,7 +82,14 @@ ngay_chot:
 | Khối theo phép | Phần của đường hậu xử lý tính hàm phi tuyến của phép đang xả, ngay sau bước bão hòa | 6.1 |
 | Bộ đệm ra | FIFO ở cuối đường hậu xử lý, giữ mục đã tính xong tới khi đích nhận | 6.1 |
 | Giữ chỗ | Tầng lấy mục chỉ lấy một mục xả khi đã dành được cho nó một chỗ trong bộ đệm ra | 6.4 |
-| Bộ đệm điểm | Bộ đệm giữ điểm QK của một hàng tới khi biết max của hàng đó | 6.7 |
+| Thanh ghi hệ số theo head | 21 thanh ghi giữ hệ số QK, Q sau RoPE và K sau RoPE của layer đang chạy | 6.3.2 |
+| Khối RoPE | Khối theo phép của Q và K: quay cặp chiều $(j, j + 32)$ theo vị trí rồi đổi thang về S8 | 6.9 |
+| Bộ tạo C, S | Mạch tính lại mã cos, sin của ROM RoPE từ bảng $\Omega$, bảng $\tau$ và bảng bit sửa | 6.9.2 |
+| Khối QK | Khối theo phép của QK: bỏ key bị che, tìm max của hàng, ghi bộ đệm điểm | 6.10.1 |
+| Bộ đệm điểm | Bộ nhớ giữ điểm QK của một token, 9 head, tới khi khối tạo E đọc xong | 6.10.1 |
+| Khối tạo E | Khối đọc điểm, tra bảng mũ, cấp giá trị mũ $E$ cho PV và cộng tổng $S$ | 6.10.2 |
+| Bảng mũ | Bảng $T_h$ 128 ô U8 của mỗi query head trong layer; $E = T_h[d]$ | 6.10.2 |
+| Hệ số chuẩn hóa $(R, k)$ | Hệ số của một hàng softmax, tính từ $S$; làn xả PV dùng nó để đưa tổng PV về thang xác suất 12 bit | 6.10.3 |
 | Điểm quan sát | Điểm ngay sau bước bão hòa, nơi testbench so mọi boundary do matmul engine tạo ra với golden số học | 6.8 |
 | Tensor không lưu | Boundary không được ghi vào bộ đệm activation hay DDR, mà đi thẳng vào khối theo phép | 7.2 |
 

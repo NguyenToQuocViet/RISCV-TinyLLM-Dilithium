@@ -1,5 +1,6 @@
 % Đường hậu xử lý (phần 6, mục 6.1): FIFO xả, lấy mục, nhân–dịch và bão hòa
-% 9 làn, điểm quan sát, khối theo phép, bộ đệm ra, chọn đích; nguồn hệ số ở trên.
+% 9 làn, điểm quan sát, khối theo phép, bộ đệm ra, chọn đích; nguồn hệ số ở trên,
+% gồm thanh ghi hệ số theo head và hệ số chuẩn hóa (R, k) của PV.
 \begin{tikzpicture}[x=1cm, y=1cm,
   oa/.style={arr, draw=accentamber!85!black},
   ca/.style={arr, draw=accentteal!85!black},
@@ -23,11 +24,13 @@
   % ---- nguồn hệ số
   \node[mem] (cb) at (2.7,2.1) {bộ đệm hệ số layer\\9 bank};
   \node[mem] (lmb) at (5.7,2.1) {hệ số LM head\\3 bank};
-  \node[blk] (qreg) at (8.7,2.1) {9 thanh ghi\\hệ số QK};
+  \node[blk] (qreg) at (8.7,2.1) {21 thanh ghi\\hệ số theo head};
+  \node[blk] (rkr) at (11.6,2.1) {$(R, k)$ của PV\\từ bộ chia};
   \draw[ctl] ([xshift=-6mm]take.north) -- node[left, sub, font=\scriptsize] {địa chỉ} ([xshift=-6mm]take.north |- cb.south);
   \draw[ca] ([xshift=6mm]cb.south) -- ++(0,-0.45) -| ([xshift=-6mm]rq.north);
   \draw[ca] (lmb.south) -- (rq.north);
   \draw[ca] (qreg.south) -- ++(0,-0.45) -| ([xshift=6mm]rq.north);
+  \draw[ca] (rkr.south) -- ++(0,-0.6) -| ([xshift=9mm]rq.north);
 
   % ---- giữ chỗ
   \draw[white, line width=3pt] (7.5,-0.75) -- (7.5,-0.95);

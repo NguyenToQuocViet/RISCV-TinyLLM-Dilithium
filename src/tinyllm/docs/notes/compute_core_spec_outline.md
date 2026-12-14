@@ -31,9 +31,9 @@ Các phần phụ thuộc lẫn nhau, nên không viết và chốt lần lượ
 Thứ tự các đoạn:
 
 1. Matmul engine cho mọi phép: đưa Linear (Q/K/V/O, gate/up/down), LM head, QK và PV lên mảng ở cả prefill và decode; bộ cấp và đường xả cho mọi phép; requant khi xả theo phần 2, layout W. Chừa chỗ cho phần phụ thuộc hàm phi tuyến. Các đợt viết phần 4, phần 3 và phần 6 của đoạn này ở [compute_core_part4_batches.md](compute_core_part4_batches.md), [compute_core_part3_batches.md](compute_core_part3_batches.md) và [compute_core_part6_batches.md](compute_core_part6_batches.md).
-2. Attention: RoPE, quantize KV8, chuyển vị K và layout KV cache, softmax ($E$ hay P12), causal mask. Đoạn này dính chặt nhất và rủi ro nhất nên làm sớm.
-3. RMSNorm và residual.
-4. FFN: SiLU, nhân hai nhánh, xả gate và up theo cặp.
+2. Attention: RoPE, quantize KV8, chuyển vị K và layout KV cache, softmax D·E8, causal mask. Đoạn này dính chặt nhất và rủi ro nhất nên làm sớm.
+3. RMSNorm R192 và residual.
+4. FFN với bảng SiLU từ hàm thực, nhân hai nhánh, xả gate và up theo cặp.
 5. Embedding và argmax.
 
 Lý do gộp mọi phép nhân ma trận vào đoạn 1: yêu cầu lên bộ cấp, đường xả và cách chuyển chế độ của matmul engine đến từ mọi phép (ví dụ QK khi prefill cần xả nhiều kết quả mỗi chu kỳ hơn Linear; cách xếp hàng của prefill attention quyết định độ rộng đọc KV cache). Chỉ xét Linear rồi mới thêm các phép khác thì dễ phải sửa matmul engine ở các đoạn sau.
@@ -144,14 +144,14 @@ Phải xác định:
 
 Phải xác định:
 
-- Phiên bản và candidate áp dụng theo [numerical contract v1.2](../design/numerical_contract.md). Candidate hiện hành là [`w8a12kv8_smoothquant_shared_fold_d_e8`](../../quantize/results/numerical/shared_smooth/artifact_fold/config.json), dùng bộ tham số nguồn `w8a12kv8_smoothquant_shared`. Q/K/V dùng chung một vector smoothing, gate/up dùng chung một vector khác. Softmax dùng bảng mũ trực tiếp và chuẩn hóa sau EV (E8).
+- Phiên bản và candidate áp dụng theo [numerical contract v1.3](../design/numerical_contract.md). Candidate hiện hành là [`w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut`](../../quantize/results/numerical/shared_smooth/artifact_fold/config.json), dùng bộ tham số nguồn `w8a12kv8_smoothquant_shared`. Q/K/V dùng chung một vector smoothing, gate/up dùng chung một vector khác. RMSNorm dùng R192, RoPE dùng hệ số 16 bit, Softmax dùng bảng mũ trực tiếp và chuẩn hóa sau EV (E8), SiLU tra bảng sinh từ hàm thực.
 - Bảng ánh xạ từ mỗi boundary trong `config.formats` sang module tạo ra và module nhận; độ rộng logic lớn nhất ở từng cổng datapath.
 - Các phép tính nền dùng chung (RNE, `rshift_RNE`, saturation, requant theo cặp $M$, shift): cổng, độ rộng tích, số tầng pipeline, độ trễ, số bản sao theo throughput ở phần 6.
 - Ghi rõ mọi khác biệt số học so với contract hiện hành và điểm đối chiếu với golden bị ảnh hưởng. Trước khi hiện thực RTL, cập nhật và đánh giá thay đổi theo bước 3 (D03, D05, D06).
 - Accumulator: 48 bit trong DSP, 32 bit khi xả (contract §4.1).
 - Cận của toán hạng, tích, tổng và các bước làm tròn, điều kiện thu hẹp mà không mất giá trị (contract §2.2, §4.1, §8). Phân biệt bão hòa theo công thức với tràn số. Nêu điều kiện công cụ đóng gói phải kiểm tra và hành vi của lõi khi dữ liệu nạp vi phạm cận.
 
-Phụ thuộc: thuật toán phi tuyến chốt ở chặng 4 (D03).
+Các thuật toán phi tuyến đã chốt trong v1.3. Mọi thay đổi số học khi gộp phép tuân theo D03.
 
 # Phần 3. Dữ liệu và bộ nhớ
 
@@ -162,7 +162,7 @@ Phải xác định:
 - Bảng mô tả model: mã nhận dạng, phiên bản định dạng, kích thước model, địa chỉ tương đối và độ dài của từng tensor và bảng. Các kiểm tra khi đọc bảng thuộc phần 8.
 - Layout trọng số từng ma trận theo đúng thứ tự mảng tiêu thụ: tile 64 đầu ra, 4 nhóm khi decode, chia giữa các kênh nếu S1 là 2 kênh, căn lề, đệm 0.
 - Embedding và LM head dùng chung một bản (contract §3, §11): layout phải phục vụ được cả đọc từng hàng (embedding) lẫn đọc luồng (LM head).
-- Hệ số $M$/shift, gamma đã gộp, ROM RoPE, LUT softmax và RMSNorm, bảng PWL SiLU: layout theo layer.
+- Bố trí hệ số $M$/shift, gamma đã gộp, bảng mũ Softmax và bảng SiLU S12 theo layer. Bảng R192 và dữ liệu tạo ROM RoPE dùng chung. Kiểm tra cách đóng gói giữ nguyên từng mã.
 - Vùng ghi logits: layout.
 - Công cụ đóng gói trên host: có phiên bản, kiểm tra khớp với định dạng trao đổi ở contract §12.
 
@@ -177,7 +177,7 @@ Danh sách tối thiểu:
 - Bộ đệm nạp trước trọng số (OS-G mục "Kích thước khởi đầu").
 - Bộ đệm activation: residual, input Linear A12 sau smoothing, Q, K/V mới trước khi ghi cache, context, gate/up, product. Dung lượng tăng theo $T$; ví dụ residual signed16 ở $T = 512$ cần 576 KiB. Phải chọn giữ cả $T$ token trên chip hay chia prefill thành đoạn (liên quan B2).
 - KV cache: K lưu theo chiều trong từng khối 64 key, V lưu theo token (OS-G mục "Attention trên OS-G"); địa chỉ theo (layer, head KV, vị trí, chiều); ghi theo byte.
-- Bộ đệm điểm QK của một khối hàng (để tìm max trước PV) và bộ đệm toán hạng PV (giá trị mũ $E$ 8 bit theo contract v1.2).
+- Bộ đệm điểm QK của một khối hàng (để tìm max trước PV) và bộ đệm toán hạng PV (giá trị mũ $E$ 8 bit theo contract v1.3).
 - Hệ số và LUT: giữ sẵn trên chip hay đọc theo từng layer (PLAN chặng 4).
 - Trạng thái argmax; logits nếu B4 yêu cầu.
 
@@ -250,12 +250,12 @@ Với mỗi khối, phải xác định: thuật toán (mục contract); định
 | Requant khi xả theo kênh ra của Linear và LM head, theo head của QK hoặc theo head và chiều của PV | §4.2, §8.1, §8.3, §11 |
 | Smoothing gộp vào hệ số requant của khối tạo đầu vào Linear | §6.3, §8.3, §9 |
 | Cộng residual với 20 guard bit | §10 |
-| RMSNorm: tổng bình phương (cần đủ vector trước khi xuất), LOD, LUT seed, một bước Newton, gamma | §6 |
+| RMSNorm: tổng bình phương (cần đủ vector trước khi xuất), xác định số mũ, nội suy R192, nhân gamma | §6 |
 | RoPE: ROM $512 \times 32$, cặp $j$ và $j+32$, chia $D_C$ có RNE | §7 |
 | Quantize KV8 và ghi cache | §5 |
 | Softmax: max theo hàng trên key hợp lệ, bảng mũ theo head tra bằng hiệu điểm, $E$, $S$; $E$ đi thẳng vào PV, chuẩn hóa theo hàng bằng $R$ sau PV (E8) | §8 |
 | Causal mask và mặt nạ tile lẻ | §5, §8 |
-| SiLU PWL, nhân hai nhánh, requant | §9 |
+| SiLU tra bảng S12 theo layer, nhân hai nhánh, requant đã gộp smoothing của down | §9 |
 | Embedding: đọc hàng, đổi scale | §11 |
 | LM head: đổi về scale logits chung; argmax với quy tắc hòa | §11 |
 
@@ -263,7 +263,7 @@ Với mỗi khối, phải xác định: thuật toán (mục contract); định
 
 Phải xác định thêm: khối hậu xử lý dùng chung giữa các phép hay mỗi phép một khối; bộ đệm giữa đường xả và hậu xử lý.
 
-Theo D03, thuật toán phi tuyến được chọn trong chặng 4. Trước khi chọn, phải chốt chỗ dành sẵn cho từng khối: throughput, độ trễ tối đa, dung lượng bảng tối đa.
+Với mỗi thuật toán đã chọn, kiểm tra nhịp nhận, độ trễ và dung lượng bảng so với phần đã dành cho khối. Nếu cần thay đổi số học, áp dụng D03.
 
 # Phần 7. Lịch thực thi
 

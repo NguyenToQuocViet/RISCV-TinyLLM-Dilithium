@@ -35,10 +35,10 @@ giữ một phần trong bộ đệm riêng.
 
 | Tên trong bộ tham số | Nơi lưu hoặc xử lý trực tiếp |
 |-------------------|-------------------------|
-| `self_attn.q_proj.output` | Không lưu, chuyển vào RoPE |
-| `self_attn.k_proj.output` | Không lưu, chuyển vào RoPE rồi lượng tử hóa KV8 |
+| `self_attn.q_proj.output` | Không lưu, chuyển vào khối RoPE |
+| `self_attn.k_proj.output` | Không lưu, chuyển vào khối RoPE rồi đổi thang về mã K |
 | Mã V (8 bit, ngoài danh sách boundary) | KV cache |
-| `self_attn.score` | Không ghi vào bộ đệm activation. Bộ đệm điểm giữ một hàng tới khi biết max |
+| `self_attn.score` | Không ghi vào bộ đệm activation. Bộ đệm điểm giữ một hàng tới khi khối tạo E đọc xong |
 | `self_attn.context` | Vùng context của bộ đệm activation |
 | `self_attn.o_proj.output`, `mlp.down_proj.output` | Không lưu, cộng residual |
 | `mlp.gate_proj.output` | Không ghi vào bộ đệm activation, chuyển vào SiLU |
@@ -47,13 +47,40 @@ giữ một phần trong bộ đệm riêng.
 
 : Đầu ra khi xả. Tên theo layer lược tiền tố `model.layers.`$\ell$`.`.
 
+Với Q và K, cột vật lý $c$ là chiều $\pi(c)$ của head
+([mục 3.1.3](03-du-lieu-bo-nho.md#313-trọng-số-decoder)).
+
 ### 7.2.2. Đầu vào Linear
 
 Bộ cấp cạnh trái đọc trực tiếp A12, không thêm lượt đổi scale.
 [Smoothing đã gộp vào khối tạo A12](02-so-hoc.md#22-biểu-diễn-số).
 
-> **Mở:** Các boundary còn lại: đầu ra RMSNorm, Q sau RoPE,
-> residual, đầu ra SiLU, tích hai nhánh FFN, đầu ra embedding. Mỗi boundary ghi
-> nơi lưu và điểm so với golden khi đoạn tương ứng chọn chỗ gộp: đoạn Attention,
-> đoạn RMSNorm và residual, đoạn FFN, đoạn Embedding và argmax
+So đầu ra RMSNorm sau khi nhân gamma, làm tròn và bão hòa về S12.
+Với FFN, so `mlp.silu_output` ngay sau tra bảng và `mlp.gate_product`
+sau khi đổi thang và bão hòa về S12. Ghép các phép vào cùng đường tính
+vẫn phải quan sát được các mã này theo token và kênh.
+
+> **Mở:** Nơi lưu và tín hiệu lấy mẫu các mã trên, cùng điểm so đầu ra
+> residual và embedding, được xác định khi chọn chỗ gộp ở đoạn RMSNorm và
+> residual, đoạn FFN, đoạn Embedding và argmax
 > ([sườn đặc tả, thứ tự làm các phần](../../notes/compute_core_spec_outline.md#thứ-tự-làm-các-phần)).
+
+### 7.2.3. Attention
+
+| Tensor | Nơi lưu | So với golden |
+|---|---|---|
+| `self_attn.query_post_rope` | Vùng Q của bộ đệm activation, theo chiều vật lý | Đầu ra khối RoPE |
+| Mã K sau RoPE (ngoài danh sách boundary) | KV cache, theo chiều vật lý | Đầu ra khối RoPE |
+| Giá trị mũ $E$ | Không lưu; đi qua FIFO E tới bộ cấp cạnh trái | Đầu vào FIFO E |
+| $S$, $(R, k)$ của mỗi token và head | Thanh ghi $S$ giữ, thanh ghi chuẩn hóa | Đầu vào và đầu ra bộ chia |
+
+: Tensor của attention ngoài đầu ra khi xả. Điểm so ở
+[mục 6.8](06-hau-xu-ly.md#68-điểm-quan-sát).
+
+$E$, $S$, $R$, $k$ là biến nội bộ của softmax, không phải boundary. Golden phải
+xuất chúng theo token và head, kèm key với $E$, để testbench khoanh lỗi bên
+trong softmax.
+
+> **Mở:** Tên của $E$, $S$, $R$, $k$ trong dữ liệu xuất của golden, và có thêm
+> chúng vào `config.formats` hay không. Chốt khi viết golden của softmax
+> ([sườn đặc tả, phần 10](../../notes/compute_core_spec_outline.md#phần-10-quan-sát-gỡ-lỗi-và-hiệu-năng)).

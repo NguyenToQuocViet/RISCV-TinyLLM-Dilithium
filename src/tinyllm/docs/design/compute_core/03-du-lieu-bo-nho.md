@@ -39,9 +39,12 @@ Lõi nạp và giữ bảng theo [lệnh](00-ranh-gioi.md#022-cổng-lệnh).
 
 : Các loại mục trong DDR. Với SmolLM2-135M có $30 \cdot 8 + 4 = 244$ mục.
 
+Bảng của RoPE và softmax nằm trong khối hệ số toàn cục và khối hệ số layer
+(mục 3.1.5), không cần loại mục riêng.
+
 > **Mở:** Mã hóa của bảng (độ rộng từng trường, mã loại mục) và các kiểm tra khi
-> đọc bảng chốt ở phần 8. Loại mục cho bảng của các khối phi tuyến và cho vùng
-> ghi được thêm ở các đoạn sau
+> đọc bảng chốt ở phần 8. Loại mục cho bảng của các khối phi tuyến còn lại và cho
+> vùng ghi được thêm ở các đoạn sau
 > ([sườn đặc tả, phần 3](../../notes/compute_core_spec_outline.md#phần-3-dữ-liệu-và-bộ-nhớ)).
 
 ### 3.1.3. Trọng số decoder
@@ -77,6 +80,14 @@ tile 2, từ 5, byte 2, ở $A_W + 73.728 + 320 + 2 = A_W + 74.050$.
   $h$, chiều $d$), không xếp lại.
 - gate và up là hai mục riêng. Thứ tự đọc tile của chúng do lịch chạy quy định
   ([mục 4.8.1](04-matmul-os-g.md#481-linear)).
+- **Q và K xếp lại hàng trong mỗi head.** Tile $j$ của Q hoặc K là head $j$.
+  Hàng thứ $c$ của tile, ứng với cột $c$ của mảng, là hàng $64j + \pi(c)$ của W
+  gốc, với $\pi(2i) = i$ và $\pi(2i + 1) = i + 32$, $i = 0 \ldots 31$
+  ([mục 6.9.1](06-hau-xu-ly.md#691-ghép-cặp-bằng-hoán-vị)). Công thức địa chỉ ở
+  trên áp cho W đã xếp lại: $W[64j + \pi(c),\ k]$ nằm ở byte $c$ của từ $k$ trong
+  tile $j$. Ví dụ, hàng gốc 97 của K là chiều 33 của KV head 1; vì
+  $\pi(3) = 33$, hàng này nằm ở byte 3 của các từ trong tile 1.
+- V, O, gate, up và down giữ thứ tự hàng gốc.
 
 ### 3.1.4. Bộ mã W dùng chung: LM head và embedding
 
@@ -127,32 +138,48 @@ theo thứ tự dưới đây. Offset tính bằng từ kể từ đầu khối.
 
 | Bảng | Số từ | Từ thứ $i$ là hệ số của | Offset (từ) |
 |---|---|---|---|
-| Đầu ra Q | 576 | Kênh ra $i$ | 0 |
-| Đầu ra K | 192 | Kênh ra $i$ | 576 |
+| Đầu ra Q | 576 | Kênh ra $64h + \pi(c)$, với $i = 64h + c$ (mục 3.1.3) | 0 |
+| Đầu ra K | 192 | Như Q | 576 |
 | Đầu ra V (vào V cache) | 192 | Kênh ra $i$ | 768 |
 | Đầu ra O | 576 | Kênh ra $i$ | 960 |
 | Đầu ra gate | 1.536 | Kênh ra $i$ | 1.536 |
 | Đầu ra up | 1.536 | Kênh ra $i$ | 3.072 |
 | Đầu ra down | 576 | Kênh ra $i$ | 4.608 |
 | Context sau PV | 576 | Head $h$, chiều $d$, với $i = 64h + d$ | 5.184 |
-| Điểm QK | 9 | Head $i$ | 5.760 |
+| Hệ số theo head | 21 | $i = 0 \ldots 8$: điểm QK của query head $i$; $9 \ldots 17$: Q sau RoPE của query head $i - 9$; $18 \ldots 20$: K sau RoPE của KV head $i - 18$ | 5.760 |
+| Bảng mũ softmax | 288 | Không phải từ hệ số: byte $n$ của từ $32h + q$ là $T_h[4q + n]$, $q = 0 \ldots 31$ | 5.824 |
 
-: Các bảng hệ số của khối hệ số layer dùng cho requant khi xả.
+: Các bảng của khối hệ số layer. Mọi từ, trừ bảng mũ, là từ hệ số. Bảng mũ
+là $T_h$ của softmax ([mục 6.10](06-hau-xu-ly.md#610-softmax)).
 
 Mỗi bảng bắt đầu ở offset chia hết cho 64. Đệm 0 giữa hai bảng.
 Mỗi tile 64 kênh phải nằm trọn trong một đoạn 64 từ (mục 3.2.5).
 
-> **Mở:** Các bảng của khối phi tuyến (tích hai nhánh FFN 1.536 từ, gamma của hai
-> RMSNorm, các hệ số vô hướng của RoPE, softmax, RMSNorm và residual, bảng PWL
-> của SiLU) được nối từ offset 5.824 ở các đoạn sau. Tổng ước tính khoảng 8.640
-> từ cộng các từ đệm, nằm trong 9.216 từ của khối
+> **Mở:** Từ offset 6.144 còn 3.072 từ. Hệ số tích FFN cần 1.536 từ,
+> gamma của hai RMSNorm cần 1.152 từ. Còn tối đa 384 từ trước khi xếp các
+> hệ số vô hướng và đệm. Bảng SiLU của một layer gồm 4.096 mã S12, cần
+> 1.536 từ ngay cả khi ghép sát. Đoạn FFN phải xác định cách nén khôi phục
+> đúng từng mã hoặc điều chỉnh bố trí và kiểm lại dung lượng, băng thông nạp
 > ([sườn đặc tả, phần 3](../../notes/compute_core_spec_outline.md#phần-3-dữ-liệu-và-bộ-nhớ)).
 
-**Khối hệ số toàn cục** chứa các bảng dùng chung cho mọi layer: ROM RoPE, bảng
-tra của RMSNorm và softmax, gamma của final RMSNorm. Lõi đọc khối này ngay sau
-bảng mô tả model, khi lệnh có `cmd_load_desc = 1`, và giữ nó qua các lệnh.
+**Khối hệ số toàn cục** chứa các bảng dùng chung cho mọi layer. Lõi đọc khối
+này ngay sau bảng mô tả model, khi lệnh có `cmd_load_desc = 1`, và giữ nó qua
+các lệnh. Mỗi từ dài 32 bit; offset tính bằng từ kể từ đầu khối.
 
-> **Mở:** Nội dung và layout của khối hệ số toàn cục (các đoạn sau).
+| Bảng | Số từ | Nội dung từ thứ $i$ | Offset (từ) |
+|---|---|---|---|
+| $\Omega$ của RoPE | 32 | Bit [25:0] là $\Omega_i$; các bit khác bằng 0 | 0 |
+| $\tau$ của RoPE | 257 | Bit [16:0] là $\tau_i$; các bit khác bằng 0 | 64 |
+| Bit sửa của RoPE | 1.024 | Bit $2e$ là $\beta_C$ và bit $2e + 1$ là $\beta_S$ của cặp $n = 16i + e$, $e = 0 \ldots 15$, với $n = 32p + j$ | 384 |
+
+: Các bảng của khối hệ số toàn cục. Định nghĩa của ba bảng RoPE ở
+[mục 6.9.2](06-hau-xu-ly.md#692-tạo-c-và-s).
+
+Mỗi bảng bắt đầu ở offset chia hết cho 64. Đệm 0 giữa hai bảng. Từ 0 tới 1.407
+dành cho RoPE.
+
+> **Mở:** Cách đóng gói bảng R192 dùng chung (193 nút U14) và gamma của
+> RMSNorm cuối từ offset 1.408 (đoạn RMSNorm và residual).
 
 Không đóng gói hệ số smoothing riêng cho đầu vào Linear ([mục 2.2](02-so-hoc.md#22-biểu-diễn-số)).
 
@@ -166,6 +193,20 @@ Từ W và hệ số của phiên bản số học đang dùng, công cụ trên
 các mục theo 3.1.1–3.1.5 và bảng mô tả model. Trước khi ghi, công cụ phải
 kiểm tra căn lề 4 KiB, đối chiếu từng byte mã W giữa hai bản ở mục 3.1.4,
 từ chối hệ số không vừa từ 32 bit và kiểm tra [cận dữ liệu nạp](02-so-hoc.md#25-cận-và-tràn-số).
+
+Với attention, công cụ còn phải:
+
+- Xếp lại hàng W và bảng hệ số đầu ra của Q, K theo $\pi$ (mục 3.1.3 và bảng
+  khối hệ số layer ở trên).
+- Từ chối bộ tham số không dùng RoPE 16 bit ($D_C = 32.767$).
+- Sinh ba bảng RoPE và kiểm bộ tạo C, S tái tạo đúng mọi mã của ROM RoPE trong
+  bộ tham số ([mục 6.9.2](06-hau-xu-ly.md#692-tạo-c-và-s)). Sai một mã thì từ chối.
+- Kiểm hệ số sau RoPE có $s$ trong 15…16
+  ([mục 6.9.4](06-hau-xu-ly.md#694-đổi-thang-về-s8)) và bảng mũ có
+  $T_h[0] = 255$ ở mọi head và mọi layer.
+
+Với R192 và SiLU, công cụ đối chiếu kết quả sau giải mã bảng với bộ mã
+gốc theo [mục 2.5](02-so-hoc.md#25-cận-và-tràn-số). Từ chối nếu sai một mã.
 
 > **Mở:** Cách đánh phiên bản định dạng và công cụ, cùng với mã hóa bảng mô tả
 > (phần 8).
@@ -192,13 +233,16 @@ dùng 64 bit dữ liệu.
 | Bộ gom KV (3.2.4) | Một tile K hoặc V mỗi KV head, đệm đôi | Đường ghi KV | Hậu xử lý |
 | Hệ số layer (3.2.5) | Layer đang chạy và layer kế | Hậu xử lý | DMA |
 | Hệ số LM head (3.2.5) | Các vòng LM head sắp xả | Hậu xử lý | DMA |
-| Hệ số toàn cục (3.1.5) | Bảng dùng chung cho mọi layer | Khối dùng bảng | DMA |
+| Hệ số toàn cục (3.1.5) | Bảng dùng chung cho mọi layer, gồm ba bảng RoPE | Khối dùng bảng | DMA |
+| Bộ đệm điểm ([6.10.1](06-hau-xu-ly.md#6101-khối-qk-mặt-nạ-max-và-bộ-đệm-điểm)) | Điểm QK của một token, 9 head | Khối tạo E | Khối QK |
+| Bảng mũ ([6.10.2](06-hau-xu-ly.md#6102-khối-tạo-e)) | Bảng mũ của layer đang chạy | Khối tạo E | Khối hậu xử lý, chép từ bộ đệm hệ số layer |
+| FIFO E ([6.10.2](06-hau-xu-ly.md#6102-khối-tạo-e)) | Giá trị $E$ chờ bộ cấp cạnh trái | Bộ cấp cạnh trái | Khối tạo E |
 
 : Cổng đọc và ghi theo bộ nhớ. Băng thông ở mục 3.5, tài nguyên ở mục 3.6.
 
-> **Mở:** Bộ nhớ của các khối phi tuyến: residual và tổng bình phương của
-> RMSNorm; bộ đệm điểm QK và toán hạng xác suất của PV; ROM RoPE; bộ đệm SiLU;
-> trạng thái argmax, logits và bộ đệm hàng embedding (các đoạn sau).
+> **Mở:** Bộ nhớ của các khối phi tuyến còn lại: residual và tổng bình phương của
+> RMSNorm; bộ đệm SiLU; trạng thái argmax, logits và bộ đệm hàng embedding (các
+> đoạn sau).
 
 ### 3.2.2. Bộ đệm nạp trước
 
@@ -325,6 +369,10 @@ $\lceil T/9 \rceil \cdot K / S$ từ cho một vùng.
 : Các vùng của bộ đệm activation trong phạm vi matmul engine. Độ rộng dữ liệu
 theo numerical contract.
 
+Vùng Q lưu Q sau RoPE theo chiều vật lý: phần tử $(t,\ 64h + c)$ là chiều
+$\pi(c)$ của head $h$ (mục 3.1.3). K trong KV cache dùng cùng thứ tự, nên QK
+không cần đổi chỉ số.
+
 Ví dụ ước tính dung lượng ở $T = 512$: đỉnh rơi vào pha FFN, khi residual
 (8.208 từ, ô 2 byte), đầu vào Linear và product cùng sống, tổng 38.304 từ mỗi
 bank, tức 10 URAM288 theo chiều sâu, 90 URAM cho 9 bank. Nếu không lưu đầu vào
@@ -365,14 +413,14 @@ PV đọc từ V $(\ell, l)$. Ba bank đọc song song qua cổng A, với độ
 định.
 
 **Ghi.** Khối hậu xử lý đưa ra K (sau requant, RoPE và quantize KV8) và V (sau
-requant vào V cache) theo từng mục xả. Mỗi mục là một chiều $c$ của các token
-trong tile. Ở chế độ chung, tile $j$ của Linear K hoặc V là KV head $j$ và hàng
+requant vào V cache) theo từng mục ra. Mỗi mục ra của V là một chiều $c$ của các
+token trong tile; mỗi mục ra của K là hai chiều liền nhau. Ở chế độ chung, tile $j$ của Linear K hoặc V là KV head $j$ và hàng
 $m$ là token $9i + m$. Ở chế độ tách, hàng $m = 3g + r$ là head $g$, token $r$.
 
 - **Bộ gom KV.** Mỗi bank có một bộ gom đệm đôi. Mỗi nửa giữ một tile: 9 token ×
-  64 chiều × 8 bit = 576 byte. Khối hậu xử lý ghi chiều $c$ của các token hợp lệ
-  vào nửa đang gom. Sau mục xả cuối của tile ($c = 63$), nửa đó được ghi ra bank
-  trong khi nửa kia gom tile kế.
+  64 chiều × 8 bit = 576 byte. Khối hậu xử lý ghi các chiều của các token hợp lệ
+  vào nửa đang gom ([mục 6.5](06-hau-xu-ly.md#65-ghi-đích)). Sau khi nhận chiều 63
+  của tile, nửa đó được ghi ra bank trong khi nửa kia gom tile kế.
 - **Ghi một tile K:** với $d = 0 \ldots 63$, và với mỗi khối key $b$ chứa vị trí
   của token hợp lệ, theo $b$ tăng dần: ghi từ K $(\ell, b, d)$, đặt giá trị của
   token ở vị trí $p$ vào byte $p \bmod 64$, chỉ bật cho phép ghi ở các byte đó.
@@ -393,9 +441,9 @@ KV cache báo **ghi xong** khi cả hai nửa của ba bộ gom đều trống v
 bắt đầu ([mục 4.8.2](04-matmul-os-g.md#482-qk)). Vị trí chưa ghi không cần xóa: QK
 đưa 0 vào cột của key không hợp lệ, và PV chỉ đọc vị trí nhỏ hơn $L$.
 
-> **Mở:** RoPE nằm trên làn xả, với bộ trễ 32 giá trị để có cặp chiều
-> $(d, d + 32)$, hay trong bộ gom, khi bộ gom giữ giá trị trước RoPE (đoạn
-> Attention). Layout và các lần ghi ở trên không đổi theo lựa chọn này.
+Chiều $d$ của từ K và từ V là chiều vật lý. Với K, đó là chiều $\pi(d)$ của head
+(mục 3.1.3); V giữ thứ tự gốc. Khối RoPE nằm trước bộ gom, nên bộ gom chỉ nhận K
+đã quay ([mục 6.9](06-hau-xu-ly.md#69-rope)).
 
 ### 3.2.5. Bộ đệm hệ số
 
@@ -422,9 +470,10 @@ với $b$ là bank và $a$ là địa chỉ trong bank.
   dùng 18 BRAM36.
 - Ba đoạn liên tiếp của Linear tách và chín đoạn của PV nằm ở các bank
   khác nhau theo [ánh xạ từng làn](06-hau-xu-ly.md#631-hệ-số-của-từng-làn).
-- 9 từ của bảng điểm QK cùng nằm ở đoạn 90, tức bank 0. Khối hậu xử lý chép
-  chúng ra thanh ghi trước khi dùng
-  ([mục 6.3.2](06-hau-xu-ly.md#632-thanh-ghi-hệ-số-qk)).
+- 21 từ của bảng hệ số theo head nằm ở đoạn 90 (bank 0); 288 từ của bảng mũ nằm
+  ở đoạn 91–95 (bank 1–5). Khối hậu xử lý chép chúng ra thanh ghi và bộ nhớ bảng
+  mũ khi bắt đầu layer
+  ([mục 6.3.2](06-hau-xu-ly.md#632-thanh-ghi-hệ-số-theo-head-và-bảng-mũ)).
 
 Ví dụ: từ 5.445 (context, head 4, chiều 5) của nửa 1 thuộc đoạn 85, nằm ở bank
 $85 \bmod 9 = 4$, địa chỉ $1.024 + 64 \cdot 9 + 5 = 1.605$.
@@ -512,20 +561,36 @@ Dùng bộ đếm cộng dồn hoặc ghép bit, không cần bộ nhân.
 
 : Địa chỉ KV cache. $b = p[8{:}6]$; byte của vị trí $p$ trong từ K là $p[5{:}0]$.
 
+### 3.3.5. Bộ nhớ của attention
+
+| Bộ nhớ | Địa chỉ | Độ rộng địa chỉ |
+|---|---|---|
+| Bộ đệm điểm | Key $l$ | 9 bit |
+| Bảng $\Omega$ | Cặp $j$ | 5 bit |
+| Bảng $\tau$ | $i_0$ và $i_1$, $0 \ldots 256$ | 9 bit |
+| Bảng bit sửa | $\{p[8{:}0],\ j[4{:}0]\}$ | 14 bit |
+| Bảng mũ của head $h$ | Từ $d[6{:}2]$, byte $d[1{:}0]$ | 5 bit |
+
+: Địa chỉ trong các bộ nhớ của khối RoPE và softmax.
+
+Trong bộ đệm hệ số layer, từ $5.760 + n$ của bảng hệ số theo head và từ
+$5.824 + n$ của bảng mũ nằm ở bank và địa chỉ theo mục 3.2.5. Ví dụ, từ 5.961
+(bảng mũ, head 4, $d = 36 \ldots 39$) thuộc đoạn 93, nên ở bank $93 \bmod 9 = 3$,
+địa chỉ $64 \cdot 10 + 9 = 649$ của nửa 0.
+
 ## 3.4. Chuyển vị
 
 | Dữ liệu | Thứ tự tạo ra hoặc lưu gốc | Thứ tự nơi dùng cần | Đổi ở đâu |
 |---|---|---|---|
 | W decoder, W LM head | Theo hàng $[out, in]$ | Mỗi từ là byte $k$ của 64 hàng | Công cụ đóng gói (mục 3.1.3) |
+| Hàng W của Q, K | Chiều $j$ và $j + 32$ của head cách nhau 32 hàng | Cặp RoPE ra ở hai cột liền nhau | Công cụ đóng gói xếp lại hàng trong mỗi head (mục 3.1.3) |
 | Bộ mã W cho embedding | Theo hàng | Một hàng liền | Công cụ đóng gói tạo bản theo hàng (mục 3.1.4) |
 | Đầu ra Linear sang Linear kế, Q sang QK, context sang O | Mỗi mục xả là một cột của 9 hàng | Theo kiểu đọc của phép sau | Không đổi; bank lệch phục vụ cả hai (mục 3.2.3) |
-| K | Mỗi mục xả là một chiều của các token | Mỗi từ là một chiều của 64 key | Bộ gom KV, ghi theo byte (mục 3.2.4) |
+| K | Mỗi mục ra của khối RoPE là hai chiều của các token | Mỗi từ là một chiều của 64 key | Bộ gom KV, ghi theo byte (mục 3.2.4) |
 | V | Mỗi mục xả là một chiều của các token | Mỗi từ là 64 chiều của một token | Bộ gom KV, ghi nguyên từ (mục 3.2.4) |
 | Cột của $W_O$ | Thứ tự kênh gốc | Thứ tự kênh gốc | Không đổi |
 
 : Các chỗ đổi thứ tự dữ liệu.
-
-> **Mở:** Cặp chiều $(d, d + 32)$ của RoPE (đoạn Attention).
 
 ## 3.5. Các đường vận chuyển
 
@@ -543,15 +608,19 @@ Dùng bộ đếm cộng dồn hoặc ghép bit, không cần bộ nhân.
 | Bộ đệm hệ số → khối hậu xử lý | 1, 3 hoặc 9 từ hệ số | Mỗi mục xả | Mỗi mục xả | Khối hậu xử lý |
 | DDR → bộ đệm hệ số LM head | 512 bit | 192 KiB mỗi lượt | 192 KiB mỗi token | DMA |
 | DDR → bản ghi embedding | 512 bit | 640 byte mỗi token | 640 byte | DMA |
+| Khối QK → bộ đệm điểm | 72 bit | 9 điểm mỗi chu kỳ khi xả QK | Như prefill | Khối hậu xử lý |
+| Bộ đệm điểm → khối tạo E | 72 bit | 9 điểm mỗi chu kỳ | Như prefill | Khối tạo E |
+| Khối tạo E → bộ cấp cạnh trái | $9 \times 8$ bit | 9 giá trị $E$ mỗi chu kỳ khi PV | Như prefill | Khối tạo E, matmul engine |
+| Bộ đệm hệ số layer → thanh ghi hệ số theo head, bảng mũ | 32 bit | 309 từ mỗi layer | Như prefill | Khối hậu xử lý |
+| DDR → bảng RoPE | Một từ 32 bit mỗi chu kỳ vào bảng | 1.408 từ mỗi lần đọc bảng mô tả | Như prefill | DMA |
 
 : Các đường vận chuyển của phần này.
 
 Mỗi token decode đọc từ DDR 134.479.872 byte trọng số, $30 \cdot 36.864 + 196.608 = 1.302.528$ byte hệ số và
 640 byte embedding, tổng 135.783.040 byte.
 
-> **Mở:** Đường điểm QK sang softmax và sang bộ cấp cạnh trái của PV, đường
-> residual, đường ghi logits, đường đọc bảng mô tả và khối hệ số toàn cục
-> (các đoạn sau).
+> **Mở:** Đường residual, đường ghi logits, đường đọc bảng mô tả và phần còn lại
+> của khối hệ số toàn cục (các đoạn sau).
 
 ## 3.6. Tổng dung lượng
 
@@ -563,7 +632,10 @@ Mỗi token decode đọc từ DDR 134.479.872 byte trọng số, $30 \cdot 36.8
 | Bộ đệm hệ số layer | 0 | 18 | 9 bank × 2 |
 | Bộ đệm hệ số LM head | 0 | 3 | Vòng 3.072 từ |
 | Bộ gom KV | 0 | 0 | 3.456 byte thanh ghi hoặc LUTRAM |
-| Tổng phần đã xác định | 264–282 | 93 | |
+| Bảng RoPE | 0 | 1,5 | Bảng $\tau$: 1 BRAM18; bit sửa: 1 BRAM36; bảng $\Omega$: LUTRAM |
+| Bộ đệm điểm | 0 | 1 | $512 \times 72$ bit |
+| Bảng mũ, FIFO E | 0 | 0 | LUTRAM, $9.216 + 32 \cdot 72$ bit |
+| Tổng phần đã xác định | 264–282 | 95,5 | |
 | Ngân sách một SLR (S4) | $\approx$ 320 | $\approx$ 720 | |
 
 : Tài nguyên bộ nhớ của phần này.
@@ -571,4 +643,5 @@ Mỗi token decode đọc từ DDR 134.479.872 byte trọng số, $30 \cdot 36.8
 URAM là tài nguyên chật nhất: sau phần này còn khoảng 38–56 khối cho bộ nhớ của
 các khối phi tuyến.
 
-> **Mở:** Khối hệ số toàn cục và bộ nhớ của các khối phi tuyến (các đoạn sau).
+> **Mở:** Phần còn lại của khối hệ số toàn cục và bộ nhớ của các khối phi tuyến
+> ở các đoạn sau.

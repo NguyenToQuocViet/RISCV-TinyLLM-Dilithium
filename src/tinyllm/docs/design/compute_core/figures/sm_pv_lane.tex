@@ -1,0 +1,24 @@
+% Một làn nhân–dịch của đường hậu xử lý (phần 6, mục 6.2.4). Hai bộ nhân dùng cho
+% cả hai chế độ: phép thường nhân tổng 30 bit với M bằng hai nửa song song; PV nhân
+% A với R, chuẩn hóa theo k, rồi nhân U với M của context.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  w/.style={minimum height=10mm},
+  pa/.style={arr, draw=accentamber!85!black, dashed},
+]
+  \node[lbl, align=left] (in) at (0.4,-0.95) {Tổng $a$ (S30)\\$a_{lo} = a[16{:}0]$\\$a_{hi} = a[29{:}17]$\\$A = a[24{:}0]$};
+  \node[blk, w, align=left] (na) at (4.1,0) {Bộ nhân $N_A$\\thường: $a_{lo} M$ (U33)\\PV: $A R$ (S41)};
+  \node[hot, w] (rk) at (8.6,0) {PV: $U = \mathrm{rshift\_RNE}(A R,\ k)$\\$U$: S20};
+  \node[blk, w, align=left] (nb) at (8.6,-2.0) {Bộ nhân $N_B$\\thường: $a_{hi} M$ (S29)\\PV: $U M$ (S36)};
+  \node[blk, w, align=left] (cb) at (12.4,-2.0) {thường: $2^{17} a_{hi} M + a_{lo} M$\\PV: $U M$};
+  \node[blk, w] (ot) at (12.4,-3.9) {$\mathrm{rshift\_RNE}(\cdot,\ s)$, $\mathrm{sat}_F$\\$y$ (S16)};
+  \node[sub, align=center] (cf) at (4.1,1.35) {$M, s$: hệ số của làn (mục 6.3)\\$R, k$: thanh ghi chuẩn hóa (mục 6.10.3)};
+  \draw[arr] (in.east) ++(0,0.5) |- (na.west);
+  \draw[arr] (in.east) ++(0,-0.5) |- node[lbl, pos=0.75, above] {$a_{hi}$, trễ cho khớp} ([yshift=-2.5mm]nb.west);
+  \draw[arr] (cf) -- (na);
+  \draw[pa] (na) -- node[lbl, above] {PV} (rk);
+  \draw[pa] (rk) -- node[lbl, right] {$U$} (nb);
+  \draw[arr] (na.south) -- ++(0,-0.45) -| node[lbl, pos=0.17, above] {thường: $a_{lo} M$} ([xshift=-10mm]cb.north);
+  \draw[arr] (nb) -- (cb);
+  \draw[arr] (cb) -- (ot);
+  \draw[arr] (ot.west) -- ++(-1.2,0) node[lbl, left] {đầu ra bão hòa};
+\end{tikzpicture}

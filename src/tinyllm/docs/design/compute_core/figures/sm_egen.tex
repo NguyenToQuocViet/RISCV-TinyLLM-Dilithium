@@ -1,0 +1,38 @@
+% Khối tạo E và bộ chia của softmax (phần 6, mục 6.10.2 và 6.10.3). Mỗi chu kỳ đọc
+% điểm của một key, tra 9 bảng mũ, đẩy 9 giá trị E sang bộ cấp cạnh trái của PV và
+% cộng dồn S; cuối hàng, bộ chia tạo (R, k) cho làn xả PV.
+\begin{tikzpicture}[x=1cm, y=1cm,
+  w/.style={minimum height=10mm, minimum width=24mm},
+  ta/.style={arr, draw=accentteal!85!black},
+]
+  % ---- Hàng 1: đọc điểm
+  \node[blk, w] (rr) at (0.4,0) {Thanh ghi hàng\\$t$, $L$, $m_0 \ldots m_8$};
+  \node[blk, w] (ad) at (3.7,0) {$l = 0 \ldots L - 1$\\một key mỗi chu kỳ};
+  \node[mem, w] (sb) at (7.0,0) {Bộ đệm điểm\\đọc từ $l$};
+  \node[blk, w] (df) at (10.6,0) {$d_h = m_h - x_h$\\U8, 9 head};
+  \draw[arr] (rr) -- (ad);
+  \draw[arr] (ad) -- node[lbl, above] {$l$} (sb);
+  \draw[ta] (sb) -- node[lbl, above] {$x_h$} (df);
+  \draw[arr] (rr.north) -- ++(0,0.4) -| node[lbl, pos=0.25, above] {$m_h$} (df.north);
+
+  % ---- Hàng 2: tra bảng mũ, đẩy E
+  \node[hot, w, align=left] (lu) at (10.6,-1.9) {Bảng mũ $T_h$, 9 bảng $128 \times$ U8\\$E_h = T_h[d_h]$ nếu $d_h < 128$\\ngược lại $E_h = 0$};
+  \node[mem, w] (ff) at (6.2,-1.9) {FIFO E\\$32 \times 9 \times$ U8};
+  \node[ext, w] (lf) at (2.4,-1.9) {Bộ cấp cạnh trái\\của PV (mục 4.5)};
+  \node[sub, align=left, anchor=west] (src) at (12.0,-3.05) {nạp từ bộ đệm\\hệ số layer\\(mục 6.3.2)};
+  \draw[arr] (df) -- (lu);
+  \draw[ta] (lu) -- node[lbl, below] {$E$} (ff);
+  \draw[ta] (ff) -- (lf);
+  \draw[ctl] (src.north) |- ([yshift=-3mm]lu.east);
+
+  % ---- Hàng 3: tổng và bộ chia
+  \node[blk, w] (ac) at (10.6,-3.9) {$S_h \leftarrow S_h + E_h$\\U17};
+  \node[mem, w] (hd) at (7.2,-3.9) {Thanh ghi $S$ giữ\\sau key cuối};
+  \node[hot, w, align=left] (dv) at (3.9,-3.9) {Bộ chia, 1 $S$/chu kỳ\\$k = \mathrm{msb}(S) + 5$\\$R = \mathrm{RNE}(4095 \cdot 2^k / S)$};
+  \node[mem, w] (rk) at (0.4,-3.9) {Thanh ghi chuẩn hóa\\$9 \times (R, k)$, token $t$};
+  \draw[arr] (lu) -- (ac);
+  \draw[arr] (ac) -- (hd);
+  \draw[arr] (hd) -- (dv);
+  \draw[arr] (dv) -- (rk);
+  \draw[arr] (rk.south) -- ++(0,-0.55) node[lbl, below] {làn xả PV (mục 6.2.4)};
+\end{tikzpicture}

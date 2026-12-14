@@ -19,7 +19,7 @@ bộ đệm activation, KV cache và nhóm hệ số, bảng tra.
 | QK | Q | K từ KV cache |
 | PV | Giá trị mũ $E$ của softmax | V từ KV cache |
 
-: Nguồn toán hạng. Toán hạng của PV là giá trị mũ $E$ 8 bit theo numerical contract 1.2 ([mục 4.5.1](04-matmul-os-g.md#451-nguồn-theo-phép)).
+: Nguồn toán hạng. Toán hạng của PV là giá trị mũ $E$ 8 bit theo numerical contract 1.3 ([mục 4.5.1](04-matmul-os-g.md#451-nguồn-theo-phép)).
 
 ## 1.2. Các đường dữ liệu và điều khiển
 
@@ -38,7 +38,8 @@ bộ đệm activation, KV cache và nhóm hệ số, bảng tra.
 |-------|----------------|-----------------|
 | Trọng số | Cổng bộ nhớ → DMA → bộ đệm nạp trước → matmul engine | W của Linear và LM head |
 | Hàng embedding | Cổng bộ nhớ → DMA → bộ nhớ trên chip → khối hậu xử lý → bộ đệm activation | Hàng của token vào, trong bộ mã W dùng chung với LM head |
-| Activation | Bộ đệm activation → matmul engine | Đầu vào Linear và LM head, Q, toán hạng xác suất của PV |
+| Activation | Bộ đệm activation → matmul engine | Đầu vào Linear và LM head, Q |
+| Giá trị mũ $E$ | Khối hậu xử lý → matmul engine | Toán hạng của PV, tạo từ điểm QK ([mục 6.10](06-hau-xu-ly.md#610-softmax)) |
 | Kết quả | Matmul engine → khối hậu xử lý → bộ đệm activation | Kết quả của Linear, QK, PV và LM head. K và V của token mới đi theo đường K, V |
 | Residual | Bộ đệm activation → khối hậu xử lý → bộ đệm activation | Khối hậu xử lý cộng residual với đầu ra O hoặc down rồi ghi lại |
 | K, V | Khối hậu xử lý → KV cache → matmul engine | K và V của token mới, 8 bit (numerical contract); K đã qua RoPE |

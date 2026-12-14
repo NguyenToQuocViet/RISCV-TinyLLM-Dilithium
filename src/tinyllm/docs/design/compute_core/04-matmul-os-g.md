@@ -16,8 +16,9 @@ một kết quả tại chỗ tới khi xong (output-stationary).
 ### 4.1.2. Cột và head
 
 $N = d_h = 64$. Mỗi tile Q hoặc K chứa trọn một head, dùng một scale
-(numerical contract) và chứa đủ cặp RoPE $(j, j + 32)$. Mỗi hàng PV
-trả đủ 64 chiều của một head.
+(numerical contract) và chứa đủ cặp RoPE $(j, j + 32)$. Nhờ hoán vị hàng W
+([mục 3.1.3](03-du-lieu-bo-nho.md#313-trọng-số-decoder)), hai chiều của một cặp
+ra ở hai cột liền nhau. Mỗi hàng PV trả đủ 64 chiều của một head.
 
 ### 4.1.3. Nhóm hàng
 
@@ -253,7 +254,7 @@ toán hạng 18 bit cùng ba bit điều khiển.
 | Linear, chế độ tách | Đầu vào Linear của $T$ token, bộ đệm activation | Hàng $r$ của mỗi nhóm: $X[r,\ k]$ | Mở rộng dấu từ 12 bit |
 | LM head | Đầu ra final RMSNorm của token cuối | Hàng 0 của mỗi nhóm: $x[k]$ | Mở rộng dấu từ 12 bit |
 | QK | Q sau RoPE của token đang tính | $Q[h = m,\ d = k]$ | Mở rộng dấu từ 8 bit |
-| PV | Điểm QK của token đang tính, qua khối chuyển điểm | Toán hạng xác suất của head $m$, key $l = k$ | Mở rộng số 0 |
+| PV | Khối tạo E, qua FIFO E | Giá trị mũ $E$ của head $m$, key $l = k$ | Mở rộng số 0 |
 
 : Nguồn của bộ cấp cạnh trái.
 
@@ -268,10 +269,11 @@ toán hạng 18 bit cùng ba bit điều khiển.
   9 phần tử theo thứ tự làn trong một chu kỳ, không xung đột cổng.
   Linear chung đọc 9 token cùng kênh, QK đọc 9 head cùng chiều.
 
-Toán hạng xác suất của PV là giá trị mũ $E$ unsigned 8 bit (numerical
-contract 1.2, §8.3).
-
-> **Mở:** Khối chuyển điểm QK sang toán hạng $E$ (đoạn Attention).
+- Ở QK, chỉ số $d = k$ là chiều vật lý của Q, cùng thứ tự với K trong KV cache
+  ([mục 3.1.3](03-du-lieu-bo-nho.md#313-trọng-số-decoder)).
+- Toán hạng của PV là giá trị mũ $E$ unsigned 8 bit, chưa chuẩn hóa
+  (numerical contract). [Khối tạo E](06-hau-xu-ly.md#6102-khối-tạo-e) đưa 9 giá
+  trị mỗi chu kỳ qua FIFO E. Khi FIFO E rỗng, mảng chèn chu kỳ trống (mục 4.4.4).
 
 > **Mở:** RMSNorm trên đường cấp, nếu đoạn RMSNorm và residual chọn gộp
 > RMSNorm vào đường cấp (đoạn RMSNorm và residual).
@@ -299,8 +301,9 @@ lại tile $j$ từ bộ đệm $\lceil T/9 \rceil$ lần liên tiếp, mỗi kh
 ### 4.6.2. Cột key không hợp lệ
 
 Trong khối key cuối của QK, bộ cấp thay dữ liệu KV bằng 0 ở cột
-$64b + n \ge L$. Điểm ở cột bị che bằng 0. Khối hậu xử lý phải loại
-cột đó khỏi softmax theo $L$.
+$64b + n \ge L$. Điểm ở cột bị che bằng 0.
+[Khối QK](06-hau-xu-ly.md#6101-khối-qk-mặt-nạ-max-và-bộ-đệm-điểm) loại cột đó
+khỏi softmax theo $L$.
 
 ## 4.7. Xả kết quả
 
@@ -427,7 +430,8 @@ Decode là trường hợp $T = 1$, $t = 0$.
 Với mỗi token $t$, QK chạy các khối key $b = 0 \ldots \lceil L / 64 \rceil - 1$
 theo thứ tự tăng dần:
 
-- Mỗi khối key là một tile dài 64 chu kỳ, mỗi chu kỳ một chiều $d = 0 \ldots 63$.
+- Mỗi khối key là một tile dài 64 chu kỳ, mỗi chu kỳ một chiều vật lý
+  $d = 0 \ldots 63$. Q và K dùng cùng hoán vị chiều nên điểm không đổi.
 - Hàng $m$ nhận $Q[t, h = m, d]$.
 - Cột $n$ của nhóm $g$ nhận $K_g[64b + n, d]$.
 - Sau 64 chu kỳ, PE ở hàng $m$, cột $n$ có điểm của head $m$ với key $64b + n$.
@@ -444,21 +448,26 @@ Ví dụ: $L_{prev} = 0$, $t = 70$ cho $L = 71$. QK chạy 2 khối key (128 chu
 
 ### 4.8.3. PV
 
-Mỗi token $t$ dùng một tile. Mỗi hàng cộng dồn tích của V và toán hạng xác suất
+Mỗi token $t$ dùng một tile. Mỗi hàng cộng dồn tích của V và giá trị mũ $E$
 cho $L$ key hợp lệ, mỗi chu kỳ một key $l = 0 \ldots L - 1$.
 
-- Hàng $m$ nhận toán hạng xác suất của head $m$ với key $l$.
+- Hàng $m$ nhận $E$ của head $m$ với key $l$.
 - Cột $n$ của nhóm $g$ nhận $V_g[l, n]$.
 - Sau $L$ chu kỳ, PE ở hàng $m$, cột $n$ có chiều $n$ của context của head $m$.
   Tile chứa trọn context của token $t$: 9 head, mỗi head 64 chiều.
 
 Nếu $L < 64$, kéo dài tile bằng chu kỳ trống theo mục 4.7.4.
 
-**Điểm chắn.** PV của token $t$ chỉ bắt đầu khi QK đã xả mọi khối key của
-$t$, đã có max từng hàng và khối chuyển điểm đã có toán hạng xác suất.
-[Bộ điều phối](07-lich-thuc-thi.md#71-thứ-tự-và-phụ-thuộc) được xếp các
-token theo mọi thứ tự thỏa điểm chắn và mục 4.7.4, chẳng hạn chạy QK
-của $t+1$ trước PV của $t$.
+**Thứ tự token.** Với cả prefill và decode, mảng chạy QK của token 0, PV của
+token 0, QK của token 1, PV của token 1, … Không chạy QK của token $t + 1$ trước
+PV của token $t$ ([mục 6.10.4](06-hau-xu-ly.md#6104-thứ-tự-theo-token)).
+
+- PV của token $t$ được phát ngay sau chu kỳ kết thúc của QK của token $t$. Trước
+  khi có $E$ của key $l$, mảng chèn chu kỳ trống (mục 4.4.4). Khối tạo E chỉ tạo
+  $E$ khi QK của token $t$ đã xả hết và đã có max từng hàng, nên PV tự chờ điểm
+  chắn này.
+- Tổng PV được chuẩn hóa khi xả
+  ([mục 6.2.4](06-hau-xu-ly.md#624-chuẩn-hóa-hàng-của-pv)).
 
 ### 4.8.4. LM head
 
@@ -525,7 +534,7 @@ bộ đệm cần thêm khoảng $1.024 \cdot 57{,}7 \approx 59$ KB trong khoả
 | Bộ đệm nạp trước → bộ cấp cạnh trên | 1 hoặc 3 luồng, mỗi luồng 512 bit | valid/ready mỗi luồng | Chu kỳ trống |
 | KV cache → bộ cấp cạnh trên | 3 lần đọc 512 bit mỗi chu kỳ, một lần cho mỗi KV head | Độ trễ đọc cố định | Không có: KV cache không bị ghi trong lúc QK, PV |
 | Bộ đệm activation → bộ cấp cạnh trái | 9 phần tử mỗi chu kỳ | valid/ready | Chu kỳ trống |
-| Khối chuyển điểm → bộ cấp cạnh trái | 9 toán hạng xác suất mỗi chu kỳ | valid/ready | Chu kỳ trống |
+| Khối tạo E → bộ cấp cạnh trái | 9 giá trị $E$ mỗi chu kỳ, qua FIFO E | valid/ready | Chu kỳ trống |
 | FIFO xả → khối hậu xử lý | Một mục xả (mục 4.7.3) | valid/ready | FIFO đầy dần; mảng dừng ở đầu tile kế (mục 4.7.4) |
 
 : Mặt tiếp giáp của matmul engine.
