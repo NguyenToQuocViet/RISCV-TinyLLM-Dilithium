@@ -188,9 +188,9 @@ Chặng này thiết kế phần vỏ `tinyllm_top` và làm các việc tích h
 | Bản đồ thanh ghi, kiểu bus slave, địa chỉ trong memory map | Phần vỏ TinyLLM; memory map do kiến trúc sư | Các thanh ghi ánh xạ thẳng tới trường lệnh, trạng thái và bộ đếm của lõi. |
 | Báo hoàn tất bằng ngắt hay hỏi vòng | Phần vỏ TinyLLM, RISC-V | Lõi RISC-V cơ sở chưa có ngắt, nên trước mắt hỏi vòng; vẫn đưa sẵn chân ngắt ra ngoài. |
 | Trao đổi token với CPU | Phần vỏ TinyLLM | Đề xuất qua bộ đệm trên chip trong phần vỏ, CPU đọc/ghi bằng MMIO, không đi qua DDR. Như vậy không có vấn đề nhất quán dữ liệu, kể cả khi CPU có cache về sau. |
-| Cổng DDR: bộ chuyển sang AXI, chia burst không vượt ranh giới 4 KiB, CDC | Phần vỏ TinyLLM | Theo số cổng, độ rộng và số yêu cầu chờ ở phần 0. |
+| Cổng DDR: chuyển mỗi yêu cầu đã chia tại lõi thành một burst AXI, CDC khi cần | Phần vỏ TinyLLM | Theo số cổng, độ rộng và số yêu cầu chờ ở phần 0. |
 | Interconnect, phân xử, instance MIG, clock/reset hệ thống | SoC; kiến trúc sư | Phải giữ đúng kênh và băng thông đã cam kết ở phần 0. |
-| Đường nạp trọng số từ máy tính vào DDR | SoC, board | DDR mất dữ liệu khi tắt nguồn. 128,25 MiB qua UART 115200 baud mất hơn 3 giờ mỗi lần, nên cần đường nhanh hơn. Bố trí dữ liệu trong DDR do đặc tả lõi quy định. |
+| Đường nạp trọng số từ máy tính vào DDR | SoC, board | DDR mất dữ liệu khi tắt nguồn. Riêng 128,25 MiB trọng số qua UART 115200 baud đã mất hơn 3 giờ mỗi lần, nên cần đường nhanh hơn. Bố trí dữ liệu trong DDR do đặc tả lõi quy định. |
 | Firmware: tokenizer, gửi lệnh, vòng sinh token, điều kiện dừng, detokenizer, xuất kết quả | Phần mềm; phối hợp RISC-V | Theo phân chia ở [PROJECT §5](PROJECT.md#5-phân-chia-firmwarecpu-rv32i-và-rtl) và mức tự chủ của lõi ở phần 0. |
 | Luồng demo chung với Dilithium | Dự án | Đi qua CPU và bộ nhớ, không chạm lõi; cần định nghĩa luồng demo. |
 
@@ -220,9 +220,14 @@ Mục thuộc giao diện dùng chung, sau khi được chấp nhận, được 
 - Mạch đáp ứng clock và các yêu cầu đã thống nhất.
 - Có demo và số liệu đo thực tế.
 
-## Các điểm cần quyết định trước khi chốt thiết kế
+## Tiến độ và công việc còn lại
 
-1. Mục tiêu tốc độ; mức giảm chất lượng cho phép và độ dài chuỗi hỗ trợ giữ theo quality gate hiện có, trừ khi được thống nhất lại.
-2. Vi kiến trúc, bố trí bảng, chỗ gộp phép và điểm so mã còn mở trước khi đóng băng v2. [Contract v1.3](design/numerical_contract.md) đã chốt số học của RMSNorm, RoPE, Softmax và SiLU.
-3. Ranh giới lõi và giả định hệ thống theo phần 0 của [sườn đặc tả](notes/compute_core_spec_outline.md), gồm giới hạn tài nguyên, số kênh và băng thông DDR đo được, cách lưu trọng số/KV trên VCU118.
-4. Phân chia việc giữa phần mềm và phần cứng ở mức ranh giới lõi: mức tự chủ của lõi và chính sách chọn token. Chi tiết giao diện TinyLLM–SoC được quyết ở chặng 7; các mục dùng chung được ghi trong tài liệu quyết định tương ứng.
+Cập nhật ngày 2026-12-14. Chặng 1–3 đã có [mốc FP32](../quantize/reports/ptq_stage1.md), [kiểm tra hiệu chỉnh](../quantize/reports/ptq_stage2.md), [danh sách ứng viên](../quantize/reports/ptq_stage3.md) và [quy tắc số học nền](design/numerical_contract.md#phụ-lục-a-mốc-đối-chiếu-v1).
+
+**Đang ở chặng 4.** Đã chốt [đặc tả nội bộ](DECISIONS.md#d07-chốt-đặc-tả-nội-bộ-lõi-tính-toán-tinyllm) và đóng băng [số học v2.0](design/numerical_contract.md#144-kết-quả-v20-trên-selection). Còn các việc sau để đáp ứng tiêu chí của chặng.
+
+- Hoàn thiện golden từ [RMSNorm và tích FFN](../quantize/ptq/contract/golden.py) tới mọi khối, ghép toàn model và so từng mã với runtime khi prefill và decode. Lập kế hoạch kiểm chứng RTL và danh sách assertion theo chặng 4.
+- Xác nhận S1–S6 với kiến trúc sư SoC. Đo băng thông và độ trễ DDR trên VCU118, kiểm tra độ trễ các đường và dung lượng FIFO theo lịch. Đã có thí nghiệm riêng cho [OS-G](../rtl/exp_osg_timing/README.md) và [các khối phi tuyến](../rtl/exp_nonlinear_timing/README.md) trên KU5P. Cần xác nhận lại trên FPGA đích.
+- Hoàn thành đối chứng kiến trúc trên RTL đại diện với cùng tải công việc và ràng buộc. Xác nhận chất lượng một lần trên heldout theo [D06](DECISIONS.md#d06-dùng-selection-và-heldout-trong-giai-đoạn-thiết-kế), báo rõ ngưỡng PIQA và giao thức KV64.
+
+Các chặng 5–8 còn gồm RTL và kiểm tra từng khối, ghép và kiểm tra toàn lõi, tích hợp phần vỏ với phần mềm và SoC, rồi triển khai và đo trên VCU118.
