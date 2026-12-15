@@ -13,6 +13,9 @@ Nguồn được trích: *contract §x* là [numerical contract](../design/numer
 
 ## Thứ tự làm các phần
 
+Các bước dưới đây ghi trình tự xác lập thiết kế ở Chặng 4. Mốc chốt chính
+thức của đặc tả theo [D07](../DECISIONS.md#d07-thời-điểm-chốt-đặc-tả-nội-bộ-lõi-tính-toán-tinyllm).
+
 Các phần phụ thuộc lẫn nhau, nên không viết và chốt lần lượt theo số. Một phần chỉ đi vào chi tiết khi các mục phần 0 mà nó phụ thuộc đã chốt. Thứ tự làm:
 
 1. **Phần 0** chốt trước.

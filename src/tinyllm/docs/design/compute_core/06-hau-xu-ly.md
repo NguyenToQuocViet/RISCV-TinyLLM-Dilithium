@@ -7,7 +7,7 @@ ngay_chot:
 
 ## 6.1. Cấu trúc
 
-Mọi phép dùng chung một đường hậu xử lý gồm 9 làn; làn $m$ nhận tổng của hàng
+**DR-06-01** Mọi phép dùng chung một đường hậu xử lý gồm 9 làn; làn $m$ nhận tổng của hàng
 $m$ trong mảng. Mỗi chu kỳ, khối lấy tối đa một
 [mục xả](04-matmul-os-g.md#473-nội-dung-một-mục-xả) từ FIFO xả.
 
@@ -24,7 +24,7 @@ $m$ trong mảng. Mỗi chu kỳ, khối lấy tối đa một
 
 : Các tầng của đường hậu xử lý.
 
-Từ tầng đọc hệ số đến hết khối theo phép, pipeline
+**DR-06-02** Từ tầng đọc hệ số đến hết khối theo phép, pipeline
 [không dừng](02-so-hoc.md#234-hiện-thực-các-phép-tính-nền). Gọi $D_{PP}$ là số
 chu kỳ từ khi lấy một mục xả đến khi mục ra tương ứng vào bộ đệm ra, hoặc đến
 khi chỗ đã giữ được trả nếu mục không tạo mục ra. Giá trị $D_{PP}$ cố định cho
@@ -37,7 +37,7 @@ RMSNorm và khối ghi embedding.
 
 ### 6.2.1. Phép tính
 
-Kết quả cộng dồn S30 $a_m$ của làn $m$ có scale của tích hai toán hạng. Với hệ số
+**DR-06-03** Kết quả cộng dồn S30 $a_m$ của làn $m$ có scale của tích hai toán hạng. Với hệ số
 $(M_m, s_m)$ của làn $m$, mã đầu ra là
 
 $$
@@ -84,22 +84,22 @@ trong miền S8.
 | Sau $\mathrm{rshift\_RNE}$ | Signed 29 bit | $46 - 18 + 1$ |
 | $y_m$ | Signed 16 bit | S16 là định dạng rộng nhất |
 
-: Độ rộng ở một làn nhân–dịch.
+: **DR-06-04** Độ rộng ở một làn nhân–dịch.
 
-- Công cụ đóng gói phải từ chối hệ số dùng khi xả có $s$ ngoài 18…33 hoặc $M$
+- **DR-06-05** Công cụ đóng gói phải từ chối hệ số dùng khi xả có $s$ ngoài 18…33 hoặc $M$
   ngoài lớp đổi scale.
 - Độ trễ của mỗi bản nhân–dịch hoặc bão hòa là tham số `LAT` của phép tính nền.
 
 ### 6.2.3. Số bản
 
-[Mỗi làn có một bản nhân–dịch và một bản bão
+**DR-06-06** [Mỗi làn có một bản nhân–dịch và một bản bão
 hòa](02-so-hoc.md#263-bản-phép-tính-nền). Bản nhân–dịch của làn có hai bộ
 nhân, dùng cho mọi phép. Cả đường nhận được một mục xả mỗi chu kỳ, kể cả khi
 QK xả liên tục.
 
 ### 6.2.4. Chuẩn hóa hàng của PV
 
-Với PV, tổng $A_m$ của làn $m$ là tổng của giá trị mũ $E$ nhân V qua mọi key
+**DR-06-07** Với PV, tổng $A_m$ của làn $m$ là tổng của giá trị mũ $E$ nhân V qua mọi key
 của token, chưa chia cho tổng $S$ của $E$. Làn chuẩn hóa $A_m$ bằng hệ số
 $(R_m, k_m)$ của head $m$, token của mục xả (mục 6.10.3), rồi nhân–dịch bằng
 hệ số context $(M_m, s_m)$ (numerical contract):
@@ -121,7 +121,7 @@ context giữ dạng của các phép khác. Không bão hòa $U_m$.
 | $U_m$ | Signed 20 bit | $\lvert U_m \rvert \le 524.164$ |
 | $U_m M_m$ | Signed 36 bit | $\lvert U_m M_m\rvert\le34.351.087.740<2^{35}$ |
 
-: Độ rộng khi chuẩn hóa PV.
+: **DR-06-08** Độ rộng khi chuẩn hóa PV.
 
 Cận của $A_m R_m$ và $U_m$ được tính bằng số nguyên chính xác trên mọi $S$ từ
 255 tới 130.560, với $\lvert A_m\rvert=128S$. Cận của $U_m M_m$ trong bảng tính
@@ -129,7 +129,7 @@ với $M_m$ trên toàn miền, tới 65.535. Trong bộ hệ số hiện tại,
 nhất là 65.534, cho cận 34.350.563.576. Khi so với golden, $U_m$ được mở rộng
 dấu lên S21.
 
-**Hai bộ nhân của làn.** Mỗi làn có hai bộ nhân $N_A$ và $N_B$. Mỗi bộ nhân một
+**DR-06-09** **Hai bộ nhân của làn.** Mỗi làn có hai bộ nhân $N_A$ và $N_B$. Mỗi bộ nhân một
 tích có dấu không quá $27 \times 18$ bit, vừa một DSP48E2.
 
 | Bộ nhân | Phép thường | PV |
@@ -144,7 +144,7 @@ tích có dấu không quá $27 \times 18$ bit, vừa một DSP48E2.
   dấu lên S46. Tích thấp $a_{lo}M$ được thêm các bit 0 ở đầu trước khi cộng.
 - Với PV, hai bộ nhân hoạt động nối tiếp: $N_B$ nhận $U$ sau bước
   $\mathrm{rshift\_RNE}$ theo $k$.
-- Từ lúc dữ liệu vào làn tới đầu ra bão hòa mất `PP_LANE_LAT` chu kỳ, như nhau ở
+- **DR-06-10** Từ lúc dữ liệu vào làn tới đầu ra bão hòa mất `PP_LANE_LAT` chu kỳ, như nhau ở
   mọi phép. Với phép thường, $a_{hi}$ được làm trễ để dùng $N_B$ theo cùng lịch
   với PV.
 
@@ -172,7 +172,7 @@ làn $m$.
 | QK | Head $m$ | Thanh ghi hệ số theo head $m$ | 0 |
 | PV | Head $m$, chiều $c$: từ $64m + c$ của bảng context; cùng $(R_m, k_m)$ của token | Bộ đệm hệ số layer, bank $m$; thanh ghi chuẩn hóa | 9 |
 
-: Nguồn hệ số theo [cách chia bank](03-du-lieu-bo-nho.md#325-bộ-đệm-hệ-số).
+: **DR-06-11** Nguồn hệ số theo [cách chia bank](03-du-lieu-bo-nho.md#325-bộ-đệm-hệ-số).
 Mỗi tile 64 kênh chiếm một đoạn 64 từ. Các đoạn liên tiếp nằm ở các bank liên tiếp.
 
 Với Q và K, bảng hệ số đầu ra đã được hoán vị cùng hàng W, nên làn vẫn đọc từ
@@ -190,13 +190,13 @@ Ví dụ:
   $(3p + 7 + g) \bmod 9$, $g = 0, 1, 2$; sáu bank khác nhau. Ở chế độ chung,
   tile $j$ dùng bank $(j + 3) \bmod 9$ và $(j + 7) \bmod 9$.
 
-**Tách trường.** $M_m$ là bit [15:0] và $s_m$ là bit [31:25] của từ hệ số. $s_m$
+**DR-06-12** **Tách trường.** $M_m$ là bit [15:0] và $s_m$ là bit [31:25] của từ hệ số. $s_m$
 được chặn vào $[18,33]$, rồi trừ 18 để được $s'_m$ (U4). Bit [24:16] của mọi hệ
 số dùng khi xả bằng 0, do công cụ đóng gói bảo đảm.
 
 ### 6.3.2. Thanh ghi hệ số theo head và bảng mũ
 
-Đầu mỗi layer, khối hậu xử lý chép 25 hệ số dùng thường xuyên từ bộ đệm hệ số
+**DR-06-13** Đầu mỗi layer, khối hậu xử lý chép 25 hệ số dùng thường xuyên từ bộ đệm hệ số
 layer ra thanh ghi. Trong đó, 21 từ của bảng hệ số theo head nằm ở đoạn 90, tức
 bank 0. Bốn hệ số căn nhánh residual là các từ 7.298…7.301, nằm ở đoạn 114, tức
 bank 6.
@@ -223,7 +223,7 @@ Sau RMSNorm trước attention, bộ điều phối phát lệnh chép hệ số
 phép Linear đầu tiên của layer (Q, hoặc K ở layer cuối khi prefill). Việc chép
 gồm ba bước.
 
-1. **Nhận lệnh chép.** Khối nhận lệnh khi thỏa đủ ba điều kiện:
+1. **DR-06-14** **Nhận lệnh chép.** Khối nhận lệnh khi thỏa đủ ba điều kiện:
    - Nửa $\ell\bmod2$ của bộ đệm hệ số đã sẵn sàng.
    - RMSNorm đã trả cổng đọc của bộ đệm hệ số.
    - Residual và tổng bình phương cuối của layer trước đã được ghi xong; với
@@ -232,7 +232,7 @@ gồm ba bước.
    Khối không đợi FIFO xả rỗng, vì FIFO có thể đã chứa mục của layer mới. Khi
    nhận lệnh, khối xóa hiệu lực của số layer cũ và đặt lại trạng thái ghép cặp
    của RoPE.
-2. **Chép.** Trong 313 chu kỳ liên tiếp, mỗi chu kỳ khối đọc một từ theo thứ tự:
+2. **DR-06-15** **Chép.** Trong 313 chu kỳ liên tiếp, mỗi chu kỳ khối đọc một từ theo thứ tự:
    - Từ $5.760+n$ vào thanh ghi $n$, với $n=0\ldots20$.
    - Từ $7.298+n$ vào thanh ghi $21+n$, với $n=0\ldots3$.
    - Từ $5.824+n$ vào bộ nhớ bảng mũ, với $n=0\ldots287$.
@@ -240,7 +240,7 @@ gồm ba bước.
    sau, tầng lấy mục được phép lấy mục xả của layer này. Hệ số không được chép
    lại trong cùng layer.
 
-Số layer mất hiệu lực khi hủy lượt, khi nạp lại model và ở mỗi lần có `start`,
+**DR-06-16** Số layer mất hiệu lực khi hủy lượt, khi nạp lại model và ở mỗi lần có `start`,
 để bảng mũ của lượt cũ không bị dùng lại.
 
 Tầng lấy mục không lấy mục xả của decoder khi số layer chưa hợp lệ hoặc khác với
@@ -249,7 +249,7 @@ kiện này.
 
 ### 6.3.3. Hệ số chưa sẵn sàng
 
-- **Bộ đệm hệ số layer:** layer $\ell$ dùng nửa $\ell \bmod 2$. Mục xả của
+- **DR-06-17** **Bộ đệm hệ số layer:** layer $\ell$ dùng nửa $\ell \bmod 2$. Mục xả của
   layer $\ell$ chỉ được lấy khi nửa đó đã chứa khối hệ số của layer $\ell$.
   Nửa được coi là đã chứa khối hệ số khi DMA đã ghi xong cả 11 yêu cầu của
   khối, gồm cả nửa $\ell \bmod 2$ của bảng SiLU.
@@ -260,7 +260,7 @@ kiện này.
 
 ## 6.4. Lấy mục và giữ chỗ
 
-**Bộ đệm ra** là FIFO `PP_OUT_DEPTH` mục. Mỗi mục ra chứa 9 mã 16 bit cùng
+**DR-06-18** **Bộ đệm ra** là FIFO `PP_OUT_DEPTH` mục. Mỗi mục ra chứa 9 mã 16 bit cùng
 `drn_mask`, `drn_col` và `drn_tag` của mục xả. Tầng lấy mục giữ bộ đếm
 $n_{giu}$, là số mục xả đã lấy mà mục ra của chúng chưa vào bộ đệm ra. Gọi
 $n_{ra}$ là số mục đang nằm trong bộ đệm ra.
@@ -275,7 +275,7 @@ Tầng lấy mục lấy một mục xả ở chu kỳ thỏa đủ các điều
    [mục 9.6.1](09-giao-dien-noi-bo.md#961-máy-trạng-thái).
 5. Với mục xả của decoder, số layer của thanh ghi hệ số và bảng mũ khớp với
    layer trong nhãn.
-6. Nếu mục thuộc một phép khác phép của mục lấy ngay trước và phép mới có
+6. **DR-06-19** Nếu mục thuộc một phép khác phép của mục lấy ngay trước và phép mới có
    $D_{PP}$ nhỏ hơn, thì $n_{giu} = 0$.
 
 Hai bộ đếm $n_{giu}$ và $n_{ra}$ được cập nhật đồng thời theo mục 9.6.2. Sau
@@ -294,7 +294,7 @@ $n_{ra}+n_{giu}$ chạm 32. Các mục đang trong pipeline tiếp tục vào b�
 còn FIFO xả giữ các mục mới của mảng. Nếu FIFO xả hết ngăn trống, mảng dừng
 trước bước mang `cap` kế tiếp, kể cả khi bước đó là chu kỳ kết thúc.
 
-Một mục tới đầu ra bão hòa muộn hơn $P$ chu kỳ so với lúc được lấy ($P$ định
+**DR-06-20** Một mục tới đầu ra bão hòa muộn hơn $P$ chu kỳ so với lúc được lấy ($P$ định
 nghĩa ở mục 9.6.1). Vì vậy tầng lấy mục phải giữ lượt nhận theo trạng thái dự
 báo, đã tính cả các mục đang đi trong pipeline. Không được quyết định chỉ theo
 trạng thái hiện tại của khối theo phép, vì trạng thái này chưa phản ánh các mục
@@ -302,7 +302,7 @@ trạng thái hiện tại của khối theo phép, vì trạng thái này chưa
 
 ## 6.5. Ghi đích
 
-Bộ đệm ra đưa các mục ra theo đúng thứ tự vào và dùng bắt tay valid/ready với
+**DR-06-21** Bộ đệm ra đưa các mục ra theo đúng thứ tự vào và dùng bắt tay valid/ready với
 đích của mục. Bộ chọn đích tính tọa độ phần tử của từng làn từ nhãn và cột, theo
 bảng sau.
 
@@ -326,10 +326,10 @@ bảng sau.
   $y_m$ với V, mã sau RoPE với K.
 - Q được ghi vào ô 1 byte. Context, residual, mã SiLU và tích FFN được ghi vào ô
   2 byte; các mã S12 được mở rộng dấu.
-- Mỗi chiều được ghi tại đúng một cạnh bắt tay, đồng thời cho mọi làn có
+- **DR-06-22** Mỗi chiều được ghi tại đúng một cạnh bắt tay, đồng thời cho mọi làn có
   `drn_mask` bằng 1. Làn bị che không được bật ghi. Trong lúc chờ đích, toàn bộ
   yêu cầu ghi được giữ nguyên.
-- Mỗi mục ra của Q và K cần hai lần bắt tay: lần đầu ghi chiều $c-1$, lần sau
+- **DR-06-23** Mỗi mục ra của Q và K cần hai lần bắt tay: lần đầu ghi chiều $c-1$, lần sau
   ghi chiều $c$. Bộ chọn đích dùng một bit để nhớ rằng chiều đầu đã ghi, và chỉ
   lấy mục khỏi FIFO ở lần bắt tay thứ hai. Khi hủy lượt, bit này được xóa và
   phần chưa ghi bị bỏ.
@@ -342,13 +342,13 @@ số mục trung bình phải xử lý mỗi chu kỳ là:
 - $1/9$ với Linear (trừ down) và LM head, $1/24$ với down.
 - 1 với QK và $64/\max(L,64)$ với PV.
 
-Khả năng nhận của các đường như sau: V, PV và argmax nhận được một mục ở mỗi
+**DR-06-24** Khả năng nhận của các đường như sau: V, PV và argmax nhận được một mục ở mỗi
 cạnh; khối residual và khối FFN nhận hai mục cách nhau ít nhất 6 cạnh; Q và K
 cần hai lần ghi đích cho mỗi cặp, theo lịch ở mục 6.9.5.
 
 ## 6.7. Chỗ dành cho khối theo phép
 
-Sau bước bão hòa (`sat`), mỗi khối theo phép nhận mục đúng vào lượt đã được giữ
+**DR-06-25** Sau bước bão hòa (`sat`), mỗi khối theo phép nhận mục đúng vào lượt đã được giữ
 trước. Khối chạy liên tục với độ trễ cố định tối đa 64 chu kỳ và tạo tối đa một
 mục ra cho mỗi mục vào. Tầng lấy mục phải bảo đảm nhịp nhận ở mục 6.6 và các
 giới hạn giữ chỗ ở mục 9.6.2.
@@ -375,7 +375,7 @@ cột vật lý $c$ của tile Q hoặc K chứa chiều $\pi(c)$ của head.
 
 ![Hoán vị trong một head Q hoặc K. Hai chiều của một cặp RoPE ra ở hai cột liền nhau.](figures/build/rope_perm.svg)
 
-- Mục xả cột $2j$ mang $a = X[j]$ và mục xả cột $2j + 1$ mang $b = X[j + 32]$
+- **DR-06-26** Mục xả cột $2j$ mang $a = X[j]$ và mục xả cột $2j + 1$ mang $b = X[j + 32]$
   của 9 làn.
 - Q sau RoPE và K được lưu theo chiều vật lý, trong vùng Q và KV cache. QK nhân
   Q và K của cùng chiều vật lý nên điểm không đổi. Không đổi lại thứ tự gốc.
@@ -383,7 +383,7 @@ cột vật lý $c$ của tile Q hoặc K chứa chiều $\pi(c)$ của head.
 
 ### 6.9.2. Tạo C và S
 
-Bộ tạo C, S tính lại đúng mã của ROM RoPE trong numerical contract từ ba bảng
+**DR-06-27** Bộ tạo C, S tính lại đúng mã của ROM RoPE trong numerical contract từ ba bảng
 nhỏ. Lõi không lưu ROM $512 \times 32$. Mã của ROM là
 
 $$
@@ -394,7 +394,7 @@ $$
 
 Với vị trí $p$ và cặp $j$:
 
-1. Pha: $u = p\,\Omega_j \bmod 2^{28}$. Với C dùng
+1. **DR-06-28** Pha: $u = p\,\Omega_j \bmod 2^{28}$. Với C dùng
    $\varphi = (u + 2^{26}) \bmod 2^{28}$; với S dùng $\varphi = u$.
 2. Tách $\varphi$: dấu $\sigma = \varphi[27]$, gương $\mu = \varphi[26]$, chỉ số
    $i = \varphi[25{:}18]$, phần lẻ $f = \varphi[17{:}0]$.
@@ -419,7 +419,7 @@ dạng bù hai.
 | $\tau$ | $\tau_i = \mathrm{RNE}(131.068 \sin(i\pi/512))$, $131.068 = 4 \cdot 32.767$ | $257 \times$ U17; $0 \ldots 131.068$ |
 | Bit sửa | $(\beta_C, \beta_S)$ là bit 0 của $C[p, j]$ và $S[p, j]$ | $16.384 \times 2$ bit |
 
-: Ba bảng của bộ tạo C, S. Công cụ đóng gói sinh $\Omega$, $\tau$ bằng số thực 64 bit
+: **DR-06-29** Ba bảng của bộ tạo C, S. Công cụ đóng gói sinh $\Omega$, $\tau$ bằng số thực 64 bit
 rồi RNE, và lấy bit sửa từ ROM của bộ tham số.
 
 | Đại lượng | Độ rộng | Cận |
@@ -431,7 +431,7 @@ rồi RNE, và lấy bit sửa từ ROM của bộ tham số.
 | $\pm Z$ | Signed 36 bit | — |
 | $g$, $y$ ($C$, $S$) | Signed 16 bit | $[-32.767,\ 32.767]$ |
 
-: Độ rộng của bộ tạo C, S.
+: **DR-06-30** Độ rộng của bộ tạo C, S.
 
 Với các bảng trên, bước 1–4 cho $g$ bằng mã ROM hoặc nhỏ hơn mã ROM 1 đơn vị ở
 mọi $(p, j)$, nên bước 5 tái tạo đúng cả 16.384 mã C và 16.384 mã S. Có 9.257
@@ -455,14 +455,14 @@ $u = 71\,\Omega_1 \bmod 2^{28} = 237.695.895$.
 | $\tau$, $257 \times 17$ bit | Hai lần mỗi chu kỳ, địa chỉ $i_0$ và $i_1$ | Như trên, qua cổng A | 1 BRAM18 hai cổng, dạng $1.024 \times 18$ |
 | Bit sửa, $16.384 \times 2$ bit | Một lần mỗi làn, địa chỉ $\{p[8{:}0], j[4{:}0]\}$ | Như trên, từ 32 bit chứa 16 cặp bit | 1 BRAM36, cổng ghi dạng $1.024 \times 36$, cổng đọc dạng $16.384 \times 2$ |
 
-: Bộ nhớ của khối RoPE. Nội dung được nạp từ
+: **DR-06-31** Bộ nhớ của khối RoPE. Nội dung được nạp từ
 [khối hệ số toàn cục](03-du-lieu-bo-nho.md#315-hệ-số) khi lệnh có
 `cmd_load_desc = 1` và giữ tới lần đọc bảng mô tả model kế tiếp. BRAM36 cho phép
 hai cổng khác độ rộng (AMD UG573).
 
 ### 6.9.3. Quay và chia
 
-Với $a = X[j]$, $b = X[j + 32]$ của một làn (S8) và $(C, S)$ ở vị trí của làn,
+**DR-06-32** Với $a = X[j]$, $b = X[j + 32]$ của một làn (S8) và $(C, S)$ ở vị trí của làn,
 khối tính (numerical contract)
 
 $$
@@ -493,7 +493,7 @@ Hai cách cho cùng $n_0$, $n_1$ với mọi số nguyên. Mọi tích và tổn
 : Độ rộng của phép quay. Giá trị theo ROM tính trên mọi vị trí, mọi cặp và mọi mã
 $a$, $b$ S8, ngày 2026-12-13.
 
-**Chia cho 32.767.** Với $x = \lvert n \rvert$ (unsigned 23 bit), đặt
+**DR-06-33** **Chia cho 32.767.** Với $x = \lvert n \rvert$ (unsigned 23 bit), đặt
 $h = \lfloor x / 2^{15} \rfloor$ và $z = (x \bmod 2^{15}) + h$. Khi đó
 $x = 32.767\,h + z$, với $0 \le z \le 33.022$, và
 
@@ -513,6 +513,8 @@ $n_1 = 11.900$. Với $n_0$: $h = 4$, $z = 32.328 + 4 = 32.332 \ge 16.384$, nên
 $r_0 = 5$. Với $n_1$: $h = 0$, $z = 11.900$, nên $r_1 = 0$.
 
 ### 6.9.4. Đổi thang về S8
+
+**DR-06-34**
 
 $$
 y_0 = \mathrm{sat}_{S8}\big(\mathrm{rshift\_RNE}(r_0 M_h,\ s_h)\big), \qquad
@@ -535,7 +537,7 @@ $$
 | K, chế độ chung, tile $j$, khối token $i$ | KV head $j$ | $9i + m$ |
 | K, chế độ tách | KV head $\lfloor m/3\rfloor$ | $t_0+(m\bmod3)$ |
 
-: Mốc $t_0$ lấy từ nhãn. Vòng $v$ là vòng $p$ của Linear tách; K chỉ có vòng 0.
+: **DR-06-35** Mốc $t_0$ lấy từ nhãn. Vòng $v$ là vòng $p$ của Linear tách; K chỉ có vòng 0.
 
 Vị trí của làn là $p = L_{prev} + t$, với $t$ là token của làn và $L_{prev}$
 của lệnh. Làn có `drn_mask` = 0 dùng $p \bmod 512$; kết quả của làn đó không
@@ -546,7 +548,7 @@ ví dụ của mục 6.9.3, $y_0 = \mathrm{RNE}(5 \cdot 64.812 / 2^{16}) = \math
 
 ### 6.9.5. Nhận mục, lịch phát và mục ra
 
-**Nhận mục.** Khối có một thanh ghi chờ, giữ 9 mã S8, `drn_mask`, `drn_col` và
+**DR-06-36** **Nhận mục.** Khối có một thanh ghi chờ, giữ 9 mã S8, `drn_mask`, `drn_col` và
 `drn_tag` của một mục xả cột chẵn.
 
 - **Cột chẵn** được ghi vào thanh ghi chờ khi thanh ghi này trống, và không sinh
@@ -554,19 +556,19 @@ ví dụ của mục 6.9.3, $y_0 = \mathrm{RNE}(5 \cdot 64.812 / 2^{16}) = \math
 - **Cột lẻ** chỉ được nhận khi cột chẵn ngay trước đó có cùng nhãn và mặt nạ.
   Tại cạnh nhận cột lẻ, khối chép cả chín cặp mã sang thanh ghi phát. Thanh ghi
   chờ trống từ chu kỳ sau.
-- **Khoảng cách giữa các cột lẻ.** Lần nhận cột lẻ đầu tiên sau `copy` đặt gốc
+- **DR-06-37** **Khoảng cách giữa các cột lẻ.** Lần nhận cột lẻ đầu tiên sau `copy` đặt gốc
   thời gian cho lịch phát. Mỗi lần nhận cột lẻ sau phải cách lần trước **ít nhất
   18 chu kỳ và một số chẵn chu kỳ**, kể cả khi qua biên tile hoặc chuyển giữa Q
   và K. Tính chẵn lẻ được đếm theo `clk`, kể cả khi khối không nhận mục nào. Ví
   dụ, nếu lần trước ở cạnh 0 và khối lỡ cạnh 18 thì phải chờ ít nhất tới cạnh 20.
   Cột chẵn kế tiếp không phải đợi mốc này.
 - Tầng lấy mục dự báo đúng các điều kiện trên trước khi lấy mục.
-- Trạng thái ghép cặp, gốc thời gian và lịch phát bị xóa khi reset, khi có
+- **DR-06-38** Trạng thái ghép cặp, gốc thời gian và lịch phát bị xóa khi reset, khi có
   `kill`, hoặc khi nhận `copy` của layer mới sau lúc khối RoPE đã xử lý hết
   layer cũ. Chúng không bị đặt lại khi chuyển giữa hai phép Q và K trong cùng
   layer.
 
-**Lịch phát.** Chu kỳ được tính từ cạnh nhận cột lẻ, coi là chu kỳ 0. Làn $m$
+**DR-06-39** **Lịch phát.** Chu kỳ được tính từ cạnh nhận cột lẻ, coi là chu kỳ 0. Làn $m$
 bắt đầu tại $u=2m$, với $m=0\ldots8$. $\Omega_j$ được chốt trước từ lúc nhận cột
 chẵn, còn bit sửa được làm trễ để khớp với $(p,j)$ của làn. Làn bị che vẫn chiếm
 đủ hai chu kỳ nhưng kết quả không được ghi. Mỗi bộ nhân có thể nhận một phép mỗi
@@ -582,7 +584,7 @@ chu kỳ.
 : Lịch dùng bốn bộ nhân của khối RoPE. Toán hạng U26 và U18 vào cổng 27 bit của
 bộ nhân và được thêm bit 0 ở đầu trước khi nhân có dấu.
 
-- **N1:** `P0_DELAY` là một hằng số lẻ, dương và đủ lớn để $C$ đã sẵn sàng khi
+- **DR-06-40** **N1:** `P0_DELAY` là một hằng số lẻ, dương và đủ lớn để $C$ đã sẵn sàng khi
   tính $P_0$. Mọi tích pha $p\,\Omega_j$ rơi vào các chu kỳ cùng tính chẵn lẻ,
   còn mọi tích $P_0$ rơi vào các chu kỳ có tính chẵn lẻ ngược lại. Vì vậy N1
   không bao giờ nhận hai phép trong cùng một chu kỳ, kể cả khi nhiều cặp cùng
@@ -591,14 +593,14 @@ bộ nhân và được thêm bit 0 ở đầu trước khi nhân có dấu.
   định so với $u$, sau khi đã đủ toán hạng.
 - **Bảng $\tau$:** N2 dùng cả hai cổng đọc của bảng $\tau$, đọc cho $C$ rồi cho
   $S$ ở hai chu kỳ liên tiếp.
-- **Độ rộng của $Z$:** khi lập $Z$, $\tau$ được mở rộng trước khi dịch, rồi cộng
+- **DR-06-41** **Độ rộng của $Z$:** khi lập $Z$, $\tau$ được mở rộng trước khi dịch, rồi cộng
   với tích có dấu trên S36.
 
 Các tích, chỉ số, hệ số và mặt nạ phải được làm trễ để luôn khớp với đúng làn.
 
 ![Lịch nhận mục và phát làn của khối RoPE.](figures/build/rope_timing.svg)
 
-**Mục ra.** Mục ra rời khối đúng `ROPE_LAT` chu kỳ sau cạnh nhận cột lẻ, sau khi
+**DR-06-42** **Mục ra.** Mục ra rời khối đúng `ROPE_LAT` chu kỳ sau cạnh nhận cột lẻ, sau khi
 làn 8 tính xong. Ở làn $m$ của mục ra, bit [7:0] là $y_0$ (chiều vật lý $c - 1$)
 và bit [15:8] là $y_1$ (chiều vật lý $c$). `drn_col` bằng $c$; `drn_mask` và
 `drn_tag` lấy từ mục xả cột lẻ.
@@ -610,7 +612,7 @@ phải chờ, 32 cặp liên tiếp của một tile chiếm $32\cdot18=576$ chu
 
 ## 6.10. Softmax
 
-Softmax của token $t$, query head $h$ dùng điểm QK $x_{h,l}$ của mọi key hợp lệ
+**DR-06-43** Softmax của token $t$, query head $h$ dùng điểm QK $x_{h,l}$ của mọi key hợp lệ
 $l < L$, với $L = L_{prev} + t + 1$ (numerical contract):
 
 $$
@@ -642,14 +644,14 @@ Khối QK là khối theo phép của QK. Mục xả QK sau bão hòa có điể
 của query head $m$ ở làn $m$, với key $l = 64b + c$; $b$ là khối key trong nhãn và
 $c$ là cột. Nhãn cũng cho token $t$ và layer $\ell$; $L = L_{prev} + t + 1$.
 
-- **Mặt nạ.** Key hợp lệ khi $l < L$. Các key có $l \ge L$ chỉ xuất hiện ở khối
+- **DR-06-44** **Mặt nạ.** Key hợp lệ khi $l < L$. Các key có $l \ge L$ chỉ xuất hiện ở khối
   key cuối, có điểm 0 và bị khối QK bỏ qua.
-- **Max.** Khối có 9 thanh ghi $m_h$ (S8). Ở mục $l = 0$ ($b = 0$, $c = 0$),
+- **DR-06-45** **Max.** Khối có 9 thanh ghi $m_h$ (S8). Ở mục $l = 0$ ($b = 0$, $c = 0$),
   $m_h \leftarrow x_{h,0}$; key 0 luôn hợp lệ vì $L \ge 1$. Ở mỗi mục hợp lệ khác,
   $m_h \leftarrow \max(m_h, x_{h,l})$.
-- **Ghi điểm.** Với mỗi mục hợp lệ, khối ghi từ $l$ của bộ đệm điểm; bit
+- **DR-06-46** **Ghi điểm.** Với mỗi mục hợp lệ, khối ghi từ $l$ của bộ đệm điểm; bit
   $[8h + 7 : 8h]$ là $x_{h,l}$.
-- **Hàng sẵn sàng.** Mục cuối của hàng có $b = \lceil L/64 \rceil - 1$ và
+- **DR-06-47** **Hàng sẵn sàng.** Mục cuối của hàng có $b = \lceil L/64 \rceil - 1$ và
   $c = 63$. Sau khi xử lý mục này, khối báo hàng sẵn sàng cho khối tạo E kèm
   $(\ell, t, L, m_0 \ldots m_8)$, và giữ các giá trị này tới khi khối tạo E nhận.
 - **Nhận mục.** Khối nhận mọi mục mà tầng lấy mục đã giữ lượt nhận trước. Mục
@@ -667,24 +669,24 @@ Các từ có $l \ge L$ không bao giờ được đọc, nên không cần xóa
 
 ### 6.10.2. Khối tạo E
 
-Khối tạo E bắt đầu một hàng khi khối QK báo hàng sẵn sàng và thanh ghi giữ tổng
+**DR-06-48** Khối tạo E bắt đầu một hàng khi khối QK báo hàng sẵn sàng và thanh ghi giữ tổng
 $S$ đang trống. Khối chép $(\ell, t, L, m_0 \ldots m_8)$ vào thanh ghi hàng và
 đặt $S_h = 0$. Sau đó, với $l = 0 \ldots L - 1$ theo thứ tự, khối thực hiện các
 bước sau.
 
-1. Đọc từ $l$ của bộ đệm điểm, được $x_{0,l} \ldots x_{8,l}$.
+1. **DR-06-49** Đọc từ $l$ của bộ đệm điểm, được $x_{0,l} \ldots x_{8,l}$.
 2. $d_{h,l} = m_h - x_{h,l}$. Hiệu của hai mã S8 tính ở 9 bit; với key hợp lệ nó
    luôn nằm trong $0 \ldots 255$, nên lấy 8 bit thấp (U8).
 3. $E_{h,l} = T_h[d_{h,l}]$ khi bit 7 của $d_{h,l}$ bằng 0, ngược lại $E_{h,l} = 0$.
 4. $S_h \leftarrow S_h + E_{h,l}$ (unsigned 17 bit).
 5. Ghi $(E_{0,l}, \ldots, E_{8,l})$ vào FIFO E.
 
-Sau key $L - 1$, khối chép 9 tổng vào thanh ghi giữ tổng $S$ và kết thúc hàng.
+**DR-06-50** Sau key $L - 1$, khối chép 9 tổng vào thanh ghi giữ tổng $S$ và kết thúc hàng.
 
 ![Khối tạo E và bộ chia. Bảng mũ được nạp khi bắt đầu layer.](figures/build/sm_egen.svg)
 
 - Mọi key $l < L$ đều hợp lệ theo causal mask, nên bước 1–5 không cần mặt nạ.
-- Khối chỉ phát lần đọc key $l$ khi FIFO E còn đủ chỗ cho mọi phần tử đang nằm
+- **DR-06-51** Khối chỉ phát lần đọc key $l$ khi FIFO E còn đủ chỗ cho mọi phần tử đang nằm
   trong pipeline và phần tử mới. Pipeline sau lần đọc không dừng. Khi FIFO E
   luôn có chỗ, khối xử lý một key mỗi chu kỳ, bằng nhịp PV dùng toán hạng.
 - FIFO E đưa $E$ tới [bộ cấp cạnh trái](04-matmul-os-g.md#451-nguồn-theo-phép)
@@ -693,7 +695,7 @@ Sau key $L - 1$, khối chép 9 tổng vào thanh ghi giữ tổng $S$ và kết
 - $S_h \ge 255$, vì key có điểm lớn nhất cho $E = T_h[0] = 255$, và
   $S_h \le 512 \cdot 255 = 130.560$.
 
-**Bộ nhớ bảng mũ** gồm 9 bộ nhớ, mỗi head một bộ $32 \times 32$ bit (128 mã U8).
+**DR-06-52** **Bộ nhớ bảng mũ** gồm 9 bộ nhớ, mỗi head một bộ $32 \times 32$ bit (128 mã U8).
 
 - Ghi khi nạp, một từ 32 bit mỗi chu kỳ: từ $n$ của bảng mũ
   ($n = 0 \ldots 287$) vào bộ nhớ của head $\lfloor n/32 \rfloor$, địa chỉ
@@ -710,7 +712,7 @@ Ví dụ ở layer 0, head 0: $T_0[0 \ldots 10] = 255, 236, 219, 203, 189, 175, 
 
 ### 6.10.3. Bộ chia và thanh ghi chuẩn hóa
 
-Với mỗi $S$ (unsigned 17 bit, $255 \ldots 130.560$), bộ chia tính
+**DR-06-53** Với mỗi $S$ (unsigned 17 bit, $255 \ldots 130.560$), bộ chia tính
 (numerical contract)
 
 $$
@@ -737,8 +739,8 @@ $$
 : Độ rộng của bộ chia. Thuật toán cho đúng $\mathrm{div\_RNE}(4095 \cdot 2^k, S)$ với
 cả 130.306 giá trị của $S$ (kiểm hết ngày 2026-12-13).
 
-- Bộ chia là pipeline nhận một $S$ mỗi chu kỳ, độ trễ cố định `DIV_LAT`.
-- **Thanh ghi chuẩn hóa** giữ 9 cặp $(R_h, k_h)$, token $t$ và layer $\ell$. Nó
+- **DR-06-54** Bộ chia là pipeline nhận một $S$ mỗi chu kỳ, độ trễ cố định `DIV_LAT`.
+- **DR-06-55** **Thanh ghi chuẩn hóa** giữ 9 cặp $(R_h, k_h)$, token $t$ và layer $\ell$. Nó
   có ba trạng thái:
   - *trống*: sau reset, và từ khi tầng lấy mục lấy mục xả PV có $c = 63$ của
     token đang giữ;
@@ -760,7 +762,7 @@ dành bước mang `cap`.
 
 ### 6.10.4. Thứ tự theo token
 
-Với từng $t\in J$ tăng dần, mảng phát QK rồi PV. Mỗi tài nguyên dưới đây chỉ giữ
+**DR-06-56** Với từng $t\in J$ tăng dần, mảng phát QK rồi PV. Mỗi tài nguyên dưới đây chỉ giữ
 dữ liệu của một token tại một thời điểm. Mảng có thể đã tính QK của token kế
 tiếp, nhưng tầng lấy mục chỉ lấy mục xả QK đó sau khi đã lấy mục PV cột 63 của
 token trước.
@@ -782,7 +784,7 @@ QK của token $t + 1$ phải chờ bộ đệm điểm được trả, trong kh
 chờ PV của token $t$ lấy $E$ mới đọc hết và trả bộ đệm điểm, nên lõi bị
 deadlock.
 
-Sau reset, bộ đệm điểm không giữ hàng nào, khối tạo E rỗi, thanh ghi giữ tổng
+**DR-06-57** Sau reset, bộ đệm điểm không giữ hàng nào, khối tạo E rỗi, thanh ghi giữ tổng
 $S$ và thanh ghi chuẩn hóa đều trống, FIFO E rỗng.
 
 ## 6.11. Cộng residual
@@ -795,7 +797,7 @@ bộ đệm ra và cộng bình phương của mã mới vào bảng tổng bìn
 
 ### 6.11.1. Phép tính
 
-Với phần tử của làn $m$, căn hai nhánh với $g = 8$ bit lẻ (numerical contract):
+**DR-06-58** Với phần tử của làn $m$, căn hai nhánh với $g = 8$ bit lẻ (numerical contract):
 
 $$
 L = \mathrm{requant}(q_L;\ M_L, s_L), \qquad
@@ -803,7 +805,7 @@ R = \mathrm{requant}(q_R;\ M_R, s_R), \qquad
 y = \mathrm{sat}_{S16}\big(\mathrm{rshift\_RNE}(L + R,\ 8)\big)
 $$
 
-- $q_R$ là mã S16 của đầu ra O hoặc down ở làn $m$, sau bão hòa.
+- **DR-06-59** $q_R$ là mã S16 của đầu ra O hoặc down ở làn $m$, sau bão hòa.
 - $q_L$ là mã cũ của cùng phần tử trong vùng residual: mã embedding S8 khi xả O
   của layer 0; residual sau FFN của layer trước khi xả O của các layer khác;
   residual sau attention của cùng layer khi xả down.
@@ -838,7 +840,7 @@ $\mathrm{rshift\_RNE}$ 8 bit và một bản bão hòa S16.
 
 ### 6.11.2. Phần tử, đọc và ghi
 
-Phần tử mà làn $m$ xử lý được xác định từ mục xả, với $g = \lfloor m/3 \rfloor$:
+**DR-06-60** Phần tử mà làn $m$ xử lý được xác định từ mục xả, với $g = \lfloor m/3 \rfloor$:
 
 - Ở chế độ chung, tile $j$, khối token $i$: token $9i + m$, kênh $64j + c$.
 - Ở chế độ tách, vòng $p$: token $t_0+m-3g$, kênh $64(3p + g) + c$. Token đầu
@@ -847,18 +849,18 @@ Phần tử mà làn $m$ xử lý được xác định từ mục xả, với $
 Quy tắc này áp dụng cả khi khối FFN đọc và ghi. Làn có bit `drn_mask` bằng 0
 không đọc, không ghi và không cộng bình phương.
 
-- **Nhận mục.** Hai lần nhận mục xả liên tiếp phải cách nhau ít nhất 6 chu kỳ.
+- **DR-06-61** **Nhận mục.** Hai lần nhận mục xả liên tiếp phải cách nhau ít nhất 6 chu kỳ.
   Nhịp nhận 1/6 này cao hơn nhịp tối thiểu mà O (1/9) và down (1/24) yêu cầu.
 - **Đọc $q_L$.** Ở chu kỳ nhận mục, khối gửi tối đa 9 yêu cầu đọc, mỗi yêu cầu
   kèm $(t, k)$, tới cổng B của
   [bộ đệm activation](03-du-lieu-bo-nho.md#323-bộ-đệm-activation). Các yêu cầu
   được phát trong cùng một cạnh và dữ liệu trả về sau `B_LAT` chu kỳ.
-- **Ghi $y$.** Mục ra gồm 9 mã $y$ (16 bit), `drn_mask`, `drn_col` và
+- **DR-06-62** **Ghi $y$.** Mục ra gồm 9 mã $y$ (16 bit), `drn_mask`, `drn_col` và
   `drn_tag` của mục xả. Bộ chọn đích ghi mục ra vào vùng residual, đúng phần
   tử đã đọc, đè lên $q_L$.
 - **Hệ số.** Khối lấy hệ số căn nhánh của phép cộng đang chạy từ thanh ghi hệ
   số theo head.
-- **Độ trễ.** Từ lúc nhận mục tới lúc mục ra rời khối mất đúng `RES_LAT` chu
+- **DR-06-63** **Độ trễ.** Từ lúc nhận mục tới lúc mục ra rời khối mất đúng `RES_LAT` chu
   kỳ.
 
 Mỗi phần tử được đọc và ghi đúng một lần trong một phép, nên lần đọc của một mục
@@ -866,7 +868,7 @@ không trùng phần tử với lần ghi của mục trước.
 
 ### 6.11.3. Bảng tổng bình phương
 
-Bảng giữ $Q_t = \sum_k y_{t,k}^2$ (unsigned 40 bit) của mỗi token $t$ của
+**DR-06-64** Bảng giữ $Q_t = \sum_k y_{t,k}^2$ (unsigned 40 bit) của mỗi token $t$ của
 lượt, cho RMSNorm kế tiếp.
 
 - Bảng có 9 bank LUTRAM. Token $t$ nằm ở bank $t \bmod 9$, địa chỉ
@@ -875,20 +877,20 @@ lượt, cho RMSNorm kế tiếp.
 - **Chế độ tách:** token $t_0+r$ nhận ba làn $r$, $3 + r$, $6 + r$ của cùng
   mục, nên cộng $y_r^2 + y_{3+r}^2 + y_{6+r}^2$ vào ô của token đó. Ở layer
   cuối khi prefill, đó là token $T - 1$.
-- **Gửi tổng bình phương.** Đúng `SQUARE_LAT` chu kỳ sau cạnh nhận `sat`, khối
+- **DR-06-65** **Gửi tổng bình phương.** Đúng `SQUARE_LAT` chu kỳ sau cạnh nhận `sat`, khối
   residual phát một `square` tính từ mã $y$ đã bão hòa. Việc này không phụ thuộc
   vào việc mục ra phải chờ ghi vào đích. Mỗi bank được bật sẽ nhận phần đóng góp
   đã gộp theo token. Khối residual đặt:
   - `replace=1` khi $c=0$ và chỉ số tile hoặc vòng bằng 0.
   - `last=1` ở mục cuối của O hoặc down, xác định theo nhãn và cột, kể cả khi
     khối token cuối không đủ 9 làn.
-- **Cập nhật bảng.** Bảng tổng bình phương tự đọc, cộng và ghi. Giá trị nhận
+- **DR-06-66** **Cập nhật bảng.** Bảng tổng bình phương tự đọc, cộng và ghi. Giá trị nhận
   được được thêm các bit 0 ở đầu để thành U40. Với `replace=1`, bảng ghi thẳng
   giá trị mới; nếu không, bảng cộng giá trị này vào ô cũ. Lần ghi xảy ra đúng
   `SUM_LAT` chu kỳ sau khi nhận `square`. Nếu đọc lại cùng ô tại cạnh đang ghi,
   bảng phải chuyển tiếp (forward) kết quả mới nhất. `sum_done` chỉ phát tại cạnh
   mà mục có `last=1` được ghi thật.
-- **Nguồn embedding.** Khối ghi embedding gửi tổng đầy đủ của từng token với
+- **DR-06-67** **Nguồn embedding.** Khối ghi embedding gửi tổng đầy đủ của từng token với
   `replace=1`, và đặt `last=1` chỉ khi $t=T-1$. Trong trạng thái `EMB`,
   `sum_done` được dùng bởi khối ghi embedding. Trong trạng thái `RUN`, bộ điều
   phối dùng xung này cho O và down.
@@ -899,14 +901,14 @@ lượt, cho RMSNorm kế tiếp.
 | Tổng ba làn ở chế độ tách | Unsigned 32 bit | $\le 3 \cdot 2^{30}$ |
 | $Q_t$ | Unsigned 40 bit | $\le 576 \cdot 2^{30}$ |
 
-: Độ rộng của tổng bình phương.
+: **DR-06-68** Độ rộng của tổng bình phương.
 
 Sau reset, nội dung bảng không xác định. Embedding khởi tạo từng ô. Mỗi phép
 residual thay tổng cũ bằng giá trị mới ở mục đầu tiên của từng token.
 
 ## 6.12. RMSNorm
 
-Khối RMSNorm nằm ngoài đường xả. Mỗi lần chạy, khối chuẩn hóa vector 576 mã
+**DR-06-69** Khối RMSNorm nằm ngoài đường xả. Mỗi lần chạy, khối chuẩn hóa vector 576 mã
 của mỗi token trong vùng residual và ghi mã A12 vào vùng đầu vào Linear của
 [bộ đệm activation](03-du-lieu-bo-nho.md#323-bộ-đệm-activation).
 
@@ -918,7 +920,7 @@ của mỗi token trong vùng residual và ghi mã A12 vào vùng đầu vào Li
 
 : Ba loại lần chạy của khối RMSNorm.
 
-Khối bắt đầu một lần chạy khi đủ cả ba điều kiện:
+**DR-06-70** Khối bắt đầu một lần chạy khi đủ cả ba điều kiện:
 
 1. Phép ghi vùng residual ngay trước (xả O, xả down hoặc ghi embedding) đã ghi
    xong mọi phần tử và cập nhật xong bảng tổng bình phương.
@@ -932,7 +934,7 @@ cuối của bước 2 đã được ghi.
 
 ### 6.12.1. Bước 1: hệ số chuẩn hóa
 
-Với mỗi token $t$, khối tính hệ số chuẩn hóa $(u_t, e_t)$ từ $Q_t$ của
+**DR-06-71** Với mỗi token $t$, khối tính hệ số chuẩn hóa $(u_t, e_t)$ từ $Q_t$ của
 [bảng tổng bình phương](#6113-bảng-tổng-bình-phương) (numerical contract):
 
 $$
@@ -959,11 +961,11 @@ $$
   là trung bình bình phương cộng epsilon, thang $2^{-40}$.
 - $\mathrm{bitlen}(\mu)$ là vị trí bit 1 cao nhất của $\mu$ cộng 1. Phép chia
   lấy sàn cả khi tử âm, ví dụ $\lfloor -17/2 \rfloor = -9$.
-- Kết quả làm tròn trước khi chặn vào miền của $w$ phải giữ ít nhất 19 bit, vì
+- **DR-06-72** Kết quả làm tròn trước khi chặn vào miền của $w$ phải giữ ít nhất 19 bit, vì
   giá trị có thể bằng 262.144. Các số dịch $24+2e_t$ và $s_\gamma+14+e_t$ phải
   được tính bằng số có dấu ít nhất 8 bit, rồi mới đổi sang độ lệch so với
   `S_MIN`.
-- $v_0 \ldots v_{192}$ là 193 nút U14 của bảng R192. Chỉ làm tròn đúng một lần,
+- **DR-06-73** $v_0 \ldots v_{192}$ là 193 nút U14 của bảng R192. Chỉ làm tròn đúng một lần,
   trên toàn bộ tử số của $u_t$; không được làm tròn riêng
   $(v_h - v_{h+1}) f / 1.024$.
 
@@ -989,7 +991,7 @@ $w = \mathrm{RNE}(10.995.116 / 2^6) = 171.799$, $h = 103$, $f = 791$. Với
 $v_{103} = 10.143$, $v_{104} = 10.112$, tử bằng $10.361.911$ và $u_t = 10.119$.
 Đầu ra của mọi kênh là 0 vì mã vào bằng 0.
 
-- Bước 1 là pipeline nhận một token mỗi chu kỳ, lần lượt $t = 0 \ldots T - 1$.
+- **DR-06-74** Bước 1 là pipeline nhận một token mỗi chu kỳ, lần lượt $t = 0 \ldots T - 1$.
   Với các lần chạy chỉ dùng token $T - 1$, khối chỉ tính $t = T - 1$.
 - $(M_\mu, s_\mu)$ đọc một lần ở đầu lần chạy: từ bộ đệm hệ số layer với RMSNorm
   của layer, từ thanh ghi của khối với RMSNorm cuối.
@@ -998,7 +1000,7 @@ $v_{103} = 10.143$, $v_{104} = 10.112$, tử bằng $10.361.911$ và $u_t = 10.1
 
 ### 6.12.2. Bước 2: nhân gamma
 
-Sau khi bước 1 ghi xong token cuối, khối đọc lại vùng residual theo thứ tự sau:
+**DR-06-75** Sau khi bước 1 ghi xong token cuối, khối đọc lại vùng residual theo thứ tự sau:
 
 ```text
 for i = floor(first/9) .. floor((first + count - 1)/9):
@@ -1006,7 +1008,7 @@ for i = floor(first/9) .. floor((first + count - 1)/9):
         làn m: t = 9i + m, chỉ bật nếu first <= t < first + count
 ```
 
-Với phần tử của làn $m$ (numerical contract):
+**DR-06-76** Với phần tử của làn $m$ (numerical contract):
 
 $$
 y = \mathrm{sat}_{S12}\Big(\mathrm{rshift\_RNE}\big(q\, u_t\, M_\gamma[k],\ s_\gamma[k] + 14 + e_t\big)\Big)
@@ -1021,7 +1023,7 @@ $$
 - $(u_t, e_t)$ của 9 token đọc từ bank $m$, địa chỉ $i$ của bảng $(u, e)$.
 - Nhân $q u_t$ trước rồi nhân với $M_\gamma$. Giữ đủ tích tới lần làm tròn duy
   nhất ở cuối.
-- Khối ghi 9 mã $y$ (signed 12 bit, mở rộng dấu thành 16 bit) vào vùng đầu vào
+- **DR-06-77** Khối ghi 9 mã $y$ (signed 12 bit, mở rộng dấu thành 16 bit) vào vùng đầu vào
   Linear, cùng token và kênh, qua cổng B. 9 phần tử nằm ở 9 bank khác nhau nên
   ghi trong một chu kỳ.
 - Làn có $t \ge T$ không đọc và không ghi. Lần chạy chỉ dùng token $T - 1$ chỉ
@@ -1053,7 +1055,7 @@ $(u_t, e_t)$ để khớp với dữ liệu đọc từ bộ đệm activation.
 | Thanh ghi hệ số cuối | $(M_\mu, s_\mu)$ của RMSNorm cuối; $\varepsilon$ | 2 thanh ghi 32 bit | Từ khối hệ số toàn cục |
 | Bảng $(u, e)$ | $(u_t, e_t)$ của mọi token của lượt | 9 bank LUTRAM $57 \times 19$ bit | Bước 1 |
 
-: Bộ nhớ của khối RMSNorm.
+: **DR-06-78** Bộ nhớ của khối RMSNorm.
 
 Để lấy $(v_h,v_{h+1})$ trong một lần đọc, khối đọc bank chẵn tại địa chỉ
 $\lfloor(h+1)/2\rfloor$ và bank lẻ tại địa chỉ $\lfloor h/2\rfloor$. Khi $h$
@@ -1068,7 +1070,7 @@ RMSNorm của mọi layer và RMSNorm cuối dùng chung bảng R192 và $\varep
 
 ## 6.13. FFN
 
-Khối FFN là khối theo phép của gate và up. Khi xả gate, khối tra bảng SiLU và
+**DR-06-79** Khối FFN là khối theo phép của gate và up. Khi xả gate, khối tra bảng SiLU và
 ghi mã SiLU vào vùng product của
 [bộ đệm activation](03-du-lieu-bo-nho.md#323-bộ-đệm-activation). Khi xả up, khối
 đọc lại mã SiLU của cùng phần tử, nhân với mã up, đổi thang và ghi tích đè lên
@@ -1083,7 +1085,7 @@ cũng là kênh vào của down. Làn có bit `drn_mask` bằng 0 không tra b�
 
 ### 6.13.1. Phép tính
 
-Với phần tử của làn $m$ (numerical contract):
+**DR-06-80** Với phần tử của làn $m$ (numerical contract):
 
 $$
 \sigma = Y_\ell[q_g + 2.048], \qquad
@@ -1095,7 +1097,7 @@ $$
 - $Y_\ell$ là bảng SiLU 4.096 mã S12 của layer $\ell$. Chỉ số $q_g + 2.048$ là
   $q_g$ đảo bit 11, không cần bộ cộng.
 - $\sigma$ là mã SiLU, được tính khi xả gate và đọc lại từ vùng product khi xả up.
-- $(M_k, s_k)$ là **hệ số tích** của kênh $k$, thuộc lớp đổi scale, đã gộp
+- **DR-06-81** $(M_k, s_k)$ là **hệ số tích** của kênh $k$, thuộc lớp đổi scale, đã gộp
   smoothing của down. Vì $s_k \ge 20$, phép nhân–dịch chỉ dịch phải.
 - Mở rộng dấu $\sigma$ và $q_u$ trước khi nhân. Giữ đủ $P M_k$ tới lần làm tròn
   duy nhất, rồi bão hòa về S12.
@@ -1125,26 +1127,26 @@ tích S39 được mở rộng dấu lên S40.
 
 ### 6.13.2. Nhận mục, đọc và ghi
 
-- **Nhận mục.** Ở cả gate và up, hai lần nhận mục xả liên tiếp phải cách nhau ít
+- **DR-06-82** **Nhận mục.** Ở cả gate và up, hai lần nhận mục xả liên tiếp phải cách nhau ít
   nhất 6 chu kỳ. Nhịp nhận 1/6 này cao hơn nhịp tối thiểu 1/9.
 - **Mục đầu của up.** Điều kiện này áp dụng cho mục xả đầu tiên của up tile $j$
   (chế độ chung: khối token 0, $c = 0$) hoặc của vòng up $p$ (chế độ tách:
   $c = 0$). Tầng lấy mục chỉ được lấy mục này khi mọi mục ra trước đó đã được
   ghi vào đích, tức là $n_{giu}=n_{ra}=0$ trước cạnh lấy. Điều kiện được kiểm
   tra trước khi giữ chỗ cho chính mục này.
-- **Phát làn.** Gọi $v$ là cạnh khối FFN nhận mã bão hòa. Tại cạnh này, khối
+- **DR-06-83** **Phát làn.** Gọi $v$ là cạnh khối FFN nhận mã bão hòa. Tại cạnh này, khối
   chốt mã, nhãn, cột, mặt nạ và, với up, cả hệ số tích. Chín làn được xử lý
   trong 5 lượt: ở lượt $i=0\ldots4$, khối xử lý làn $2i$ và $2i+1$, bỏ qua làn
   có chỉ số vượt 8 và mọi làn bị che. Làn bị che vẫn giữ lượt của nó; không dồn
   các làn còn lại lên. Toán hạng của từng lượt được giữ tới khi phát, kể cả khi
   mục kế tiếp đã tới.
-- **Gate.** Tại cạnh $v+i$, khối tra hai địa chỉ trong nửa $\ell\bmod2$ của bảng
+- **DR-06-84** **Gate.** Tại cạnh $v+i$, khối tra hai địa chỉ trong nửa $\ell\bmod2$ của bảng
   SiLU (nửa này đã sẵn sàng) và nhận $\sigma$ sau `SILU_LAT` chu kỳ.
-- **Up.** Tại cạnh $v$, khối phát một lần đọc cổng B cho mọi làn hợp lệ. Mã
+- **DR-06-85** **Up.** Tại cạnh $v$, khối phát một lần đọc cổng B cho mọi làn hợp lệ. Mã
   $q_u$ và hệ số được làm trễ để khớp với dữ liệu trả về. Tại cạnh $v+$ `B_LAT`
   $+i$, hai làn tính nhận toán hạng của lượt $i$. Mỗi làn tính trả $y$ sau
   `MUL_LAT` chu kỳ.
-- **Gom.** Kết quả của năm lượt được làm trễ để ra cùng một cạnh, kèm nhãn và
+- **DR-06-86** **Gom.** Kết quả của năm lượt được làm trễ để ra cùng một cạnh, kèm nhãn và
   mặt nạ của mục. Ở cả gate và up, cả vector 9 mã, mở rộng dấu thành S16, rời
   khối tại cạnh $v+$ `FFN_LAT`. Bộ chọn đích ghi $\sigma$ khi xả gate và ghi đè
   bằng $y$ khi xả up. Vì nhiều mục có thể chồng nhau trong khối, mỗi mục phải có
@@ -1155,12 +1157,12 @@ Mỗi phần tử của vùng product được ghi một lần khi xả gate, r�
 ghi một lần khi xả up. Trong phép up, lần đọc của một mục không trùng phần tử
 với lần ghi của mục khác.
 
-Down đọc vùng product qua cổng A. Phép down chỉ bắt đầu khi mục ra cuối của
+**DR-06-87** Down đọc vùng product qua cổng A. Phép down chỉ bắt đầu khi mục ra cuối của
 phép up đã được ghi.
 
 ### 6.13.3. Bảng SiLU
 
-Bảng SiLU có hai nửa. Nửa $h$ giữ bảng $Y_\ell$ của layer có $\ell \bmod 2 = h$.
+**DR-06-88** Bảng SiLU có hai nửa. Nửa $h$ giữ bảng $Y_\ell$ của layer có $\ell \bmod 2 = h$.
 
 - Mỗi nửa gồm một BRAM36 $4.096\times9$ giữ bit [8:0] của mã và một BRAM18
   $4.096\times4$ giữ bit [11:9] ở ba bit thấp; bit dư được ghi 0. Cả hai khối
@@ -1171,7 +1173,7 @@ Bảng SiLU có hai nửa. Nửa $h$ giữ bảng $Y_\ell$ của layer có $\ell
   $\ell \bmod 2$, một từ mỗi chu kỳ. Từ $n$ chứa $Y_\ell[2n]$ ở bit [11:0] và
   $Y_\ell[2n + 1]$ ở bit [27:16]; hai cổng của nửa đó ghi hai mã trong cùng
   chu kỳ. Bit [15:12] và [31:28] là bit mở rộng dấu, không lưu.
-- Chỉ được ghi vào nửa đang `LOADING` cho đúng layer. Không được đọc nửa đang
+- **DR-06-89** Chỉ được ghi vào nửa đang `LOADING` cho đúng layer. Không được đọc nửa đang
   nạp. Reset hoặc hủy lượt làm mất hiệu lực cả hai nửa.
 
 ## 6.14. Khối ghi embedding
@@ -1184,7 +1186,7 @@ tính tổng bình phương cho RMSNorm trước attention của layer 0.
 
 ### 6.14.1. Phép tính
 
-Với token $t$ của lượt có ID $v$ và kênh $k = 0 \ldots 575$ (numerical contract):
+**DR-06-90** Với token $t$ của lượt có ID $v$ và kênh $k = 0 \ldots 575$ (numerical contract):
 
 $$
 x_{t,k} = \mathrm{sat}_{S8}\big(\mathrm{rshift\_RNE}(qW[v, k]\, M_v,\ s_v)\big), \qquad
@@ -1220,7 +1222,7 @@ Khối có một làn: một bản nhân–dịch, một bản bão hòa S8 và 
 
 ### 6.14.2. Bộ đệm bản ghi
 
-**Bộ đệm bản ghi** có hai ngăn. Mỗi ngăn nhận một bản ghi 640 byte,
+**DR-06-91** **Bộ đệm bản ghi** có hai ngăn. Mỗi ngăn nhận một bản ghi 640 byte,
 giữ mã và hệ số của một token. Token $t$ dùng ngăn $t \bmod 2$.
 
 - Với mỗi token đã qua kiểm tra ID, theo thứ tự token, DMA đọc bản ghi của hàng
@@ -1235,12 +1237,12 @@ giữ mã và hệ số của một token. Token $t$ dùng ngăn $t \bmod 2$.
 
 ### 6.14.3. Ghi và tổng bình phương
 
-Từ cạnh sau khi từ 9 của bản ghi được ghi, khối có thể phát các byte
+**DR-06-92** Từ cạnh sau khi từ 9 của bản ghi được ghi, khối có thể phát các byte
 $k=0\ldots575$ vào pipeline, mỗi chu kỳ một byte. Hệ số được chốt riêng cho từng
 ngăn khi ghi từ 9 và đi cùng byte qua pipeline. Nếu FIFO ra còn chỗ và ngăn kế
 đã đầy, khối phát byte 0 của token kế ngay sau byte 575 của token trước.
 
-- **Ghi.** Mỗi chu kỳ, khối gửi một phần tử $x_{t,k}$, mở rộng dấu thành 16 bit,
+- **DR-06-93** **Ghi.** Mỗi chu kỳ, khối gửi một phần tử $x_{t,k}$, mở rộng dấu thành 16 bit,
   kèm $(t, k)$ tới đường ghi của bộ đệm activation, vào vùng residual. Đường ghi
   đưa phần tử tới bank $b(t,k)$
   ([mục 3.2.3](03-du-lieu-bo-nho.md#323-bộ-đệm-activation)).
@@ -1248,12 +1250,12 @@ ngăn khi ghi từ 9 và đi cùng byte qua pipeline. Nếu FIFO ra còn chỗ v
   `EMB_FIFO_DEPTH` phần tử, rồi tới đường ghi bằng bắt tay valid/ready. Khối chỉ
   đọc byte kế tiếp khi số phần tử trong FIFO cộng số phần tử đang trong pipeline
   nhỏ hơn `EMB_FIFO_DEPTH`.
-- **Tổng bình phương.** Tổng chỉ được cập nhật khi có `emb_x_valid`, nên không
+- **DR-06-94** **Tổng bình phương.** Tổng chỉ được cập nhật khi có `emb_x_valid`, nên không
   bị cộng lại trong lúc FIFO chờ ghi. Với $k=0$, khối đặt $Q=x^2$; với các kênh
   còn lại, khối đặt $Q=Q_{\mathrm{old}}+x^2$. Tại $k=575$, khối gửi
   **giá trị mới** của $Q$, thêm bit 0 ở đầu thành U32, qua `square` tới ô của
   token $t$.
-- **Xong.** Khối theo dõi riêng hai sự kiện: phần tử cuối của token $T - 1$ đã
+- **DR-06-95** **Xong.** Khối theo dõi riêng hai sự kiện: phần tử cuối của token $T - 1$ đã
   được ghi vào bộ đệm activation, và $Q_{T-1}$ đã vào bảng tổng bình phương. Khi
   có đủ cả hai, khối báo xong cho bộ điều phối và khối RMSNorm được phép chạy.
 
@@ -1265,20 +1267,20 @@ chu kỳ mỗi token: 294.912 chu kỳ khi $T = 512$, cộng độ trễ pipelin
 
 ## 6.15. Argmax và logits
 
-Khối argmax là khối theo phép của LM head. Mỗi mục xả của vòng $p$, cột $c$ có
+**DR-06-96** Khối argmax là khối theo phép của LM head. Mỗi mục xả của vòng $p$, cột $c$ có
 logit S8 ở làn 0, 3, 6, sau nhân–dịch về thang logits chung và bão hòa. Làn
 $3g$ là logit của token $v_g = 192p + 64g + c$, $g = 0, 1, 2$.
 
 ### 6.15.1. Chọn token
 
-Khối giữ hai thanh ghi: logit tốt nhất $b$ (S8) và ID $u$ (unsigned 16 bit).
+**DR-06-97** Khối giữ hai thanh ghi: logit tốt nhất $b$ (S8) và ID $u$ (unsigned 16 bit).
 
 - Với mỗi mục xả, khối xét lần lượt ba ứng viên $(z_g, v_g)$, $g = 0, 1, 2$,
   trong đó $z_g$ là logit của token $v_g$. Ứng viên thay $(b, u)$ khi $z_g > b$,
   hoặc khi $z_g = b$ và $v_g < u$ (numerical contract: khi bằng nhau thì chọn ID
   nhỏ nhất).
 - Ở mục đầu của LM head ($p = 0$, $c = 0$), ứng viên $g = 0$ luôn thay $(b, u)$.
-- Sau mục cuối ($p = n_V/192 - 1$, $c = 63$), khối giữ ID $u$ vừa cập nhật,
+- **DR-06-98** Sau mục cuối ($p = n_V/192 - 1$, $c = 63$), khối giữ ID $u$ vừa cập nhật,
   báo xong và giữ ID tới khi token được nhận hoặc lượt bị hủy.
 
 Các mục xả không đi theo ID tăng dần: mục $(p, c)$ mang ID $192p + c$,
@@ -1290,7 +1292,7 @@ Khối nhận một mục xả mỗi chu kỳ, có độ trễ cố định và 
 
 ### 6.15.2. Ghi logits
 
-Khi lệnh có `cmd_logits_en` = 1, khối argmax còn gom logits vào **bộ đệm
+**DR-06-99** Khi lệnh có `cmd_logits_en` = 1, khối argmax còn gom logits vào **bộ đệm
 logits** để DMA ghi ra [vùng ghi
 logits](03-du-lieu-bo-nho.md#316-vùng-ghi-logits).
 
@@ -1300,9 +1302,9 @@ logits](03-du-lieu-bo-nho.md#316-vùng-ghi-logits).
 - Sau mục $c = 63$ của vòng $p$, ngăn đầy và DMA ghi ngăn ra DDR. Ngăn trống
   lại khi cổng bộ nhớ đã nhận nhịp dữ liệu cuối của ngăn.
 - Tầng lấy mục chỉ lấy mục cột 0 của vòng $p$ khi ngăn $p\bmod2$ trống.
-- Mỗi ngăn có ba nhóm 64 byte. Trong cùng một cạnh, mỗi nhóm ghi được một byte
+- **DR-06-100** Mỗi ngăn có ba nhóm 64 byte. Trong cùng một cạnh, mỗi nhóm ghi được một byte
   tại vị trí $c$. DMA phải đọc được đủ 64 byte của một nhóm trong một chu kỳ, kể
   cả khi argmax đang ghi ngăn kia. Bộ đệm dùng thanh ghi hoặc LUTRAM, miễn là
   đáp ứng cả hai yêu cầu này. Sau reset, cả hai ngăn trống.
 
-Khi `cmd_logits_en` = 0, khối không ghi bộ đệm logits và không chờ ngăn trống.
+**DR-06-101** Khi `cmd_logits_en` = 0, khối không ghi bộ đệm logits và không chờ ngăn trống.

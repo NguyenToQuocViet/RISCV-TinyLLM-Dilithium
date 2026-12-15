@@ -9,20 +9,20 @@ ngay_chot:
 
 ### 4.1.1. Giá trị
 
-Theo [tham số tổng hợp](01-tong-quan.md#131-tham-số-lúc-tổng-hợp),
+**DR-04-01** Theo [tham số tổng hợp](01-tong-quan.md#131-tham-số-lúc-tổng-hợp),
 mảng $M \times N = 9 \times 64$ dùng 576 DSP48E2. Mỗi PE giữ và cộng dồn
 một kết quả tại chỗ tới khi xong (output-stationary).
 
 ### 4.1.2. Cột và head
 
-$N = d_h = 64$. Mỗi tile Q hoặc K chứa trọn một head, dùng một scale (numerical
+**DR-04-02** $N = d_h = 64$. Mỗi tile Q hoặc K chứa trọn một head, dùng một scale (numerical
 contract) và chứa đủ các cặp chiều RoPE $(j, j + 32)$. Nhờ hoán vị hàng W, hai
 chiều của một cặp ra ở hai cột liền nhau. Mỗi hàng PV trả đủ 64 chiều của một
 head.
 
 ### 4.1.3. Nhóm hàng
 
-Mảng có $G = n_{kv} = 3$ nhóm, mỗi nhóm gồm $R = n_h/n_{kv} = 3$ hàng liền nhau.
+**DR-04-03** Mảng có $G = n_{kv} = 3$ nhóm, mỗi nhóm gồm $R = n_h/n_{kv} = 3$ hàng liền nhau.
 Khi chạy QK và PV, ba nhóm xử lý song song ba KV head. Nhóm $g$ dùng K hoặc V
 của KV head $g$ cho cả ba query head của nhóm, và cộng dồn PV qua mọi key ngay
 trong nhóm đó. Vì vậy không cần mạch cộng tổng con PV giữa các nhóm.
@@ -32,7 +32,7 @@ Với [SmolLM2-135M](01-tong-quan.md#132-tham-số-model), mọi Linear và LM h
 
 ### 4.1.4. Hệ quả
 
-**Decode.** Bộ cấp cạnh trên phải cấp được $G \cdot N \cdot 8$ = 1.536 bit (192
+**DR-04-04** **Decode.** Bộ cấp cạnh trên phải cấp được $G \cdot N \cdot 8$ = 1.536 bit (192
 byte) mỗi chu kỳ. Tốc độ này ít nhất gấp ba băng thông DDR trong
 [khoảng S3](00-ranh-gioi.md#03-giả-định-hệ-thống): ở 300 MHz, DDR cấp 44,7–57,7
 byte mỗi chu kỳ; ở 250 MHz, cổng 512 bit giới hạn ở 64 byte mỗi chu kỳ (16,0
@@ -56,7 +56,7 @@ gồm LM head, attention, chu kỳ kết thúc và các khoảng chờ.
 
 ### 4.2.1. Hàng, cột và nhóm
 
-- Hàng được đánh số $m = 0 \ldots M - 1$. Hàng $m$ thuộc nhóm $g = \lfloor m / R
+- **DR-04-05** Hàng được đánh số $m = 0 \ldots M - 1$. Hàng $m$ thuộc nhóm $g = \lfloor m / R
   \rfloor$ và là hàng $r = m - gR$ trong nhóm. Ví dụ hàng 4 là hàng 1 của nhóm 1.
 - Cột được đánh số $n = 0 \ldots N - 1$.
 - Mỗi hàng nhận activation riêng từ cạnh trái của mảng và phát tới mọi cột.
@@ -75,7 +75,7 @@ gồm LM head, attention, chu kỳ kết thúc và các khoảng chờ.
 
 : Hai chế độ của mảng.
 
-Ba nhóm dùng cùng chế độ trong suốt một phép.
+**DR-04-06** Ba nhóm dùng cùng chế độ trong suốt một phép.
 
 - **Tile đầu ra** thứ $j$ của một Linear là 64 phần tử đầu ra liền nhau
   $o = 64j \ldots 64j + 63$. Phần tử đầu ra $o$ được tính từ hàng $o$ của W.
@@ -95,11 +95,11 @@ Trong bảng dưới đây, $C$ là số token của phép và $t_0$ là token �
 | QK | Tách | Query head $h = 3g + r$ của token đang tính | Key $64b + n$ của khối key $b$ | Cả 9 hàng |
 | PV | Tách | Query head $h = 3g + r$ của token đang tính | Chiều $n$ của head | Cả 9 hàng |
 
-: Vai trò của hàng và cột. Linear khi decode là trường hợp $T = 1$.
+: **DR-04-07** Vai trò của hàng và cột. Linear khi decode là trường hợp $T = 1$.
 
 ### 4.2.3. Tắt hàng
 
-Khi bắt đầu một phép, matmul engine đặt `row_en` của 9 hàng theo mô tả phép,
+**DR-04-08** Khi bắt đầu một phép, matmul engine đặt `row_en` của 9 hàng theo mô tả phép,
 cùng lúc với chế độ, rồi giữ nguyên tới hết phép.
 
 - Hàng có `row_en = 0` bị tắt clock enable của thanh ghi dữ liệu và của DSP. Khi
@@ -114,7 +114,7 @@ cùng lúc với chế độ, rồi giữ nguyên tới hết phép.
 
 ### 4.3.1. Cấu hình DSP48E2
 
-Mỗi PE gồm một DSP48E2 thực hiện nhân–cộng vào thanh ghi P và một thanh ghi đệm
+**DR-04-09** Mỗi PE gồm một DSP48E2 thực hiện nhân–cộng vào thanh ghi P và một thanh ghi đệm
 30 bit nằm ngoài DSP (AMD UG579).
 
 ![Đường nhân–cộng và thanh ghi đệm của PE.](figures/build/mm_pe.svg)
@@ -132,13 +132,13 @@ Mỗi PE gồm một DSP48E2 thực hiện nhân–cộng vào thanh ghi P và m
 
 : Cấu hình DSP48E2 của PE.
 
-Cây phát mang toán hạng S12. A12 được giữ nguyên, Q8 được mở rộng dấu, còn $E$
+**DR-04-10** Cây phát mang toán hạng S12. A12 được giữ nguyên, Q8 được mở rộng dấu, còn $E$
 (U8) được thêm các bit 0 ở đầu. Tại thanh ghi lá, toán hạng S12 được mở rộng dấu
 lên 18 bit trước khi vào cổng B.
 
 ### 4.3.2. Điều khiển và bắt đầu tile mới
 
-Ba bit điều khiển `acc`, `first`, `cap` đi cùng activation và phải tới tầng cộng
+**DR-04-11** Ba bit điều khiển `acc`, `first`, `cap` đi cùng activation và phải tới tầng cộng
 đúng chu kỳ có tích tương ứng. Bộ điều khiển chỉ phát các tổ hợp sau.
 
 | `acc` | `first` | `cap` | Tầng cộng | Thanh ghi đệm |
@@ -157,10 +157,10 @@ xảy ra khi chuỗi còn cột chưa xả.
 - `first = 1` chọn $Z = 0$. Khi có tích đầu tile, P nhận thẳng tích đó, nên
   không mất một chu kỳ để xóa P. Tile đầu của phép dùng `cap = 0`. Các tile sau
   dùng `cap = 1` để chép tổng cũ trong P vào thanh ghi đệm ở cùng cạnh.
-- Sau toán hạng cuối của phép, bộ điều khiển phát thêm một **chu kỳ kết thúc**
+- **DR-04-12** Sau toán hạng cuối của phép, bộ điều khiển phát thêm một **chu kỳ kết thúc**
   (dòng cuối của bảng) để chép tổng của tile cuối vào thanh ghi đệm và đưa P về 0.
 
-`acc` và `first` được giải mã thành OPMODE 9 bit. `cap` chỉ điều khiển thanh ghi
+**DR-04-13** `acc` và `first` được giải mã thành OPMODE 9 bit. `cap` chỉ điều khiển thanh ghi
 đệm.
 
 | Bit OPMODE | Bộ chọn | Giá trị |
@@ -174,7 +174,7 @@ xảy ra khi chuỗi còn cột chưa xả.
 
 ### 4.3.3. Thanh ghi đệm
 
-Tại một hàng đang bật, khi `cap` hợp lệ, cả 64 cột đồng thời nạp giá trị cũ
+**DR-04-14** Tại một hàng đang bật, khi `cap` hợp lệ, cả 64 cột đồng thời nạp giá trị cũ
 $P[29{:}0]$ vào thanh ghi đệm. Ở 63 cạnh tiếp theo, kể cả các chu kỳ trống, cột
 $n$ nhận giá trị cũ của cột $n+1$ và cột 63 nhận 0. Ngoài 64 cạnh này, thanh ghi
 đệm giữ nguyên.
@@ -182,9 +182,9 @@ $n$ nhận giá trị cũ của cột $n+1$ và cột 63 nhận 0. Ngoài 64 c�
 - Nạp có ưu tiên cao hơn dịch. Không được nạp đè khi chuỗi còn cột hữu ích chưa
   xả.
 - Các hàng trong một nhóm dùng chung một bộ đếm cột xả.
-- Reset hoặc `kill` xóa trạng thái hiệu lực, chặn nạp và dịch, nhưng không xóa
+- **DR-04-15** Reset hoặc `kill` xóa trạng thái hiệu lực, chặn nạp và dịch, nhưng không xóa
   dữ liệu.
-- Tại mỗi lần nạp hữu ích, assertion phải kiểm tra $P[47{:}30]$ bằng 18 bản sao
+- **DR-04-16** Tại mỗi lần nạp hữu ích, assertion phải kiểm tra $P[47{:}30]$ bằng 18 bản sao
   của bit 29 trước khi thu hẹp.
 
 Cả mảng dùng $576\times30=17.280$ bit thanh ghi đệm.
@@ -193,7 +193,7 @@ Cả mảng dùng $576\times30=17.280$ bit thanh ghi đệm.
 
 ### 4.4.1. Đường activation
 
-Mỗi hàng có một **cây phát chung**. Đó là một cây thanh ghi đưa toán hạng
+**DR-04-17** Mỗi hàng có một **cây phát chung**. Đó là một cây thanh ghi đưa toán hạng
 activation, cùng ba bit điều khiển `acc`, `first`, `cap`, từ bộ cấp cạnh trái
 tới cổng B của cả 64 DSP trong hàng.
 
@@ -206,7 +206,7 @@ tới cổng B của cả 64 DSP trong hàng.
 
 ### 4.4.2. Đường trọng số và bộ chọn nhóm
 
-Mỗi nhóm có một thanh ghi đầu nhóm 512 bit. Byte $n$ lái cổng A của ba DSP ở
+**DR-04-18** Mỗi nhóm có một thanh ghi đầu nhóm 512 bit. Byte $n$ lái cổng A của ba DSP ở
 cột $n$ trong cùng chu kỳ.
 
 - Ở chế độ chung, trọng số truyền từ thanh ghi đầu nhóm $g - 1$ sang thanh ghi
@@ -215,7 +215,7 @@ cột $n$ trong cùng chu kỳ.
 
 ### 4.4.3. Thời điểm
 
-1. Trong mỗi nhóm, cả 3 hàng và 64 cột nhận cặp toán hạng cùng chỉ số $k$
+1. **DR-04-19** Trong mỗi nhóm, cả 3 hàng và 64 cột nhận cặp toán hạng cùng chỉ số $k$
    trong cùng chu kỳ, bắt đầu và kết thúc tile cùng lúc.
 2. Ở cả hai chế độ, trọng số tới nhóm $g$ muộn hơn nhóm 0 đúng $g$ chu kỳ. Để
    activation tới cùng lúc, sau thanh ghi gốc `left`, ba hàng của nhóm $g$ cùng
@@ -241,11 +241,11 @@ $D + g$.
 | `A_TREE_LAT` | Số tầng thanh ghi của cây phát chung | 1 | $\ge 1$ |
 | `DRN_FIFO_DEPTH` | Số mục của FIFO xả | 128 | $\ge 64$, lũy thừa của 2 |
 
-: Tham số lúc tổng hợp của matmul engine.
+: **DR-04-20** Tham số lúc tổng hợp của matmul engine.
 
 ### 4.4.4. Cách dừng
 
-Ở mỗi chu kỳ, bộ điều khiển trong matmul engine cho cả hai bộ cấp cùng phát một
+**DR-04-21** Ở mỗi chu kỳ, bộ điều khiển trong matmul engine cho cả hai bộ cấp cùng phát một
 cặp toán hạng hoặc cùng chèn một chu kỳ trống. Chu kỳ trống phải được chèn trong
 hai trường hợp sau.
 
@@ -261,7 +261,7 @@ và chuỗi thanh ghi đệm đang xả vẫn tiến bình thường, nên toán
 
 ### 4.4.5. Đổi phép và đổi chế độ
 
-Mỗi mô tả phép ứng với một lần chạy của mảng, như Linear Q của một layer hay QK
+**DR-04-22** Mỗi mô tả phép ứng với một lần chạy của mảng, như Linear Q của một layer hay QK
 của một token. Việc chuyển sang phép kế được xét ở đầu đường căn hàng (các tầng
 trễ làm hai toán hạng tới mảng cùng lúc, mục 9.4), sau khi chu kỳ kết thúc của
 phép trước đã được dành. Cấu hình mới có hiệu lực theo các quy tắc sau, tính tại
@@ -300,7 +300,7 @@ toán hạng S12 cùng ba bit điều khiển.
 | QK | Q sau RoPE của token đang tính | $Q[h = m,\ d = k]$ | Mở rộng dấu từ 8 bit |
 | PV | Khối tạo E, qua FIFO E | Giá trị mũ $E$ của head $m$, key $l = k$ | Mở rộng số 0 |
 
-: Nguồn của bộ cấp cạnh trái. $t_0$ là token đầu của phép.
+: **DR-04-23** Nguồn của bộ cấp cạnh trái. $t_0$ là token đầu của phép.
 
 - Chỉ số $k$ được duyệt tăng dần từ 0 theo thứ tự kênh gốc, kể cả với O. Với
   Linear và LM head, bộ cấp không nhân hệ số vì
@@ -327,7 +327,7 @@ toán hạng S12 cùng ba bit điều khiển.
 
 ### 4.6.1. Nguồn và thứ tự đọc
 
-Bộ cấp cạnh trên có 1 luồng ở chế độ chung và 3 luồng ở chế độ tách. Mỗi luồng
+**DR-04-24** Bộ cấp cạnh trên có 1 luồng ở chế độ chung và 3 luồng ở chế độ tách. Mỗi luồng
 đưa ra 64 byte ở mỗi chu kỳ không trống; byte $n$ đi tới cột $n$.
 
 | Phép | Nguồn | Luồng $g$ ở chỉ số $k$ |
@@ -347,7 +347,7 @@ lần.
 
 ### 4.6.2. Cột key không hợp lệ
 
-Trong khối key cuối của QK, bộ cấp thay dữ liệu KV bằng 0 ở các cột có
+**DR-04-25** Trong khối key cuối của QK, bộ cấp thay dữ liệu KV bằng 0 ở các cột có
 $64b + n \ge L$, nên điểm ở các cột này bằng 0.
 [Khối QK](06-hau-xu-ly.md#6101-khối-qk-mặt-nạ-max-và-bộ-đệm-điểm) loại các cột
 đó khỏi softmax theo $L$.
@@ -356,7 +356,7 @@ $64b + n \ge L$, nên điểm ở các cột này bằng 0.
 
 ### 4.7.1. Chuỗi xả theo cột
 
-Tại cạnh mà `cap = 1` tới thanh ghi đệm, các hàng đang bật trong nhóm nạp tổng
+**DR-04-26** Tại cạnh mà `cap = 1` tới thanh ghi đệm, các hàng đang bật trong nhóm nạp tổng
 cũ vào chuỗi 64 thanh ghi đệm. Đầu ra ở cột 0 của chuỗi là **làn xả**. Kết quả
 của cột $c=0\ldots63$ được lấy ở cạnh thứ $1+c$ sau cạnh nạp, theo giá trị của
 thanh ghi ngay trước cạnh đó. Làn $m$ lần lượt đưa ra các kết quả $(m,c)$ của
@@ -364,7 +364,7 @@ tile.
 
 ### 4.7.2. Nắn lệch và FIFO xả
 
-Khâu nắn lệch (deskew) làm trễ các làn của nhóm $g$ thêm $2-g$ chu kỳ, để 9 kết
+**DR-04-27** Khâu nắn lệch (deskew) làm trễ các làn của nhóm $g$ thêm $2-g$ chu kỳ, để 9 kết
 quả cùng cột ra cùng lúc. Khâu này dùng $3\cdot2+3\cdot1=9$ thanh ghi S30 (270
 bit).
 
@@ -382,7 +382,7 @@ Mỗi chu kỳ có kết quả, khâu nắn lệch ghi một mục vào FIFO x�
 | `drn_last` | 1 | 1 ở cột 63 |
 | `drn_tag` | 27 | Nhãn của tile, chép từ mô tả tile lúc phát toán hạng đầu |
 
-: Giao diện logic của một mục xả.
+: **DR-04-28** Giao diện logic của một mục xả.
 
 - `drn_mask` bằng 0 ở hàng có `row_en = 0` và ở hàng thừa của khối token lẻ.
   Khối hậu xử lý không ghi kết quả của các hàng đó.
@@ -403,17 +403,17 @@ chu kỳ kết thúc. Khi bước này tới tầng PREG, nó nạp thanh ghi đ
 cạnh dành bước theo mục 9.4, bộ điều khiển phải kiểm tra đồng thời hai điều kiện
 sau.
 
-1. **Đủ khoảng cách.** Nếu trước đó đã có một bước mang `cap`, hai cạnh dành
+1. **DR-04-29** **Đủ khoảng cách.** Nếu trước đó đã có một bước mang `cap`, hai cạnh dành
    bước phải cách nhau ít nhất 64 cạnh. Điều kiện này áp dụng cả khi hai bước
    thuộc hai mô tả phép khác nhau.
-2. **FIFO xả còn ít nhất một ngăn trống.** Mỗi ngăn gồm 64 mục. Mỗi lần dành một
+2. **DR-04-30** **FIFO xả còn ít nhất một ngăn trống.** Mỗi ngăn gồm 64 mục. Mỗi lần dành một
    bước có `cap` chiếm đúng một ngăn.
 
 Chỗ đã giữ được chuyển thành dữ liệu khi từng mục được ghi vào FIFO. Chỗ chỉ
 được cấp lại theo **cả ngăn**, sau khi khối hậu xử lý lấy xong cột 63. Chuỗi
 đang xả không bao giờ dừng.
 
-Với PV, chu kỳ kết thúc phải cách bước đầu của tile ít nhất 64 cạnh, kể cả khi
+**DR-04-31** Với PV, chu kỳ kết thúc phải cách bước đầu của tile ít nhất 64 cạnh, kể cả khi
 $L<64$. Với QK, mỗi tile dài đúng 64 chu kỳ nên luôn đủ khoảng cách, nhưng mảng
 vẫn có thể phải chờ ngăn trống.
 
@@ -426,7 +426,7 @@ $T$ token. $X$ có $K$ kênh vào; $W$ có $n_{out}$ hàng và $K$ cột. Mảng
 tile $9\times64$ ở chế độ chung, hoặc ba tile $3\times64$ song song ở chế độ
 tách.
 
-**Chế độ chung ($C\ge4$).** Khi đó $t_0=0$ và $C=T$.
+**DR-04-32** **Chế độ chung ($C\ge4$).** Khi đó $t_0=0$ và $C=T$.
 
 ```text
 for j = 0 .. n_out/64 - 1:            # tile đầu ra
@@ -441,13 +441,13 @@ Khi tích thứ $K$ tới P, PE $(m,n)$ giữ $Y[9i + m,\ 64j + n]$.
 
 ![Thứ tự đọc tile W. Giữ tile hiện tại cho mọi khối token trong khi nạp tile kế. Mỗi tile chỉ đọc từ DDR một lần mỗi layer.](figures/build/mm_linear_order.svg)
 
-- **Khối token lẻ.** Khi $T$ không chia hết cho 9, khối cuối có
+- **DR-04-33** **Khối token lẻ.** Khi $T$ không chia hết cho 9, khối cuối có
   $T - 9(\lceil T/9 \rceil - 1)$ token.
   - Hàng thừa nhận toán hạng 0 và có `drn_mask = 0`.
   - Khối lẻ vẫn tốn đủ $K$ chu kỳ.
   - Ví dụ $T = 512$: 56 khối đủ và một khối 8 token.
 
-**Chế độ tách ($C\le3$).** Mỗi vòng $p$, nhóm $g$ tính tile $j_g = 3p + g$ của
+**DR-04-34** **Chế độ tách ($C\le3$).** Mỗi vòng $p$, nhóm $g$ tính tile $j_g = 3p + g$ của
 cùng một Linear. Hàng $r$ của nhóm $g$ là token $t_0+r$.
 
 ![Linear tách với $T = 1$. Chỉ hàng đầu mỗi nhóm hoạt động.](figures/build/mm_linear_decode.svg)
@@ -457,7 +457,7 @@ cùng một Linear. Hàng $r$ của nhóm $g$ là token $t_0+r$.
   Linear, và cả ba nhóm đều có việc trong mọi vòng. Khi cả layer chạy ở chế độ
   tách, số vòng mỗi layer là: Q 3, K 1, V 1, O 3, gate 8, up 8, down 3, tổng 27.
 
-Bộ điều phối phát một mô tả phép cho mỗi Linear. Riêng gate và up được phát xen
+**DR-04-35** Bộ điều phối phát một mô tả phép cho mỗi Linear. Riêng gate và up được phát xen
 kẽ, mỗi mô tả chỉ gồm một tile (chế độ chung) hoặc một vòng (chế độ tách) của
 một nhánh. Mỗi mô tả có một chu kỳ kết thúc riêng.
 
@@ -474,7 +474,7 @@ theo thứ tự $k = 64h + d$, nên các cột của $W_O$ không cần xếp l�
 
 ### 4.8.2. QK
 
-Prefill và decode tính QK theo cùng một cách: lần lượt từng token. Token $t$ của
+**DR-04-36** Prefill và decode tính QK theo cùng một cách: lần lượt từng token. Token $t$ của
 lượt có vị trí $p = L_{prev} + t$ và được dùng $L = p + 1$ key, từ key $0$ tới
 key $p$. Decode là trường hợp $T = 1$, $t = 0$.
 
@@ -501,7 +501,7 @@ Ví dụ: $L_{prev} = 0$, $t = 70$ cho $L = 71$. QK chạy 2 khối key (128 chu
 
 ### 4.8.3. PV
 
-Mỗi token $t$ dùng một tile. Mỗi hàng cộng dồn tích của V và giá trị mũ $E$
+**DR-04-37** Mỗi token $t$ dùng một tile. Mỗi hàng cộng dồn tích của V và giá trị mũ $E$
 cho $L$ key hợp lệ, mỗi chu kỳ một key $l = 0 \ldots L - 1$.
 
 - Hàng $m$ nhận $E$ của head $m$ với key $l$.
@@ -511,7 +511,7 @@ cho $L$ key hợp lệ, mỗi chu kỳ một key $l = 0 \ldots L - 1$.
 
 Nếu $L < 64$, mảng chèn chu kỳ trống để tile kéo dài đủ 64 chu kỳ.
 
-**Thứ tự token.** Các token $t\in J$ được duyệt tăng dần theo mục 4.8.6. Mảng
+**DR-04-38** **Thứ tự token.** Các token $t\in J$ được duyệt tăng dần theo mục 4.8.6. Mảng
 phát xong QK rồi PV của một token trước khi phát QK của token kế tiếp.
 
 - PV của token $t$ được phát ngay sau chu kỳ kết thúc của QK của token $t$. Khi
@@ -521,7 +521,7 @@ phát xong QK rồi PV của một token trước khi phát QK của token kế 
 
 ### 4.8.4. LM head
 
-LM head tính logits cho đúng một token: token cuối của lượt, cả khi prefill.
+**DR-04-39** LM head tính logits cho đúng một token: token cuối của lượt, cả khi prefill.
 Nó là một Linear rất lớn với $n_{out} = 49.152$, chạy ở chế độ tách.
 
 - W là bộ mã dùng chung với embedding. Tile $j$ là các hàng từ vựng
@@ -532,13 +532,13 @@ Nó là một Linear rất lớn với $n_{out} = 49.152$, chạy ở chế đ�
 
 ### 4.8.5. Chọn chế độ theo số token của phép
 
-Chế độ của Linear được chọn theo số token $C$ của phép, như bảng ở mục 4.2.2.
+**DR-04-40** Chế độ của Linear được chọn theo số token $C$ của phép, như bảng ở mục 4.2.2.
 $C=T$, trừ các phép chỉ chạy cho token cuối, khi đó $C=1$. QK, PV và LM head
 luôn dùng chế độ tách.
 
 ### 4.8.6. Layer cuối khi prefill
 
-Đặt $U=\{0,\ldots,T-1\}$ là tập mọi token của lượt và $z=T-1$ là token cuối. $J$
+**DR-04-41** Đặt $U=\{0,\ldots,T-1\}$ là tập mọi token của lượt và $z=T-1$ là token cuối. $J$
 là tập token mà các phép từ Q trở đi phải tính trong một layer. Ở layer cuối khi
 prefill nhiều token, $J=\{z\}$. Ở các layer khác và khi $T=1$, $J=U$.
 
@@ -553,7 +553,7 @@ prefill nhiều token, $J=\{z\}$. Ở các layer khác và khi $T=1$, $J=U$.
 
 : Tập token được tính trong một lượt.
 
-Khi $J\ne U$:
+**DR-04-42** Khi $J\ne U$:
 
 - Thứ tự chạy ba Linear đầu layer là K, V, Q. Sau lần đọc cuối của V, A12 của
   các token trước $z$ không còn được dùng; A12 của $z$ phải được giữ cho Q.
@@ -570,7 +570,7 @@ $L = 512$.
 
 ## 4.9. Số chu kỳ và throughput
 
-Bảng dưới đây đếm số chu kỳ phát toán hạng khi dữ liệu luôn có sẵn. Khi lập
+**DR-04-43** Bảng dưới đây đếm số chu kỳ phát toán hạng khi dữ liệu luôn có sẵn. Khi lập
 lịch, phải tính thêm các khoảng sau.
 
 - Độ trễ $D$ và 64 chu kỳ xả của tile cuối mỗi phép.
@@ -595,7 +595,7 @@ chu kỳ. Để nạp kịp tile kế cùng kích thước trong thời gian đ�
 $B \lceil T/9 \rceil \ge 64$. Với $B = 44{,}7$–$57{,}7$ ở 300 MHz,
 điều kiện này thỏa khi $T \ge 10$.
 
-**Nạp trước khi decode.** Mỗi layer cần 3.538.944 byte trọng số và
+**DR-04-44** **Nạp trước khi decode.** Mỗi layer cần 3.538.944 byte trọng số và
 $(5 + 3 + 16) \cdot 576 + 3 \cdot 1.536 = 18.432$ chu kỳ phát toán hạng Linear.
 Để lõi theo kịp luồng trọng số liên tục, tổng số chu kỳ không nhận trọng số
 trong một layer không được vượt $3.538.944/B - 18.432$. Tổng này chỉ tính phần

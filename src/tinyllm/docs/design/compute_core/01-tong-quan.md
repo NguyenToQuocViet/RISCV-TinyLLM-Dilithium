@@ -9,7 +9,7 @@ ngay_chot:
 
 ![Sơ đồ khối của lõi. Khối xanh lục là các nhóm bộ nhớ thuộc khối bộ nhớ trên chip. Nét liền là đường dữ liệu; nét đứt là đường điều khiển (cấu hình, bắt đầu, báo xong, báo lỗi). Hình chỉ vẽ các đường chính.](figures/build/so_do_khoi_loi.svg)
 
-Matmul engine nhận hai toán hạng, tính và xả các tổng đã cộng xong sang khối hậu
+**DR-01-01** Matmul engine nhận hai toán hạng, tính và xả các tổng đã cộng xong sang khối hậu
 xử lý. [Bộ nhớ trên chip](03-du-lieu-bo-nho.md#32-bộ-nhớ-trên-chip) gồm bộ đệm
 nạp trước, bộ đệm activation, KV cache và nhóm hệ số, bảng tra.
 
@@ -26,11 +26,11 @@ contract.
 
 ### 1.2.1. Quy tắc chung
 
-- DMA là khối duy nhất phát yêu cầu trên cổng bộ nhớ.
-- Dữ liệu đọc từ DDR đi vào bộ nhớ trên chip, trừ bảng mô tả model đi vào bộ
-  điều phối.
-- Dữ liệu ghi ra DDR được DMA lấy từ bộ nhớ trên chip.
-- Mọi kết quả của matmul engine đi qua khối hậu xử lý trước khi được lưu hoặc
+- DMA phát các yêu cầu trên [cổng bộ nhớ ngoài của lõi](05-dma.md#51-cấu-trúc).
+- **DR-01-03** Đích của dữ liệu đọc từ DDR là bộ nhớ trên chip hoặc bộ điều phối.
+  Bộ điều phối nhận các từ của bảng mô tả model qua bộ đệm chuyển độ rộng của DMA.
+- **DR-01-04** Dữ liệu ghi ra DDR được DMA lấy từ bộ nhớ trên chip.
+- **DR-01-05** Mọi kết quả của matmul engine đi qua khối hậu xử lý trước khi được lưu hoặc
   dùng tiếp.
 
 ### 1.2.2. Đường dữ liệu
@@ -55,14 +55,13 @@ contract.
 
 ### 1.2.3. Đường điều khiển
 
-- Bộ điều phối nhận lệnh từ cổng lệnh và đưa trạng thái, mã lỗi ra cổng trạng
+- **DR-01-06** Bộ điều phối nhận lệnh từ cổng lệnh và đưa trạng thái, mã lỗi ra cổng trạng
   thái.
 - Bộ điều phối gửi cấu hình và lệnh bắt đầu cho DMA, matmul engine và khối hậu
   xử lý. Các khối ghi dữ liệu báo về bộ điều phối khi đã ghi xong.
 - Bộ điều phối kiểm tra lệnh, bảng mô tả model và token ID. DMA phát hiện lỗi
   phản hồi bộ nhớ và báo cho bộ điều phối.
-- Tràn số học không được báo lúc chạy; lỗi này chỉ được kiểm tra bằng assertion
-  trong mô phỏng.
+- Kiểm [tràn số học](02-so-hoc.md#25-cận-và-tràn-số) trong mô phỏng.
 
 ## 1.3. Tham số toàn cục
 
@@ -78,11 +77,11 @@ contract.
 | `PREFETCH_BYTES` | — | Dung lượng bộ đệm nạp trước, byte | 196.608 (192 KiB) | 196.608 |
 | `DMA_STAGE_WORDS` | — | Số từ 512 bit của bộ đệm chuyển độ rộng trong DMA | 64 | $\ge 64$, độ dài yêu cầu lớn nhất |
 
-: Tham số lúc tổng hợp.
+: **DR-01-08** Tham số lúc tổng hợp.
 
 ### 1.3.2. Tham số model
 
-Lõi đọc các tham số model từ bảng mô tả model lúc chạy. Giá trị cho SmolLM2-135M
+**DR-01-09** Lõi đọc các tham số model từ bảng mô tả model lúc chạy. Giá trị cho SmolLM2-135M
 lấy theo cấu hình gốc của model.
 
 | Tên | Ký hiệu | Ý nghĩa | SmolLM2-135M |
@@ -106,12 +105,12 @@ lấy theo cấu hình gốc của model.
 Nếu bất kỳ tham số nào khác giá trị trong bảng, lõi báo
 [lỗi bảng mô tả model](00-ranh-gioi.md#025-cổng-trạng-thái).
 
-Sau khi bảng mô tả model đã qua kiểm tra, bộ điều phối và DMA lấy cận vòng lặp
+**DR-01-10** Sau khi bảng mô tả model đã qua kiểm tra, bộ điều phối và DMA lấy cận vòng lặp
 từ bảy tham số trên và lấy địa chỉ gốc từ bảng. Các đại lượng gắn với cấu trúc
 phần cứng, như số bank, kích thước tile và bước địa chỉ (stride) của định dạng
 dữ liệu, là hằng số lúc tổng hợp.
 
-Khi tính các tổng và phép chia làm tròn lên, RTL phải dùng kiểu đủ rộng rồi mới
+**DR-01-11** Khi tính các tổng và phép chia làm tròn lên, RTL phải dùng kiểu đủ rộng rồi mới
 thu hẹp kết quả. Yêu cầu này áp dụng cả cho trường hợp $L=T=512$ và cho các tử
 số $L+63$, $T+8$.
 
@@ -119,7 +118,7 @@ số $L+63$, $T+8$.
 
 ### 1.4.1. Ngoài phạm vi
 
-Lõi chỉ hỗ trợ SmolLM2-135M với context tối đa 512 và batch 1. Tại một thời
+**DR-01-12** Lõi chỉ hỗ trợ SmolLM2-135M với context tối đa 512 và batch 1. Tại một thời
 điểm, lõi xử lý một chuỗi với một KV cache trên chip và một `cache_len`.
 Embedding và LM head dùng chung
 [một bộ mã W](03-du-lieu-bo-nho.md#314-bộ-mã-w-dùng-chung-lm-head-và-embedding).

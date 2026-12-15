@@ -9,8 +9,20 @@ Quy trình viết, rà soát, chốt và dựng PDF theo skill
 [Ghi chú thiết kế](../../notes/compute_core_rationale.md) giải thích các lựa chọn
 và đánh đổi. Các quy tắc RTL nằm trong các phần đánh số bên dưới.
 
-[Kế hoạch kiểm thử](../../verification/compute_core.md) tập hợp ca số học,
-ca tích hợp và các ca biên cho RTL. Tài liệu này nằm ngoài PDF.
+Mã **DR-PP-NN** đặt cạnh quy định cần kiểm. PP là số phần khi cấp mã,
+NN là số thứ tự trong phần, ít nhất hai chữ số. Giữ mã khi di chuyển nội
+dung, cấp số mới khi tách yêu cầu và không dùng lại mã đã bỏ. Mã ở chú thích
+bảng áp dụng cho các dòng quy định trong bảng. Mã ở đầu đoạn hoặc danh sách
+áp dụng cho quy tắc và các điều kiện đi kèm cho tới quy tắc kế tiếp. Ví dụ,
+lý do thiết kế và giả định hệ thống không trở thành yêu cầu của RTL.
+
+[Kế hoạch hiện thực](../../plans/compute_core_rtl.md) và
+[kế hoạch kiểm thử và đánh giá](../../plans/compute_core_verification.md)
+dùng chung cho Chặng 5–6. Tra mã DR trong
+[ma trận truy vết](../../plans/compute_core_verification.md#ma-trận-truy-vết).
+Các mã đã chuyển về nguồn chính có [bảng đối chiếu mã cũ và mã đích](../../plans/compute_core_verification.md#mã-đã-chuyển-về-nguồn-chính).
+[Bản nháp ca kiểm thử](../../verification/compute_core.md) chỉ dùng tham khảo.
+Các tài liệu này nằm ngoài PDF.
 
 ## Các file
 

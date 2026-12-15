@@ -16,16 +16,16 @@ Cố định nguồn model → Chạy bằng FP32 để lấy kết quả chuẩ
         Đặc tả thiết kế chi tiết ↔ Chọn thuật toán phi tuyến, cập nhật contract
         Golden số học từng khối  ↔ RTL đại diện để đo timing
                               ↓
-   Chốt đặc tả và contract → Ghép golden toàn model → Xác nhận heldout
+   Rà soát đặc tả, chốt số học → Ghép golden toàn model → Xác nhận heldout
                               ↓
-               Viết RTL đầy đủ và kiểm tra
+          Viết RTL đầy đủ → Kiểm thử đạt → Chốt đặc tả lõi
                               ↓
                Ghép TinyLLM với phần mềm và SoC
                               ↓
                Tạo bitstream và chạy demo trên VCU118
 ```
 
-Contract được chốt theo từng phần ([D03](DECISIONS.md#d03-chốt-contract-theo-từng-phần-hàm-phi-tuyến-chọn-trong-lúc-thiết-kế)). Đặc tả hoàn chỉnh đi trước RTL đầy đủ; chỉ những khối thỏa điều kiện ngoại lệ mới được viết RTL sớm hơn ([D04](DECISIONS.md#d04-hoàn-thành-đặc-tả-thiết-kế-trước-khi-viết-rtl-đầy-đủ)). Golden model kiểm tra đúng đắn số học, không mô phỏng phần cứng ([D05](DECISIONS.md#d05-golden-model-ở-mức-số-học)).
+Contract được chốt theo từng phần ([D03](DECISIONS.md#d03-chốt-contract-theo-từng-phần-hàm-phi-tuyến-chọn-trong-lúc-thiết-kế)). Bản đặc tả đã rà soát đi trước RTL đầy đủ. Chỉ những khối thỏa điều kiện ngoại lệ mới được viết RTL sớm hơn ([D04](DECISIONS.md#d04-hoàn-thành-đặc-tả-thiết-kế-trước-khi-viết-rtl-đầy-đủ)). Golden model kiểm tra đúng đắn số học, không mô phỏng phần cứng ([D05](DECISIONS.md#d05-golden-model-ở-mức-số-học)).
 
 ## Các chặng thực hiện
 
@@ -89,7 +89,7 @@ Chặng này chốt phần contract mà mọi khối phần cứng dựa vào. T
 
 ### 4. Đặc tả thiết kế chi tiết và golden số học
 
-Đặc tả mô tả lõi tính toán của accelerator, từ embedding lookup tới chọn token và gồm cả bộ điều phối, đủ chi tiết để viết golden số học và RTL mà không phải đoán. Đặc tả được xây dần từ đầu; chỉ các phần có trạng thái đã chốt là nội dung đã quyết. Contract được cập nhật trong chặng này khi chốt thuật toán phi tuyến. Sườn đặc tả nằm tại [compute_core_spec_outline.md](notes/compute_core_spec_outline.md); đặc tả được viết tại [design/compute_core/](design/compute_core/README.md), mỗi phần một file. Phần vỏ `tinyllm_top` và tích hợp SoC được làm ở chặng 7, trong khuôn khổ ranh giới lõi chốt ở chặng này.
+Đặc tả mô tả lõi tính toán của accelerator, từ embedding lookup tới chọn token và gồm cả bộ điều phối, đủ chi tiết để viết golden số học và RTL mà không phải đoán. Chặng 4 hoàn thành bản đặc tả đủ chi tiết để hiện thực và kiểm thử. Contract được cập nhật trong chặng này khi chốt thuật toán phi tuyến. Sườn đặc tả nằm tại [compute_core_spec_outline.md](notes/compute_core_spec_outline.md); đặc tả được viết tại [design/compute_core/](design/compute_core/README.md), mỗi phần một file. Phần vỏ `tinyllm_top` và tích hợp SoC được làm ở chặng 7, trong khuôn khổ ranh giới lõi chốt ở chặng này.
 
 **Công việc:**
 
@@ -130,16 +130,15 @@ Chặng này chốt phần contract mà mọi khối phần cứng dựa vào. T
 
 ### 5. Viết RTL và kiểm tra từng khối
 
-RTL đầy đủ bắt đầu sau khi chốt đặc tả. Khối thỏa điều kiện ngoại lệ của [D04](DECISIONS.md#d04-hoàn-thành-đặc-tả-thiết-kế-trước-khi-viết-rtl-đầy-đủ) có thể được viết trong chặng 4.
+Hai chặng 5–6 dùng chung [kế hoạch hiện thực lõi](plans/compute_core_rtl.md) và [kế hoạch kiểm thử và đánh giá lõi](plans/compute_core_verification.md).
+
+Bắt đầu viết RTL đầy đủ từ bản đặc tả đã rà soát ở Chặng 4 theo [D07](DECISIONS.md#d07-thời-điểm-chốt-đặc-tả-nội-bộ-lõi-tính-toán-tinyllm). Khối thỏa điều kiện ngoại lệ của [D04](DECISIONS.md#d04-hoàn-thành-đặc-tả-thiết-kế-trước-khi-viết-rtl-đầy-đủ) có thể được viết trong chặng 4.
 
 **Công việc:**
 
-- **Kế hoạch kiểm chứng RTL.** Lập trước khi kiểm tra RTL, riêng ngoài đặc tả, theo phạm vi chặng 5–6. Xác định môi trường mô phỏng, dữ liệu kiểm tra, điểm so khớp và tiêu chí đạt cho từng khối và toàn lõi. Lập danh sách assertion cho bắt tay valid/ready, tràn hoặc cạn bộ đệm và từng cận số học ở phần 2 và 6. Mỗi assertion số học trỏ về nơi định nghĩa cận trong đặc tả.
-- Viết các khối tính toán theo đặc tả: nhân-cộng và chuyển cách biểu diễn số, embedding, RMSNorm, Q/K/V, RoPE, GQA/attention/softmax, KV cache, FFN/SiLU, cộng residual, chuẩn hóa cuối, LM head và chọn token; cùng DMA, bộ nhớ và bộ điều phối.
-- Viết mã kiểm tra (testbench) trong `tb/`; so khớp từng bit với golden số học tại đầu ra từng khối.
-- Chọn dữ liệu kiểm tra theo phần cứng, vì golden không biết tile: T = 1, T không chia hết cho kích thước tile, L quanh bội số kích thước khối key, L = 512, khối causal nằm trên đường chéo, decode ngay sau prefill.
-- Kiểm tra cả lúc luồng dữ liệu phải chờ, lúc reset, phần tử attention bị che, giá trị bị giới hạn và địa chỉ ở biên vùng nhớ.
-- Ghép thành một decoder layer, rồi thêm phần điều khiển để chạy đủ số layer.
+- Lập khung kiểm chứng chung cho Chặng 5–6. Trước khi hiện thực từng mốc, chủ thiết kế rà kỹ phần đặc tả, DR và ca kiểm thử áp dụng cho mốc đó. Cập nhật những điểm cần điều chỉnh trước khi viết RTL và testbench cho phần liên quan.
+- Hiện thực và kiểm thử theo từng mốc, từ các khối tính toán, DMA, bộ nhớ và điều phối đến một decoder layer. Chạy phép kiểm ở mỗi mốc và sau khi ghép, đối chiếu từng bit với golden tại các điểm số học đã quy định.
+- Thêm phần điều khiển để chạy đủ số layer. Chuẩn bị ảnh bộ nhớ đúng định dạng và dữ liệu cho mô phỏng toàn lõi.
 
 **Tiêu chí hoàn thành:**
 
@@ -152,13 +151,12 @@ RTL đầy đủ bắt đầu sau khi chốt đặc tả. Khối thỏa điều 
 
 **Công việc:**
 
-- Chạy đầy đủ từ prefill đến nhiều lượt decode, dùng trọng số và KV cache thật cùng cách chọn token đã thống nhất.
-- So token, logits và các giá trị số nguyên quan sát được với golden số học toàn model.
-- Kiểm tra nạp model, nhiều độ dài prompt, chuỗi gần giới hạn, token kết thúc (EOS), giới hạn số token sinh, reset và chạy lặp.
-- Kiểm tra lệnh không hợp lệ tại giao diện lõi. Dùng mô hình bộ nhớ có độ trễ và băng thông thay đổi, dừng ngẫu nhiên và trả phản hồi lỗi.
+- Chạy và đối chiếu toàn lõi với golden toàn model từ prefill tới nhiều lượt decode, dùng bộ tham số và KV cache thật.
+- Kiểm vòng sinh token ở biên lõi, nạp và dùng lại model, hành vi khi chặn luồng, reset, lệnh sai và lỗi phản hồi bộ nhớ, kể cả khả năng phục hồi và chạy lại.
 - Đo thời gian prefill, tốc độ decode, lượng dữ liệu truyền và tài nguyên sử dụng. Đối chiếu với mục tiêu B0 và ngân sách S4 ở phần 0 trong cùng điều kiện. Ghi kết quả trong báo cáo kiểm tra toàn lõi.
 - Nếu sửa quy tắc số học sau khi chốt, cập nhật phiên bản contract, golden và dữ liệu kiểm tra; đánh giá lại chất lượng trên selection, rồi xác nhận trên một tập heldout mới theo [D06](DECISIONS.md#d06-dùng-selection-và-heldout-trong-giai-đoạn-thiết-kế) trước khi chốt lại. Không dùng heldout để chọn phương án.
 - Với thay đổi microarchitecture giữ nguyên quy tắc số học, kiểm chứng RTL khớp golden hiện có.
+- Sau khi hoàn thành RTL và kiểm thử thành công, đối chiếu đặc tả với bản RTL đã kiểm để chủ thiết kế chốt theo [D07](DECISIONS.md#d07-thời-điểm-chốt-đặc-tả-nội-bộ-lõi-tính-toán-tinyllm).
 
 **Tiêu chí hoàn thành:**
 
@@ -220,7 +218,7 @@ Mục thuộc giao diện dùng chung, sau khi được chấp nhận, được 
 
 Cập nhật ngày 2026-12-15. Chặng 1–3 đã có [mốc FP32](../quantize/reports/ptq_stage1.md), [kiểm tra hiệu chỉnh](../quantize/reports/ptq_stage2.md), [danh sách ứng viên](../quantize/reports/ptq_stage3.md) và [quy tắc số học nền](design/numerical_contract.md#phụ-lục-a-mốc-đối-chiếu-v1).
 
-**Đã hoàn thành chặng 4.** Đã chốt và hoàn thành rà soát kỹ [đặc tả nội bộ](DECISIONS.md#d07-chốt-đặc-tả-nội-bộ-lõi-tính-toán-tinyllm). Nếu phát hiện vấn đề khi hiện thực RTL hoặc kiểm thử, cập nhật các phần đặc tả liên quan. Đã đóng băng [số học v2.0](design/numerical_contract.md#144-kết-quả-v20-trên-selection). Kiến trúc sư SoC đã duyệt các giả định S1–S6. Thử nghiệm timing của [OS-G](../rtl/exp_osg_timing/README.md) và [các khối phi tuyến](../rtl/exp_nonlinear_timing/README.md) trên KU5P đã hoàn thành.
+**Đã hoàn thành chặng 4 tại `3c119d6`.** [Đặc tả nội bộ](DECISIONS.md#d07-thời-điểm-chốt-đặc-tả-nội-bộ-lõi-tính-toán-tinyllm) đủ để bắt đầu viết RTL và chưa chốt. Đã đóng băng [số học v2.0](design/numerical_contract.md#144-kết-quả-v20-trên-selection). Kiến trúc sư SoC đã duyệt các giả định S1–S6. Thử nghiệm timing của [OS-G](../rtl/exp_osg_timing/README.md) và [các khối phi tuyến](../rtl/exp_nonlinear_timing/README.md) trên KU5P đã hoàn thành.
 
 - [Golden từng khối](../tb/golden/blocks.py) đã được ghép thành golden toàn model. Đối chiếu đạt ở cả 453 biên tensor và đầu ra khi prefill và decode. Các ca chạy nằm trong [hồ sơ kiểm chứng phần mềm](verification/stage4_software.md#đối-chiếu-mã-số-nguyên).
 - v2.0 đạt các ngưỡng trong lần [xác nhận trên heldout hiện tại](verification/stage4_software.md#heldout-theo-d06) theo [D06](DECISIONS.md#d06-dùng-selection-và-heldout-trong-giai-đoạn-thiết-kế). Hồ sơ ghi rõ ngưỡng PIQA và giao thức KV64.

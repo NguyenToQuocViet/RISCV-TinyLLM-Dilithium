@@ -9,7 +9,7 @@ ngay_chot:
 
 ### 7.1.1. Vòng lặp của một lượt
 
-Chỉ số token $t$ được đánh từ 0 trong mỗi lượt. Vị trí tương ứng trong KV cache
+**DR-07-01** Chỉ số token $t$ được đánh từ 0 trong mỗi lượt. Vị trí tương ứng trong KV cache
 và bảng RoPE là $L_{prev}+t$. Các ký hiệu $U$ (mọi token của lượt), $z$ (token
 cuối) và $J$ (tập token mà layer phải tính từ Q trở đi) theo
 [mục 4.8.6](04-matmul-os-g.md#486-layer-cuối-khi-prefill). $J$ được xác định lại
@@ -41,7 +41,7 @@ Với các dòng nhân ma trận, thứ tự trên là thứ tự **phát toán 
 lúc đó, các đường xả, khối hậu xử lý và DMA có thể đang xử lý công việc của
 những dòng khác.
 
-Mỗi layer tạo K và V của **mọi** token trong $U$, kể cả khi chỉ tính Q cho token
+**DR-07-02** Mỗi layer tạo K và V của **mọi** token trong $U$, kể cả khi chỉ tính Q cho token
 cuối. Ở lượt nối tiếp ($L_{prev}>0$), lõi chỉ đọc thêm tiền tố trong KV cache,
 không chạy lại embedding hay Linear cho các token của tiền tố.
 
@@ -57,7 +57,7 @@ không chạy lại embedding hay Linear cho các token của tiền tố.
 : Vòng lặp của từng loại phép. Các chỉ số đều tăng từ 0. Trong một cặp gate/up,
 mỗi nhánh chỉ chạy tile hoặc vòng $a$.
 
-Chế độ của Linear được chọn theo số token **của phép**, không theo số token của
+**DR-07-03** Chế độ của Linear được chọn theo số token **của phép**, không theo số token của
 lượt. Với $T=2,3$, K và V của layer cuối vẫn dùng $T$ hàng mỗi nhóm, còn Q chỉ
 bật hàng 0 của mỗi nhóm. Với $T\ge4$, bộ đệm nạp trước đổi từ chế độ chung sang
 chế độ tách giữa V và Q của layer cuối.
@@ -68,7 +68,7 @@ việc này không làm thay đổi cách chứa W trong bộ đệm nạp trư�
 
 ### 7.1.2. Điểm chờ và chạy chồng lấp
 
-Mảng nhận mô tả phép kế tiếp sau chu kỳ kết thúc của phép trước. Trong mục này,
+**DR-07-04** Mảng nhận mô tả phép kế tiếp sau chu kỳ kết thúc của phép trước. Trong mục này,
 một kết quả được coi là đã ghi xong tại cạnh ghi cuối **ở đích**, gồm cả lần ghi
 chiều thứ hai của Q, K và lần cập nhật tổng bình phương cuối. Phép phụ thuộc vào
 kết quả đó được đọc sớm nhất ở cạnh kế tiếp.
@@ -88,12 +88,12 @@ kết quả đó được đọc sớm nhất ở cạnh kế tiếp.
 | down | Tích cuối của up cuối đã được ghi. Sau down, nửa hệ số được trả mà không chờ ghi đích, nhưng RMSNorm kế tiếp vẫn phải đợi ghi xong residual và tổng bình phương |
 | LM head | A12 của token cuối đã được ghi. Argmax xử lý ngay trên đường xả; nếu bật ghi logits, DMA ghi từng vòng |
 
-: Phụ thuộc giữa các bước, ngoài điều kiện nhận cục bộ của từng khối.
+: **DR-07-05** Phụ thuộc giữa các bước, ngoài điều kiện nhận cục bộ của từng khối.
 
 Các khối phải chờ bằng tín hiệu sẵn sàng thực tế, không được thay bằng bộ đếm
 thời gian.
 
-Bộ đệm điểm chỉ giữ điểm của một token. Nếu $L>32$, FIFO E với độ sâu mặc định
+**DR-07-06** Bộ đệm điểm chỉ giữ điểm của một token. Nếu $L>32$, FIFO E với độ sâu mặc định
 không chứa được cả hàng. Vì vậy, bộ điều phối **không được chờ tạo hết $E$ hoặc
 chia xong mới phát PV**. PV phải lấy $E$ từ đầu hàng ngay khi có $E$ và V; chỉ
 đường xả PV đợi bộ chia.
@@ -108,7 +108,7 @@ chỉ bật hàng 0, 3, 6, nhưng địa chỉ activation vẫn tính với $t=3
 Mục này xét lượt decode ($T=1$) ở 300 MHz với cấu hình mặc định, model đã nạp,
 hệ số layer 0 có sẵn từ lượt trước và không xuất logits.
 
-Khoảng dừng là số chu kỳ trống giữa hai lần mảng lấy W liên tiếp, không tính hai
+**DR-07-07** Khoảng dừng là số chu kỳ trống giữa hai lần mảng lấy W liên tiếp, không tính hai
 chu kỳ lấy W ở hai đầu. Mốc đo của cả ba nhóm là thời điểm dành từ của nhóm 0.
 Gọi $t_w$ là khoảng dừng dài nhất do **lịch bên trong** lõi gây ra khi DDR cấp
 dữ liệu kịp.
@@ -122,7 +122,7 @@ dữ liệu kịp.
 
 ![Một layer decode, thời gian và mức đầy đệm W chỉ minh họa. Ô nét đứt là lúc mảng chờ. Chép là nạp hệ số theo head, residual và bảng mũ. V là ghi V, C là ghi context, dấu cộng là cộng residual.](figures/build/lich_layer.svg)
 
-Bảng dưới đây là ngân sách cho đoạn từ V tới O ở $L=512$. QK và PV được tính
+**DR-07-08** Bảng dưới đây là ngân sách cho đoạn từ V tới O ở $L=512$. QK và PV được tính
 theo mốc phát của mảng. Khoảng đầu tiên gồm cả độ trễ từ lúc đọc W cuối của V
 tới lúc phát toán hạng. Khoảng cuối dừng ngay trước lúc dành W đầu của O, không
 gồm độ trễ đọc W đầu của O.
@@ -150,16 +150,16 @@ ngân sách của nó nếu các khoảng khác bù lại.
 
 | Khoảng còn lại | Ngân sách chu kỳ | Thành phần chính |
 |---------------|-------|----------------------|
-| O → gate đầu, down → Q kế hoặc LM head | 1.280 | Xả cuối, cộng residual, tổng bình phương và RMSNorm một token |
-| up cuối → down | 576 | Xả và ghi tích cuối |
-| Hai phép Linear liền nhau không chờ ghi | 1 | Chu kỳ kết thúc khi nguồn sẵn sàng và FIFO đủ chỗ |
+| O → gate đầu, down → Q kế hoặc LM head | 1.280 | **DR-07-09** Xả cuối, cộng residual, tổng bình phương và RMSNorm một token |
+| up cuối → down | 576 | **DR-07-10** Xả và ghi tích cuối |
+| Hai phép Linear liền nhau không chờ ghi | 1 | **DR-07-11** Chu kỳ kết thúc khi nguồn sẵn sàng và FIFO đủ chỗ |
 
 : Ngân sách của các khoảng dừng còn lại, cho cấu hình mục tiêu.
 
-Trong cùng một Linear, mảng phải phát liên tục nếu toán hạng sẵn sàng và FIFO xả
+**DR-07-12** Trong cùng một Linear, mảng phải phát liên tục nếu toán hạng sẵn sàng và FIFO xả
 đủ chỗ.
 
-Khi decode, mỗi layer có 21 mô tả phép Linear ($3+1+16+1$), trong đó 17 lần
+**DR-07-13** Khi decode, mỗi layer có 21 mô tả phép Linear ($3+1+16+1$), trong đó 17 lần
 chuyển phép chỉ cần chu kỳ kết thúc. Tổng ngân sách dừng nội bộ của mỗi layer,
 kể cả lần chuyển sang layer sau hoặc LM head, là
 $17+1.728+2\cdot1.280+576=4.881$ chu kỳ. Cộng thêm 18.432 chu kỳ lấy W được
@@ -183,14 +183,14 @@ $196.608/(192-64)=1.536$ chu kỳ lượng dữ liệu giảm đi đã bằng c�
 đệm. Nếu bộ đệm không có đủ dữ liệu từ trước, mảng phải chờ W sớm hơn thời điểm
 này.
 
-Chỗ giữ trong bộ đệm phải được kiểm tra theo
+**DR-07-14** Chỗ giữ trong bộ đệm phải được kiểm tra theo
 [mục 5.4.5](05-dma.md#545-điều-kiện-để-ddr-không-phải-chờ), kể cả khi luồng W bị
 ngắt giữa các mẩu. Với $T>1$, bộ đệm được phép đầy trong lúc chạy attention hoặc
 khi đọc lại tile. Khi đó DMA chờ trả chỗ và không đọc lại W từ DDR.
 
 ## 7.2. Gộp phép và tensor không lưu
 
-Một số phép được gộp trên cùng đường xử lý để không phải lưu tensor trung gian.
+**DR-07-15** Một số phép được gộp trên cùng đường xử lý để không phải lưu tensor trung gian.
 Việc gộp vẫn phải giữ đúng thứ tự nhân–dịch, làm tròn và bão hòa của numerical
 contract. Khi đối chiếu, chỉ so các token mà lõi thật sự tính, theo $U$, $J$,
 $z$, kể cả khi golden xuất thêm token.
@@ -206,5 +206,5 @@ $z$, kể cả khi golden xuất thêm token.
 
 : Dữ liệu được giữ lại ở mỗi đường xử lý.
 
-Đầu ra Q, K trước RoPE và đầu ra của các Linear trước khi cộng residual hoặc
+**DR-07-16** Đầu ra Q, K trước RoPE và đầu ra của các Linear trước khi cộng residual hoặc
 trước khối FFN không được ghi riêng vào bộ đệm activation hay DDR.

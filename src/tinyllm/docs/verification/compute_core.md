@@ -1,5 +1,6 @@
 # Kế hoạch kiểm thử compute_core
 
+Bản nháp, dùng để tham khảo các ca kiểm thử, do agent sinh và chưa được duyệt nên chưa dùng được.
 Dùng cùng [đặc tả](../design/compute_core/README.md) trên cả hai máy.
 Áp dụng [quy tắc lấy mẫu và đối chiếu](../design/compute_core/10-quan-sat.md)
 và [hợp đồng số học](../design/numerical_contract.md). Các ca dưới đây

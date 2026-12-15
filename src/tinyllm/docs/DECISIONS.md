@@ -59,7 +59,7 @@
 
 **Quyết định:**
 
-- Viết đặc tả thiết kế chi tiết cho toàn accelerator trước khi viết RTL đầy đủ. Đặc tả được xây dần; nội dung có trong đặc tả là nội dung đã quyết.
+- Viết đặc tả thiết kế chi tiết cho toàn accelerator trước khi viết RTL đầy đủ. Bản đã rà soát ở Chặng 4 là căn cứ viết RTL. Thời điểm chốt đặc tả theo [D07](#d07-thời-điểm-chốt-đặc-tả-nội-bộ-lõi-tính-toán-tinyllm).
 - Ngoại lệ: một khối được viết RTL trước khi đặc tả hoàn thành khi cả thuật toán lẫn giao diện (port, thứ tự dữ liệu, handshake, throughput) đã cố định và không phụ thuộc vào khối lân cận hoặc bộ điều phối còn chưa quyết. Ví dụ: phần tử RNE và requant nhân–dịch, PE/DSP, cộng residual, bộ so sánh argmax.
 - RTL đại diện để đo timing của nhóm PE và các khối phi tuyến được viết trong chặng 4. Nó không bắt buộc được giữ lại.
 
@@ -107,9 +107,15 @@
 
 Ngưỡng và protocol theo [PTQ plan](../quantize/plans/ptq_plan.md).
 
-## D07. Chốt đặc tả nội bộ lõi tính toán TinyLLM
+## D07. Thời điểm chốt đặc tả nội bộ lõi tính toán TinyLLM
 
-Ngày 2026-12-14, chốt phần 0–10 và phụ lục của [đặc tả lõi](design/compute_core/README.md) cho SmolLM2-135M theo số học v2.0. Mỗi lệnh xử lý một lượt, giữ tiền tố KV trên chip, trả token theo greedy argmax và cho phép ghi logits cuối. Firmware điều khiển vòng sinh. Ranh giới và mục tiêu hiệu năng theo [mục 0.4](design/compute_core/00-ranh-gioi.md#04-quyết-định-ranh-giới-do-tinyllm-chốt).
+**Đặc tả nội bộ chưa chốt.** Chặng 4 đã hoàn thành tại `3c119d6`. Dùng phần 0–10 và phụ lục của [đặc tả lõi](design/compute_core/README.md) làm căn cứ hiện thực RTL và kiểm thử trong Chặng 5–6. Trong thời gian này, các phần giữ trạng thái `rà soát` và để trống ngày chốt.
+
+Ngày 2026-12-15, chủ thiết kế TinyLLM xác nhận mốc chốt chính thức là sau khi kiểm thử Chặng 6 đạt. Trước khi chốt, đối chiếu đặc tả với RTL đã kiểm từ từng khối, một decoder layer đến toàn lõi theo [Chặng 5](PLAN.md#5-viết-rtl-và-kiểm-tra-từng-khối) và [Chặng 6](PLAN.md#6-ghép-và-kiểm-tra-toàn-bộ-tinyllm). Nếu phát hiện điểm cần sửa, cập nhật đặc tả và các phép kiểm liên quan, rồi chạy lại các ca bị ảnh hưởng.
+
+Trong Chặng 5–6, dùng pipeline mặc định theo [DR-02-19](design/compute_core/02-so-hoc.md#234-hiện-thực-các-phép-tính-nền) và tuân thủ các cận độ trễ và FIFO. Quy tắc này thay cách chọn `LAT` theo số tầng tối thiểu đạt 300 MHz khi tổng hợp ở bản Chặng 4. Dùng timing OOC để báo cáo và chẩn đoán. Chỉ xem xét thêm tầng để cải thiện timing khi kết quả sau đặt và định tuyến trên VCU118 không đạt yêu cầu. Mục tiêu xung và các giả định S1–S6 giữ theo đặc tả.
+
+Thiết kế dùng SmolLM2-135M theo [số học v2.0 đã đóng băng](design/numerical_contract.md). Mỗi lệnh xử lý một lượt, giữ tiền tố KV trên chip, trả token theo greedy argmax và cho phép ghi logits cuối. Firmware điều khiển vòng sinh. Ranh giới và mục tiêu hiệu năng theo [mục 0.4](design/compute_core/00-ranh-gioi.md#04-quyết-định-ranh-giới-do-tinyllm-chốt).
 
 Dùng chung mảng OS-G cho Linear, attention và LM head, giữ chỗ trước các đường không dừng, đối chiếu mã nội bộ trong mô phỏng và đo hiệu năng qua bộ đếm. [Ghi chú thiết kế](notes/compute_core_rationale.md) trình bày chi phí và các phương án đã cân nhắc.
 

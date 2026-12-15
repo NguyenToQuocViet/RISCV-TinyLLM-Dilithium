@@ -7,7 +7,7 @@ ngay_chot:
 
 ## 5.1. Cấu trúc
 
-DMA là khối duy nhất phát yêu cầu trên
+**DR-05-01** DMA là khối duy nhất phát yêu cầu của lõi ra
 [cổng bộ nhớ](00-ranh-gioi.md#024-cổng-bộ-nhớ). DMA tự sinh các yêu cầu từ nội
 dung lệnh và bảng mô tả model đang giữ, không cần bộ điều phối ra lệnh cho từng
 phép.
@@ -43,29 +43,29 @@ DMA chỉ trao đổi với các khối khác những thông tin sau.
 | 4 | Hệ số LM head | Bảng hệ số LM head | Bộ đệm chuyển độ rộng, rồi bộ đệm hệ số LM head | Mục 5.6.3; bộ đệm chuyển độ rộng đủ chỗ |
 | 5 | W | W của Linear và LM head | [Bộ đệm nạp trước](03-du-lieu-bo-nho.md#322-bộ-đệm-nạp-trước) | Mục 5.4 |
 
-: Các luồng đọc. Số ưu tiên nhỏ được chọn trước. Địa chỉ và độ dài theo
+: **DR-05-02** Các luồng đọc. Số ưu tiên nhỏ được chọn trước. Địa chỉ và độ dài theo
 [mục 3.3.1](03-du-lieu-bo-nho.md#331-đọc-và-ghi-ddr).
 
-**Phân xử.** Mọi điều kiện dưới đây được xét theo trạng thái ngay trước cạnh. Bộ
+**DR-05-03** **Phân xử.** Mọi điều kiện dưới đây được xét theo trạng thái ngay trước cạnh. Bộ
 phân xử có một thanh ghi yêu cầu. Khi thanh ghi này rỗng và số yêu cầu đang chờ
 còn dưới `RD_OUTSTANDING`, bộ phân xử chọn luồng có số ưu tiên nhỏ nhất trong
 các luồng đủ điều kiện. Bộ phân xử không chọn yêu cầu mới trong lúc reset, tại
 cạnh phát hiện lỗi hoặc trong lúc thu hồi giao dịch sau lỗi. Mỗi yêu cầu đi qua
 ba bước.
 
-1. **Chọn.** Tại cạnh chọn, bộ phân xử chốt yêu cầu vào thanh ghi, tăng chỉ số
+1. **DR-05-04** **Chọn.** Tại cạnh chọn, bộ phân xử chốt yêu cầu vào thanh ghi, tăng chỉ số
    phát của luồng một lần, giữ phần chỗ còn thiếu ở đích và giữ một mục trong
    hạn mức `RD_OUTSTANDING`. Riêng luồng embedding đã giữ ngăn cho cả bản ghi từ
    cạnh nhận `id`. DMA chỉ nhận `id` khi ngăn tương ứng trống và bộ sinh không
    còn token ID nào chưa chọn hết các đoạn.
-2. **Phát.** Từ chu kỳ sau, DMA đặt `mem_rd_req_valid = 1` và giữ nguyên yêu cầu
+2. **DR-05-05** **Phát.** Từ chu kỳ sau, DMA đặt `mem_rd_req_valid = 1` và giữ nguyên yêu cầu
    tới khi bên ngoài nhận, kể cả khi xuất hiện luồng có ưu tiên cao hơn hoặc khi
    lượt bị hủy.
-3. **Bắt tay.** Tại cạnh bắt tay, DMA đưa thông tin của yêu cầu vào bảng yêu cầu
+3. **DR-05-06** **Bắt tay.** Tại cạnh bắt tay, DMA đưa thông tin của yêu cầu vào bảng yêu cầu
    chờ và xóa hiệu lực của thanh ghi yêu cầu. Bước này không giữ thêm chỗ. Yêu
    cầu kế tiếp được chọn sớm nhất ở cạnh sau.
 
-**Bộ đếm và con trỏ.** Giá trị mới của mỗi bộ đếm bằng giá trị cũ cộng tổng các
+**DR-05-07** **Bộ đếm và con trỏ.** Giá trị mới của mỗi bộ đếm bằng giá trị cũ cộng tổng các
 lượng tăng và trừ tổng các lượng giảm ở cùng cạnh, tính với đủ bit trung gian.
 Chỗ vừa trả chỉ được dùng từ chu kỳ sau. Với FIFO có độ sâu $N$:
 
@@ -73,12 +73,12 @@ Chỗ vừa trả chỉ được dùng từ chu kỳ sau. Với FIFO có độ s
   $N=1$, chỉ số luôn bằng 0.
 - Bộ đếm số mục phải biểu diễn được cả giá trị $N$.
 
-Trường `len` phải được mở rộng trước khi cộng 1, để biểu diễn được 256 nhịp.
+**DR-05-08** Trường `len` phải được mở rộng trước khi cộng 1, để biểu diễn được 256 nhịp.
 
 Luồng mô tả chỉ chạy khi các luồng khác chưa bắt đầu. Luồng 2–4 có số yêu cầu
 giới hạn và phải chờ khi đích hết chỗ, nên chúng không thể chặn luồng W mãi.
 
-**Đơn vị truyền.** Các số từ và số chu kỳ trong phần này tính cho cổng 512 bit,
+**DR-05-09** **Đơn vị truyền.** Các số từ và số chu kỳ trong phần này tính cho cổng 512 bit,
 trừ khi ghi khác. Khi cổng rộng 128 hoặc 256 bit, vùng byte, thứ tự và ranh giới
 của các yêu cầu giữ nguyên, và áp dụng các quy tắc sau.
 
@@ -91,22 +91,22 @@ của các yêu cầu giữ nguyên, và áp dụng các quy tắc sau.
 Một yêu cầu cũng có thể bắt đầu hoặc kết thúc ở giữa một từ nội bộ. Có hai
 trường hợp:
 
-- **Bảng mô tả model** có thể nằm ở địa chỉ bắt đầu giữa một từ 64 byte. DMA bắt
+- **DR-05-10** **Bảng mô tả model** có thể nằm ở địa chỉ bắt đầu giữa một từ 64 byte. DMA bắt
   đầu ghép từ nội bộ từ byte đầu của bảng và giữ phần lẻ khi chuyển qua ranh
   giới yêu cầu. Chỗ cần giữ bằng số từ nội bộ mà yêu cầu chạm tới; từ nằm chung
   giữa hai đoạn chỉ được giữ chỗ một lần. Hai đoạn đọc của bảng được phát liền
   nhau theo thứ tự khi còn chỗ.
-- **Logits:** nếu đoạn đầu kết thúc giữa một từ nội bộ, đoạn sau tiếp tục từ
+- **DR-05-11** **Logits:** nếu đoạn đầu kết thúc giữa một từ nội bộ, đoạn sau tiếp tục từ
   đúng vị trí byte đó trong ngăn.
 
 ## 5.3. Dữ liệu trả về
 
-- Ngoài lúc reset, DMA luôn giữ `mem_rd_ready=1`. Mỗi từ dữ liệu nhận được thuộc
+- **DR-05-12** Ngoài lúc reset, DMA luôn giữ `mem_rd_ready=1`. Mỗi từ dữ liệu nhận được thuộc
   về mục đứng đầu bảng yêu cầu chờ trước cạnh đó. Ở mỗi lần bắt tay, DMA tăng vị
   trí byte theo số byte của một nhịp. Tại nhịp cuối của yêu cầu, DMA kiểm tra
   `mem_rd_last` và loại mục khỏi bảng, kể cả khi cùng lúc có mục mới được thêm
   vào.
-- Khi ghép đủ 64 byte, DMA chốt dữ liệu cùng đích, làn hoặc nửa, vị trí và dấu
+- **DR-05-13** Khi ghép đủ 64 byte, DMA chốt dữ liệu cùng đích, làn hoặc nửa, vị trí và dấu
   cuối của yêu cầu đó, rồi ghi vào đích ở cạnh kế tiếp. Lần ghi dùng thông tin
   đã chốt, không dùng mục đang đứng đầu bảng, vì mục cũ có thể đã bị loại. Mọi
   lần ghi bị hủy đều bị bỏ.
@@ -118,7 +118,7 @@ trường hợp:
 
 ### 5.4.1. Thứ tự đọc
 
-Bộ sinh luồng W duyệt cùng chuỗi phép với matmul engine:
+**DR-05-14** Bộ sinh luồng W duyệt cùng chuỗi phép với matmul engine:
 
 ```text
 for l = 0 .. n_L - 1:
@@ -135,7 +135,7 @@ mục từ bảng mô tả model. Luồng W không chờ phép trước chạy x
 layer, kể cả W của LM head. Chỉ có chỗ trống trong bộ đệm giới hạn việc đọc
 trước này.
 
-DMA quản lý cả địa chỉ đọc, địa chỉ ghi và mọi bộ đếm của bộ đệm nạp trước; bộ
+**DR-05-15** DMA quản lý cả địa chỉ đọc, địa chỉ ghi và mọi bộ đếm của bộ đệm nạp trước; bộ
 đệm chỉ lưu dữ liệu và trả dữ liệu theo độ trễ đọc. Khi dành một bước, bộ cấp
 cạnh trên gửi xung `w_take`. DMA dùng địa chỉ hiện tại để đọc RAM cho bước đó,
 kể cả khi bước kế tiếp bị chặn. Số chỗ trống và số từ có sẵn được xét theo trạng
@@ -143,7 +143,7 @@ thái trước cạnh.
 
 ### 5.4.2. Chế độ tách
 
-Mỗi làn $g$ là một FIFO 1.024 từ. Ba làn có chung vị trí đọc $q$ (10 bit). Một **khe**
+**DR-05-16** Mỗi làn $g$ là một FIFO 1.024 từ. Ba làn có chung vị trí đọc $q$ (10 bit). Một **khe**
 là 64 vị trí $q$ liền nhau có cùng $q[9{:}6]$ ở cả ba làn. Mẩu 4 KiB thứ $n$
 của làn $g$ nằm ở khe $n \bmod 16$.
 
@@ -158,7 +158,7 @@ của làn $g$ nằm ở khe $n \bmod 16$.
   của nhóm 1 và 2 cho cùng mẩu dùng khe đã giữ nên không cần kiểm tra thêm. Với
   mỗi mẩu $r$, DMA phát yêu cầu cho nhóm 0, 1, 2, rồi mới chuyển sang mẩu
   $r + 1$.
-- Bước $k$ chỉ được dành khi cả ba $c_g>0$ và bộ cấp có thể nhận bước đó. Tại
+- **DR-05-17** Bước $k$ chỉ được dành khi cả ba $c_g>0$ và bộ cấp có thể nhận bước đó. Tại
   cạnh dành bước, cả ba bộ đếm $c_g$ cùng giảm 1 và $q$ tăng một lần. Địa chỉ
   $q$ trước khi tăng cùng bit cho phép đọc được chuyển tới làn $g$ trễ $g$ chu
   kỳ, kể cả khi bước sau bị chặn. $c_g$ không giảm thêm lần nữa khi làn được đọc
@@ -168,7 +168,7 @@ của làn $g$ nằm ở khe $n \bmod 16$.
 
 ### 5.4.3. Chế độ chung
 
-Ba làn nối thành vòng 3.072 vị trí. Vị trí $a$ (12 bit, quay từ 3.071 về 0)
+**DR-05-18** Ba làn nối thành vòng 3.072 vị trí. Vị trí $a$ (12 bit, quay từ 3.071 về 0)
 nằm ở làn $a[11{:}10]$, từ $a[9{:}0]$ của làn. Tile thứ $j$ của chuỗi trong chế
 độ này bắt đầu ở $b_j$, với $b_0 = 0$ và $b_{j+1} = (b_j + K_j) \bmod 3.072$.
 
@@ -182,7 +182,7 @@ nằm ở làn $a[11{:}10]$, từ $a[9{:}0]$ của làn. Tile thứ $j$ của ch
 - Chỉ chọn yêu cầu khi $n_{giu} \le 3.072 - 64$.
 - Trong lần đọc đầu của tile, từ kế tiếp chỉ được đọc khi $n_{moi} > 0$. Các lần
   đọc lại không cần kiểm tra, vì tile đã nằm trọn trong vòng.
-- Mỗi `w_take` tăng $k$ đúng một lần. `repeat=1` trong mọi bước của các lần đọc
+- **DR-05-19** Mỗi `w_take` tăng $k$ đúng một lần. `repeat=1` trong mọi bước của các lần đọc
   sau lần đầu. `last_use=1` chỉ ở từ cuối của lần đọc cuối, kể cả khi tile chỉ
   được đọc một lần.
 - Tại $k=K_j-1$, $k$ quay về 0. Nếu tile còn được đọc lại, $b_j$ giữ nguyên. Nếu
@@ -198,7 +198,7 @@ tiếp.
 
 ### 5.4.4. Đổi chế độ
 
-Ở đầu lượt, mọi bộ đếm và vị trí về 0, và bộ đệm dùng chế độ của phép Linear
+**DR-05-20** Ở đầu lượt, mọi bộ đếm và vị trí về 0, và bộ đệm dùng chế độ của phép Linear
 đầu tiên. Khi phép kế dùng chế độ tách mà phép trước dùng chế độ chung:
 
 1. Bộ sinh dừng phát yêu cầu W tới khi $n_{giu} = 0$, tức là mọi tile của phép
@@ -252,7 +252,7 @@ sổ trên, $f_0\le9$ là đủ, dù DMA đã giữ thêm khe cho các yêu cầ
 Hai cận trên chỉ dùng khi kiểm tra thiết kế, không yêu cầu thêm bộ đếm trong
 RTL.
 
-**Kiểm tra trực tiếp.** Khi lịch có thêm khoảng trống hoặc khi cận không thỏa,
+**DR-05-21** **Kiểm tra trực tiếp.** Khi lịch có thêm khoảng trống hoặc khi cận không thỏa,
 phải kiểm tra từng chu kỳ bằng $n_{khe}$, vì không thỏa điều kiện đủ chưa có
 nghĩa là DDR phải chờ. Một chu kỳ được đếm là bị chặn do bộ đệm đầy khi yêu cầu
 W kế tiếp của nhóm 0 sẽ được chọn nếu bỏ riêng điều kiện $n_{khe}<16$. Mục tiêu
@@ -261,7 +261,7 @@ luôn dừng chọn khe mới và không ghi đè dữ liệu.
 
 ## 5.5. Hệ số layer và nạp sẵn layer 0
 
-Bộ đệm hệ số layer và [bảng SiLU](06-hau-xu-ly.md#6133-bảng-silu) đều có hai
+**DR-05-22** Bộ đệm hệ số layer và [bảng SiLU](06-hau-xu-ly.md#6133-bảng-silu) đều có hai
 nửa. Nửa $h$ của hai bộ nhớ này cùng chứa một khối hệ số layer và luôn có chung
 một trạng thái.
 
@@ -273,13 +273,13 @@ một trạng thái.
 
 : Trạng thái của một nửa và thời điểm vào trạng thái.
 
-**Trả nửa hệ số.** DMA lấy lại nửa của layer $\ell$ sau khi tầng đọc hệ số đã
+**DR-05-23** **Trả nửa hệ số.** DMA lấy lại nửa của layer $\ell$ sau khi tầng đọc hệ số đã
 chốt dữ liệu đọc cho mục xả cuối của down trong layer đó. Nửa này được dùng lại
 sớm nhất ở chu kỳ kế tiếp. Từ thời điểm đó, không phép nào của layer $\ell$ còn
 đọc nửa $\ell \bmod 2$: RMSNorm của layer đã chạy trước gate, còn thanh ghi hệ
 số theo head đã được chép từ đầu layer.
 
-**Thứ tự nạp.** Bộ sinh nạp lần lượt các layer
+**DR-05-24** **Thứ tự nạp.** Bộ sinh nạp lần lượt các layer
 $\lambda = 0, 1, \ldots, n_L - 1$, rồi nạp thêm layer 0 cho lượt sau. Mỗi khối
 được nạp vào nửa $\lambda \bmod 2$ và chỉ bắt đầu khi nửa đó trống. Sau yêu cầu
 $r=0$, DMA chọn tiếp $r=1\ldots10$ theo thứ tự tăng dần, trong khi nửa vẫn ở
@@ -289,7 +289,7 @@ Trong lúc một nửa ở `LOADING`, chỉ hệ số và bảng SiLU của kh�
 nửa. Các khối khác chỉ được đọc nửa ở trạng thái `READY` và đúng layer, sớm nhất
 từ chu kỳ sau lần ghi cuối.
 
-**Giữ layer 0 qua lượt.** Tại cạnh nhận lệnh hợp lệ, nếu lệnh dùng lại model
+**DR-05-25** **Giữ layer 0 qua lượt.** Tại cạnh nhận lệnh hợp lệ, nếu lệnh dùng lại model
 đang hợp lệ và nửa 0 đang `READY` với hệ số của layer 0, DMA giữ nguyên nửa này
 và bắt đầu nạp từ $\lambda=1$. Trong các trường hợp còn lại, DMA vô hiệu cả hai
 nửa và bắt đầu từ $\lambda=0$. Quy tắc này không cần cờ lưu riêng. Lệnh bị từ
@@ -303,14 +303,14 @@ RMSNorm của layer 0 mà không phải chờ hệ số.
 
 ### 5.6.1. Cấu trúc và giữ chỗ
 
-- FIFO 64 từ × 512 bit, LUTRAM (`DMA_STAGE_WORDS`). Một cổng ghi nhận từ dữ
+- **DR-05-26** FIFO 64 từ × 512 bit, LUTRAM (`DMA_STAGE_WORDS`). Một cổng ghi nhận từ dữ
   liệu trả về, một cổng đọc cấp cho bộ xả.
 - Luồng mô tả, hệ số layer và hệ số LM head chỉ đưa ra yêu cầu khi số từ trống
   chưa được giữ đủ cho phần chỗ mà yêu cầu cần giữ thêm. Mỗi yêu cầu dài tối đa
   64 từ nội bộ.
 - Khi một từ được chuyển từ FIFO sang thanh ghi xả riêng, chỗ của từ trong FIFO
   được trả.
-- Mỗi từ chưa xả hết, gồm cả từ trong thanh ghi xả, phải đi kèm đích, nửa và chỉ
+- **DR-05-27** Mỗi từ chưa xả hết, gồm cả từ trong thanh ghi xả, phải đi kèm đích, nửa và chỉ
   số tuyệt đối của từ hẹp đầu tiên của nó. Các từ thuộc cùng một đoạn được phép
   dùng chung thông tin này nếu thông tin được giữ tới hết đoạn. Khi một từ ghép
   chứa dữ liệu ở cả hai phía của ranh giới 4 KiB, chỉ số của từ là chỉ số của
@@ -320,7 +320,7 @@ RMSNorm của layer 0 mà không phải chờ hệ số.
 
 ### 5.6.2. Bộ xả
 
-Bộ xả lấy từng từ 512 bit theo thứ tự vào và xuất 16 **từ hẹp** 32 bit, mỗi
+**DR-05-28** Bộ xả lấy từng từ 512 bit theo thứ tự vào và xuất 16 **từ hẹp** 32 bit, mỗi
 chu kỳ một từ hẹp. Từ hẹp thứ $i$ là bit $[32i + 31 : 32i]$. Đích nhận từ hẹp ở
 mọi chu kỳ, vì cổng ghi của đích chỉ dùng cho DMA khi đích đang được nạp.
 
@@ -339,7 +339,7 @@ Ví dụ: từ hẹp $n = 300$ của yêu cầu $r = 5$ là từ hệ số $i = 
 
 ### 5.6.3. Hệ số LM head
 
-- Bộ sinh phát 48 yêu cầu theo $r$ tăng dần, từ khi các luồng 2–5 được phép
+- **DR-05-29** Bộ sinh phát 48 yêu cầu theo $r$ tăng dần, từ khi các luồng 2–5 được phép
   chạy. Yêu cầu $r$ chỉ được đưa ra khi $r < F + 3$.
 - Ngăn $r \bmod 3$ được tính là đã ghi ($W$ tăng 1) ở chu kỳ mà bộ xả ghi từ hẹp
   cuối của yêu cầu $r$.
@@ -349,7 +349,7 @@ kịp, đường xả LM head phải chờ.
 
 ## 5.7. Bảng mô tả và khối hệ số toàn cục
 
-Khi nhận lệnh có `cmd_load_desc = 1`, DMA chạy các bước sau trước mọi luồng khác
+**DR-05-30** Khi nhận lệnh có `cmd_load_desc = 1`, DMA chạy các bước sau trước mọi luồng khác
 của lượt:
 
 1. Đọc bảng mô tả model từ `cmd_model_addr` qua bộ đệm chuyển độ rộng vào bộ
@@ -366,43 +366,43 @@ liệu, bộ xả cấp một từ hẹp. Các từ đệm của khối toàn c�
 
 ## 5.8. Ghi logits
 
-Bộ sinh ghi chỉ chạy khi lệnh có `cmd_logits_en = 1`.
+**DR-05-31** Bộ sinh ghi chỉ chạy khi lệnh có `cmd_logits_en = 1`.
 
 - Khi ngăn $p \bmod 2$ của [bộ đệm logits](06-hau-xu-ly.md#6152-ghi-logits)
   đầy, bộ sinh tạo một hoặc hai yêu cầu ghi cho 192 byte ở $A_{LG} + 192p$. Từ
   $w = 0, 1, 2$ của vòng là byte $64w \ldots 64w + 63$ của ngăn.
-- Bộ sinh chọn các đoạn ghi theo thứ tự địa chỉ. Một đoạn chỉ được chọn khi số
+- **DR-05-32** Bộ sinh chọn các đoạn ghi theo thứ tự địa chỉ. Một đoạn chỉ được chọn khi số
   yêu cầu ghi đang chờ còn dưới `WR_OUTSTANDING` và cả kênh địa chỉ lẫn kênh dữ
   liệu đã chuyển xong đoạn trước. Bộ sinh không chọn đoạn mới trong lúc reset,
   tại cạnh phát hiện lỗi hoặc trong lúc thu hồi.
 - Khi chọn một đoạn, bộ sinh ghi địa chỉ của đoạn vào FIFO phản hồi và giữ mục
   này tới khi nhận được phản hồi ghi. Hai bit riêng theo dõi việc địa chỉ đã
   được chuyển và nhịp dữ liệu cuối đã được chuyển.
-- Từ chu kỳ sau cạnh chọn, địa chỉ và dữ liệu được phát độc lập; kênh nào chưa
+- **DR-05-33** Từ chu kỳ sau cạnh chọn, địa chỉ và dữ liệu được phát độc lập; kênh nào chưa
   được nhận thì giữ nguyên tín hiệu. Con trỏ byte chỉ tăng khi bắt tay dữ liệu.
   `mem_wr_last` bằng 1 ở nhịp cuối của từng đoạn. Dữ liệu được phép đi trước địa
   chỉ, nhưng đoạn kế chỉ được chọn khi cả hai bit theo dõi đã đặt.
-- Ngăn logits được trả khi bên ngoài nhận xong byte thứ 192 của vòng. Địa chỉ đã
+- **DR-05-34** Ngăn logits được trả khi bên ngoài nhận xong byte thứ 192 của vòng. Địa chỉ đã
   chốt vẫn được giữ sau khi ngăn đã trả. Bộ sinh không cần đợi phản hồi ghi mới
   chọn đoạn tiếp theo, nếu còn chỗ trong `WR_OUTSTANDING`.
 - Kênh ghi chạy độc lập với kênh đọc, không qua bộ phân xử đọc.
 
 ## 5.9. Lỗi phản hồi
 
-Tại cạnh nhận một từ đọc hoặc một phản hồi ghi có mã khác `00`, DMA báo ngay cho
+**DR-05-35** Tại cạnh nhận một từ đọc hoặc một phản hồi ghi có mã khác `00`, DMA báo ngay cho
 bộ điều phối loại lỗi và địa chỉ đầu của yêu cầu, lấy từ mục đầu của FIFO tương
 ứng. Lần nhận này vẫn được tính vào tiến độ của yêu cầu. Khi DMA gặp lỗi hoặc
 khi bộ điều phối hủy lượt, DMA thu hồi các giao dịch như sau.
 
-1. **Ngừng chọn yêu cầu mới.** Ngay tại cạnh lỗi, DMA không chọn thêm yêu cầu,
+1. **DR-05-36** **Ngừng chọn yêu cầu mới.** Ngay tại cạnh lỗi, DMA không chọn thêm yêu cầu,
    nhưng vẫn thực hiện mọi bắt tay với bên ngoài theo tín hiệu trước cạnh. Yêu
    cầu đã chọn được giữ cho tới khi bên ngoài nhận. Với đoạn ghi đã chọn, DMA
    gửi đủ cả địa chỉ và dữ liệu.
-2. **Nhận hết dữ liệu đọc.** DMA nhận tới `mem_rd_last` của từng yêu cầu đọc và
+2. **DR-05-37** **Nhận hết dữ liệu đọc.** DMA nhận tới `mem_rd_last` của từng yêu cầu đọc và
    bỏ dữ liệu, không chờ đích. Mọi hiệu lực của dữ liệu trong bộ đệm chuyển độ
    rộng và của các lần ghi vào đích đang trên đường đều bị xóa. Đường nhận phản
    hồi vẫn hoạt động.
-3. **Gửi nốt dữ liệu ghi.** Nếu còn dữ liệu ghi phải gửi:
+3. **DR-05-38** **Gửi nốt dữ liệu ghi.** Nếu còn dữ liệu ghi phải gửi:
    - DMA tiếp tục điều khiển `log_sel` theo ngăn, từ và vị trí byte đã chốt, và
      giữ `log_data` khi phải chờ. Ngăn đang gửi bị khóa, không cho ghi đè, tới
      cạnh bên ngoài nhận nhịp dữ liệu cuối **của đoạn đã chọn**.
@@ -411,18 +411,18 @@ khi bộ điều phối hủy lượt, DMA thu hồi các giao dịch như sau.
      hủy, thì ngăn đang gửi cũng bị bỏ.
    - Địa chỉ và phản hồi còn phải chờ được theo dõi riêng. DMA không đợi
      `log_free` cho vòng bị cắt ngắn. Khi vào `ERROR`, cả hai ngăn đều trống.
-4. **Báo thu hồi xong.** DMA báo xong khi không còn yêu cầu đang đưa ra, dữ liệu
+4. **DR-05-39** **Báo thu hồi xong.** DMA báo xong khi không còn yêu cầu đang đưa ra, dữ liệu
    phải gửi, phản hồi đang chờ hay lần ghi nội bộ còn hiệu lực. Hai nửa hệ số đã
    bị vô hiệu từ cạnh hủy. Tiền tố KV và model đã nạp thành công được giữ lại.
 
 ## 5.10. Reset, bắt đầu và kết thúc lượt
 
-- **Sau reset:** không có yêu cầu đang chờ, bảng yêu cầu chờ và bộ đệm chuyển độ
+- **DR-05-40** **Sau reset:** không có yêu cầu đang chờ, bảng yêu cầu chờ và bộ đệm chuyển độ
   rộng rỗng, mọi bộ đếm bằng 0, hai nửa hệ số layer trống.
-- **Khi nhận lệnh hợp lệ:** mọi bộ sinh về đầu chuỗi; $W$ và $F$ của bộ đệm hệ
+- **DR-05-41** **Khi nhận lệnh hợp lệ:** mọi bộ sinh về đầu chuỗi; $W$ và $F$ của bộ đệm hệ
   số LM head về 0. Các luồng 2–5 chỉ được phát khi `model_valid` bằng 1 và máy
   trạng thái của lệnh đã vào `EMB` hoặc một trạng thái chạy sau đó.
-- **DMA xong lượt** khi thỏa tất cả các điều kiện sau. Đây là điều kiện về bộ
+- **DR-05-42** **DMA xong lượt** khi thỏa tất cả các điều kiện sau. Đây là điều kiện về bộ
   nhớ của [lượt xong](00-ranh-gioi.md#025-cổng-trạng-thái).
   - Mọi bộ sinh đã phát hết yêu cầu, gồm cả lần nạp layer 0 cho lượt sau.
   - Dữ liệu của mọi yêu cầu đọc đã được ghi xong vào đích và bộ đệm chuyển độ
@@ -432,14 +432,14 @@ khi bộ điều phối hủy lượt, DMA thu hồi các giao dịch như sau.
 
 ## 5.11. Thời gian nạp
 
-| Luồng | Thời gian | Phải xong trước |
+| Luồng | Thời gian ước tính | Hạn dùng đầu tiên |
 |-------|-----------------|--------------------|
 | Hệ số layer | Ước tính $11 \cdot (1.024 + t_{lat})$ chu kỳ mỗi khối, với $t_{lat}$ là độ trễ đọc. Với $t_{lat} = 300$ ($1\ \mu s$ ở 300 MHz), thời gian là 14.564 chu kỳ | Trước khi layer dùng khối bắt đầu. DMA có thể nạp khối $\ell + 1$ từ lúc layer $\ell - 1$ xong tới lúc layer $\ell$ xong. Để đối chiếu, khi decode, mỗi layer cần trung bình 56.000 chu kỳ để đọc 3.584.000 byte ở 64 byte mỗi chu kỳ |
 | Hệ số LM head | Mỗi yêu cầu $1.024 + t_{lat}$ chu kỳ | Trước vòng LM head đầu tiên cần dữ liệu của yêu cầu đó. Mỗi ngăn đủ cho 5,3 vòng |
 | Bản ghi embedding | 10 nhịp dữ liệu cộng độ trễ đọc và một cạnh ghi cuối; cộng thêm thời gian chờ giữa hai đoạn nếu bản ghi cắt qua ranh giới 4 KiB | Trước khi đọc byte 0 của bản ghi. Sau đó khối ghi embedding phát đủ 576 byte liên tiếp khi không bị chặn |
 
-: Thời gian nạp ước tính khi không phải chờ phân xử, đích luôn có chỗ và dữ liệu
-trả về liên tục sau từ đầu.
+: **DR-05-43** Áp dụng các hạn dùng ở cột cuối. Cột giữa ước tính thời gian nạp
+khi phân xử và đích luôn sẵn sàng, dữ liệu trả liên tục sau từ đầu.
 
 Ở cổng 512 bit, mỗi yêu cầu 4 KiB chiếm 64 nhịp dữ liệu và mỗi bản ghi embedding
 chiếm 10 nhịp. Phần thời gian còn lại là thời gian xả từ bộ đệm chuyển độ rộng;

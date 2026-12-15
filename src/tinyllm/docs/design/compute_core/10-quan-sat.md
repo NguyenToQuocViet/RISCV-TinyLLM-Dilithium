@@ -15,8 +15,11 @@ phụ thuộc loại tín hiệu:
 - Ghi bộ nhớ: lấy từng lần ghi vật lý, theo các byte được phép ghi.
 - Kết quả giữ trong thanh ghi: đọc giá trị **sau** cạnh cập nhật cuối.
 
-Không được thêm vào RTL cổng đọc tensor, bộ nhớ lưu vết hay yêu cầu DDR chỉ để
-phục vụ đối chiếu. Quy trình đối chiếu như sau.
+**DR-10-01** Lõi chỉ xuất kết quả và thống kê qua các cổng đã quy định. Lõi
+không có cổng đọc trực tiếp RAM trên chip hay cổng chép tensor trung gian ra
+ngoài. Không thêm bộ nhớ lưu vết hoặc yêu cầu DDR để phục vụ đối chiếu.
+
+Quy trình đối chiếu như sau.
 
 1. **Ghi nhận đầu vào.** Testbench đánh số lượt ở cạnh nhận lệnh và lưu
    $L_{prev}$, $T$, trạng thái model, tiền tố KV và dãy ID đã nhận. RTL và mô
@@ -129,7 +132,7 @@ Testbench dùng một mô hình địa chỉ riêng để kiểm tra bank, ô v�
 lần ghi activation, gồm cả hai lần ghi chiều của Q và các tổng bình phương đã
 gộp theo token.
 
-**Kiểm tra KV cache.** Với K cũng như V, mỗi tọa độ mới $(\ell,h,L_{prev}+t,d)$
+**DR-10-02** **Kiểm tra KV cache.** Với K cũng như V, mỗi tọa độ mới $(\ell,h,L_{prev}+t,d)$
 phải được ghi đúng một lần. Không được ghi lên tiền tố, kể cả ghi lại cùng giá
 trị.
 
@@ -138,26 +141,26 @@ trị.
 - Ở lượt nối tiếp, dữ liệu KV đọc ra và hợp lệ phải được so với bản chuẩn, kể cả
   các key ở hai phía của biên 64. Không được dùng kết quả ghi của RTL làm giá
   trị mong đợi cho lần đọc.
-- Với cùng model và chuỗi ID, kết quả ở cùng vị trí cuối phải giống nhau giữa
+- **DR-10-03** Với cùng model và chuỗi ID, kết quả ở cùng vị trí cuối phải giống nhau giữa
   cách chạy trong một lệnh và cách chia thành nhiều lệnh.
 
 ## 10.3. Đếm chu kỳ và lưu lượng
 
 ### 10.3.1. Cửa sổ đo
 
-Toàn bộ thống kê được xóa về mặt logic tại cạnh reset hoặc cạnh nhận lệnh, kể cả
+**DR-10-04** Toàn bộ thống kê được xóa về mặt logic tại cạnh reset hoặc cạnh nhận lệnh, kể cả
 lệnh sai. Từ cạnh sau cạnh nhận lệnh, bộ đếm tính mỗi cạnh mà `st_busy` trước
 cạnh bằng 1.
 
-- Cửa sổ đo gồm cả cạnh nhận token ra hoặc cạnh kết thúc `DRAIN`.
+- **DR-10-05** Cửa sổ đo gồm cả cạnh nhận token ra hoặc cạnh kết thúc `DRAIN`.
 - Cửa sổ đo không gồm chu kỳ phát `st_done`, thời gian chờ `err_clr` và thời
   gian rỗi giữa hai lệnh.
-- Lệnh bị từ chối ngay lúc nhận có mọi số đếm bằng 0.
+- **DR-10-06** Lệnh bị từ chối ngay lúc nhận có mọi số đếm bằng 0.
 - Kết quả được giữ nguyên khi xóa lỗi.
 
-Mọi số đếm là U32, tăng tới `0xFFFFFFFF` rồi giữ nguyên giá trị này. Cờ tràn
+**DR-10-07** Mọi số đếm là U32, tăng tới `0xFFFFFFFF` rồi giữ nguyên giá trị này. Cờ tràn
 chung được đặt khi tổng toán học của **bất kỳ** bộ đếm nào vượt `0xFFFFFFFF`, kể
-cả khi một lần cộng nhiều byte. Chỉ reset hoặc lệnh mới xóa cờ này. Không được
+cả khi một lần cộng nhiều byte. Chỉ reset hoặc lệnh mới xóa cờ này. **DR-10-08** Không được
 dùng số đếm để điều khiển lõi, báo lỗi lệnh hay giới hạn thời gian chờ.
 
 ### 10.3.2. Chỉ số toàn lượt
@@ -169,38 +172,38 @@ dùng số đếm để điều khiển lõi, báo lỗi lệnh hay giới hạn
 | 2 | `wait_w` | 1 khi thiếu W theo quy tắc bên dưới |
 | 3 | `wait_drn` | 1 khi thiếu ngăn xả |
 | 4 | `wait_e` | 1 khi PV thiếu E |
-| 5 | `spacing` | 1 khi chưa đủ khoảng cách 64 giữa hai bước có `cap` |
+| 5 | `spacing` | **DR-10-09** 1 khi bước có `cap` phải chờ đủ 64 cạnh kể từ `cap` trước hoặc, với bước kết thúc PV, kể từ bước đầu PV theo [mục 4.7.4](04-matmul-os-g.md#474-điều-kiện-bắt-đầu-tile) |
 | 6 | `switch` | 1 khi đã có mô tả phép kế tiếp nhưng phải đợi mảng rỗi để đổi `row_en` hoặc chế độ |
 | 7 | `finish` | 1 khi dành chu kỳ kết thúc |
 | 8 | `rd_bytes` | `MEM_DW/8` khi bắt tay `mem_rd` |
 | 9 | `wr_bytes` | `MEM_DW/8` khi bắt tay `mem_wr` |
-| 10 | `data_idle` | 1 khi không có lần chuyển dữ liệu đọc lẫn ghi |
-| 11 | `rd_gap` | 1 khi đầu chu kỳ còn yêu cầu đọc đã được nhận nhưng trong chu kỳ không có lần chuyển dữ liệu đọc |
-| 12 | `w_full` | 1 khi yêu cầu W của nhóm 0 chỉ bị chặn vì hết khe, theo mục 5.4.5 |
-| 13 | `drn_block` | 1 khi `drn_valid` bằng 1 và `drn_ready` bằng 0 |
-| 14 | `out_wait` | 1 khi `tok_out_valid` bằng 1 và `tok_out_ready` bằng 0 |
-| 15 | `drain` | 1 trong DRAIN |
-| 16 | `desc_cycles` | 1 trong DESC |
+| 10 | `data_idle` | **DR-10-10** 1 khi không có lần chuyển dữ liệu đọc lẫn ghi |
+| 11 | `rd_gap` | **DR-10-11** 1 khi đầu chu kỳ còn yêu cầu đọc đã được nhận nhưng trong chu kỳ không có lần chuyển dữ liệu đọc |
+| 12 | `w_full` | **DR-10-12** 1 khi yêu cầu W của nhóm 0 chỉ bị chặn vì hết khe, theo mục 5.4.5 |
+| 13 | `drn_block` | **DR-10-13** 1 khi `drn_valid` bằng 1 và `drn_ready` bằng 0 |
+| 14 | `out_wait` | **DR-10-14** 1 khi `tok_out_valid` bằng 1 và `tok_out_ready` bằng 0 |
+| 15 | `drain` | **DR-10-15** 1 trong DRAIN |
+| 16 | `desc_cycles` | **DR-10-16** 1 trong DESC |
 | 17 | `global_cycles` | 1 trong GLOBAL |
 | 18 | `emb_cycles` | 1 trong EMB, gồm chờ ID |
-| 19 | `final_norm` | 1 trong pha Norm cuối |
+| 19 | `final_norm` | **DR-10-17** 1 trong pha Norm cuối |
 | 20 | `head` | 1 trong pha LM head |
 | 21 | `out` | 1 trong OUT, kể cả cạnh nhận |
 
-: Các bộ đếm toàn lượt.
+: **DR-10-18** Các bộ đếm toàn lượt.
 
-Bộ đếm 1…7 quan sát ở đầu đường căn hàng. Tại cạnh `kill` và trong `DRAIN`, các
+**DR-10-19** Bộ đếm 1…7 quan sát ở đầu đường căn hàng. Tại cạnh `kill` và trong `DRAIN`, các
 bộ đếm 1…7, 12 và 13 không tăng. Các bộ đếm 8…11 vẫn đo cổng ngoài theo trạng
 thái trước cạnh.
 
-**Chọn nguyên nhân cho bộ đếm 1…7.** Ở mỗi cạnh, tối đa một trong bảy bộ đếm này
+**DR-10-20** **Chọn nguyên nhân cho bộ đếm 1…7.** Ở mỗi cạnh, tối đa một trong bảy bộ đếm này
 tăng, theo mã `array_event`. `array_event` bằng 0 khi có hủy, khi không có mô tả
 phép cần chạy hoặc khi không có bước nào được xét. Trong các trường hợp còn lại,
 kể cả khi mô tả vừa nhận có thể dùng ngay, mã được chọn theo điều kiện đúng đầu
 tiên trong thứ tự sau.
 
 1. `switch` (6) khi đổi chế độ hoặc `row_en` mà mảng chưa rỗi.
-2. `spacing` (5) khi chưa đủ khoảng cách trước bước có `cap`, kể cả với PV ngắn.
+2. `spacing` (5) khi còn ít nhất một điều kiện khoảng cách ở dòng 5 chưa thỏa.
 3. `wait_drn` (3) khi bước cần `cap` nhưng thiếu ngăn xả.
 4. `finish` (7) khi dành chu kỳ kết thúc.
 5. `wait_w` (2) khi chế độ của bộ đệm W không khớp hoặc thiếu W cần đọc. Với PV
@@ -213,31 +216,31 @@ xử lý, còn `wait_drn` chỉ đo phần chặn đã lan tới mảng. `data_i
 liệu trống tại biên lõi; không được suy ra trạng thái vật lý của DRAM từ tín
 hiệu này.
 
-Số byte đọc và ghi gồm cả byte đệm, nhịp đọc báo lỗi và các giao dịch hoàn tất
+**DR-10-21** Số byte đọc và ghi gồm cả byte đệm, nhịp đọc báo lỗi và các giao dịch hoàn tất
 trong `DRAIN`. Số này không gồm địa chỉ, phản hồi ghi hay thời gian giữ `valid`
 khi chưa bắt tay.
 
 ### 10.3.3. Phân thời gian theo phép và layer
 
-Mỗi chu kỳ bận thuộc đúng một pha. Ngoài `RUN`, pha được xác định theo trạng
+**DR-10-22** Mỗi chu kỳ bận thuộc đúng một pha. Ngoài `RUN`, pha được xác định theo trạng
 thái lệnh; `HEAD` thuộc pha LM head. Trong `RUN`, pha được xác định theo các quy
 tắc sau.
 
 - Mỗi layer bắt đầu ở chu kỳ sau khi embedding, hoặc residual sau FFN của layer
   trước, hoàn tất. Pha đầu tiên là Norm trước attention.
-- Lõi chuyển sang pha của một phép nhân ma trận tại **chính cạnh nhận** `mm`.
+- **DR-10-23** Lõi chuyển sang pha của một phép nhân ma trận tại **chính cạnh nhận** `mm`.
   Pha và layer này được giữ trong lúc phát, chờ ghi đích hay chờ mô tả kế tiếp.
   Thời gian của các lần QK, PV, gate và up được cộng dồn riêng theo loại phép
   trong layer.
-- Sau khi cả residual và tổng bình phương của O hoàn tất, chu kỳ kế tiếp thuộc
+- **DR-10-24** Sau khi cả residual và tổng bình phương của O hoàn tất, chu kỳ kế tiếp thuộc
   pha Norm trước FFN. Sau down cuối của model, chu kỳ kế tiếp thuộc pha Norm
   cuối. Mỗi pha Norm gồm cả thời gian chờ điều kiện bắt đầu. Cạnh nhận mô tả LM
   head được tính ngay vào `head`.
-- Nếu có lỗi, cạnh phát hiện lỗi được tính vào pha hiện hành, và việc chuyển pha
+- **DR-10-25** Nếu có lỗi, cạnh phát hiện lỗi được tính vào pha hiện hành, và việc chuyển pha
   do mô tả bị hủy không có hiệu lực. Từ chu kỳ sau, thời gian được tính vào
   `DRAIN`. Do đó phép đang chạy có thể chỉ có một phần thời gian.
 
-Bộ đếm của layer $\ell$, phép $o$ có chỉ số $32+16\ell+o$, với $o=4\ldots14$ là
+**DR-10-26** Bộ đếm của layer $\ell$, phép $o$ có chỉ số $32+16\ell+o$, với $o=4\ldots14$ là
 mã bước ở mục 8.5.3. Phần vỏ cộng 11 ô của một layer để lấy thời gian của layer
 đó, và cộng cùng một mã qua các layer để lấy tổng theo phép.
 
@@ -245,7 +248,7 @@ Các số này đo thời gian trôi qua theo lịch, không đo thời gian ho�
 từng khối. Ví dụ, khi mảng đang phát V trong lúc K còn xả, chu kỳ được tính cho
 V dù cả hai phép đều đang được xử lý.
 
-Khối thống kê dùng 11 thanh ghi tích lũy cho layer hiện hành. Ở mỗi cạnh, chỉ
+**DR-10-27** Khối thống kê dùng 11 thanh ghi tích lũy cho layer hiện hành. Ở mỗi cạnh, chỉ
 một pha được cộng, và tối đa một ô BRAM được ghi theo thứ tự ưu tiên sau.
 
 1. **Hủy trong pha của layer:** ghi tổng của pha hiện hành, **gồm cả cạnh hủy**.
@@ -258,32 +261,32 @@ một pha được cộng, và tối đa một ô BRAM được ghi theo thứ t
    một phép được giữ qua các lần ghi, áp dụng cho QK, PV, gate và up.
 4. **Các cạnh khác:** chỉ cập nhật thanh ghi, không ghi BRAM.
 
-Số đếm theo layer nằm trong một BRAM36 $1.024\times36$. Một mặt nạ 11 bit đánh
-dấu các ô đã ghi của layer đang chạy và được xóa khi sang layer mới. Đọc một ô
+**DR-10-28** Số đếm theo layer nằm trong một BRAM36 $1.024\times36$. Một mặt nạ 11 bit đánh
+dấu các ô đã ghi của layer đang chạy và được xóa khi sang layer mới. **DR-10-29** Đọc một ô
 chưa ghi trả về 0, kể cả ô của layer chưa chạy, nên không cần xóa từng từ của
 RAM. Các pha ngoài layer dùng bộ đếm riêng.
 
 ## 10.4. Đọc bộ đếm
 
-Lõi chỉ nhận yêu cầu đọc khi `perf_req` bằng 1, lõi không bận và không nhận lệnh
+**DR-10-30** Lõi chỉ nhận yêu cầu đọc khi `perf_req` bằng 1, lõi không bận và không nhận lệnh
 ở cùng cạnh. Các yêu cầu khác bị bỏ, không được xếp hàng. Mỗi chu kỳ lõi nhận
 tối đa một yêu cầu. Đúng một chu kỳ sau khi nhận yêu cầu, `perf_valid` bằng 1
 cùng với `perf_data` và `perf_overflow`. Nếu chỉ số chưa được dùng, `perf_data`
 bằng 0. Phần vỏ phải luôn sẵn sàng nhận kết quả. Reset hủy cả kết quả đang chờ
 trả.
 
-Giá trị được chốt tại cạnh đọc. Nếu lõi nhận lệnh mới ở đúng cạnh trả kết quả,
+**DR-10-31** Giá trị được chốt tại cạnh đọc. Nếu lõi nhận lệnh mới ở đúng cạnh trả kết quả,
 phần vỏ vẫn nhận giá trị cũ ở cạnh đó. Phần mềm phải đọc hết các chỉ số cần dùng
 trước khi phát lệnh kế tiếp. Cổng đọc RAM chỉ được bật khi truy vấn một ô có
 hiệu lực. Địa chỉ thanh ghi cho CPU và việc chuyển miền xung nhịp nằm ở phần vỏ.
 
 ## 10.5. Đối chiếu hiệu năng và hoạt động chuyển mạch
 
-Khi không có tràn, các số đếm phải thỏa những quan hệ sau.
+**DR-10-32** Khi không có tràn, các số đếm phải thỏa những quan hệ sau.
 
 - `busy` bằng tổng các chỉ số 15…21 cộng thời gian của 30 layer.
 - Tổng các chỉ số 1…7 không vượt `busy`.
-- Với lượt thành công, `out` bằng `out_wait` cộng 1.
+- **DR-10-33** Với lượt thành công, `out` bằng `out_wait` cộng 1.
 - Số byte khớp với [mục 3.5](03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển). Ví
   dụ, lượt decode dùng lại model và hệ số layer 0 đọc 136.028.800 byte và ghi 0
   hoặc 49.152 byte.
