@@ -32,6 +32,7 @@ Other subsystem guides do not grant editing authority. Shared interfaces, memory
 
 - Before editing, inspect the branch, `git status`, and relevant diffs; identify the task baseline and pre-existing changes.
 - Follow `docs/PROJECT_MANAGEMENT.md`: use the appropriate short-lived `feature/*` or `integration/*` branch; do not develop or push directly to `main` or `develop`. Do not commit, push, merge, tag, or release unless assigned.
+- When making a commit, use only the single subject line required by the project commit convention; do not add a body, trailers, or other supplementary commit-message content. Do not list the agent as a co-author.
 - Verify with supported, task-appropriate build, lint, simulation, or tests. Review all task changes against the baseline, including committed, untracked, and ignored files as applicable.
 - For documentation changes, inspect the diff, links, and formatting and run `git diff --check`; separately check files outside Git's diff. State any verification gaps.
 
