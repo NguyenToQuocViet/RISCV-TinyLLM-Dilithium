@@ -124,7 +124,7 @@ Chặng này chốt phần contract mà mọi khối phần cứng dựa vào. T
 
 - Đặc tả mô tả đủ các khối, kết nối, bộ nhớ, pipeline, lịch thực thi và điều khiển để viết RTL không phải đoán. Giao diện giữa các khối đã thống nhất; ranh giới lõi và giả định hệ thống ở phần 0 đã được kiến trúc sư SoC chấp nhận.
 - Cấu trúc đã chọn phù hợp với ngân sách DSP và bộ nhớ. Có kết quả kiểm tra xung nhịp của nhóm PE và các khối phi tuyến trên RTL đại diện.
-- Mọi khối có golden số học. Golden toàn model ghép từ các khối chạy được prefill và decode, cho cùng mã với runtime contract.
+- Mọi khối tính toán có golden số học. Golden toàn model ghép từ các khối khớp chính xác từng phần tử mã số nguyên với [runtime tham chiếu](../quantize/ptq/contract/runtime.py) tại các biên tensor theo `config.formats` và ở đầu ra model. Đối chiếu cả prefill và decode với cùng token đầu vào, vị trí, trạng thái KV cache và bộ tham số v2.0.
 - Phiên bản contract được chọn để viết RTL đầy đủ đạt quality gate trên selection, sau đó được xác nhận một lần trên heldout theo D06.
 - Kết quả timing của RTL đại diện được ghi đúng mức: vẫn cần kiểm tra sau place-and-route của toàn thiết kế ở chặng 8.
 
@@ -220,9 +220,9 @@ Mục thuộc giao diện dùng chung, sau khi được chấp nhận, được 
 
 Cập nhật ngày 2026-12-15. Chặng 1–3 đã có [mốc FP32](../quantize/reports/ptq_stage1.md), [kiểm tra hiệu chỉnh](../quantize/reports/ptq_stage2.md), [danh sách ứng viên](../quantize/reports/ptq_stage3.md) và [quy tắc số học nền](design/numerical_contract.md#phụ-lục-a-mốc-đối-chiếu-v1).
 
-**Đang ở chặng 4.** Đã chốt [đặc tả nội bộ](DECISIONS.md#d07-chốt-đặc-tả-nội-bộ-lõi-tính-toán-tinyllm) và đóng băng [số học v2.0](design/numerical_contract.md#144-kết-quả-v20-trên-selection). Kiến trúc sư SoC đã duyệt các giả định S1–S6. Thử nghiệm timing của [OS-G](../rtl/exp_osg_timing/README.md) và [các khối phi tuyến](../rtl/exp_nonlinear_timing/README.md) trên KU5P đã hoàn thành. Còn các việc sau để đáp ứng tiêu chí của chặng.
+**Đã hoàn thành chặng 4.** Đã chốt và hoàn thành rà soát kỹ [đặc tả nội bộ](DECISIONS.md#d07-chốt-đặc-tả-nội-bộ-lõi-tính-toán-tinyllm). Nếu phát hiện vấn đề khi hiện thực RTL hoặc kiểm thử, cập nhật các phần đặc tả liên quan. Đã đóng băng [số học v2.0](design/numerical_contract.md#144-kết-quả-v20-trên-selection). Kiến trúc sư SoC đã duyệt các giả định S1–S6. Thử nghiệm timing của [OS-G](../rtl/exp_osg_timing/README.md) và [các khối phi tuyến](../rtl/exp_nonlinear_timing/README.md) trên KU5P đã hoàn thành.
 
-- Rà soát kỹ đặc tả. Ngay sau đó, hoàn thiện golden từ [RMSNorm và tích FFN](../quantize/ptq/contract/golden.py) tới mọi khối, ghép toàn model và so từng mã với runtime khi prefill và decode.
-- Xác nhận chất lượng v2.0 một lần trên tập heldout hiện tại, trước khi viết RTL đầy đủ, theo [D06](DECISIONS.md#d06-dùng-selection-và-heldout-trong-giai-đoạn-thiết-kế), báo rõ ngưỡng PIQA và giao thức KV64.
+- [Golden từng khối](../tb/golden/blocks.py) đã được ghép thành golden toàn model. Đối chiếu đạt ở cả 453 biên tensor và đầu ra khi prefill và decode. Các ca chạy nằm trong [hồ sơ kiểm chứng phần mềm](verification/stage4_software.md#đối-chiếu-mã-số-nguyên).
+- v2.0 đạt các ngưỡng trong lần [xác nhận trên heldout hiện tại](verification/stage4_software.md#heldout-theo-d06) theo [D06](DECISIONS.md#d06-dùng-selection-và-heldout-trong-giai-đoạn-thiết-kế). Hồ sơ ghi rõ ngưỡng PIQA và giao thức KV64.
 
-Các chặng 5–8 còn gồm kế hoạch kiểm chứng (kèm kiểm tra độ trễ các đường và dung lượng FIFO theo lịch), RTL và kiểm tra từng khối, ghép và kiểm tra toàn lõi, tích hợp phần vỏ với phần mềm và SoC, rồi triển khai và đo trên VCU118. Nghiên cứu, đối chứng với baseline và lấy số đo cho paper được xét sau khi có lõi tính toán hoàn chỉnh, theo [D08](DECISIONS.md#d08-nghiên-cứu-và-lấy-số-đo-cho-paper-sau-khi-có-lõi-hoàn-chỉnh).
+**Chặng tiếp theo là chặng 5.** Các chặng 5–8 còn gồm kế hoạch kiểm chứng (kèm kiểm tra độ trễ các đường và dung lượng FIFO theo lịch), RTL và kiểm tra từng khối, ghép và kiểm tra toàn lõi, tích hợp phần vỏ với phần mềm và SoC, rồi triển khai và đo trên VCU118. Nghiên cứu, đối chứng với baseline và lấy số đo cho paper được xét sau khi có lõi tính toán hoàn chỉnh, theo [D08](DECISIONS.md#d08-nghiên-cứu-và-lấy-số-đo-cho-paper-sau-khi-có-lõi-hoàn-chỉnh).

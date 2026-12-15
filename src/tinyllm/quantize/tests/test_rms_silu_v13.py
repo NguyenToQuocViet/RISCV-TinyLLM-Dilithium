@@ -9,7 +9,8 @@ import pytest
 import torch
 from safetensors.torch import load_file
 
-from ptq.contract import golden, rms_silu
+from ptq.contract import rms_silu
+from tb.golden import blocks as golden
 from ptq.contract.fast_runtime import FastContractRuntime
 from ptq.contract.runtime import ContractRuntime
 from ptq.evaluation.fast import ARTIFACT, baseline_from_result

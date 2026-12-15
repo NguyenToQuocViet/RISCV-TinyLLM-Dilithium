@@ -161,16 +161,17 @@ def paired_ppl(rows, baseline):
 
 
 class Evaluator:
-    def __init__(self, runtime, *, threads, piqa_path="packed", batch_size=4, log=print):
+    def __init__(self, runtime, *, threads, piqa_path="packed", batch_size=4, log=print,
+                 windows=None, questions=None, cases=None):
         self.batch_size = batch_size
         self.full_references = {}
         self.runtime = runtime
         self.threads = threads
         self.piqa_path = piqa_path
         self.log = log
-        self.selection = read_json(ROOT/"data/wikitext_selection.json")
-        self.questions = read_json(ROOT/"data/piqa_selection.json")
-        self.cases = read_json(ROOT/"data/cache_cases.json")
+        self.selection = read_json(ROOT/"data/wikitext_selection.json") if windows is None else windows
+        self.questions = read_json(ROOT/"data/piqa_selection.json") if questions is None else questions
+        self.cases = read_json(ROOT/"data/cache_cases.json") if cases is None else cases
 
     # ---- PPL ----
     def ppl(self, indices, previous=(), cache_cases=()):

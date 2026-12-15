@@ -357,13 +357,16 @@ class ContractRuntime:
         bits = int(self.softmax["probability_bits"])
         return round_divide(exponential*((1 << bits)-1), denominator)
 
-    def _attention(self, index, hidden, positions, past, use_cache, attention_mask):
+    def _attention(self, index, hidden, positions, past, use_cache, attention_mask, *, observe=None):
         prefix = f"model.layers.{index}.self_attn"
         batch, seq, _ = hidden.shape
         token0 = self._token0_rows(positions)
         projected = {}
         for name in ("q_proj", "k_proj", "v_proj"):
             projected[name] = self._linear(f"model.layers.{index}.self_attn.{name}", hidden, token0)
+        if observe is not None:
+            observe(prefix+".q_proj.output", projected["q_proj"])
+            observe(prefix+".k_proj.output", projected["k_proj"])
         q = projected["q_proj"].view(batch, seq, self.query_heads, self.head_dim).transpose(1, 2)
         k = projected["k_proj"].view(batch, seq, self.kv_heads, self.head_dim).transpose(1, 2)
         v = projected["v_proj"]
@@ -371,6 +374,8 @@ class ContractRuntime:
         k = self._rope(k, positions)
         q = self._apply(q, prefix+".q_rope_to_qk", axis=1,
                         clamp=self._format(prefix+".query_post_rope").bounds)
+        if observe is not None:
+            observe(prefix+".query_post_rope", q)
         k = self._apply(k, prefix+".k_rope_to_cache", axis=1,
                         clamp=(-(1 << 7), (1 << 7)-1))
         v = v.view(batch, seq, self.kv_heads, self.head_dim).transpose(1, 2)
@@ -382,6 +387,8 @@ class ContractRuntime:
         dot = torch.matmul(q.to(torch.float64), repeated_k.to(torch.float64).transpose(-2, -1)).round().to(torch.int64)
         score = self._apply(dot, prefix+".qk_to_score", axis=1,
                             clamp=self._format(prefix+".score").bounds)
+        if observe is not None:
+            observe(prefix+".score", score)
         qpositions = positions
         if qpositions.ndim == 1:
             qpositions = qpositions.unsqueeze(0).expand(batch, -1)
@@ -400,6 +407,9 @@ class ContractRuntime:
                          clamp=self._format(prefix+".context").bounds)
         context = pv.transpose(1, 2).contiguous().reshape(batch, seq, self.hidden_size)
         output = self._linear(f"model.layers.{index}.self_attn.o_proj", context, token0)
+        if observe is not None:
+            observe(prefix+".context", context)
+            observe(prefix+".o_proj.output", output)
         return output
 
     def _silu(self, index, codes):
@@ -432,7 +442,8 @@ class ContractRuntime:
 
     def _forward(self, input_ids, attention_mask=None, position_ids=None,
                  cache_position=None, past_key_values=None, use_cache=False,
-                 logits_to_keep=0):
+                 logits_to_keep=0, *, observe=None):
+        """Optionally observe the computed integer tensors before decoding logits to FP32."""
         ids = torch.as_tensor(input_ids, dtype=torch.long)
         if ids.ndim == 1:
             ids = ids.unsqueeze(0)
@@ -463,27 +474,48 @@ class ContractRuntime:
             raise ValueError("the prepared RoPE/cache contract is limited to 512 tokens")
         token0 = self._token0_rows(positions)
         hidden = self._embedding(ids)
+        if observe is not None:
+            observe("model.embed_tokens.output", hidden)
+        attention_options = {} if observe is None else {"observe": observe}
         for index in range(self.layer_count):
             residual = hidden
             norm_name = f"model.layers.{index}.input_layernorm"
             source = self._format("model.embed_tokens.output" if index == 0 else f"model.layers.{index-1}.residual_after_ffn")
             normalized = self._rms(norm_name, residual, source)
-            attention = self._attention(index, normalized, positions, past_key_values, use_cache, attention_mask)
+            if observe is not None:
+                observe(norm_name+".output", normalized)
+            attention = self._attention(index, normalized, positions, past_key_values, use_cache,
+                                        attention_mask, **attention_options)
             hidden = self._residual(index, "attention", residual, attention)
+            if observe is not None:
+                observe(f"model.layers.{index}.residual_after_attention", hidden)
             residual = hidden
             norm_name = f"model.layers.{index}.post_attention_layernorm"
             normalized = self._rms(norm_name, residual, self._format(f"model.layers.{index}.residual_after_attention"))
             prefix = f"model.layers.{index}.mlp"
+            if observe is not None:
+                observe(norm_name+".output", normalized)
             gate = self._linear(prefix+".gate_proj", normalized, token0)
             up = self._linear(prefix+".up_proj", normalized, token0)
             activated = self._silu(index, gate)
             product = multiply_shift(activated*up, *self._coefficient(prefix+".product"))
             product = product.clamp(*self._format(prefix+".gate_product").bounds)
+            if observe is not None:
+                observe(prefix+".gate_proj.output", gate)
+                observe(prefix+".up_proj.output", up)
+                observe(prefix+".silu_output", activated)
+                observe(prefix+".gate_product", product)
             down = self._linear(prefix+".down_proj", product, token0)
             hidden = self._residual(index, "ffn", residual, down)
+            if observe is not None:
+                observe(prefix+".down_proj.output", down)
+                observe(f"model.layers.{index}.residual_after_ffn", hidden)
         final_source = self._format(f"model.layers.{self.layer_count-1}.residual_after_ffn")
         normalized = self._rms("model.norm", hidden, final_source)
         logits = self._linear("lm_head", normalized, token0)
+        if observe is not None:
+            observe("model.norm.output", normalized)
+            observe("lm_head.output", logits)
         logits_format = self._format("lm_head.output")
         scale = torch.as_tensor(logits_format.scale, dtype=torch.float64)
         if scale.ndim:

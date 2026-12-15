@@ -4,7 +4,7 @@
 
 Ngày 2026-12-14, contract được đóng băng thành v2.0 theo [D03](../DECISIONS.md#d03-chốt-contract-theo-từng-phần-hàm-phi-tuyến-chọn-trong-lúc-thiết-kế), khi thiết kế lõi đã chốt mọi hàm phi tuyến và chỗ gộp phép. Cấu hình `w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut_g8` giữ toàn bộ v1.3 (R192, RoPE16, Softmax D·E8, bảng SiLU sinh từ hàm thực, smoothing chung đã gộp, mọi thang lượng tử hóa) và chỉ đổi số bit lẻ khi căn hai nhánh residual từ 20 xuống 8 (§10). Kết quả trên selection và khoảng dư so với ngưỡng nằm ở §14.4.
 
-Thay đổi số học sau mốc này tạo bản v2.x. Chưa dùng heldout, chưa có đối chiếu RTL toàn lõi.
+Thay đổi số học sau mốc này tạo bản v2.x. Kết quả [đối chiếu số nguyên và xác nhận heldout](../verification/stage4_software.md) đã được ghi lại. Kiểm chứng RTL toàn lõi thuộc các chặng sau.
 
 ## 1. Model và bộ tham số
 
@@ -452,7 +452,7 @@ Bảng R192 dùng chung chứa `193*14=2702` bit, tương đương 338 byte nế
 - Oracle số học dùng số nguyên đủ rộng hoặc phân số độc lập, gồm số âm, half-step, saturation, cực trị, cancellation, vị trí 0/511, toàn miền nội suy R192, mọi mã gate của từng layer, vector norm 0, attention uniform/peaked và độ dài 512.
 - Load/save không thay mã W/hệ số/LUT hoặc thứ tự feature/head. Greedy dùng cùng quy tắc hòa điểm ở §11.
 
-[Golden hai khối](../../quantize/ptq/contract/golden.py) nhận mã nguyên và bộ hệ số, xuất `*.output` của RMSNorm, `mlp.silu_output` và `mlp.gate_product` theo đúng tên trong `formats`. [Kiểm thử số học](../../quantize/tests/test_rms_silu_v13.py) đối chiếu hệ số align residual của 60 phép cộng với công thức `2^8` bằng phân số, đối chiếu 193 nút bằng căn bậc hai chính xác cao, quét 196608 mã `m` và kiểm 122880 mã SiLU bằng hàm mũ thập phân 50 chữ số. Phép tính phân số độc lập kiểm các vector biên ở cả 61 vị trí RMSNorm và tích FFN trên 30 layer.
+[Golden từng khối](../../tb/golden/blocks.py) nhận mã nguyên cùng hệ số và bảng đã xuất. [Golden toàn model](../../tb/golden/model.py) ghép các khối và xuất mọi biên theo tên trong `formats`. [Hồ sơ kiểm chứng phần mềm](../verification/stage4_software.md#đối-chiếu-mã-số-nguyên) ghi các lượt prefill/decode đối chiếu với runtime tham chiếu và phạm vi kiểm thử độc lập. [Kiểm thử RMSNorm và SiLU](../../quantize/tests/test_rms_silu_v13.py) đối chiếu hệ số align residual của 60 phép cộng với công thức `2^8` bằng phân số, đối chiếu 193 nút bằng căn bậc hai chính xác cao, quét 196608 mã `m` và kiểm 122880 mã SiLU bằng hàm mũ thập phân 50 chữ số. Phép tính phân số độc lập kiểm các vector biên ở cả 61 vị trí RMSNorm và tích FFN trên 30 layer.
 
 ### 14.2. Bằng chứng từ backend khảo sát
 
@@ -468,7 +468,7 @@ Các cấu hình kết hợp dùng phép toán nguyên cho requant, residual, no
 
 Vì từng tích và mọi partial sum đều là số nguyên biểu diễn chính xác, FP64 GEMM cho cùng accumulator như reduction số nguyên trong các miền này. Với candidate hiện tại, RMSNorm nhận tối đa mã signed16 nên square/reduction `Q<=576*2^30<2^40`; runner cộng Q bằng số nguyên, không dựa vào FP64 để cộng chính xác.
 
-Fast Eval dùng GEMM FP32 khi chứng minh được cận cho phép biểu diễn chính xác mọi tích và tổng con (tối đa `2^24`), có thể tách A12 thành `64*hi+lo` và ghép lại chính xác. Nếu không đủ cận, dùng FP64. Các phép nhân–dịch và chia có đường số nguyên dự phòng khi không chứng minh được đường nhanh bảo toàn RNE. Hai runtime đối chiếu mã logits tại §14.4. Bằng chứng này chỉ bao phủ mô phỏng mã và golden từng khối ở §14.1. Golden toàn mô hình và kiểm chứng RTL thuộc các bước sau.
+Fast Eval dùng GEMM FP32 khi chứng minh được cận cho phép biểu diễn chính xác mọi tích và tổng con (tối đa `2^24`), có thể tách A12 thành `64*hi+lo` và ghép lại chính xác. Nếu không đủ cận, dùng FP64. Các phép nhân–dịch và chia có đường số nguyên dự phòng khi không chứng minh được đường nhanh bảo toàn RNE. Hai runtime đối chiếu mã logits tại §14.4. Phạm vi đối chiếu golden với runtime tham chiếu nằm ở §14.1.
 
 ### 14.3. Quality gate trên selection
 

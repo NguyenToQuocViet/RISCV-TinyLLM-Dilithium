@@ -78,9 +78,9 @@ OUT=results/local
   nếu thuật toán phụ thuộc vào cả các vị trí bị che.
 - Để kiểm tra thêm runtime tham chiếu so với runtime nhanh, sinh văn bản greedy và nạp lại bộ tham số,
   chạy `.venv/bin/python -m ptq.experiments.shared_smooth --offline --fold verify` theo mục 12.1 của contract.
-- [Golden số học](ptq/contract/golden.py) xuất mã RMSNorm, SiLU và tích FFN theo tên trong `config.formats`.
-  Chạy `.venv/bin/python -m pytest -q tests/test_rms_silu_v13.py` để đối chiếu các bảng và phép tính với
-  kết quả độc lập. Kiểm thử này chỉ cần cấu hình và hệ số có trong Git.
+- [Golden số học](../tb/golden/model.py) ghép các khối tính toán và xuất mã của tất cả biên theo
+  `config.formats`. Các lệnh kiểm thử khối, đối chiếu prefill/decode và giao thức heldout nằm trong
+  [hồ sơ kiểm chứng phần mềm Chặng 4](../docs/verification/stage4_software.md).
 
 ## Tái hiện các thí nghiệm trước
 
