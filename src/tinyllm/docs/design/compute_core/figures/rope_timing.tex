@@ -32,6 +32,8 @@
   }
   \draw[ln] (18,-0.8) rectangle ++(2,-0.6);
   \node[cx] at (19,-1.1) {$m = 0$};
+  \draw[ln] (20,-0.8) rectangle ++(1,-0.6);
+  \node[cx] at (20.5,-1.1) {$1$};
   % hàng 3: bộ nhân N1
   \node[rl] at (-0.2,-1.9) {Bộ nhân N1};
   \foreach \c in {0,...,20} \draw[cl] (\c,-1.6) rectangle ++(1,-0.6);
@@ -39,14 +41,14 @@
     \draw[ln] (\c,-1.6) rectangle ++(1,-0.6);
     \node[cx] at (\c+0.5,-1.9) {pha};
   }
-  \foreach \c in {1,3,...,19} {
+  \foreach \c in {9,11,...,19} {
     \draw[od] (\c,-1.6) rectangle ++(1,-0.6);
-    \node[cx] at (\c+0.5,-1.9) {$t$};
+    \node[cx] at (\c+0.5,-1.9) {$P_0$};
   }
   % chú thích
   \node[sub, anchor=north west, align=left] at (0,-2.4)
     {Mục chẵn của cặp kế được nhận khi thanh ghi chờ trống.\\
-     Mục lẻ kế được nhận sớm nhất ở chu kỳ 18.\\
+     Ví dụ $P_0$ trễ 9 chu kỳ. Mục lẻ kế chỉ nhận ở chu kỳ chẵn từ 18.\\
      N2, N3, N4 mỗi bộ dùng hai chu kỳ liền nhau cho mỗi làn.\\
      Mục ra rời khối \texttt{ROPE\_LAT} chu kỳ sau chu kỳ 0.};
 \end{tikzpicture}

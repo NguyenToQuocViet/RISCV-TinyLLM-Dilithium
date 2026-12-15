@@ -9,6 +9,9 @@ Quy trình viết, rà soát, chốt và dựng PDF theo skill
 [Ghi chú thiết kế](../../notes/compute_core_rationale.md) giải thích các lựa chọn
 và đánh đổi. Các quy tắc RTL nằm trong các phần đánh số bên dưới.
 
+[Kế hoạch kiểm thử](../../verification/compute_core.md) tập hợp ca số học,
+ca tích hợp và các ca biên cho RTL. Tài liệu này nằm ngoài PDF.
+
 ## Các file
 
 | File | Nội dung |

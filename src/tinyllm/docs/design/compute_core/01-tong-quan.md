@@ -1,17 +1,17 @@
 ---
-trang_thai: đã chốt
-ngay_chot: 2026-12-14
+trang_thai: rà soát
+ngay_chot:
 ---
 
 # Phần 1. Tổng quan kiến trúc lõi
 
 ## 1.1. Sơ đồ khối
 
-![Sơ đồ khối của lõi. Khối xanh lục là các nhóm bộ nhớ thuộc khối bộ nhớ trên chip. Nét liền là đường dữ liệu; nét đứt là đường điều khiển (cấu hình, bắt đầu, báo xong, báo lỗi). Hình chỉ vẽ các đường chính; danh sách đầy đủ ở mục 1.2.](figures/build/so_do_khoi_loi.svg)
+![Sơ đồ khối của lõi. Khối xanh lục là các nhóm bộ nhớ thuộc khối bộ nhớ trên chip. Nét liền là đường dữ liệu; nét đứt là đường điều khiển (cấu hình, bắt đầu, báo xong, báo lỗi). Hình chỉ vẽ các đường chính.](figures/build/so_do_khoi_loi.svg)
 
-Matmul engine nhận hai toán hạng và xả các tổng đã tính xong sang khối hậu
-xử lý. [Bộ nhớ trên chip](03-du-lieu-bo-nho.md#32-bộ-nhớ-trên-chip) gồm bộ đệm nạp trước,
-bộ đệm activation, KV cache và nhóm hệ số, bảng tra.
+Matmul engine nhận hai toán hạng, tính và xả các tổng đã cộng xong sang khối hậu
+xử lý. [Bộ nhớ trên chip](03-du-lieu-bo-nho.md#32-bộ-nhớ-trên-chip) gồm bộ đệm
+nạp trước, bộ đệm activation, KV cache và nhóm hệ số, bảng tra.
 
 | Phép | Toán hạng activation | Toán hạng trọng số |
 |---|---|---|
@@ -19,7 +19,8 @@ bộ đệm activation, KV cache và nhóm hệ số, bảng tra.
 | QK | Q | K từ KV cache |
 | PV | Giá trị mũ $E$ của softmax | V từ KV cache |
 
-: Nguồn toán hạng. Toán hạng của PV là giá trị mũ $E$ 8 bit theo numerical contract ([mục 4.5.1](04-matmul-os-g.md#451-nguồn-theo-phép)).
+: Nguồn toán hạng của matmul engine. $E$ là giá trị 8 bit theo numerical
+contract.
 
 ## 1.2. Các đường dữ liệu và điều khiển
 
@@ -39,16 +40,16 @@ bộ đệm activation, KV cache và nhóm hệ số, bảng tra.
 | Trọng số | Cổng bộ nhớ → DMA → bộ đệm nạp trước → matmul engine | W của Linear và LM head |
 | Hàng embedding | Cổng bộ nhớ → DMA → bộ nhớ trên chip → khối hậu xử lý → bộ đệm activation | Hàng của token vào, trong bộ mã W dùng chung với LM head |
 | Activation | Bộ đệm activation → matmul engine | Đầu vào Linear và LM head, Q |
-| Giá trị mũ $E$ | Khối hậu xử lý → matmul engine | Toán hạng của PV, tạo từ điểm QK ([mục 6.10](06-hau-xu-ly.md#610-softmax)) |
-| Kết quả | Matmul engine → khối hậu xử lý → bộ đệm activation | Kết quả của Linear, QK, PV và LM head. K và V của token mới đi theo đường K, V |
+| Giá trị mũ $E$ | Khối hậu xử lý → matmul engine | Toán hạng của PV, tạo từ điểm QK |
+| Kết quả xả | Matmul engine → khối hậu xử lý → đích theo phép | Q, context của PV, residual và kết quả hai nhánh FFN vào bộ đệm activation. K, V vào bộ gom KV. Điểm QK vào bộ đệm điểm. Logits từ LM head vào khối argmax, và vào bộ đệm logits khi lệnh yêu cầu ghi logits |
 | Residual | Bộ đệm activation → khối hậu xử lý → bộ đệm activation | Khối hậu xử lý cộng residual với đầu ra O hoặc down rồi ghi lại |
 | RMSNorm | Bộ đệm activation → khối hậu xử lý → bộ đệm activation | Khối RMSNorm đọc vùng residual và ghi đầu vào của Q, K, V, gate, up và LM head |
 | K, V | Khối hậu xử lý → KV cache → matmul engine | K và V của token mới, 8 bit (numerical contract); K đã qua RoPE |
 | Hệ số và bảng tra | Cổng bộ nhớ → DMA → nhóm hệ số và bảng tra → khối dùng hệ số | Hệ số nhân–dịch, RoPE, softmax, RMSNorm, SiLU |
-| Bảng mô tả model | Cổng bộ nhớ → DMA → bộ điều phối | Đọc khi lệnh có `cmd_load_desc = 1` ([mục 0.2.2](00-ranh-gioi.md#022-cổng-lệnh)) |
+| Bảng mô tả model | Cổng bộ nhớ → DMA → bộ điều phối | Đọc khi lệnh có `cmd_load_desc = 1` |
 | Token vào | Cổng token → bộ điều phối → DMA | Bộ điều phối kiểm tra ID; DMA đọc hàng embedding của token |
 | Token ra | Khối hậu xử lý → cổng token | Kết quả argmax của vị trí cuối của lượt |
-| Logits | Khối hậu xử lý (bộ đệm logits) → DMA → cổng bộ nhớ | Chỉ ghi khi lệnh có `cmd_logits_en = 1`. Khối argmax gom logits theo từng vòng LM head ([mục 6.15.2](06-hau-xu-ly.md#6152-ghi-logits)) |
+| Logits | Khối hậu xử lý (bộ đệm logits) → DMA → cổng bộ nhớ | Chỉ ghi khi lệnh có `cmd_logits_en = 1`. Khối argmax gom logits theo từng vòng LM head |
 
 : Các đường dữ liệu chính.
 
@@ -57,8 +58,11 @@ bộ đệm activation, KV cache và nhóm hệ số, bảng tra.
 - Bộ điều phối nhận lệnh từ cổng lệnh và đưa trạng thái, mã lỗi ra cổng trạng
   thái.
 - Bộ điều phối gửi cấu hình và lệnh bắt đầu cho DMA, matmul engine và khối hậu
-  xử lý. Các khối này báo xong và báo lỗi về bộ điều phối; DMA báo cả lỗi phản
-  hồi bộ nhớ.
+  xử lý. Các khối ghi dữ liệu báo về bộ điều phối khi đã ghi xong.
+- Bộ điều phối kiểm tra lệnh, bảng mô tả model và token ID. DMA phát hiện lỗi
+  phản hồi bộ nhớ và báo cho bộ điều phối.
+- Tràn số học không được báo lúc chạy; lỗi này chỉ được kiểm tra bằng assertion
+  trong mô phỏng.
 
 ## 1.3. Tham số toàn cục
 
@@ -66,13 +70,13 @@ bộ đệm activation, KV cache và nhóm hệ số, bảng tra.
 
 | Tên | Ký hiệu | Ý nghĩa | Giá trị | Khoảng hợp lệ |
 |-----------------------|----------|------------------------|--------------|------------------------|
-| `ARR_ROWS` | $M$ | Số hàng của mảng nhân–cộng trong matmul engine | 9 | $G \cdot R$ ([mục 4.1](04-matmul-os-g.md#41-kích-thước-và-tham-số)) |
+| `ARR_ROWS` | $M$ | Số hàng của mảng nhân–cộng trong matmul engine | 9 | $G \cdot R$ |
 | `ARR_COLS` | $N$ | Số cột của mảng nhân–cộng | 64 | $d_h$ |
 | `ARR_GROUPS` | $G$ | Số nhóm hàng của mảng nhận luồng trọng số riêng khi decode | 3 | $n_{kv}$ |
 | `ARR_GROUP_ROWS` | $R$ | Số hàng mỗi nhóm | 3 | $n_h / n_{kv}$ |
 | `L_MAX` | $L_{max}$ | Số vị trí của KV cache; giới hạn của $L_{prev} + T$ | 512 | 512 |
-| `PREFETCH_BYTES` | — | Dung lượng bộ đệm nạp trước, byte | 196.608 (192 KiB) | 196.608; cận ở [mục 5.4.5](05-dma.md#545-điều-kiện-để-ddr-không-phải-chờ) |
-| `DMA_STAGE_WORDS` | — | Số từ 512 bit của bộ đệm chuyển độ rộng trong DMA | 64 | $\ge 64$, độ dài yêu cầu lớn nhất ([mục 5.6](05-dma.md#56-bộ-đệm-chuyển-độ-rộng)) |
+| `PREFETCH_BYTES` | — | Dung lượng bộ đệm nạp trước, byte | 196.608 (192 KiB) | 196.608 |
+| `DMA_STAGE_WORDS` | — | Số từ 512 bit của bộ đệm chuyển độ rộng trong DMA | 64 | $\ge 64$, độ dài yêu cầu lớn nhất |
 
 : Tham số lúc tổng hợp.
 
@@ -82,7 +86,7 @@ Lõi đọc các tham số model từ bảng mô tả model lúc chạy. Giá tr
 lấy theo cấu hình gốc của model.
 
 | Tên | Ký hiệu | Ý nghĩa | SmolLM2-135M |
-|---|---|---|---|
+|-----|----|---------------------------|------|
 | `N_LAYER` | $n_L$ | Số decoder layer | 30 |
 | `D_MODEL` | $d$ | Số phần tử của vector residual (hidden size) | 576 |
 | `D_FF` | $d_{ff}$ | Số đầu ra của gate và của up; số đầu vào của down | 1.536 |
@@ -101,42 +105,52 @@ lấy theo cấu hình gốc của model.
 
 Nếu bất kỳ tham số nào khác giá trị trong bảng, lõi báo
 [lỗi bảng mô tả model](00-ranh-gioi.md#025-cổng-trạng-thái).
-Bộ điều phối và DMA phải lấy số vòng lặp và địa chỉ từ các tham số trong
-bảng mô tả đang giữ, không dùng hằng số trong mạch.
+
+Sau khi bảng mô tả model đã qua kiểm tra, bộ điều phối và DMA lấy cận vòng lặp
+từ bảy tham số trên và lấy địa chỉ gốc từ bảng. Các đại lượng gắn với cấu trúc
+phần cứng, như số bank, kích thước tile và bước địa chỉ (stride) của định dạng
+dữ liệu, là hằng số lúc tổng hợp.
+
+Khi tính các tổng và phép chia làm tròn lên, RTL phải dùng kiểu đủ rộng rồi mới
+thu hẹp kết quả. Yêu cầu này áp dụng cả cho trường hợp $L=T=512$ và cho các tử
+số $L+63$, $T+8$.
 
 ## 1.4. Phạm vi mở rộng
 
 ### 1.4.1. Ngoài phạm vi
 
-Lõi chỉ hỗ trợ SmolLM2-135M, context tối đa 512, batch 1, một chuỗi với một
-KV cache trên chip và một `cache_len`. Embedding và LM head dùng chung [một bộ mã W](03-du-lieu-bo-nho.md#314-bộ-mã-w-dùng-chung-lm-head-và-embedding).
+Lõi chỉ hỗ trợ SmolLM2-135M với context tối đa 512 và batch 1. Tại một thời
+điểm, lõi xử lý một chuỗi với một KV cache trên chip và một `cache_len`.
+Embedding và LM head dùng chung
+[một bộ mã W](03-du-lieu-bo-nho.md#314-bộ-mã-w-dùng-chung-lm-head-và-embedding).
 
 Lõi không hỗ trợ các trường hợp sau.
 
-- Linear có bias, RoPE scaling hoặc phép ngoài [mục 0.1.1](00-ranh-gioi.md#011-trong-lõi).
+- Linear có bias, RoPE scaling hoặc bất kỳ phép nào ngoài các phép ở
+  [mục 0.1.1](00-ranh-gioi.md#011-trong-lõi).
 - Phép cộng dồn có hơn 8.191 tích A12 × W8, vì tổng cộng dồn là số nguyên có dấu
   32 bit (numerical contract). Mỗi tích có trị tuyệt đối không quá
   $2048 \cdot 128 = 2^{18}$, nên
   $8191 \cdot 2^{18} \le 2^{31} - 1 < 8192 \cdot 2^{18}$. Phép dài nhất của
-  SmolLM2-135M là down, 1.536 tích.
+  SmolLM2-135M là down, gồm 1.536 tích. Đường xả chỉ truyền 30 bit nên có giới
+  hạn thấp hơn, tối đa 2.047 tích theo mục 2.4.
 
 ### 1.4.2. Mở rộng sang model lớn hơn
 
-Sau khi hoàn thành SmolLM2-135M, cần chọn model đích, giới hạn lúc tổng hợp
-và miền hợp lệ lúc chạy của từng tham số ở mục 1.3.2, cùng các giới hạn
-được nới ở mục 1.4.1. Khi đó phải kiểm tra ít nhất bốn điểm sau.
+Sau khi hoàn thành SmolLM2-135M, cần chọn model đích, giới hạn lúc tổng hợp và
+miền hợp lệ lúc chạy của từng tham số model, cùng các giới hạn được nới. Khi
+đó phải kiểm tra ít nhất bốn điểm sau.
 
-- Dung lượng KV cache, $2 \cdot n_L \cdot n_{kv} \cdot L_{max} \cdot d_h$ byte, so
-  với ngân sách URAM ở [mục 0.3](00-ranh-gioi.md#03-giả-định-hệ-thống-cần-kiến-trúc-sư-soc-chốt)
-  (S4). Với SmolLM2-135M là $2 \cdot 30 \cdot 3 \cdot 512 \cdot 64$ =
-  5.898.240 byte.
+- Dung lượng KV cache, $2 \cdot n_L \cdot n_{kv} \cdot L_{max} \cdot d_h$
+  byte, so với ngân sách URAM (S4). Với SmolLM2-135M là
+  $2 \cdot 30 \cdot 3 \cdot 512 \cdot 64$ = 5.898.240 byte.
 - Thời gian decode, xấp xỉ tổng byte trọng số chia băng thông DDR duy trì
-  ([mục 0.4](00-ranh-gioi.md#04-quyết-định-ranh-giới-do-tinyllm-chốt), B0).
+  (B0).
 - Phép cộng dồn dài nhất, so với giới hạn 8.191 tích.
-- Kích thước mảng nhân–cộng: chọn lại $N$, $G$, $R$ theo ràng buộc ở
-  [mục 4.1](04-matmul-os-g.md#41-kích-thước-và-tham-số). Nếu $G \ne n_{kv}$,
-  matmul engine cần thêm mạch cộng tổng con PV giữa các nhóm.
+- Kích thước mảng nhân–cộng: chọn lại $N$, $G$, $R$ theo khoảng hợp lệ trong
+  bảng tham số lúc tổng hợp. Nếu $G \ne n_{kv}$, matmul engine cần thêm mạch
+  cộng tổng con PV giữa các nhóm.
 
-Lõi chỉ có một cổng bộ nhớ. Dùng thêm kênh DDR thứ hai để tăng băng thông
-decode cần thêm cổng, cách chia W giữa hai kênh trong bố trí DDR và luồng W
-riêng cho mỗi cổng trong DMA ([phần 5](05-dma.md)).
+Lõi chỉ có một cổng bộ nhớ. Nếu muốn dùng thêm kênh DDR thứ hai để tăng băng
+thông decode, thiết kế cần thêm một cổng bộ nhớ, quy định cách chia W giữa hai
+kênh trong bố trí DDR và một luồng W riêng cho mỗi cổng trong DMA.

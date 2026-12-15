@@ -9,17 +9,14 @@
   p3oarr/.style={-{Stealth[length=1.6mm,width=1.3mm]}, draw=accentamber!80!black, line width=0.6pt},
 ]
   % ---- mot lan
-  \node[p3ttl, anchor=west] at (-2.4,1.35) {Một làn: 16 BRAM36 ở dạng $512 \times 72$};
-  \foreach \r/\lab in {0/{từ 0..511},1/{từ 512..1023}} {
-    \foreach \i in {0,...,7} {\draw[p3mem] (\i*1.15,-\r*0.75) rectangle ++(1.05,-0.6);
-      \ifnum\r=0 \node[font=\footnotesize, text=hcmutdark] at (\i*1.15+0.525,-0.3) {khối \i}; \fi}
-    \node[sub, anchor=east] at (-0.1,-\r*0.75-0.3) {\lab};}
+  \node[p3ttl, anchor=west] at (-2.4,1.35) {Một làn gồm 15 BRAM36, mỗi khối $1.024 \times 36$ bit};
+  \foreach \i in {0,...,14} {
+    \draw[p3mem] (\i*0.68,0) rectangle ++(0.64,-0.8);
+    \node[font=\footnotesize, text=hcmutdark] at (\i*0.68+0.32,-0.4) {\i};}
+  \node[sub, anchor=east] at (-0.1,-0.4) {từ 0..1023};
   \draw[arr] (-2.4,0.55) -- node[above, sub]{địa chỉ từ} (-0.2,0.55);
-  \node[blk, minimum height=1.4cm] (mx) at (10.6,-0.675) {chọn\\hàng};
-  \draw[arr] (-0.2,0.55) -| (mx.north);
-  \foreach \r in {0,1} \draw[arr] (9.2,-\r*0.75-0.3) -- (mx.west|-0,-\r*0.75-0.3);
-  \draw[arr] (mx.east) -- ++(0.6,0) node[right, lbl]{512 bit};
-  \node[sub, anchor=north] at (4.55,-1.5) {khối $i$ của mỗi hàng giữ byte $8i \ldots 8i{+}7$ của từ; 1.024 từ = 64 KiB};
+  \draw[arr] (10.2,-0.4) -- ++(0.8,0) node[right, lbl]{512 bit};
+  \node[sub, anchor=north] at (5.0,-1.0) {khối $i$ giữ bit $36i \ldots 36i{+}35$ của từ mở rộng 540 bit\\28 bit cao bằng 0, mỗi làn chứa 64 KiB dữ liệu};
   % ---- (a) tach
   \begin{scope}[shift={(0,-2.85)}]
     \node[p3ttl] at (2.4,0.55) {(a) Chế độ tách};

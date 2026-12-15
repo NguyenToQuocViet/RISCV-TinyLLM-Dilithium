@@ -15,7 +15,7 @@
   \draw[arr] (8.3,-1.4) -- ++(0.9,0) node[right, lbl, align=left]{9 làn tới bộ cấp\\cạnh trái hoặc\\khối RMSNorm};
   \draw[arr] (0.3,-0.7) node[left, lbl, align=right]{9 làn ghi từ hậu xử lý,\\RMSNorm, ghi embedding} -- (1.5,-0.7);
   \draw[arr] (1.5,-2.1) -- (0.3,-2.1) node[left, lbl, align=right]{9 mã đọc qua cổng B tới\\khối residual, khối FFN};
-  \node[sub, anchor=north] at (7.6,-3.0) {xoay $k \bmod 9$ (Linear)\\hoặc $(t + d) \bmod 9$ (QK)};
-  \node[sub, anchor=north] at (2.2,-3.0) {làn mang $(t, k)$ vào\\bank $(t + k) \bmod 9$};
+  \node[sub, anchor=north] at (7.6,-3.0) {xoay theo $\rho$ (Linear)\\xoay và đảo $F$ (QK)};
+  \node[sub, anchor=north] at (2.2,-3.0) {làn mang $(t, k)$ vào\\bank $(t+c+F(j)) \bmod 9$};
   \node[sub] at (5.0,0.3) {cổng A đọc; cổng B ghi, và đọc cho khối residual, khối FFN};
 \end{tikzpicture}

@@ -1,51 +1,65 @@
 ---
-trang_thai: đã chốt
-ngay_chot: 2026-12-14
+trang_thai: rà soát
+ngay_chot:
 ---
 
 # Phần 10. Quan sát, gỡ lỗi và hiệu năng
 
 ## 10.1. Lấy mẫu trong mô phỏng
 
-Testbench đọc tín hiệu tại cạnh lên, trước cập nhật thanh ghi. Với kênh
-bắt tay, lấy đúng một mẫu khi cả `valid` và `ready` bằng 1. Với đường
-cố định, lấy mỗi cạnh có `valid`. Với ghi bộ nhớ, lấy từng lần ghi
-vật lý theo byte được phép ghi. Với kết quả giữ trong thanh ghi, đọc
-giá trị **sau** cạnh cập nhật cuối. Không thêm cổng đọc tensor, bộ nhớ
-lưu vết hay yêu cầu DDR phục vụ đối chiếu.
+Testbench đọc tín hiệu tại cạnh lên, trước khi thanh ghi cập nhật. Cách lấy mẫu
+phụ thuộc loại tín hiệu:
 
-1. Đánh số lượt ở cạnh nhận lệnh. Giữ $L_{prev},T$, trạng thái model,
-   tiền tố KV và dãy ID đã nhận. Dùng cùng mã trọng số, hệ số và bảng
-   tra với mô hình số học chuẩn (golden) theo [mục 2.1](02-so-hoc.md#21-phiên-bản-số-học).
-2. Tạo tập tọa độ cần có từ lệnh, kích thước model và phạm vi tính ở
-   [mục 7.1.1](07-lich-thuc-thi.md#711-vòng-lặp-của-một-lượt).
-   Khóa so gồm lượt, điểm lấy mẫu, tên tensor, layer nếu có, token $t$
-   trong lượt và kênh, hoặc head và chiều/key. Vị trí tuyệt đối là
-   $L_{prev}+t$. Không ghép hai luồng theo thời điểm đến.
-3. Tại mỗi điểm, khôi phục tọa độ từ tín hiệu thực. So mã nguyên đúng
-   dấu và độ rộng logic, kiểm riêng bit mở rộng ở nơi có quy định.
-   Gạch đúng một tọa độ khỏi tập. Báo sai ngay khi có mã khác, mẫu
-   trùng, tọa độ ngoài tập hoặc giá trị chưa xác định trên làn hợp lệ.
-   Khi nhận token ra, mọi tập bắt buộc phải rỗng.
-4. Nếu reset hoặc hủy, ngừng yêu cầu đủ mẫu của lượt đó. Không bỏ
-   sai lệch đã phát hiện trước lỗi. Theo dõi giao dịch ngoài còn lại,
-   kiểm mã và vị trí lỗi theo mục 8.5.3, không nhận kết quả thành công.
-   Kiểm riêng việc giữ tiền tố theo mục 0.2.2. Sau reset bỏ cả tiền tố.
+- Kênh bắt tay: lấy đúng một mẫu khi cả `valid` và `ready` bằng 1.
+- Kênh cố định: lấy một mẫu ở mỗi cạnh có `valid`.
+- Ghi bộ nhớ: lấy từng lần ghi vật lý, theo các byte được phép ghi.
+- Kết quả giữ trong thanh ghi: đọc giá trị **sau** cạnh cập nhật cuối.
 
-Với lỗi đầu tiên, ghi chu kỳ, lượt, tọa độ logic, mã mong đợi và thực
-tế, kèm nhãn, cột và làn nếu đi qua đường xả. Với lỗi lưu, ghi thêm
-bank, địa chỉ và mặt nạ byte. Testbench có thể lưu mẫu tới khi golden
-có dữ liệu. Không làm chậm lõi để đợi golden.
+Không được thêm vào RTL cổng đọc tensor, bộ nhớ lưu vết hay yêu cầu DDR chỉ để
+phục vụ đối chiếu. Quy trình đối chiếu như sau.
+
+1. **Ghi nhận đầu vào.** Testbench đánh số lượt ở cạnh nhận lệnh và lưu
+   $L_{prev}$, $T$, trạng thái model, tiền tố KV và dãy ID đã nhận. RTL và mô
+   hình số học chuẩn (golden) phải dùng cùng mã trọng số, hệ số và bảng tra.
+2. **Lập tập tọa độ cần có** từ lệnh, kích thước model và phạm vi tính ở
+   [mục 7.1.1](07-lich-thuc-thi.md#711-vòng-lặp-của-một-lượt). Khóa so sánh gồm
+   lượt, điểm lấy mẫu, tên tensor, layer (nếu có), token $t$ trong lượt, và kênh
+   hoặc cặp head với chiều/key. Vị trí tuyệt đối của token là $L_{prev}+t$.
+   Không được ghép mẫu của hai luồng theo thời điểm chúng xuất hiện.
+3. **So từng mẫu.** Tại mỗi điểm, testbench khôi phục tọa độ từ tín hiệu thực,
+   rồi so mã nguyên theo đúng dấu và độ rộng logic. Ở những nơi có quy định về
+   bit mở rộng, các bit này được kiểm tra riêng. Mỗi mẫu đúng gạch đúng một tọa
+   độ khỏi tập. Testbench báo sai ngay khi có mã khác, mẫu trùng, tọa độ ngoài
+   tập hoặc giá trị chưa xác định trên làn hợp lệ. Khi token ra được nhận, mọi
+   tập bắt buộc phải rỗng.
+4. **Khi reset hoặc hủy lượt.** Testbench không còn yêu cầu lượt đó có đủ mẫu,
+   nhưng vẫn giữ các sai lệch đã phát hiện trước khi có lỗi. Testbench tiếp tục
+   theo dõi các giao dịch ngoài còn lại, kiểm tra mã và vị trí lỗi theo mục
+   8.5.3, và bảo đảm lõi không báo kết quả thành công. Tiền tố KV được kiểm tra
+   riêng; sau reset, cả tiền tố cũng mất hiệu lực.
+
+Verilator chủ yếu mô phỏng hai trạng thái (0 và 1). Vì vậy testbench phải dùng
+một mô hình độc lập để theo dõi hiệu lực và các byte đã khởi tạo, và chạy lặp
+lại với dữ liệu khởi tạo khác nhau. Giá trị X trên các làn hữu ích phải được
+kiểm tra bằng mô phỏng bốn trạng thái, hoặc bằng một chứng minh tương đương về
+khởi tạo và hiệu lực. Với DSP48E2, Verilator dùng mô hình hành vi theo từng
+tầng; khi chạy mô phỏng có thư viện thiết bị, mô hình này phải được đối chiếu
+với primitive về CE, OPMODE và P.
+
+Với sai lệch đầu tiên, testbench ghi lại chu kỳ, lượt, tọa độ logic, mã mong đợi
+và mã thực tế. Nếu dữ liệu đi qua đường xả, ghi thêm nhãn, cột và làn. Nếu sai
+lệch xảy ra khi lưu vào bộ nhớ, ghi thêm bank, địa chỉ và mặt nạ byte. Testbench
+có thể lưu mẫu lại tới khi golden có dữ liệu, nhưng không được làm chậm lõi để
+đợi golden.
 
 ## 10.2. Ánh xạ mã và điểm so
 
 ### 10.2.1. Các tensor có tên trong `config.formats`
 
-Trong bảng, tên tương đối có tiền tố `model.layers.`$\ell$`.`.
-Ba tên bắt đầu bằng `model.` hoặc `lm_head.` giữ nguyên. Các điểm
-vật lý theo [mục 6.8](06-hau-xu-ly.md#68-điểm-quan-sát).
-Dùng [nhãn của chính mục](09-giao-dien-noi-bo.md#951-mã-hóa)
-khi đường xả và điều phối đang ở hai phép khác nhau.
+Trong bảng, các tên được viết lược tiền tố `model.layers.`$\ell$`.`. Riêng ba
+tên bắt đầu bằng `model.` hoặc `lm_head.` là tên đầy đủ. Khi đường xả và bộ điều
+phối đang ở hai phép khác nhau, phải dùng
+[nhãn của chính mục](09-giao-dien-noi-bo.md#951-mã-hóa) để xác định tensor.
 
 | Điểm và điều kiện | Tên trong `formats` | Chỉ số so sau token |
 |--------------------------|---------------------------------------------|--------------------------|
@@ -65,191 +79,241 @@ khi đường xả và điều phối đang ở hai phép khác nhau.
 | `norm_y`, cuối | `model.norm.output` | $k$ |
 | `sat` của LM head và ghi DDR nếu bật | `lm_head.output` | $192p+64g+c$ |
 
-: 15 tên mỗi layer và 3 tên toàn cục, tổng $30\cdot15+3=453$.
-Mỗi tên trong bảng ứng với một tập riêng. Khi đối chiếu thêm nơi
-lưu, lập tập thứ hai. Kiểm tập tên và định dạng với bộ tham số đã nạp
-trước khi so, không chỉ kiểm số lượng.
+: Điểm lấy mẫu của các tensor có tên. Có 15 tên mỗi layer và 3 tên toàn cục,
+tổng $30\cdot15+3=453$.
 
-- Khôi phục chiều gốc bằng $\pi(2j)=j$, $\pi(2j+1)=j+32$.
-  Với K, $h$ là KV head. Với Q sau RoPE, byte thấp ứng với cột
-  chẵn. Không hoán vị V hay context.
-- Loại làn bị che. Với QK, kiểm điểm vật lý bằng 0 khi key ngoài
-  phạm vi, không so key đó với điểm hữu ích, không tính vào max hay
-  tổng. Mỗi query head của token $t$ có đúng $L_{prev}+t+1$ điểm.
-- Với prefill ở layer cuối, vẫn so RMSNorm trước attention, K và V
-  cho đủ $T$ token. Từ Q tới residual sau FFN chỉ so token $T-1$,
-  trừ K và V. Norm cuối và LM head luôn chỉ có token $T-1$.
-- Với $T=512$, Q vòng đầu của layer 29, cột 1, làn 3 ứng với
-  token 511, head 1, chiều gốc 32. So kênh 96 trước RoPE và
-  hai chiều 0, 32 của head 1 sau RoPE.
+Mỗi tên trong bảng ứng với một tập tọa độ riêng. Khi đối chiếu thêm ở nơi lưu dữ
+liệu, lập một tập thứ hai. Trước khi so, testbench phải kiểm tra tập tên và định
+dạng có khớp với bộ tham số đã nạp hay không; chỉ kiểm tra số lượng tên là chưa
+đủ.
+
+- Chiều gốc của Q và K được khôi phục bằng $\pi$ ở
+  [mục 3.1.3](03-du-lieu-bo-nho.md#313-trọng-số-decoder). Với K, $h$ là KV head.
+  Với Q sau RoPE, byte thấp của mỗi làn ứng với cột chẵn. V và context không bị
+  hoán vị.
+- Các làn bị che không được so. Với QK, khi key nằm ngoài phạm vi, testbench chỉ
+  kiểm tra rằng điểm vật lý bằng 0; điểm này không được so với điểm hữu ích và
+  không được tính vào max hay tổng. Mỗi query head của token $t$ có đúng
+  $L_{prev}+t+1$ điểm.
+- Với prefill ở layer cuối, RMSNorm trước attention, K và V vẫn được so cho đủ
+  $T$ token. Các tensor còn lại, từ Q tới residual sau FFN, chỉ được so ở token
+  $T-1$. RMSNorm cuối và LM head luôn chỉ có token $T-1$.
+- Ví dụ, với $T=512$, xét mục xả Q ở vòng đầu của layer 29, cột 1, làn 3. Mục
+  này ứng với token 511, head 1, chiều gốc 32. Vì vậy phải so kênh 96 trước
+  RoPE, và hai chiều 0, 32 của head 1 sau RoPE.
 
 ### 10.2.2. Cache, biến nội bộ và kết quả lệnh
 
 | Nơi kiểm | Quy tắc đối chiếu |
-|---|---|
-| `result` của K, `sat` của V | So mã K sau RoPE và V theo thang KV8 của golden, tách khỏi danh sách 453 tên |
-| `kv_wr` | Giải mã địa chỉ theo mục 3.3.4, kiểm từng byte bật. K lấy vị trí từ khối key và byte, V lấy vị trí từ địa chỉ và chiều từ byte |
-| `eg` và `exp` | So chín mã E theo thứ tự key ở cả đầu vào và đầu ra FIFO. Mỗi bên đúng $L$ lần mỗi token attention |
-| `den` và `div_out` | Tính lại $S$ và $(R,k)$ từ điểm chuẩn và bảng mũ theo mục 6.10, so đủ chín head |
-| Argmax và cổng token | Tính trên đủ 49.152 logit S8 chung thang, lấy ID nhỏ nhất khi hòa. So cả mã tốt nhất và ID giữ, rồi ID tại bắt tay |
-| Ghi logits | Nếu bật, ghép byte từ các lần chuyển dữ liệu theo thứ tự yêu cầu, kể cả dữ liệu đi trước địa chỉ. So từ địa chỉ gốc tới byte 49.151 và kiểm phản hồi. Nếu tắt, không có giao dịch ghi |
+|----------|----------------------------------|
+| `result` của K, `sat` của V | So mã K sau RoPE và mã V theo thang KV8 của golden. Hai tập này tách khỏi danh sách 453 tên |
+| `kv_wr` | Giải mã địa chỉ theo mục 3.3.4 và kiểm tra từng byte được bật. Với K, vị trí lấy từ khối key và số byte. Với V, vị trí lấy từ địa chỉ và chiều lấy từ số byte |
+| `eg` và `exp` | So chín mã $E$ theo thứ tự key ở cả đầu vào và đầu ra FIFO. Với mỗi token có tính attention, mỗi bên phải có đúng $L$ lần chuyển |
+| `den`, `div_in` và `div_out` | Tính lại $S$ và $(R,k)$ từ điểm chuẩn và bảng mũ, rồi so từng head cả trước và sau bộ chia |
+| `square`, `sum_q`, `norm_u` | Tính độc lập phần đóng góp của từng bank, tổng $Q_t$ và cặp $(u_t,e_t)$ từ residual chuẩn, kể cả với embedding |
+| Argmax và cổng token | Tính trên đủ 49.152 logit S8 cùng thang và lấy ID nhỏ nhất khi bằng nhau. So cả logit tốt nhất và ID đang giữ, rồi so ID tại cạnh bắt tay |
+| Ghi logits | Nếu bật, ghép các byte từ những lần chuyển dữ liệu theo thứ tự yêu cầu, kể cả khi dữ liệu đi trước địa chỉ. So từ địa chỉ gốc tới byte 49.151 và kiểm tra phản hồi. Nếu tắt, không được có giao dịch ghi nào |
 
-: Không tạo tên giả trong `formats`. Dùng hàm tham chiếu số học độc lập
-với lịch RTL cho các biến bên trong. So từng mã, không dùng sai số
-số thực hoặc chỉ so token cuối.
+: Các điểm kiểm tra không có tên trong `formats`.
 
-Mỗi loại K và V phải ghi đúng một lần cho từng tọa độ mới
-$(\ell,h,L_{prev}+t,d)$. Cấm ghi lên tiền tố, kể cả ghi lại cùng giá trị.
-Khi lệnh thành công, cập nhật bản KV chuẩn tới $L_{prev}+T$, bỏ đuôi
-cũ khi rút ngắn. Khi nối tiếp, kiểm dữ liệu đọc hợp lệ với bản chuẩn,
-kể cả key ở hai phía biên 64. Không dùng kết quả ghi của RTL làm giá
-trị mong đợi cho lần đọc. Đối chiếu cùng vị trí cuối giữa chạy liền
-và chạy chia lệnh với cùng model và chuỗi ID.
+Không được tạo tên giả trong `formats` cho các điểm này. Giá trị mong đợi của
+các biến bên trong phải được tính bằng hàm tham chiếu số học độc lập với lịch
+RTL. Phải so từng mã nguyên, không dùng sai số số thực và không chỉ so token
+cuối.
+
+Với `eg`, `exp` và hai đầu bộ chia, testbench giữ các chỉ số riêng theo thứ tự
+hàng, key và head. Mỗi chỉ số chỉ tăng ở lần chuyển thực tế trên chính đường đó.
+Reset hoặc hủy lượt xóa các chỉ số của lượt.
+
+Testbench dùng một mô hình địa chỉ riêng để kiểm tra bank, ô và mặt nạ tại từng
+lần ghi activation, gồm cả hai lần ghi chiều của Q và các tổng bình phương đã
+gộp theo token.
+
+**Kiểm tra KV cache.** Với K cũng như V, mỗi tọa độ mới $(\ell,h,L_{prev}+t,d)$
+phải được ghi đúng một lần. Không được ghi lên tiền tố, kể cả ghi lại cùng giá
+trị.
+
+- Khi lệnh thành công, bản KV chuẩn của testbench được cập nhật tới
+  $L_{prev}+T$. Nếu lệnh rút ngắn cache, phần đuôi cũ bị bỏ.
+- Ở lượt nối tiếp, dữ liệu KV đọc ra và hợp lệ phải được so với bản chuẩn, kể cả
+  các key ở hai phía của biên 64. Không được dùng kết quả ghi của RTL làm giá
+  trị mong đợi cho lần đọc.
+- Với cùng model và chuỗi ID, kết quả ở cùng vị trí cuối phải giống nhau giữa
+  cách chạy trong một lệnh và cách chia thành nhiều lệnh.
 
 ## 10.3. Đếm chu kỳ và lưu lượng
 
 ### 10.3.1. Cửa sổ đo
 
-Xóa logic toàn bộ thống kê tại cạnh reset hoặc nhận lệnh, kể cả lệnh sai.
-Từ cạnh sau nhận lệnh, đếm mỗi cạnh mà `st_busy` trước cạnh bằng 1.
-Tính cả cạnh nhận token ra hoặc cạnh kết thúc DRAIN. Không tính chu kỳ
-phát `st_done`, chờ `err_clr` hay thời gian rỗi giữa hai lệnh. Lệnh sai
-ngay lúc nhận có số đếm bằng 0. Giữ kết quả qua xóa lỗi.
+Toàn bộ thống kê được xóa về mặt logic tại cạnh reset hoặc cạnh nhận lệnh, kể cả
+lệnh sai. Từ cạnh sau cạnh nhận lệnh, bộ đếm tính mỗi cạnh mà `st_busy` trước
+cạnh bằng 1.
 
-Tất cả số đếm là U32, cộng tới `0xFFFFFFFF` rồi giữ. Đặt cờ tràn chung
-khi tổng toán học của **bất kỳ** bộ đếm nào vượt giá trị đó, kể cả khi
-cộng nhiều byte. Chỉ reset hoặc lệnh mới xóa cờ. Không dùng số đếm
-để điều khiển, báo lỗi lệnh hay giới hạn thời gian chờ.
+- Cửa sổ đo gồm cả cạnh nhận token ra hoặc cạnh kết thúc `DRAIN`.
+- Cửa sổ đo không gồm chu kỳ phát `st_done`, thời gian chờ `err_clr` và thời
+  gian rỗi giữa hai lệnh.
+- Lệnh bị từ chối ngay lúc nhận có mọi số đếm bằng 0.
+- Kết quả được giữ nguyên khi xóa lỗi.
+
+Mọi số đếm là U32, tăng tới `0xFFFFFFFF` rồi giữ nguyên giá trị này. Cờ tràn
+chung được đặt khi tổng toán học của **bất kỳ** bộ đếm nào vượt `0xFFFFFFFF`, kể
+cả khi một lần cộng nhiều byte. Chỉ reset hoặc lệnh mới xóa cờ này. Không được
+dùng số đếm để điều khiển lõi, báo lỗi lệnh hay giới hạn thời gian chờ.
 
 ### 10.3.2. Chỉ số toàn lượt
 
 | Chỉ số | Tên | Lượng cộng trên mỗi cạnh được đếm |
-|---|---|---|
+|----|---------|--------------------------------|
 | 0 | `busy` | 1 |
 | 1 | `issue` | 1 khi dành cặp toán hạng thực, kể cả tích đầu tile |
 | 2 | `wait_w` | 1 khi thiếu W theo quy tắc bên dưới |
 | 3 | `wait_drn` | 1 khi thiếu ngăn xả |
 | 4 | `wait_e` | 1 khi PV thiếu E |
-| 5 | `spacing` | 1 khi chưa đủ khoảng cách xả |
-| 6 | `switch` | 1 khi đã có mô tả kế nhưng phải đợi rỗi để đổi hàng hoặc chế độ |
+| 5 | `spacing` | 1 khi chưa đủ khoảng cách 64 giữa hai bước có `cap` |
+| 6 | `switch` | 1 khi đã có mô tả phép kế tiếp nhưng phải đợi mảng rỗi để đổi `row_en` hoặc chế độ |
 | 7 | `finish` | 1 khi dành chu kỳ kết thúc |
 | 8 | `rd_bytes` | `MEM_DW/8` khi bắt tay `mem_rd` |
 | 9 | `wr_bytes` | `MEM_DW/8` khi bắt tay `mem_wr` |
 | 10 | `data_idle` | 1 khi không có lần chuyển dữ liệu đọc lẫn ghi |
-| 11 | `rd_gap` | 1 khi còn yêu cầu đọc đã nhận đầu chu kỳ nhưng không có lần chuyển dữ liệu đọc |
-| 12 | `w_full` | 1 khi riêng thiếu khe chặn chọn yêu cầu W nhóm 0 theo mục 5.4.5 |
-| 13 | `drn_block` | 1 khi `drn_valid` và không `drn_ready` |
-| 14 | `out_wait` | 1 khi `tok_out_valid` và không `tok_out_ready` |
+| 11 | `rd_gap` | 1 khi đầu chu kỳ còn yêu cầu đọc đã được nhận nhưng trong chu kỳ không có lần chuyển dữ liệu đọc |
+| 12 | `w_full` | 1 khi yêu cầu W của nhóm 0 chỉ bị chặn vì hết khe, theo mục 5.4.5 |
+| 13 | `drn_block` | 1 khi `drn_valid` bằng 1 và `drn_ready` bằng 0 |
+| 14 | `out_wait` | 1 khi `tok_out_valid` bằng 1 và `tok_out_ready` bằng 0 |
 | 15 | `drain` | 1 trong DRAIN |
 | 16 | `desc_cycles` | 1 trong DESC |
 | 17 | `global_cycles` | 1 trong GLOBAL |
 | 18 | `emb_cycles` | 1 trong EMB, gồm chờ ID |
-| 19 | `final_norm` | 1 trong pha Norm cuối ở mục 10.3.3 |
-| 20 | `head` | 1 trong pha LM head ở mục 10.3.3 |
+| 19 | `final_norm` | 1 trong pha Norm cuối |
+| 20 | `head` | 1 trong pha LM head |
 | 21 | `out` | 1 trong OUT, kể cả cạnh nhận |
 
-: Bộ đếm 1…7 quan sát đầu đường căn hàng ở mục 9.4. Trong chu kỳ
-hủy chỉ xét quyết định thực sự được thực hiện. Không tính công việc đã
-hủy là lần phát mới. Bộ đếm 8…13 có thể tăng đồng thời với các nhóm khác.
+: Các bộ đếm toàn lượt.
 
-Khi mảng không có mô tả cần chạy, cả 1…7 đứng yên. Nếu có, chọn đúng
-một trường hợp theo thứ tự sau, dừng ở trường hợp đầu tiên thỏa.
+Bộ đếm 1…7 quan sát ở đầu đường căn hàng. Tại cạnh `kill` và trong `DRAIN`, các
+bộ đếm 1…7, 12 và 13 không tăng. Các bộ đếm 8…11 vẫn đo cổng ngoài theo trạng
+thái trước cạnh.
 
-1. Phải đổi chế độ và chưa rỗi, tính `switch`.
-2. Bước cần `cap` nhưng chưa đủ khoảng cách, kể cả khi kéo dài
-   PV ngắn theo mục 9.4, tính `spacing`. Nếu
-   đã đủ khoảng cách nhưng thiếu chỗ, tính `wait_drn`.
-3. Bước kết thúc đủ điều kiện, tính `finish`.
-4. Bước cần W nhưng sai chế độ đệm hoặc thiếu từ ở ít nhất một
-   làn cần đọc, tính `wait_w`. Với PV chưa có E, tính `wait_e`.
-5. Cặp được dành, tính `issue`. Không tính hai lần khi toán hạng
-   đến mảng sau $H$ chu kỳ.
+**Chọn nguyên nhân cho bộ đếm 1…7.** Ở mỗi cạnh, tối đa một trong bảy bộ đếm này
+tăng, theo mã `array_event`. `array_event` bằng 0 khi có hủy, khi không có mô tả
+phép cần chạy hoặc khi không có bước nào được xét. Trong các trường hợp còn lại,
+kể cả khi mô tả vừa nhận có thể dùng ngay, mã được chọn theo điều kiện đúng đầu
+tiên trong thứ tự sau.
 
-`drn_block` đo chặn ngay trước hậu xử lý. Chỉ `wait_drn` đo phần
-chặn đã lan tới mảng. `data_idle` đo cổng dữ liệu trống tại biên lõi.
-Không suy ra trạng thái vật lý của DRAM từ tín hiệu này. Đếm cả byte
-đệm, nhịp đọc báo lỗi và giao dịch hoàn tất trong DRAIN. Không đếm
-địa chỉ, phản hồi ghi hoặc thời gian giữ `valid` khi chưa bắt tay.
+1. `switch` (6) khi đổi chế độ hoặc `row_en` mà mảng chưa rỗi.
+2. `spacing` (5) khi chưa đủ khoảng cách trước bước có `cap`, kể cả với PV ngắn.
+3. `wait_drn` (3) khi bước cần `cap` nhưng thiếu ngăn xả.
+4. `finish` (7) khi dành chu kỳ kết thúc.
+5. `wait_w` (2) khi chế độ của bộ đệm W không khớp hoặc thiếu W cần đọc. Với PV
+   thiếu $E$, dùng `wait_e` (4).
+6. `issue` (1) khi dành cặp toán hạng. Bước này không được đếm lần nữa khi ra
+   khỏi đường căn hàng sau $H$ cạnh.
+
+**Ý nghĩa của các bộ đếm chờ.** `drn_block` đo việc bị chặn ngay trước khối hậu
+xử lý, còn `wait_drn` chỉ đo phần chặn đã lan tới mảng. `data_idle` đo cổng dữ
+liệu trống tại biên lõi; không được suy ra trạng thái vật lý của DRAM từ tín
+hiệu này.
+
+Số byte đọc và ghi gồm cả byte đệm, nhịp đọc báo lỗi và các giao dịch hoàn tất
+trong `DRAIN`. Số này không gồm địa chỉ, phản hồi ghi hay thời gian giữ `valid`
+khi chưa bắt tay.
 
 ### 10.3.3. Phân thời gian theo phép và layer
 
-Mỗi chu kỳ bận thuộc duy nhất một pha. Ngoài RUN, dùng trạng thái
-lệnh theo mục 8.3.2, riêng HEAD thuộc pha LM head. Trong RUN dùng
-quy tắc sau.
+Mỗi chu kỳ bận thuộc đúng một pha. Ngoài `RUN`, pha được xác định theo trạng
+thái lệnh; `HEAD` thuộc pha LM head. Trong `RUN`, pha được xác định theo các quy
+tắc sau.
 
-- Bắt đầu layer ở chu kỳ sau khi embedding hoặc residual sau FFN
-  của layer trước hoàn tất. Pha đầu là Norm trước attention.
-- Chuyển sang pha nhân ma trận tại **chính cạnh nhận** `mm`. Giữ
-  pha và layer đã nhận trong lúc phát, chờ ghi đích hay chờ mô tả kế.
-  Các lần QK, PV, gate và up cộng dồn riêng theo loại trong layer.
-- Sau khi cả residual và tổng bình phương của O hoàn tất, chu kỳ kế
-  thuộc Norm trước FFN. Sau down cuối model, chu kỳ kế thuộc Norm
-  cuối. Mỗi pha Norm bao gồm cả chờ điều kiện bắt đầu. Khi nhận
-  mô tả LM head, tính ngay vào `head`.
-- Nếu lỗi, tính cạnh phát hiện theo pha hiện hành, bỏ chuyển pha
-  do mô tả bị hủy. Từ chu kỳ sau tính DRAIN. Phép đang chạy có thể
-  chỉ có một phần thời gian.
+- Mỗi layer bắt đầu ở chu kỳ sau khi embedding, hoặc residual sau FFN của layer
+  trước, hoàn tất. Pha đầu tiên là Norm trước attention.
+- Lõi chuyển sang pha của một phép nhân ma trận tại **chính cạnh nhận** `mm`.
+  Pha và layer này được giữ trong lúc phát, chờ ghi đích hay chờ mô tả kế tiếp.
+  Thời gian của các lần QK, PV, gate và up được cộng dồn riêng theo loại phép
+  trong layer.
+- Sau khi cả residual và tổng bình phương của O hoàn tất, chu kỳ kế tiếp thuộc
+  pha Norm trước FFN. Sau down cuối của model, chu kỳ kế tiếp thuộc pha Norm
+  cuối. Mỗi pha Norm gồm cả thời gian chờ điều kiện bắt đầu. Cạnh nhận mô tả LM
+  head được tính ngay vào `head`.
+- Nếu có lỗi, cạnh phát hiện lỗi được tính vào pha hiện hành, và việc chuyển pha
+  do mô tả bị hủy không có hiệu lực. Từ chu kỳ sau, thời gian được tính vào
+  `DRAIN`. Do đó phép đang chạy có thể chỉ có một phần thời gian.
 
-Chỉ số của một ô bằng $32+16\ell+o$, với $o=4\ldots14$ là mã
-phép của mục 8.5.3. Phần vỏ cộng 11 ô để lấy thời gian layer,
-cộng cùng mã qua các layer để lấy tổng theo phép. Các số này đo
-thời gian trôi qua theo lịch. Ví dụ khi đang phát V và còn xả K,
-chu kỳ thuộc V, dù cả hai khối hoạt động.
+Bộ đếm của layer $\ell$, phép $o$ có chỉ số $32+16\ell+o$, với $o=4\ldots14$ là
+mã bước ở mục 8.5.3. Phần vỏ cộng 11 ô của một layer để lấy thời gian của layer
+đó, và cộng cùng một mã qua các layer để lấy tổng theo phép.
 
-Dùng 11 thanh ghi tích lũy cho layer hiện hành. Chỉ bật thanh ghi
-của pha được tính. Tại cạnh cuối mỗi đoạn liên tục của một pha,
-ghi tổng mới gồm cạnh đó vào BRAM. Nếu nhận `mm` bắt đầu pha mới,
-ghi tổng **trước cạnh** của pha cũ và tính cạnh này vào pha mới.
-Khi kết thúc layer, xóa logic nhóm tích lũy sau khi ghi down. Khi
-hủy trong layer, ghi pha dang dở kể cả cạnh hủy. Không có hai lần ghi một cạnh. Dùng mặt nạ
-11 bit của layer hiện tại và số layer hoàn tất để trả 0 cho ô chưa
-ghi, không xóa từng từ BRAM. Khi bắt đầu layer mới xóa mặt nạ.
-Một BRAM36 dạng $1.024\times36$ đủ cho bảng này.
+Các số này đo thời gian trôi qua theo lịch, không đo thời gian hoạt động của
+từng khối. Ví dụ, khi mảng đang phát V trong lúc K còn xả, chu kỳ được tính cho
+V dù cả hai phép đều đang được xử lý.
+
+Khối thống kê dùng 11 thanh ghi tích lũy cho layer hiện hành. Ở mỗi cạnh, chỉ
+một pha được cộng, và tối đa một ô BRAM được ghi theo thứ tự ưu tiên sau.
+
+1. **Hủy trong pha của layer:** ghi tổng của pha hiện hành, **gồm cả cạnh hủy**.
+   Mọi chuyển pha ở cùng cạnh bị bỏ.
+2. **Hoàn tất O hoặc down** (đã đủ cả hai xác nhận): ghi tổng của pha đó, gồm cả
+   cạnh hiện tại. Sau khi ghi down, tăng số layer hoàn tất và xóa nhóm thanh ghi
+   tích lũy.
+3. **Bắt tay `mm` làm đổi pha:** ghi tổng **trước cạnh** của pha cũ, nếu pha này
+   thuộc layer, và cộng cạnh hiện tại vào pha mới. Tổng của các đoạn thuộc cùng
+   một phép được giữ qua các lần ghi, áp dụng cho QK, PV, gate và up.
+4. **Các cạnh khác:** chỉ cập nhật thanh ghi, không ghi BRAM.
+
+Số đếm theo layer nằm trong một BRAM36 $1.024\times36$. Một mặt nạ 11 bit đánh
+dấu các ô đã ghi của layer đang chạy và được xóa khi sang layer mới. Đọc một ô
+chưa ghi trả về 0, kể cả ô của layer chưa chạy, nên không cần xóa từng từ của
+RAM. Các pha ngoài layer dùng bộ đếm riêng.
 
 ## 10.4. Đọc bộ đếm
 
-| Cổng | Hướng ở lõi | Bit | Ý nghĩa |
-|---|---|---|---|
-| `perf_req` | Vào | 1 | Yêu cầu đọc một chỉ số |
-| `perf_index` | Vào | 9 | Chỉ số ở mục 10.3 |
-| `perf_valid` | Ra | 1 | Có kết quả sau đúng một chu kỳ |
-| `perf_data` | Ra | 32 | Số đếm hoặc 0 với chỉ số chưa dùng |
-| `perf_overflow` | Ra | 1 | Cờ tràn chung đi cùng dữ liệu |
+Lõi chỉ nhận yêu cầu đọc khi `perf_req` bằng 1, lõi không bận và không nhận lệnh
+ở cùng cạnh. Các yêu cầu khác bị bỏ, không được xếp hàng. Mỗi chu kỳ lõi nhận
+tối đa một yêu cầu. Đúng một chu kỳ sau khi nhận yêu cầu, `perf_valid` bằng 1
+cùng với `perf_data` và `perf_overflow`. Nếu chỉ số chưa được dùng, `perf_data`
+bằng 0. Phần vỏ phải luôn sẵn sàng nhận kết quả. Reset hủy cả kết quả đang chờ
+trả.
 
-: Phần mở rộng cổng trạng thái ở mục 0.2.5. Chỉ nhận đọc khi
-`perf_req` bằng 1, lõi không bận và không nhận lệnh cùng cạnh.
-Các yêu cầu khác bị bỏ, không xếp hàng. Mỗi chu kỳ nhận tối đa một
-lần, phần vỏ luôn nhận kết quả. Reset hủy cả câu trả lời đang chờ.
-
-Chốt giá trị tại cạnh đọc. Nếu nhận lệnh mới ở cạnh trả lời, phần
-vỏ vẫn nhận kết quả cũ ở cạnh ấy. Đọc hết các chỉ số cần dùng trước
-khi phát lệnh kế. Chỉ bật cổng đọc RAM khi truy vấn ô có hiệu lực.
-Địa chỉ thanh ghi CPU và chuyển miền xung nhịp nằm ở phần vỏ.
+Giá trị được chốt tại cạnh đọc. Nếu lõi nhận lệnh mới ở đúng cạnh trả kết quả,
+phần vỏ vẫn nhận giá trị cũ ở cạnh đó. Phần mềm phải đọc hết các chỉ số cần dùng
+trước khi phát lệnh kế tiếp. Cổng đọc RAM chỉ được bật khi truy vấn một ô có
+hiệu lực. Địa chỉ thanh ghi cho CPU và việc chuyển miền xung nhịp nằm ở phần vỏ.
 
 ## 10.5. Đối chiếu hiệu năng và hoạt động chuyển mạch
 
-Khi không tràn, kiểm tổng `busy` bằng tổng chỉ số 15…21 và thời gian
-30 layer. Tổng 1…7 không vượt `busy`. Với lượt thành công,
-`out` bằng `out_wait` cộng 1. Đối chiếu số byte với
-[mục 3.5](03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển).
-Ví dụ decode dùng lại model và hệ số layer 0 đọc 136.028.800 byte,
-ghi 0 hoặc 49.152 byte. Không cộng `rd_gap` vào thời gian lượt.
+Khi không có tràn, các số đếm phải thỏa những quan hệ sau.
 
-Ở tần số $f$ Hz, thời gian lượt bằng `busy` $/f$ giây. Với decode
-một lệnh cho một token, tốc độ riêng của lõi bằng $f$ chia cho
-`busy`, tính bằng token/s.
-Ghi kèm $T,L_{prev}$, trạng thái nạp model, giữ layer 0, bật logits,
-độ rộng cổng và điều kiện cấp token, nhận kết quả, cấp bộ nhớ.
-Không dùng lượt lỗi hoặc tràn để báo tốc độ. Khi kiểm ngân sách
-[mục 7.1.3](07-lich-thuc-thi.md#713-khoảng-dừng-nhận-w-khi-decode),
-testbench đo trực tiếp khoảng cách giữa các `w_take`, tách chờ nguồn
-và kiểm mức đầy từng chu kỳ. Tổng số chu kỳ chờ không cho biết khoảng
-dừng liên tục dài nhất.
+- `busy` bằng tổng các chỉ số 15…21 cộng thời gian của 30 layer.
+- Tổng các chỉ số 1…7 không vượt `busy`.
+- Với lượt thành công, `out` bằng `out_wait` cộng 1.
+- Số byte khớp với [mục 3.5](03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển). Ví
+  dụ, lượt decode dùng lại model và hệ số layer 0 đọc 136.028.800 byte và ghi 0
+  hoặc 49.152 byte.
 
-Trong mô phỏng, đếm riêng số hàng thực hiện tích hữu ích, số lần
-bật từng bank đọc/ghi và số lần đổi bit trên các đường W, activation,
-xả và điều khiển. Với QK bỏ cột bị che khi tính số tích hữu ích.
-So trên cùng chuỗi ID, tiền tố, cấu hình và lịch đáp ứng bộ nhớ.
-Ghi cả thời gian chờ và số lần chuyển trên mỗi token. Đây là chỉ báo
-hoạt động mạch. Chỉ báo năng lượng mỗi token khi có phép đo hoặc
-ước tính công suất có nêu phương pháp và cửa sổ đo.
+Không được cộng `rd_gap` vào thời gian lượt.
+
+Ở tần số $f$ Hz, thời gian lượt bằng `busy` $/f$ giây. Khi decode với một lệnh
+cho mỗi token, tốc độ riêng của lõi bằng $f$ chia cho `busy`, tính bằng token/s.
+Kết quả đo phải ghi kèm:
+
+- $T$ và $L_{prev}$.
+- Lượt có nạp model hay không, có giữ layer 0 hay không, có bật ghi logits hay
+  không.
+- Độ rộng cổng bộ nhớ.
+- Điều kiện cấp token, nhận kết quả và đáp ứng của bộ nhớ.
+
+Không được dùng lượt có lỗi hoặc có tràn bộ đếm để báo tốc độ.
+
+Khi kiểm tra ngân sách ở
+[mục 7.1.3](07-lich-thuc-thi.md#713-khoảng-dừng-nhận-w-khi-decode), testbench
+phải đo trực tiếp khoảng cách giữa các `w_take`, tách riêng thời gian chờ nguồn
+và kiểm tra mức đầy của bộ đệm ở từng chu kỳ. Tổng số chu kỳ chờ không cho biết
+khoảng dừng liên tục dài nhất.
+
+**Hoạt động chuyển mạch.** Trong mô phỏng, testbench đếm riêng số hàng thực hiện
+tích hữu ích, số lần bật đọc/ghi từng bank và số lần đổi bit trên các đường W,
+activation, xả và điều khiển. Với QK, các cột bị che không được tính vào số tích
+hữu ích.
+
+Các lần đo chỉ được so với nhau khi có cùng chuỗi ID, tiền tố, cấu hình và lịch
+đáp ứng bộ nhớ. Phải ghi cả thời gian chờ và số lần chuyển trên mỗi token. Các
+số này chỉ phản ánh mức hoạt động của mạch. Chỉ được báo năng lượng mỗi token
+khi có phép đo hoặc ước tính công suất, kèm phương pháp và cửa sổ đo.

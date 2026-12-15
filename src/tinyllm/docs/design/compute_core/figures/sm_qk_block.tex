@@ -6,12 +6,12 @@
   km/.style={draw=neutralgray, fill=white, line width=0.4pt},
   kh/.style={draw=accentamber!85!black, fill=accentamber!25, line width=0.4pt},
 ]
-  \node[lbl, align=left] (in) at (0.6,0) {Mục xả QK\\9 điểm $x_h$ (S8)\\cột $c$; nhãn: $t$, $L$, $b$};
+  \node[lbl, align=left] (in) at (0.6,0) {Mục xả QK\\9 điểm $x_h$ (S8)\\cột $c$; nhãn: $t$, $b$};
   \node[blk, w] (vl) at (3.9,0) {$l = 64b + c$\\hợp lệ khi $l < L$};
   \node[hot, w, align=left] (mx) at (8.0,0.95) {9 thanh ghi max $m_h$ (S8)\\$l = 0$: $m_h \leftarrow x_h$\\hợp lệ: $m_h \leftarrow \max(m_h, x_h)$};
   \node[mem, w] (sb) at (8.0,-1.05) {Bộ đệm điểm, $512 \times 72$ bit\\từ $l$, byte $h$ là $x_h$};
   \node[blk, w] (rd) at (12.9,0.95) {Hàng sẵn sàng\\$(t, L, m_0 \ldots m_8)$};
-  \node[ext, w] (eg) at (12.9,-1.05) {Khối tạo E\\(mục 6.10.2)};
+  \node[ext, w] (eg) at (12.9,-1.05) {Khối tạo E};
   \draw[arr] (in) -- (vl);
   \draw[arr] (vl.east) ++(0,0.25) -| ([xshift=-14mm]mx.south);
   \draw[arr] (vl.east) ++(0,-0.25) -| node[lbl, pos=0.7, right] {chỉ key hợp lệ} ([xshift=-14mm]sb.north);

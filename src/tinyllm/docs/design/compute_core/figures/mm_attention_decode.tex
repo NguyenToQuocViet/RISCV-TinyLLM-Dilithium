@@ -11,7 +11,7 @@
 ]
   \foreach \p/\xs/\ttl/\top/\left/\out/\colw in {%
       0/0/{(a) QK: điểm của khối 64 key thứ $b$}/{$K[64b + n,\ d]$ ở chu kỳ $d$}/{$Q[h,\ d]$}/{điểm $s[h,\ 64b + n]$}/{cột $n$: key $64b + n$},%
-      1/8.2/{(b) PV: cộng qua mọi key}/{$V[l,\ n]$ ở chu kỳ $l$}/{$p[h,\ l]$}/{$\mathrm{out}[h,\ n]$}/{cột $n$: chiều $n$ của head}} {
+      1/8.2/{(b) PV: cộng qua mọi key}/{$V[l,\ n]$ ở chu kỳ $l$}/{$E[h,\ l]$}/{$A[h,\ n]$}/{cột $n$: chiều $n$ của head}} {
     \begin{scope}[xshift=\xs cm]
       \node[mmttl] at (1.6,1.35) {\ttl};
       \node[mmlbl, text=hcmutblue] at (1.6,0.85) {nhóm $g$ nhận \top\ của KV head $g$};

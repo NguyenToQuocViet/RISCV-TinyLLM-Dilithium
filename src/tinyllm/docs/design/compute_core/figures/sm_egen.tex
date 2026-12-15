@@ -18,8 +18,8 @@
   % ---- Hàng 2: tra bảng mũ, đẩy E
   \node[hot, w, align=left] (lu) at (10.6,-1.9) {Bảng mũ $T_h$, 9 bảng $128 \times$ U8\\$E_h = T_h[d_h]$ nếu $d_h < 128$\\ngược lại $E_h = 0$};
   \node[mem, w] (ff) at (6.2,-1.9) {FIFO E\\$32 \times 9 \times$ U8};
-  \node[ext, w] (lf) at (2.4,-1.9) {Bộ cấp cạnh trái\\của PV (mục 4.5)};
-  \node[sub, align=left, anchor=west] (src) at (12.0,-3.05) {nạp từ bộ đệm\\hệ số layer\\(mục 6.3.2)};
+  \node[ext, w] (lf) at (2.4,-1.9) {Bộ cấp cạnh trái\\của PV};
+  \node[sub, align=left, anchor=west] (src) at (12.0,-3.05) {nạp từ bộ đệm\\hệ số layer};
   \draw[arr] (df) -- (lu);
   \draw[ta] (lu) -- node[lbl, below] {$E$} (ff);
   \draw[ta] (ff) -- (lf);
@@ -34,5 +34,5 @@
   \draw[arr] (ac) -- (hd);
   \draw[arr] (hd) -- (dv);
   \draw[arr] (dv) -- (rk);
-  \draw[arr] (rk.south) -- ++(0,-0.55) node[lbl, below] {làn xả PV (mục 6.2.4)};
+  \draw[arr] (rk.south) -- ++(0,-0.55) node[lbl, below] {làn xả PV};
 \end{tikzpicture}
