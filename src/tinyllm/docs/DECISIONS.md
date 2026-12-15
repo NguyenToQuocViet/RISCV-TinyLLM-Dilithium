@@ -61,7 +61,7 @@
 
 - Viết đặc tả thiết kế chi tiết cho toàn accelerator trước khi viết RTL đầy đủ. Đặc tả được xây dần; nội dung có trong đặc tả là nội dung đã quyết.
 - Ngoại lệ: một khối được viết RTL trước khi đặc tả hoàn thành khi cả thuật toán lẫn giao diện (port, thứ tự dữ liệu, handshake, throughput) đã cố định và không phụ thuộc vào khối lân cận hoặc bộ điều phối còn chưa quyết. Ví dụ: phần tử RNE và requant nhân–dịch, PE/DSP, cộng residual, bộ so sánh argmax.
-- RTL đại diện để đo băng thông DDR, timing của nhóm PE và đối chứng baseline được viết trong chặng 4. Nó không bắt buộc được giữ lại.
+- RTL đại diện để đo timing của nhóm PE và các khối phi tuyến được viết trong chặng 4. Nó không bắt buộc được giữ lại.
 
 **Lý do:** Tránh xung đột giao diện và phải sửa giữa chừng khi ghép các khối. Ngoại lệ giúp không lãng phí thời gian với các khối đã cố định.
 
@@ -92,12 +92,20 @@
 **Quyết định:**
 
 - Mỗi lần cập nhật contract, ví dụ khi chốt thuật toán của một khối phi tuyến, chạy lại quality gate trên selection bằng runtime contract.
-- Heldout chỉ chạy một lần, sau khi contract phiên bản cuối đã chốt. Không dùng kết quả heldout để chọn hoặc chỉnh contract.
-- Theo dõi khoảng dư giữa kết quả selection và ngưỡng gate qua các phiên bản contract, để giảm rủi ro trượt heldout ở cuối.
+- Mỗi phiên bản contract được chọn để viết RTL đầy đủ chạy heldout một lần, trước khi viết RTL. v2.0 dùng tập heldout hiện tại. Các bản thử trung gian chỉ chấm trên selection. Không dùng kết quả heldout để chọn giữa các phương án.
+- Phiên bản sau được chọn để viết RTL dùng một tập heldout mới, không trùng mẫu với calibration, selection và các tập heldout trước. Cố định nguồn, cách lấy mẫu, seed và ngưỡng trước khi chạy; không lấy mẫu lại cho tới khi đạt. Chấm lại FP32 trên tập mới để làm mốc.
+- Ghi lại kết quả mọi lần chạy heldout, kể cả lần trượt.
+- Theo dõi khoảng dư giữa kết quả selection và ngưỡng gate qua các phiên bản contract, để giảm rủi ro trượt heldout.
 
 **Lý do:** Candidate được chọn từ nhiều phương án trên selection nên điểm selection lạc quan hơn thực tế. Heldout chưa được dùng cho ước lượng không bị lệch. Chạy heldout nhiều lần rồi sửa theo kết quả sẽ biến nó thành một tập selection thứ hai.
 
-**Giới hạn:** Nếu heldout trượt, ghi lại kết quả. Nếu sau đó sửa contract, lần xác nhận tiếp theo không còn hoàn toàn độc lập và phải nêu rõ điều này khi báo cáo. Ngưỡng và protocol theo [PTQ plan](../quantize/plans/ptq_plan.md).
+**Giới hạn:**
+
+- Nếu sửa contract sau khi đã xem kết quả heldout, tập đó không còn độc lập với phiên bản mới và chỉ dùng để tham khảo.
+- WikiText-2 test còn 531 trong 595 block chưa dùng. Các block khác nhau có thể thuộc cùng bài viết nên các tập lấy từ đây không độc lập hoàn toàn.
+- PIQA validation đã chia hết cho selection và heldout. Tập mới cần nguồn khác, dự kiến là PIQA train, sau khi kiểm tra trùng câu hỏi.
+
+Ngưỡng và protocol theo [PTQ plan](../quantize/plans/ptq_plan.md).
 
 ## D07. Chốt đặc tả nội bộ lõi tính toán TinyLLM
 
@@ -105,4 +113,14 @@ Ngày 2026-12-14, chốt phần 0–10 và phụ lục của [đặc tả lõi](
 
 Dùng chung mảng OS-G cho Linear, attention và LM head, giữ chỗ trước các đường không dừng, đối chiếu mã nội bộ trong mô phỏng và đo hiệu năng qua bộ đếm. [Ghi chú thiết kế](notes/compute_core_rationale.md) trình bày chi phí và các phương án đã cân nhắc.
 
-Phạm vi quyết định thuộc TinyLLM. [Các giả định S1–S6](design/compute_core/00-ranh-gioi.md#03-giả-định-hệ-thống-cần-kiến-trúc-sư-soc-chốt) còn cần kiến trúc sư SoC xác nhận. Số đo trên phần cứng và các tiêu chí còn lại theo [kế hoạch](PLAN.md#tiến-độ-và-công-việc-còn-lại).
+Phạm vi quyết định thuộc TinyLLM. [Các giả định S1–S6](design/compute_core/00-ranh-gioi.md#03-giả-định-hệ-thống) đã được kiến trúc sư SoC duyệt, ghi nhận ngày 2026-12-15. Băng thông và độ trễ DDR giữ theo khoảng S2, không đo riêng trên VCU118. Số đo trên phần cứng và các tiêu chí còn lại theo [kế hoạch](PLAN.md#tiến-độ-và-công-việc-còn-lại).
+
+## D08. Nghiên cứu và lấy số đo cho paper sau khi có lõi hoàn chỉnh
+
+**Chặng áp dụng:** sau khi có phiên bản lõi tính toán hoàn chỉnh theo [kế hoạch TinyLLM](PLAN.md).
+
+**Quyết định:** Ngày 2026-12-15, chủ thiết kế TinyLLM quyết định chưa so sánh kiến trúc với baseline ở giai đoạn hiện tại. Việc nghiên cứu, gồm chọn baseline, làm đối chứng và lấy số đo cho paper, được xét sau khi có phiên bản lõi tính toán hoàn chỉnh. Đây không phải điều kiện hoàn thành các chặng 4–8.
+
+**Lý do:** Mục tiêu trước mắt là hoàn thành lõi chạy đúng, chưa cần tới so sánh này.
+
+**Giới hạn:** Chưa chốt baseline. Cho tới khi có đối chứng, các lợi ích của OS-G so với phương án khác chỉ là ước tính.

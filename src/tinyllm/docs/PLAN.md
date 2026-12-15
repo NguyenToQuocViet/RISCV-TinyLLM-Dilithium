@@ -14,7 +14,7 @@ Cố định nguồn model → Chạy bằng FP32 để lấy kết quả chuẩ
         Chốt ranh giới lõi và giả định hệ thống với SoC
                               ↓
         Đặc tả thiết kế chi tiết ↔ Chọn thuật toán phi tuyến, cập nhật contract
-        Golden số học từng khối  ↔ RTL đại diện để đo DDR, timing và đối chứng
+        Golden số học từng khối  ↔ RTL đại diện để đo timing
                               ↓
    Chốt đặc tả và contract → Ghép golden toàn model → Xác nhận heldout
                               ↓
@@ -97,7 +97,7 @@ Chặng này chốt phần contract mà mọi khối phần cứng dựa vào. T
   - Phạm vi và giao diện của lõi; mức tự chủ của bộ điều phối; ngữ nghĩa lệnh và KV; dữ liệu xuất ra cho gỡ lỗi; phạm vi tham số hóa; quy ước RTL chung.
   - Từ khảo sát sơ bộ ở chặng 2: mục tiêu tốc độ, clock, ngân sách DSP/URAM/BRAM, số kênh DDR dành cho TinyLLM, phân bố trên các SLR và các miền clock.
   - Thống nhất các giả định hệ thống và giao diện dùng chung với kiến trúc sư SoC. Đại lượng chưa đo được thì chốt theo khoảng và đưa thành tham số. Lõi phải tính đúng với mọi độ trễ và băng thông bộ nhớ; chỉ hiệu năng được phụ thuộc vào chúng.
-- **Đo thông số nền bằng RTL đại diện.** Đo băng thông DDR4 duy trì và độ trễ đọc trên VCU118 qua bộ điều khiển DDR4 (MIG); kết quả dùng để thu hẹp các khoảng ở phần 0. Viết một nhóm PE có drain/requant, kiểm tra clock mục tiêu sau place-and-route. Có thể dùng RTL đại diện này để dựng sớm một lát cắt đầu–cuối mỏng (phần vỏ tối thiểu, lõi giả, mô hình bus và DDR) nhằm kiểm tra ranh giới lõi trước khi có lõi thật. RTL đại diện phục vụ đo và đối chứng, không bắt buộc giữ lại.
+- **Kiểm tra timing bằng RTL đại diện.** Viết một nhóm PE có drain/requant và các khối phi tuyến chính, kiểm tra clock mục tiêu sau place-and-route. Có thể dùng RTL đại diện này để dựng sớm một lát cắt đầu–cuối mỏng (phần vỏ tối thiểu, lõi giả, mô hình bus và DDR) nhằm kiểm tra ranh giới lõi trước khi có lõi thật. RTL đại diện phục vụ đo, không bắt buộc giữ lại. Băng thông và độ trễ DDR dùng khoảng giả định S2 ở phần 0, không đo riêng trên board.
 - **Datapath và matmul engine.** Cách chia phép nhân ma trận/vector thành tile; ánh xạ Linear, QK, PV và LM head cho prefill và decode; tile lẻ, mask và causal skip; lịch dùng lại khối tính toán qua 30 layer.
 - **Bộ nhớ và dữ liệu.**
   - Phân cấp DDR → bộ đệm nạp trước → bộ nhớ nội bộ → thanh ghi.
@@ -118,18 +118,14 @@ Chặng này chốt phần contract mà mọi khối phần cứng dựa vào. T
 - **Khối phi tuyến.** Theo D03, chọn thuật toán và kiến trúc phù hợp với thiết kế xung quanh. Sàng lọc có thể dùng fake-quant. Phương án được chọn được cập nhật vào contract và chấm bằng runtime contract trên selection.
 - **Golden số học.** Khi một khối đã chốt thuật toán, viết golden của khối đó theo [D05](DECISIONS.md#d05-golden-model-ở-mức-số-học) và kiểm tra với oracle độc lập.
 - **Quan sát và gỡ lỗi.** Xác định điểm lấy dữ liệu, bộ đếm hiệu năng và cách đối chiếu từng đầu ra với golden theo D05, kể cả khi gộp phép làm mất tensor trung gian.
-- **Kế hoạch kiểm chứng RTL.** Lập riêng ngoài đặc tả, theo phạm vi chặng 5–6. Xác định môi trường mô phỏng, dữ liệu kiểm tra, điểm so khớp và tiêu chí đạt cho từng khối và toàn lõi. Lập danh sách assertion cho bắt tay valid/ready, tràn hoặc cạn bộ đệm và từng cận số học ở phần 2 và 6. Mỗi assertion số học trỏ về nơi định nghĩa cận trong đặc tả.
-- **Cơ chế kiến trúc và đối chứng.** Xác định phần giới hạn hiệu năng hoặc tài nguyên từ số đo, nhịp xử lý và dung lượng bộ nhớ. Đề xuất cơ chế kiến trúc, xây dựng baseline và đối chiếu với nghiên cứu trước. Thử cơ chế trên RTL đại diện, so với baseline theo cùng workload và ràng buộc, tính cả chi phí bổ sung.
 - **Kiểm tra ngân sách khi thiết kế.** Đối chiếu số DSP và dung lượng bộ nhớ suy ra từ cấu trúc với ngân sách ở phần 0, kể cả bộ đệm, hệ số, bảng tra và phần chuyển đổi số. Nếu chất lượng chưa đạt hoặc vượt ngân sách, điều chỉnh thiết kế hoặc contract và chạy lại các kiểm chứng bị ảnh hưởng.
 
 **Tiêu chí hoàn thành:**
 
 - Đặc tả mô tả đủ các khối, kết nối, bộ nhớ, pipeline, lịch thực thi và điều khiển để viết RTL không phải đoán. Giao diện giữa các khối đã thống nhất; ranh giới lõi và giả định hệ thống ở phần 0 đã được kiến trúc sư SoC chấp nhận.
-- Cấu trúc đã chọn phù hợp với ngân sách DSP và bộ nhớ. Có số đo băng thông, độ trễ DDR và kết quả kiểm tra xung nhịp của nhóm PE trên RTL đại diện.
-- Kế hoạch kiểm chứng RTL bao quát từng khối và toàn lõi.
-- Có kết quả đối chứng sơ bộ giữa cơ chế kiến trúc và baseline.
+- Cấu trúc đã chọn phù hợp với ngân sách DSP và bộ nhớ. Có kết quả kiểm tra xung nhịp của nhóm PE và các khối phi tuyến trên RTL đại diện.
 - Mọi khối có golden số học. Golden toàn model ghép từ các khối chạy được prefill và decode, cho cùng mã với runtime contract.
-- Contract phiên bản cuối đạt quality gate trên selection, sau đó được xác nhận một lần trên heldout theo D06.
+- Phiên bản contract được chọn để viết RTL đầy đủ đạt quality gate trên selection, sau đó được xác nhận một lần trên heldout theo D06.
 - Kết quả timing của RTL đại diện được ghi đúng mức: vẫn cần kiểm tra sau place-and-route của toàn thiết kế ở chặng 8.
 
 ### 5. Viết RTL và kiểm tra từng khối
@@ -138,6 +134,7 @@ RTL đầy đủ bắt đầu sau khi chốt đặc tả. Khối thỏa điều 
 
 **Công việc:**
 
+- **Kế hoạch kiểm chứng RTL.** Lập trước khi kiểm tra RTL, riêng ngoài đặc tả, theo phạm vi chặng 5–6. Xác định môi trường mô phỏng, dữ liệu kiểm tra, điểm so khớp và tiêu chí đạt cho từng khối và toàn lõi. Lập danh sách assertion cho bắt tay valid/ready, tràn hoặc cạn bộ đệm và từng cận số học ở phần 2 và 6. Mỗi assertion số học trỏ về nơi định nghĩa cận trong đặc tả.
 - Viết các khối tính toán theo đặc tả: nhân-cộng và chuyển cách biểu diễn số, embedding, RMSNorm, Q/K/V, RoPE, GQA/attention/softmax, KV cache, FFN/SiLU, cộng residual, chuẩn hóa cuối, LM head và chọn token; cùng DMA, bộ nhớ và bộ điều phối.
 - Viết mã kiểm tra (testbench) trong `tb/`; so khớp từng bit với golden số học tại đầu ra từng khối.
 - Chọn dữ liệu kiểm tra theo phần cứng, vì golden không biết tile: T = 1, T không chia hết cho kích thước tile, L quanh bội số kích thước khối key, L = 512, khối causal nằm trên đường chéo, decode ngay sau prefill.
@@ -146,6 +143,7 @@ RTL đầy đủ bắt đầu sau khi chốt đặc tả. Khối thỏa điều 
 
 **Tiêu chí hoàn thành:**
 
+- Kế hoạch kiểm chứng RTL bao quát từng khối và toàn lõi.
 - Các khối và một layer khớp golden số học tới từng bit.
 - Bộ kiểm tra chạy lại đạt yêu cầu sau khi ghép hoặc sửa mã.
 - Không còn lỗi đã biết trong việc truyền dữ liệu và điều khiển giữa các khối.
@@ -159,8 +157,7 @@ RTL đầy đủ bắt đầu sau khi chốt đặc tả. Khối thỏa điều 
 - Kiểm tra nạp model, nhiều độ dài prompt, chuỗi gần giới hạn, token kết thúc (EOS), giới hạn số token sinh, reset và chạy lặp.
 - Kiểm tra lệnh không hợp lệ tại giao diện lõi. Dùng mô hình bộ nhớ có độ trễ và băng thông thay đổi, dừng ngẫu nhiên và trả phản hồi lỗi.
 - Đo thời gian prefill, tốc độ decode, lượng dữ liệu truyền và tài nguyên sử dụng. Đối chiếu với mục tiêu B0 và ngân sách S4 ở phần 0 trong cùng điều kiện. Ghi kết quả trong báo cáo kiểm tra toàn lõi.
-- Đánh giá lợi ích của cơ chế kiến trúc trên toàn TinyLLM so với baseline và kiểm tra riêng đóng góp của cơ chế đã chọn.
-- Nếu sửa quy tắc số học sau khi chốt, cập nhật phiên bản contract, golden và dữ liệu kiểm tra; đánh giá lại chất lượng trên selection trước khi chốt lại. Không dùng tập kiểm tra cuối để chọn hoặc điều chỉnh phương án.
+- Nếu sửa quy tắc số học sau khi chốt, cập nhật phiên bản contract, golden và dữ liệu kiểm tra; đánh giá lại chất lượng trên selection, rồi xác nhận trên một tập heldout mới theo [D06](DECISIONS.md#d06-dùng-selection-và-heldout-trong-giai-đoạn-thiết-kế) trước khi chốt lại. Không dùng heldout để chọn phương án.
 - Với thay đổi microarchitecture giữ nguyên quy tắc số học, kiểm chứng RTL khớp golden hiện có.
 
 **Tiêu chí hoàn thành:**
@@ -207,11 +204,10 @@ Mục thuộc giao diện dùng chung, sau khi được chấp nhận, được 
 
 **Công việc:**
 
-- Chạy synthesis và place-and-route; kiểm tra mạch đáp ứng clock đã đặt, đủ tài nguyên và đủ bộ nhớ.
+- Chạy synthesis và place-and-route; kiểm tra mạch đáp ứng clock đã đặt, đủ tài nguyên và đủ bộ nhớ. Xác nhận trên FPGA đích timing của OS-G và các khối phi tuyến đã thử trên KU5P ở chặng 4.
 - Tạo bitstream và nạp lên board.
 - Chạy lại bộ đầu vào chuẩn và demo sinh văn bản với model/tokenizer đã cố định phiên bản.
 - So kết quả board với golden số học; đo thời gian chạy, tốc độ xử lý token và tài nguyên sử dụng. Đo điện năng nếu có phương pháp đáng tin cậy.
-- Đối chiếu lợi ích kiến trúc trên board với baseline theo cùng workload và các ràng buộc đã chọn; ghi rõ nguồn số liệu đối chứng là đo trên board hay ước lượng.
 - Lưu phiên bản công cụ, các ràng buộc thiết kế, bitstream, log và kết quả để có thể chạy lại và đối chiếu.
 
 **Tiêu chí hoàn thành:**
@@ -222,12 +218,11 @@ Mục thuộc giao diện dùng chung, sau khi được chấp nhận, được 
 
 ## Tiến độ và công việc còn lại
 
-Cập nhật ngày 2026-12-14. Chặng 1–3 đã có [mốc FP32](../quantize/reports/ptq_stage1.md), [kiểm tra hiệu chỉnh](../quantize/reports/ptq_stage2.md), [danh sách ứng viên](../quantize/reports/ptq_stage3.md) và [quy tắc số học nền](design/numerical_contract.md#phụ-lục-a-mốc-đối-chiếu-v1).
+Cập nhật ngày 2026-12-15. Chặng 1–3 đã có [mốc FP32](../quantize/reports/ptq_stage1.md), [kiểm tra hiệu chỉnh](../quantize/reports/ptq_stage2.md), [danh sách ứng viên](../quantize/reports/ptq_stage3.md) và [quy tắc số học nền](design/numerical_contract.md#phụ-lục-a-mốc-đối-chiếu-v1).
 
-**Đang ở chặng 4.** Đã chốt [đặc tả nội bộ](DECISIONS.md#d07-chốt-đặc-tả-nội-bộ-lõi-tính-toán-tinyllm) và đóng băng [số học v2.0](design/numerical_contract.md#144-kết-quả-v20-trên-selection). Còn các việc sau để đáp ứng tiêu chí của chặng.
+**Đang ở chặng 4.** Đã chốt [đặc tả nội bộ](DECISIONS.md#d07-chốt-đặc-tả-nội-bộ-lõi-tính-toán-tinyllm) và đóng băng [số học v2.0](design/numerical_contract.md#144-kết-quả-v20-trên-selection). Kiến trúc sư SoC đã duyệt các giả định S1–S6. Thử nghiệm timing của [OS-G](../rtl/exp_osg_timing/README.md) và [các khối phi tuyến](../rtl/exp_nonlinear_timing/README.md) trên KU5P đã hoàn thành. Còn các việc sau để đáp ứng tiêu chí của chặng.
 
-- Hoàn thiện golden từ [RMSNorm và tích FFN](../quantize/ptq/contract/golden.py) tới mọi khối, ghép toàn model và so từng mã với runtime khi prefill và decode. Lập kế hoạch kiểm chứng RTL và danh sách assertion theo chặng 4.
-- Xác nhận S1–S6 với kiến trúc sư SoC. Đo băng thông và độ trễ DDR trên VCU118, kiểm tra độ trễ các đường và dung lượng FIFO theo lịch. Đã có thí nghiệm riêng cho [OS-G](../rtl/exp_osg_timing/README.md) và [các khối phi tuyến](../rtl/exp_nonlinear_timing/README.md) trên KU5P. Cần xác nhận lại trên FPGA đích.
-- Hoàn thành đối chứng kiến trúc trên RTL đại diện với cùng tải công việc và ràng buộc. Xác nhận chất lượng một lần trên heldout theo [D06](DECISIONS.md#d06-dùng-selection-và-heldout-trong-giai-đoạn-thiết-kế), báo rõ ngưỡng PIQA và giao thức KV64.
+- Rà soát kỹ đặc tả. Ngay sau đó, hoàn thiện golden từ [RMSNorm và tích FFN](../quantize/ptq/contract/golden.py) tới mọi khối, ghép toàn model và so từng mã với runtime khi prefill và decode.
+- Xác nhận chất lượng v2.0 một lần trên tập heldout hiện tại, trước khi viết RTL đầy đủ, theo [D06](DECISIONS.md#d06-dùng-selection-và-heldout-trong-giai-đoạn-thiết-kế), báo rõ ngưỡng PIQA và giao thức KV64.
 
-Các chặng 5–8 còn gồm RTL và kiểm tra từng khối, ghép và kiểm tra toàn lõi, tích hợp phần vỏ với phần mềm và SoC, rồi triển khai và đo trên VCU118.
+Các chặng 5–8 còn gồm kế hoạch kiểm chứng (kèm kiểm tra độ trễ các đường và dung lượng FIFO theo lịch), RTL và kiểm tra từng khối, ghép và kiểm tra toàn lõi, tích hợp phần vỏ với phần mềm và SoC, rồi triển khai và đo trên VCU118. Nghiên cứu, đối chứng với baseline và lấy số đo cho paper được xét sau khi có lõi tính toán hoàn chỉnh, theo [D08](DECISIONS.md#d08-nghiên-cứu-và-lấy-số-đo-cho-paper-sau-khi-có-lõi-hoàn-chỉnh).
