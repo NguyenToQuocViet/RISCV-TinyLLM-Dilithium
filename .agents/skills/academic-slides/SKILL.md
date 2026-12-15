@@ -9,6 +9,10 @@ Tạo bài nói có mạch lập luận, giúp người nghe hiểu vấn đề,
 chứng và việc cần làm tiếp trong thời gian được giao. Đọc
 [nguyên tắc trình bày](references/presentation-design.md) khi lập storyboard,
 thiết kế nội dung hoặc review; sửa định dạng cục bộ không cần nạp toàn bộ hướng dẫn.
+Khi viết tiếng Việt, áp dụng thêm [văn phong kỹ thuật tiếng
+Việt](../_shared/vietnamese-technical-style.md) cho tiêu đề, chú thích và ghi chú
+lời nói. Nhãn trong hình và điểm cần nhớ trên slide được viết thành cụm ngắn,
+miễn là không gây hiểu nhầm.
 
 ## 1. Chốt brief
 

@@ -13,7 +13,8 @@ xem một phần chưa chốt dưới dạng PDF, ghép thêm phần đó bằng
 này mang dòng trạng thái dưới đề mục và trang bìa ghi rõ bản PDF gồm phần chưa
 chốt. Chốt và dựng PDF là hai việc độc lập.
 
-Đọc [quy tắc viết](references/writing.md) trước khi viết hoặc rà soát nội
+Đọc [quy tắc viết](references/writing.md) và [văn phong kỹ thuật tiếng
+Việt](../_shared/vietnamese-technical-style.md) trước khi viết hoặc rà soát nội
 dung. Đọc [quy tắc hình vẽ](references/figures.md) trước khi vẽ hình.
 
 ## Cấu trúc một thư mục đặc tả

@@ -9,24 +9,55 @@ cập nhật từ đặc tả và các mục được dẫn. Người rà soát 
 - Đi thẳng từ tên phần đến mục kỹ thuật đầu tiên. Bỏ lời dẫn, mục đích,
   tóm tắt đầu phần, kết luận nhắc lại và đề mục trống. Giữ một câu định vị
   nếu thiếu nó người đọc dễ nhầm phạm vi hay cách đánh chỉ số.
-- Mỗi quy tắc có một nơi định nghĩa. Đặt quy tắc chung ở giao diện hoặc
-  khối sở hữu nó. Tại nơi dùng, chỉ nêu hệ quả riêng, điều kiện khác biệt
-  và trỏ đúng mục cần tra. Có thể nhắc lại đơn vị, dấu, mốc chu kỳ hay
-  điều kiện biên ngay cạnh công thức nếu bỏ đi dễ áp dụng sai.
+- Mỗi yêu cầu kỹ thuật có một nơi định nghĩa chính thức. Đặt quy tắc chung ở
+  giao diện hoặc khối sở hữu nó. Tại nơi dùng, chỉ nêu hệ quả riêng và điều
+  kiện khác biệt. Có thể nhắc lại đơn vị, dấu, mốc chu kỳ hay điều kiện biên
+  ngay cạnh công thức nếu bỏ đi dễ áp dụng sai.
+- Tập trung thông tin cùng loại vào cùng một mục. Khai báo mọi cổng bên ngoài
+  của khối đang đặc tả trong phần giao diện, đủ tên, hướng, độ rộng và ý nghĩa.
+  Phần chi tiết chỉ quy định cách xác định giá trị, thời điểm và cơ chế.
+- Phần tổng quan mô tả cái gì, phần chi tiết mô tả như thế nào. Không báo trước
+  rằng phần sau sẽ giải thích.
+- Ưu tiên câu tự chứa ý nghĩa kỹ thuật. Nếu vài từ nêu được trực tiếp ràng buộc
+  thì dùng chúng thay cho tham chiếu. Áp dụng mục "Tham chiếu tới mục khác".
 - Giữ ràng buộc và hệ quả có thể kiểm tra. Đưa lý do lựa chọn, so sánh
   phương án, phép tính khảo sát và lịch sử sang ghi chú thiết kế liên quan.
   Dùng lại ghi chú sẵn có nếu đã đủ. Chỉ dẫn tới ghi chú từ README.
   Nếu một lập luận chứa điều kiện bắt buộc, tách điều kiện đó ra trước.
   Ví dụ, giữ quy tắc dành đủ chỗ cho cả phản hồi trước khi phát yêu cầu
   đọc. Cách chọn dung lượng dự phòng thuộc ghi chú.
-- Viết tiếng Việt tự nhiên. Nêu rõ khối nào làm gì, khi nào, trên dữ liệu
-  nào. Tách các nhánh điều kiện phức tạp. Dùng tên tín hiệu và thuật ngữ
-  chuẩn nhất quán. Giải thích khái niệm riêng khi giới thiệu, dùng phụ lục
-  để tra cứu. Tránh định nghĩa lại mỗi lần sang phần mới.
+- Diễn đạt theo [văn phong kỹ thuật tiếng Việt](../../_shared/vietnamese-technical-style.md).
+  Đặc tả phải dễ đọc với kỹ sư phần cứng và đủ chính xác để AI agent hiện thực
+  RTL mà không phải đoán. Dùng phụ lục thuật ngữ để tra cứu, tránh định nghĩa
+  lại mỗi lần sang phần mới.
 - Dùng bảng cho các trường cùng cấu trúc, danh sách cho trình tự, công thức
   cho quan hệ chỉ số. Đừng kể lại từng hàng bảng hay từng mũi tên trong hình.
   Giữ ví dụ ngắn có kết quả tự kiểm được khi nó phân biệt hai cách hiểu,
   như làm tròn số âm hoặc qua ranh giới bộ nhớ.
+
+## Tham chiếu tới mục khác
+
+Thử bỏ tham chiếu. Nếu người viết RTL vẫn hiểu đúng và đủ ràng buộc tại chỗ đó
+thì xóa. Áp dụng cả cho chú thích, ô bảng và nhãn trong hình.
+
+| Loại tham chiếu | Xử lý |
+|---|---|
+| Báo rằng phần sau sẽ giải thích | Xóa |
+| Nhắc lại vị trí của thông tin đã có | Xóa |
+| Dẫn tới phần chi tiết hơn mà không thêm ràng buộc | Xóa |
+| Bảng định dạng dữ liệu dùng chung | Giữ có chọn lọc |
+| Công thức toán học hoặc numerical contract | Giữ |
+| Điều kiện đồng bộ giữa hai module | Giữ nếu cần thiết |
+| Ngoại lệ của một quy tắc | Giữ |
+| Hình hoặc bảng giúp hiểu nội dung hiện tại | Giữ có chọn lọc |
+
+Ví dụ, xóa "Thời điểm cập nhật `cache_len` theo mục 8.5.1" vì mục đó đã quy
+định đủ. Giữ "chưa đủ điều kiện ở mục 4.7.4" vì thiếu nó thì không biết khi
+nào mảng phải dừng. Trước khi xóa, xác nhận quy tắc có ở mục được dẫn. Nếu
+không có, bổ sung quy tắc vào nơi sở hữu nó.
+
+Giữ được liên kết gắn trên thuật ngữ có sẵn trong câu và cột mục liên quan của
+phụ lục thuật ngữ. Với tham chiếu được giữ, trỏ tới mục cụ thể nhất.
 
 ## Rà độ đầy đủ
 

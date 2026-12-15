@@ -8,6 +8,10 @@ description: Lập đề cương, viết, biên tập hoặc phản biện báo 
 Biến tài liệu và bằng chứng nghiên cứu thành một lập luận có thể kiểm tra.
 Đọc [quy tắc học thuật](references/academic-writing.md) khi lập đề cương,
 viết nội dung hoặc review học thuật; không cần đọc khi chỉ sửa định dạng LaTeX.
+Khi viết hoặc biên tập tiếng Việt, áp dụng thêm [văn phong kỹ thuật tiếng
+Việt](../_shared/vietnamese-technical-style.md). Với báo cáo, ưu tiên đoạn văn
+có mạch lập luận; chỉ tách thành danh sách khi nội dung là các bước hoặc điều
+kiện song song.
 
 ## 1. Xác định đầu vào
 
