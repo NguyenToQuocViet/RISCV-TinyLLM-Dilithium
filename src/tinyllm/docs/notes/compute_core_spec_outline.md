@@ -99,7 +99,7 @@ Lõi chỉ có bốn giao diện, cộng xung nhịp và reset. Mọi chi tiết
 | # | Mục | Ảnh hưởng tới lõi | Hiện có / đề xuất | Cách chốt |
 |---|---|---|---|---|
 | S1 | Số kênh DDR4 dành cho TinyLLM; dùng riêng hay chung với CPU, Dilithium, bộ nạp | Số cổng và số luồng DMA, chia trọng số giữa các kênh trong layout, $G$, bộ đệm nạp trước | Đề xuất: ít nhất một kênh dùng riêng | Kiến trúc sư |
-| S2 | Băng thông duy trì và độ trễ đọc thực | Độ sâu bộ đệm; số byte đang chờ trả về = băng thông × độ trễ | OS-G giả định 85% của 19,2 GB/s | Đo trên VCU118 (PLAN chặng 4) |
+| S2 | Băng thông duy trì và độ trễ đọc thực | Độ sâu bộ đệm; số byte đang chờ trả về = băng thông × độ trễ | OS-G giả định 85% của 19,2 GB/s | Khoảng giả định, kiến trúc sư đã duyệt; không đo riêng trên board |
 | S3 | Xung nhịp lõi; quan hệ với xung nhịp giao diện MIG và xung nhịp CPU | Số byte mỗi chu kỳ lõi $B$, độ rộng cổng ghi bộ đệm, độ sâu pipeline | OS-G: mục tiêu 250 MHz. Độ rộng và xung nhịp giao diện MIG lấy theo cấu hình thực | Kiến trúc sư; timing của RTL đại diện |
 | S4 | Ngân sách DSP, URAM, BRAM, LUT, FF; SLR nào chứa bank DDR | $M$, dung lượng bộ nhớ, có giữ LM head trên chip không, cách cắt mảng qua ranh giới SLR | OS-G mục "Kích thước khởi đầu" | Kiến trúc sư |
 | S5 | Chỗ đặt code/dữ liệu của CPU và bảng tokenizer | CPU không có cache: đặt trên kênh DDR của TinyLLM thì tranh băng thông S1; đặt ở BRAM thì tranh ngân sách S4 | Đề xuất: không đặt trên kênh DDR của TinyLLM | Kiến trúc sư, owner RISC-V |

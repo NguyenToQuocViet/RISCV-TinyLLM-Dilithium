@@ -1,0 +1,17 @@
+AXI Protocol:
+- Một burst tối đa 256 beat
+- Môt burst tối đa 4KiB = 4096 byte
+
+
+
+
+
+
+
+Ghi chú:
+- Bộ điều phối kiểm tra các tham số của model trong bảng mô tả model. Hiện nó đang được cố định kiểm tra cho SmolLM2.
+-> CÂN NHẮC ĐIỀU CHỈNH KHI SCALE LÊN MODEL LỚN HƠN:
+ + Một phần cứng hỗ trợ 1 họ model
+ + Phần cứng chuyên dụng cho model lớn hơn
+
+- 

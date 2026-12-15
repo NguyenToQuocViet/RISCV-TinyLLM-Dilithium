@@ -3,6 +3,8 @@
 Ghi chú này giải thích các lựa chọn trong [đặc tả lõi](../design/compute_core/README.md).
 Khi viết RTL, tra quy tắc và trạng thái chốt trong từng phần. Các con số
 so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
+[Bản ghi quyết định ngày 2026-12-15](#quyết-định-sau-rà-soát-ngày-2026-12-15)
+tổng hợp các thay đổi trước khi viết RTL.
 
 ## Ranh giới và hiệu năng
 
@@ -22,7 +24,7 @@ so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
 - **DDR và xung nhịp.** Một kênh riêng tránh tranh băng thông với CPU và
   Dilithium khi đọc 128,25 MiB W mỗi token. Refresh, đổi hàng và đổi chiều
   làm giảm băng thông. Mức 8 yêu cầu chờ tạo dự phòng so với 5 yêu cầu ở
-  [S2](../design/compute_core/00-ranh-gioi.md#03-giả-định-hệ-thống-cần-kiến-trúc-sư-soc-chốt).
+  [S2](../design/compute_core/00-ranh-gioi.md#03-giả-định-hệ-thống).
   Với DDR4-2400, MIG tỉ lệ 4:1 đưa 512 bit ở 300 MHz, đủ 19,2 GB/s.
   Ở 250 MHz, giới hạn 16,0 GB/s có thể làm decode chậm thêm khoảng 8%
   ở đầu cao của S2. Địa chỉ 31 bit bao phủ cả kênh.
@@ -30,17 +32,16 @@ so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
   chậm qua ranh giới SLR. Theo AMD DS923, ở VCCINT 0,85 V, tần số tối đa
   (FMAX) của riêng DSP48E2 là 775 MHz, của URAM có thanh ghi đầu ra là 600 MHz.
   Ở 0,72 V, giới hạn thấp hơn khoảng 17–21%. Cần kiểm tra phiên bản board.
-- **Mốc B0.** Prefill 512 token cần khoảng 58,9 G MAC, gồm 512 × 106,17 M
-  cho decoder, 28,3 M cho LM head và 4,54 G cho QK, PV có mặt nạ.
-  Với 576 DSP ở 300 MHz, thời gian lý tưởng là 341 ms, khoảng 344 ms
-  khi tính tile lẻ. Đây là mốc tham khảo trước khi tính thời gian chờ.
-- **Prefill.** Theo [số chu kỳ của mảng](../design/compute_core/04-matmul-os-g.md#49-số-chu-kỳ-và-throughput),
-  Linear của 30 layer mất $30 \lceil T/9 \rceil \cdot 55.296$ chu kỳ,
-  tức 237,8 ms với $T=384$ và 315,2 ms với $T=512$ ở 300 MHz. Khi
-  $T=512$ và chưa có KV, QK và PV thêm 8.424.000 chu kỳ (28,1 ms),
-  gồm 2.016 chu kỳ mỗi layer để kéo dài các tile PV ngắn. Đọc 28,3 MB
-  của LM head mất 1,6–2,1 ms ở băng thông S2. Tổng khoảng 344,9–345,4 ms
-  chưa tính thời gian chờ, điểm chắn, xả cuối và các khối phi tuyến.
+- **Prefill không có tiền tố.** Theo [lịch phát của mảng](../design/compute_core/04-matmul-os-g.md#414-hệ-quả),
+  với $T\ge4$ và $I=\lceil T/9\rceil$, số bước Linear là
+  $29\cdot55.296I+3.456I+17.280$. Đặt
+  $a(L)=64\lceil L/64\rceil+\max(L,64)$. QK và PV cần
+  $29\sum_{L=1}^T a(L)+a(T)$ bước, đã tính phần kéo dài PV ngắn.
+  Ở 300 MHz, $T=384$ cho $69.120.000+4.697.376$ bước, tức 246,058 ms.
+  Với $T=512$ là $91.618.560+8.144.224$ bước, tức 332,543 ms.
+  Đây chỉ là thời gian phát lý tưởng của decoder. Còn embedding,
+  RMSNorm, kết thúc, phụ thuộc ghi, LM head, argmax, chờ dữ liệu và
+  chờ nhận kết quả. Không cộng cơ học các khoảng có thể chồng lấp.
 - **Decode.** Nếu giữ được luồng đọc liên tục, lấy
   [số byte mỗi token](../design/compute_core/03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển)
   chia cho băng thông S2 (13,4–17,3 GB/s) được 7,9–10,2 ms/token.
@@ -56,8 +57,8 @@ so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
   Điều này đúng cả với số âm.
 - **Hệ số.** Tỉ số các scale dương dùng số không dấu, còn gamma có thể âm.
   Mã hóa độ lệch của số dịch giúp bộ dịch chỉ cần bao phủ khoảng thực dùng.
-  Nếu đưa thẳng 8 bit có dấu vào, bộ dịch phải xử lý cả dải từ −128 đến 127.
-  Khi xả, 15 giá trị 19–33 đã cần 4 bit nên thêm 18 không tăng độ rộng.
+  Dùng trực tiếp S7 sẽ phải bao phủ cả dải từ −64 đến 63.
+  Khi xả, 15 số dịch 19–33 đã cần 4 bit nên thêm 18 không tăng độ rộng.
   Toán hạng 30 bit vượt cổng nhân 27 bit của DSP48E2 (AMD UG579).
 - **Điều khiển.** Một tín hiệu dừng chung phải tới hàng chục nghìn thanh
   ghi trong một chu kỳ. Chèn chu kỳ trống ở mảng và giữ chỗ trước pipeline
@@ -69,7 +70,7 @@ so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
 ## Bố trí và dung lượng bộ nhớ
 
 - **Trọng số.** Căn mục theo 4 KiB cho phép DMA phát yêu cầu trọn khối.
-  Với các ma trận và bảng hiện có, chỉ khối hệ số layer cần đệm cuối.
+  Cả khối layer và khối toàn cục đều có các khoảng đệm về biên bảng.
   Trong [bố trí W](../design/compute_core/03-du-lieu-bo-nho.md#313-trọng-số-decoder),
   chuyển vị sẵn trên máy tính tránh đổi thứ tự trong lõi. Xen ba tile
   trong DDR buộc prefill đọc cách quãng hoặc giữ cả ba tile down
@@ -82,13 +83,18 @@ so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
 - **Nạp trước.** Dung lượng nhỏ như vậy mà dùng URAM thì 8 URAM chỉ rộng tổng
   cộng 576 bit, thiếu so với 1.536 bit mỗi chu kỳ. Ba làn BRAM độc lập tránh
   tranh cổng. Nếu chia theo chỉ số từ modulo 8, bước 576 từ giữa các tile đưa cả
-  ba lần đọc vào cùng bank. Mỗi làn tăng theo bước 32 KiB. Lý do chọn 192 KiB
-  thay cho 288 KiB nằm ở mục DMA bên dưới.
-- **Activation.** Chia theo token sẽ dồn chín head cùng token vào một bank,
-  buộc đổi thứ tự kênh Q, context và cột W của O sang $9d+h$. Cộng chỉ số
-  kênh vào chỉ số token tránh xếp lại. Ô 16 bit cho mã 12 bit tốn thêm
-  một phần ba dung lượng nhưng ghi lẻ không cần đọc lại byte dùng chung.
-  Dự trù ban đầu cho 512 token khoảng 3 MiB.
+  ba lần đọc vào cùng bank. Chọn mỗi làn 64 KiB, lý do ở mục DMA.
+- **Activation.** Chia theo token dồn chín head cùng token vào một bank.
+  Cộng thẳng $t+k$ phân tán được các head nhưng gộp các cặp có cùng
+  $r+g$ ở Linear tách. Chuyển chỉ số tile thành $F(j)$ bằng đổi chỗ hai
+  chữ số cơ số 3 thấp nhất. Với $j=3p+g$, độ lệch nhóm thành $3g$.
+  Cộng thêm $r$ cho chín số dư khác nhau. Mỗi lần đọc hoặc ghi một
+  chiều chiếm một cạnh, bỏ bộ đếm ghi bù và mặt nạ làn chưa ghi.
+  O ghi xong trước RMSNorm của FFN. Up ghi tích cuối trước khi down
+  bắt đầu. Hai điểm chờ này loại tranh đọc B giữa residual và FFN.
+  QK cần thêm hoán vị dây cố định sau xoay. $F$ tự nghịch trên chín head
+  nên không cần bảng nghịch đảo thứ hai. Không thay định dạng DDR,
+  địa chỉ từ hay byte enable. Ô 16 bit giúp ghi riêng mã 12 bit.
 - **KV.** Ba head đọc đồng thời cần ba bank. K được ghi một lần và đọc lại
   ở các token sau nên ưu tiên thứ tự QK cần. Bộ gom giới hạn một lần ghi
   mỗi bank mỗi chu kỳ dù tile qua hai khối key. V cần gom đủ 64 chiều
@@ -109,7 +115,7 @@ so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
   cột của hai tile. Hàng thứ tư trong một nhóm sẽ rỗi khi decode attention.
   Ít hơn ba nhóm cần thêm vòng xử lý KV head. Nhiều hơn ba nhóm phải
   chia key và cộng tổng con PV giữa các nhóm.
-- **Phát chung.** [Thí nghiệm RTL đại diện](../../rtl/exp_osg_timing/README.md#timing)
+- **Phát chung.** [Thí nghiệm đại diện được ghi lại ở phần 4](compute_core_part4_batches.md)
   ngày 2026-12-05 với Vivado 2023.2 trên XCKU5P-FFVB676-2-E, ngoài thiết
   kế tích hợp, đạt 400 MHz cho mảng 9 × 64 với cây một tầng. Đường từ gốc
   tới lá dư khoảng 0,73 ns. Đường cascade chỉ nối DSP kề nhau. Nếu truyền
@@ -123,15 +129,14 @@ so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
   nhất hai lần, còn chế độ chung chỉ cần một khối token.
 - **Hậu xử lý.** Mảng chạy một phép tại một thời điểm nên có thể dùng
   chung bộ nhân–dịch, đường ghi và điểm quan sát. Nhân–dịch trước FIFO
-  giảm độ rộng từ 32 còn 16 bit mỗi kết quả, chỉ tiết kiệm khoảng 2 BRAM36
+  giảm độ rộng từ 30 còn 16 bit mỗi kết quả, chỉ tiết kiệm khoảng 2 BRAM36
   và buộc đọc hệ số theo kịp chuỗi xả không dừng. Bộ đệm ra hấp thụ các
   chu kỳ đích chưa nhận. Gộp hàm phi tuyến khi xả giảm số tensor và lượt
   truy cập bộ nhớ.
 - **Số làn.** Với ba bản nhân–dịch, mỗi mục cần ba chu kỳ, mỗi tile QK
-  và PV cần ít nhất 192 chu kỳ. Prefill 512 token tăng khoảng
-  $30 \cdot (294.912 + 16.320)$ chu kỳ, tức 31 ms (9%) ở 300 MHz.
-  Với khoảng 2 DSP48E2 mỗi làn, chín làn dùng khoảng 18 DSP48E2,
-  nhiều hơn ba làn 12 DSP48E2.
+  và PV cần ít nhất 192 chu kỳ để lấy đủ 64 mục mỗi tile. Giữ chín
+  làn ở đường xả chung vì QK có thể phát một tile mỗi 64 chu kỳ.
+  Chênh lệch khoảng 12 DSP48E2. Khối FFN ở phía sau có nhịp riêng.
 
 ## DMA và nạp trước
 
@@ -152,7 +157,7 @@ so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
 - **192 KiB thay cho 288 KiB.** Hai tile down chiếm đúng $2\times96$
   KiB. Với $T=512$, mảng đọc lại một tile trong $57\times1.536$ chu kỳ,
   đủ để nạp tile sau ở băng thông S2. Tăng dung lượng thêm 96 KiB tốn
-  24 BRAM36, thêm một hàng trong mỗi làn và thêm ngả chọn. Tăng này có thể
+  thêm hàng BRAM và bộ chọn rộng trong mỗi làn. Tăng này có thể
   giúp prefill ngắn khi $T=2,3$ và tiền tố dài, nhưng không rút ngắn
   attention. Giảm còn 96 KiB chỉ giữ vừa một tile down và mất khả năng
   nạp trước trọn tile kế. Kiểm tra riêng decode theo
@@ -180,7 +185,7 @@ so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
   ghi embedding, nên mảng chờ khoảng 8.000–11.000 chu kỳ (0,3–0,5% mỗi token
   decode). Nửa 0 trống từ khi layer 28 xong, và hệ số layer 0 không phụ thuộc
   token, $T$ hay $L_{prev}$, nên dùng lại được khi model không đổi và lượt trước thành công.
-  Khi đổi bảng hoặc hủy lượt, DMA bỏ cờ giữ. Phương án ghi 72 bit mỗi chu kỳ kèm bộ đệm
+  Khi đổi bảng hoặc hủy lượt, DMA vô hiệu hai nửa. Phương án ghi 72 bit mỗi chu kỳ kèm bộ đệm
   hai yêu cầu chỉ rút còn khoảng 4.000 chu kỳ chờ và tốn thêm mạch.
 - **Hệ số LM head nạp từ đầu lượt.** Bộ đệm hệ số LM head không dùng cho tới LM
   head, nên đưa $W$, $F$ về 0 lúc nhận lệnh cho phép nạp ba yêu cầu đầu trong lúc
@@ -192,22 +197,22 @@ so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
 - **Chờ bộ đệm rỗng khi đổi chế độ.** Hai chế độ xếp dữ liệu khác nhau trên cùng
   BRAM: vòng nối ba làn với tile liền nhau, hay ba FIFO có chung vị trí đọc. Nạp
   sớm phép chế độ tách khi vòng còn tile buộc DMA đổi cách đếm chỗ trống giữa hai
-  dạng. Mỗi lượt prefill chỉ đổi một lần; thời gian chờ là độ trễ DDR, tối đa
-  khoảng 1 µs trên khoảng 335 ms.
+  dạng. Với $T\ge4$, mỗi lượt chỉ đổi một lần. Độ trễ có thể gồm cả
+  chờ nhận yêu cầu, trả dữ liệu và ghi vào đệm.
 - **Một cổng bộ nhớ.** S1 chỉ cấp một kênh. Hỗ trợ hai cổng buộc bố trí DDR chia W
   theo kênh và DMA chạy hai luồng W đồng bộ, mà không có phần cứng để dùng. Kênh
   thứ hai gần như giảm nửa thời gian decode nên được giữ làm hướng mở rộng.
-- **Layer cuối khi prefill chỉ tính token cuối.** Lõi chỉ xuất logits của token
-  cuối, còn K, V của mọi token cần cho các lượt sau. Ở $T = 512$, Linear chế độ
-  chung của một layer mất $57 \cdot 55.296 = 3.151.872$ chu kỳ; layer cuối còn
-  K, V chế độ chung ($57 \cdot 6 \cdot 576 = 196.992$ chu kỳ) cộng Q, O, FFN chế độ
-  tách, khoảng 60.000–75.000 chu kỳ vì bị DDR giới hạn. QK, PV cũng chỉ còn một
-  token thay cho khoảng 280.000 chu kỳ. Tổng bớt khoảng 3,1 triệu chu kỳ (khoảng
-  10 ms, 3% thời gian prefill) và năng lượng tương ứng. Đặt K, V trước Q để chỉ đổi
-  chế độ một lần trong lượt. Golden vẫn xuất mọi token; testbench chỉ so token cuối
-  ở các boundary bị bỏ.
+- **Phạm vi layer cuối.** Lượt sau cần KV của mọi token. Vì vậy vẫn
+  phải tạo A12 trước attention cho cả lượt. Sau lần đọc V cuối, chỉ
+  token $z$ cần A12 để tạo Q và cần giữ residual cho phần còn lại.
+  Với $T=512$, một layer thông thường dùng $57\cdot55.296=3.151.872$
+  bước Linear. Layer cuối dùng $196.992+17.280=214.272$ bước.
+  Đặt K, V trước Q để chỉ đổi bố trí W một lần. Không suy trực tiếp
+  thời gian hoặc năng lượng tiết kiệm từ số bước bỏ được, vì các phép
+  tách vẫn phải nạp W. Giữ cả lượt trên chip giúp giữ cam kết đọc W
+  một lần và tránh thêm quy tắc ghép lượt nhỏ.
 - **Bảng DSP.** Ngoài mảng, mỗi bộ nhân được đếm theo số DSP48E2 cần cho độ rộng
-  toán hạng ở phần 6; tổng khoảng 677 trên khoảng 2.280, nên DSP không giới hạn
+  toán hạng ở phần 6. Tổng khoảng 663 trên khoảng 2.280, nên DSP không giới hạn
   thiết kế. URAM vẫn là tài nguyên chật nhất.
 
 ## RMSNorm và residual
@@ -233,11 +238,12 @@ so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
   8.192 nên mỗi bank cần 3 URAM. Trong bộ đệm activation, vùng này đã nằm trong
   đỉnh 38.304 từ mỗi bank. Không dùng chung vùng với tensor khác, vì residual
   sống suốt lượt, cùng lúc với đầu vào Linear, Q, context và product.
-- **Đọc residual qua cổng B.** Trong O và down, cổng A bận cấp context hoặc
-  product cho mảng ở mọi chu kỳ. Các mục xả của O cách nhau trung bình 9 chu kỳ
-  (576 chu kỳ cho 64 mục), của down 24 chu kỳ. Một lần đọc và một lần ghi tốn
-  tối đa 6 chu kỳ, kể cả khi trùng bank ở chế độ tách. Cửa sổ đọc cố định 3 chu
-  kỳ giữ độ trễ của khối cố định, đúng yêu cầu của khối theo phép.
+- **Đọc residual qua cổng B.** Trong O và down, cổng A đang cấp
+  context hoặc product cho mảng. Đọc B ưu tiên ghi để cố định độ trễ
+  sau khi lấy mục. Một lần đọc và một lần ghi cần hai cạnh phục vụ.
+  Giữ khoảng nhận 6 chu kỳ vì đủ nhanh cho O (trung bình 9 chu kỳ
+  mỗi mục) và down (24 chu kỳ), còn thời gian cho cộng dồn bình phương.
+  Nếu cập nhật vừa đủ 6 cạnh thì chuyển tiếp tổng mới cho cùng ô.
 - **Không gộp bước đổi thang của O, down vào bước căn nhánh.** Gộp bỏ được một
   lần làm tròn, một lần bão hòa S16 và một bộ nhân–dịch mỗi làn. Phương án này
   bị loại vì làn nhân–dịch phải thêm một lối ra không bão hòa rộng khoảng 30 bit
@@ -298,20 +304,19 @@ so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
 - **Chờ ghi xong trước mục đầu của up.** Mục ra cuối của gate có thể còn trong bộ
   đệm ra khi mục up cùng phần tử được nhận. Chờ $n_{giu} = 0$ và bộ đệm ra rỗng tốn
   khoảng $D_{PP}$ cộng vài chu kỳ ghi cho mỗi cặp tile. FIFO xả 128 mục hấp thụ
-  khoảng chờ này, vì mỗi tile dài ít nhất 576 chu kỳ. So địa chỉ với các lần ghi
-  đang chờ thì tốn mạch hơn.
+  khoảng chờ nếu còn đủ ngăn. So địa chỉ với các lần ghi đang chờ
+  tốn thêm mạch và phải kiểm cả trường hợp ghép mã chưa đủ.
 - **Bảng SiLU nạp theo layer.** Khi decode, mỗi token đọc khoảng 136 MB, trong đó
   99% là trọng số. Nạp 8 KiB SiLU mỗi layer chỉ thêm 240 KiB mỗi token (0,18%,
   khoảng 15 µs trên khoảng 8 ms). Nối bảng vào cuối khối hệ số layer để dùng chung
-  yêu cầu DMA và tín hiệu nửa sẵn sàng; tốn 4 BRAM36 và không tăng theo số layer.
-  Hai phương án bị loại:
-  - Giữ cả 30 bảng trên chip: 60 BRAM36 mà chỉ nhanh hơn 0,18%.
+  yêu cầu DMA và trạng thái nửa. Hai nửa tốn 3 BRAM36 tương đương.
+  - Giữ cả 30 bảng trên chip cần 45 BRAM36 tương đương, giảm 0,18% lưu lượng.
   - Đặt bảng trong bộ đệm hệ số layer: bộ đệm tăng từ 18 lên 36 BRAM36 và phải
     đổi ánh xạ bank.
 - **Đóng gói bảng SiLU.** Hai mã mỗi từ 32 bit, mỗi mã 16 bit như container của
   numerical contract. Ghép sát 12 bit chỉ bớt 2 KiB mỗi layer nhưng cần mạch tách
-  mã. Hai BRAM36 của một nửa chia theo bit chứ không theo địa chỉ, để hai cổng
-  luôn cho hai mã mỗi chu kỳ dù hai chỉ số rơi vào đâu.
+  mã. Mỗi nửa ghép 9 bit và 3 bit trên hai RAM cùng địa chỉ.
+  Cả hai cổng đọc được hai mã bất kỳ hoặc ghi hai địa chỉ kề nhau.
 - **Không giữ thêm bảng nào khác trên chip.** Giữ toàn bộ khối hệ số layer
   (khoảng 240 BRAM36) chỉ nhanh hơn khoảng 0,8% khi decode; bảng hệ số LM head
   (khoảng 43 BRAM36) khoảng 0,14%; bảng mũ chỉ chép 313 từ mỗi layer. Tổng dưới 1%
@@ -321,16 +326,18 @@ so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
   trên chỉ nhận 8 bit trong khi up là S12, và phải thêm một lượt ghi rồi đọc. Cho
   mục up đi qua làn nhân–dịch lần hai thì vừa về số học (tích S24, số dịch 20–27
   nằm trong 18–33), nhưng cần đường đưa mục quay lại đầu đường xả, phá độ trễ cố
-  định và cách giữ chỗ ở mục 6.4. Phần tiết kiệm chỉ là 9 DSP48E2 trong khoảng
-  1.700. Khối dùng 9 làn, nhịp 1/6 như khối residual, vì cổng B đã giới hạn nhịp;
-  tổng 18 DSP48E2.
+  định và cách giữ chỗ ở mục 6.4. Dùng hai làn tính riêng, mỗi làn
+  nhận liên tiếp một phần tử mỗi cạnh. Một làn cần chín cạnh, hai
+  làn cần năm cạnh nên vừa khoảng nhận sáu cạnh. Từ 18 còn 4 DSP
+  dự toán, đổi lại phải giữ vector và căn các cặp về cùng cạnh.
+  Giữ chín mã trên giao diện, tránh phát thêm yêu cầu đọc RAM.
 - **Khối ghi embedding một làn.** Mỗi token mất 576 chu kỳ: 294.912 chu kỳ ở
   $T = 512$ (khoảng 1 ms, 0,3% thời gian prefill), khoảng 0,02% thời gian decode.
   So với 9 làn, khối không cần bộ chọn 9 byte từ một cửa sổ vắt qua ranh giới từ,
-  không cần cây cộng 9 bình phương, và mỗi lần ghi chỉ có một phần tử nên không
-  trùng bank. 576 chu kỳ lớn hơn độ trễ đọc tối đa 1 µs của S2 (300 chu kỳ ở
-  300 MHz), nên hai ngăn bản ghi đủ để đọc bản ghi kế trong lúc xử lý token hiện
-  tại.
+  không cần cây cộng 9 bình phương. Khi nhận từ thứ mười, lưu riêng
+  hệ số và bỏ 60 byte đệm mỗi bản ghi, bớt 960 bit cho hai ngăn.
+  Như vậy phát được một token mỗi 576 cạnh khi ngăn kế đã đủ.
+  Hai ngăn cho phép nạp trước, vẫn có thể phải chờ ở biên trang.
 - **Logits một byte mỗi mã, theo ID.** Mã S8 vừa một byte, và RV32I đọc bằng lệnh
   `lb` có mở rộng dấu. Lưu 16 bit mỗi mã (96 KiB) không thêm thông tin. Không thêm
   phần đầu vì token được chọn đã ra ở cổng token, còn thang logits nằm trong bộ
@@ -376,10 +383,10 @@ so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
   gian phát ba vòng, còn dự phòng ba khe theo cách đếm ở mục 5.4.5.
   Trong 704 chu kỳ ngoài 1.024 chu kỳ QK và PV, phân nhiều nhất cho
   đuôi K/V vì phải hoàn tất RoPE và ghi KV. Từ cuối K đến cuối V có
-  576 chu kỳ phát, gần bằng nhịp xử lý một tile K. Sau QK cần xả
-  72 chu kỳ, còn khoảng 88 chu kỳ trong mức 160 cho kết thúc, đường
-  điểm và E đầu. Sau PV còn khoảng 152 chu kỳ ngoài phần xả 72 chu kỳ
-  trong mức 224, dành cho chia, ghi context và điều khiển. Các mức
+  576 chu kỳ phát, gần bằng nhịp xử lý một tile K. Từ lúc phát trái
+  bước kết thúc tới lúc ghi cột 63 là 70 chu kỳ với cây một tầng.
+  Trong mức 160 sau QK và 224 sau PV, còn lần lượt 90 và 154 chu kỳ
+  cho các bước khác, gồm cả căn hàng và lấy kết quả. Các mức
   này là phân bổ để chọn độ trễ RTL. Chưa đo băng thông, timing hay
   điện năng của lõi. Không suy ra mức tăng tốc từ số chu kỳ chồng lấp.
 
@@ -472,21 +479,18 @@ so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
 
 ### Bộ nhớ xả và nhịp nhận
 
-Với 128 mục, lưu thẳng mọi trường cần
-$128(288+9+6+1+27)=42.368$ bit. Lưu nhãn và mặt nạ một lần mỗi tile,
-sinh cột và dấu cuối từ bộ đếm lấy cần
-$128\cdot288+2(27+9)=36.936$ bit, bớt 5.432 bit (12,8%) trước
-thanh ghi đầu và điều khiển. Tách nhãn khả thi vì mọi tile đều có
-64 cột, kể cả khi key bị che. Đọc sai một cột sẽ làm lệch cả tile,
-nên phải kiểm lần lấy cuối khi dừng, hủy và quay vòng.
+Với 128 mục, lưu mọi trường cần $128(288+9+6+1+27)=42.368$ bit.
+Lưu nhãn và mặt nạ mỗi tile một lần, sinh cột và dấu cuối từ bộ đếm
+lấy, giữ S30 cho từng làn cần $128\cdot270+2(27+9)=34.632$ bit.
+Bớt 7.736 bit logic, gồm 2.304 bit nhờ thu hẹp. Không tính thanh ghi
+đầu và điều khiển. Vẫn cần bốn BRAM36 vì phải cấp 270 bit mỗi cạnh.
+FIFO ra 32 mục dùng LUTRAM cho 186 bit mỗi mục.
 
-Bốn BRAM36 rộng 72 bit cấp đủ 288 bit mỗi chu kỳ. Một BRAM36 đủ
-về tổng bit dữ liệu nhưng thiếu độ rộng. Cấu hình này dư chiều sâu
-nhưng dành LUTRAM cho các FIFO nhỏ, tránh dịch cả hàng đợi bằng
-flip-flop. Không tăng độ sâu logic chỉ vì RAM còn chỗ vì sẽ tăng
-số việc có thể phát trước và thời gian thu hồi trạng thái. FIFO
-sau hậu xử lý chỉ có 32 mục, dùng LUTRAM để tránh dành ba khối
-rộng 72 bit cho 186 bit mỗi mục. Cần đối chiếu ánh xạ sau tổng hợp.
+Giữ mặc định 128 mục. Một ngăn 64 mục chưa được trả khi QK cần ngăn
+thứ hai. Với hai ngăn và không bị chặn, điều kiện dùng lại là
+$H+D+69\le128$. Chỉ thử 256 hoặc 512 khi đo thấy `wait_drn` đáng kể.
+Cùng bốn BRAM còn đủ chiều sâu nhưng phải tăng nhãn và kiểm lại con
+trỏ, khoảng chờ và hủy. Thêm ngăn không sửa được lịch phát sai.
 
 - **Đặt lịch nhận từ đầu pipeline.** Nếu đợi tới đầu ra bão hòa mới
   kiểm thanh ghi cặp, cổng B hay ngăn logits, các mục trên đường
@@ -536,3 +540,176 @@ rộng 72 bit cho 186 bit mỗi mục. Cần đối chiếu ánh xạ sau tổng
   lỗi tránh nhân đôi bảng để đọc đồng thời. Phần vỏ phải đọc xong
   trước lệnh mới. Đếm chuyển bit trên toàn bộ đường rộng bằng RTL
   sẽ tự tăng hoạt động và tải dây, nên để testbench thu thập.
+
+## Quyết định sau rà soát ngày 2026-12-15
+
+Áp dụng cho bản sửa của [đặc tả](../design/compute_core/README.md).
+Giữ số học v2.0, định dạng model trong DDR và các giả định S1–S6.
+Không thêm chân ở biên lõi. Các quy tắc trao đổi với phần vỏ dưới đây
+là điều kiện ghép lõi cần kiểm lại khi tích hợp. Việc duyệt S1–S6
+không thay cho phép kiểm đó. Mã P0, P1, P2 để tra lại đợt rà soát
+trên nền `0a34fe8`. Mỗi quyết định dưới đây có thể đọc độc lập.
+
+### Lệnh, bộ nhớ và hủy
+
+- **P0.2, P1.4.** [Phần 0](../design/compute_core/00-ranh-gioi.md#023-cổng-token)
+  dùng `st_err` làm mốc bỏ token đang chờ. Phần vỏ không thấy `kill`
+  nội bộ, còn `tok_in_ready=0` cũng có thể do thiếu chỗ. Chờ tới khi
+  thấy lỗi rồi bỏ cả token chưa chuyển tránh kẹt nếu xóa lỗi ngay cạnh
+  đầu. Tính các bắt tay ngoài ở cạnh lỗi cho lượt cũ. Với bộ nhớ,
+  yêu cầu đã đưa ra vẫn ràng buộc hai bên. Trả đọc từ cạnh sau nhận
+  địa chỉ và trả ghi từ cạnh sau khi đủ địa chỉ và dữ liệu giúp dùng
+  FIFO yêu cầu đồng bộ, không phải chuyển tắt metadata trên cùng cạnh.
+- **P1.3.** [DMA](../design/compute_core/05-dma.md#52-các-luồng)
+  chốt lựa chọn trước khi phát, phân biệt giữ chỗ và đã được nhận.
+  Chấp nhận thêm một cạnh giữa hai yêu cầu để tách phân xử khỏi
+  `ready`. Một burst W dài 64 nhịp nên không cần chọn lại cùng cạnh.
+  Khi lỗi, không tạo cam kết mới, vẫn đếm các nhịp đang chuyển và
+  phải nhận phản hồi. Hai bit xong địa chỉ và dữ liệu xử lý được cả
+  hai thứ tự. Giữ ngăn logits tới byte cuối, giữ địa chỉ tới phản hồi
+  vì lỗi có thể đến sau khi tái sử dụng ngăn. Mỗi vòng 192 byte
+  chia hết cho cả ba độ rộng cổng, không ghi đệm (P2.6).
+- **P1.5.** DMA quản lý cả địa chỉ và chỗ trống của W. `w_take` đánh
+  dấu một bước duy nhất. Khi tách, trừ cả ba luồng ngay để không cấp
+  trùng nhưng trả khe theo lần đọc vật lý của nhóm 2 để không ghi đè.
+  Khi chung, tách số từ mới và số từ giữ qua lần đọc lại. Giữ `repeat`
+  cả lượt đọc lại, chỉ quay về đầu tile tại biên. Phép cộng trước
+  modulo 3.072 cần tới 4.607 nên dùng 13 bit. Các bộ đếm cập nhật
+  theo tổng biến thiên vì có thể vừa thêm vừa trả.
+- **P1.6, P2.5, P2.7.** Chốt đích cùng dữ liệu đã ghép. Đầu hàng
+  yêu cầu có thể đổi ngay khi nhận `last` trong khi bộ xả còn 16
+  từ con. Giữ thông tin tới từ con cuối, kể cả khi tăng độ sâu FIFO.
+  Từ vắt qua biên trang chỉ chiếm một chỗ. Bộ đếm mô tả ở điều phối
+  tăng theo `desc_valid` nên bỏ dây chỉ số 10 bit. Toàn cục giữ vị
+  trí tuyệt đối để không dịch bảng sau lỗ đệm. Trong 3.072 vị trí có
+  $32+257+1.024+193+576+2=2.084$ từ cần ghi, 158 lỗ trong 2.242
+  vị trí đầu và 830 từ đuôi. Vẫn phải nhận và kiểm lỗi tới cuối.
+  Tương tự, ngăn embedding dành cho một ID xuyên cả hai đoạn.
+- **P0.1, P2.3.** [Nửa hệ số và SiLU](../design/compute_core/05-dma.md#55-hệ-số-layer-và-nạp-sẵn-layer-0)
+  có cùng vòng đời. Chỉ yêu cầu đầu cần nửa trống, mọi lần ghi cần
+  nửa đang nạp. Mở đọc sau khi ghi cặp SiLU cuối để không lẫn hai
+  layer. Dùng lại trạng thái và số layer của nửa 0 khi nhận lệnh
+  hợp lệ, bỏ cờ giữ riêng vốn có thể lệch khi hủy. Không dùng mốc
+  6.144 để phân loại toàn bộ bảng vì hai bảng đầu đã ở 5.760 và 5.824.
+
+### Thời điểm và quyền sở hữu dữ liệu
+
+- **P0.4.** [RoPE](../design/compute_core/06-hau-xu-ly.md#695-nhận-mục-lịch-phát-và-mục-ra)
+  dùng chung N1 cho tích pha và $P_0$. Nếu $P_0$ trễ 5 cạnh, làn 7
+  của cặp trước dùng N1 ở cạnh 19 và làn 8 ở 21. Nhận cặp kế tại 19
+  làm trùng cả hai cạnh. Giữ cùng pha cho mọi lần nhận lẻ, kể cả
+  qua Q và K. Nếu bị chặn tới cạnh 19 thì đợi 20. Phí nhiều nhất một
+  cạnh khi mở lại, giữ nhịp 18 khi liên tục, tránh thêm một DSP hoặc
+  hàng đợi phân xử. Bit dự báo ở đầu đường và thanh ghi chẵn thật ở
+  cuối đường có thể khác nhau trong $P$ cạnh nên giữ cả hai.
+- **P1.1, P1.2, P1.11.** [Mốc thời gian OS-G](../design/compute_core/04-matmul-os-g.md#445-đổi-phép-và-đổi-chế-độ)
+  tách cạnh dành $n$ và cạnh nạp gốc $f=n+H$. Độ lệch nhóm $g$
+  cộng nắn lệch $2-g$ luôn bằng 2. Không cộng hai trường hợp xấu
+  nhất của hai nhóm khác nhau. Viết cột cuối tại $f+D+66$, đổi hàng
+  từ cạnh kế. `011` phải đi hết đường vì nó chép P dù không có tích.
+  `000` giữ P. Khi hủy chỉ cần xóa hiệu lực ở mọi tầng, kể cả đường
+  trễ và trường hợp tổ hợp. Tích đầu ghi đè P cũ nên không cần reset
+  dữ liệu DSP. Cấu hình thanh ghi cascade khớp AREG và BREG, đưa
+  carry không dùng về 0 để mô hình tương đương phép cộng đã chọn
+  theo [AMD UG579](https://docs.amd.com/api/khub/documents/pTysoma4TYgNH95BrY1Sbw/content#page=30).
+- **P0.5, P1.7, P2.1, P2.13.** [Phạm vi token](../design/compute_core/04-matmul-os-g.md#486-layer-cuối-khi-prefill)
+  dùng $C$ của phép và vị trí thật. Với $T=512$, token 511 ở làn 7
+  khối 56 của norm nhưng ở hàng 0, 3, 6 của Q tách. Giữ `row_en`
+  và `split` dưới dạng dây giải mã chung. Mặt nạ kết quả còn phải
+  loại làn lẻ. Không thêm trường nguồn và số khối vào mô tả.
+  Dùng 9 bit cho `span` vì mô tả lớn nhất mang 256 vòng LM. Số tile
+  thô 768 vẫn tính trên 10 bit trước khi chia nhóm.
+  QK đi bộ đệm điểm, LM đi argmax. Bỏ `mm_done` và bit cuối mô tả
+  vì vào FIFO chưa xác nhận ghi và cũng không mở lần nhận kế.
+  Bộ chọn đích còn giữ nhãn khi bắt tay nên nhận diện được phép hoàn
+  tất dù điều phối đã chuyển bước. `emb` lấy số token từ `start`.
+- **P1.7, P1.9, P2.15.** RMSNorm tự kiểm nửa hệ số vì nhận được
+  trạng thái từ DMA. Điều phối giữ xác nhận residual và tổng riêng.
+  Giữ hai bit nhận cho `copy` và `mm` để hai đích tiến độc lập.
+  Chờ FIFO rỗng hoàn toàn trước chép có thể khóa chính mục mới đang
+  chờ hệ số. Bảng tổng tự đọc–cộng–ghi. `replace` phân biệt bắt đầu
+  token với tích lũy vào ô cũ. `last` đi tới lần ghi thật để xác nhận.
+  Embedding lấy bình phương tại lúc tạo mã, gồm cả byte 575, tránh
+  cộng lại nếu đích ghi chậm. Dùng chung đường báo xong tổng vì EMB
+  và RUN loại trừ nhau.
+- **P1.8, P1.10.** Mỗi chiều ghi một lần ở cạnh bắt tay nhờ ánh xạ
+  bank mới. Giữ một bit cho chiều đầu của Q hoặc K vì lần hai vẫn
+  có thể bị chặn. Các bank KV nhận đồng thời. K có thể cần 128 lần
+  ghi, V có thể theo sau chỉ khoảng 64 lần nhận. Không dùng thời gian
+  phát 576 bước của mảng làm khoảng cách giữa hai lần đầy. Mỗi bank
+  xả nửa đầy cũ nhất độc lập. Hai cờ K và V cuối phân biệt hết việc
+  với lúc bộ gom còn trống trước khi nhận dữ liệu.
+- **P1.11.** [Bảng giới hạn pipeline](../design/compute_core/09-giao-dien-noi-bo.md#962-thời-điểm-trả-chỗ)
+  phân biệt số cạnh thực của từng đường với ngân sách của cả lịch.
+  Khi FIFO đã ghi còn cần một cạnh để lấy và một cạnh để tái cấp.
+  Đường chỉ trả chỗ cần ít hơn một cạnh. Độ trễ của các khối dựa trên
+  số tầng thật sau tổng hợp để tránh chốt một cấu hình chưa biết timing.
+  Chờ đích chỉ dừng nhận mới. Riêng PV phải lấy E trước khi có kết
+  quả chia vì FIFO E có thể đầy trước khi tính được mẫu số.
+
+### Chi phí và tính đúng của số học
+
+| Lựa chọn | Cơ sở và điều còn phải đo |
+|---|---|
+| Dùng bit parity làm dữ liệu BRAM (P0.3) | Một hàng điểm cần 72 bit và FIFO cần 270 bit. Bỏ parity sẽ mất head cuối hoặc cần thêm khối. Ghi trọn từ BRAM, tắt ECC. Giữ từng byte 64 bit dữ liệu URAM ghi độc lập để bảo vệ KV tiền tố và các ô cạnh nhau. Xem [cấu hình RAM của AMD](https://docs.amd.com/r/en-US/ug573-ultrascale-memory-resources/Block-RAM-Library-Primitives) và [byte write enable](https://docs.amd.com/r/en-US/ug573-ultrascale-memory-resources/Byte-Write-Enable-Function). |
+| W và SiLU | W cần $\lceil512/36\rceil=15$ khối mỗi làn, bỏ bộ chọn hai hàng 512 bit và bớt ba BRAM36. SiLU ghép BRAM36 và BRAM18 mỗi nửa, bớt một BRAM36 tương đương. Tổng từ 82 xuống 78. Giữ 282 URAM. Kiểm hai cổng, ánh xạ bit, độ trễ, vị trí hai BRAM18 và đường địa chỉ sau đặt mạch. |
+| R192 | Hai nút kề khác tính chẵn lẻ nên một bản 2.702 bit đủ thay hai bản 5.404 bit. Đổi thứ tự hai đầu ra theo bit thấp của chỉ số. Không đổi dữ liệu nạp, không làm tròn riêng phần hiệu. |
+| Cây S12 và xả S30 | Giữ S12 tới lá giảm tối đa $9\cdot8\cdot6=432$ FF dữ liệu, cần kiểm tải bit dấu. Cận lớn nhất $402.653.184<2^{29}$ cho phép giảm 1.152 FF và bit chọn ở PE, 18 FF nắn lệch. FIFO, cổng `drn_data` và đầu vào nhân–dịch cùng dùng 9 làn S30 (270 bit). P vẫn đủ 48 bit. Công cụ có thể đã loại một phần bit lặp. |
+| CE chuỗi xả | Một lần nạp và 63 lần dịch dùng 11,11% cửa sổ 576 cạnh hoặc 4,17% cửa sổ 1.536 cạnh. Giá trị cũ được giữ ngoài cửa sổ này. Không ngắt xả khi thiếu W. Cần đo hoạt động chuyển mạch và tải CE để biết tác động đến công suất. |
+| FFN | Hai làn tính hết chín phần tử kể cả mặt nạ thưa. Ước tính tổng DSP từ 677 xuống 663. Kiểm chi phí thanh ghi giữ dữ liệu, bộ chọn và độ trễ ghép cùng nhịp nhận 1/6 trước khi kết luận về diện tích. |
+
+- **P1.12, P2.8, P2.9.** Giữ đầy đủ tích và phần làm tròn. Cắt bit
+  cố định trước RNE sẽ làm mất khả năng phân biệt 5 và 7 khi dịch 2.
+  Dùng S7 cho từ hệ số, U4 cho $s-18$ ở làn xả, U5 cho $k$ thật
+  của PV. Bỏ cổng số dịch cố định để tránh vector rộng 0 bit.
+  Mở rộng trước dịch và nhân để không mất dấu. Giữ sàn khi số mũ
+  âm và giữ bit 18 trước chặn $w$. Mã chuẩn hóa loại trừ hệ số 0.
+  Khi dữ liệu sai, dùng giá trị thay thế hữu hạn cho tìm bit cao
+  và chia, bảo đảm không ảnh hưởng tiến triển. Lỗi số học với dữ liệu
+  đúng phải lộ trong mô phỏng, B6 không có lỗi số học lúc chạy.
+- $R$ sau căn nhánh phải có độ lớn tối đa $32.768\cdot65.535/64
+  =33.553.920$, vừa S26. Nhánh trái vẫn cần S31, cộng trên S32,
+  sau RNE 8 bit còn tối đa 4.325.310, vừa S24. Embedding sau dịch
+  nằm trong $[-256,254]$, vừa S9. FFN sau dịch có độ lớn tối đa
+  $2^{22}\cdot65.535/2^{20}=262.140$, vừa S19. Vẫn giữ tích đầu S24
+  vì hai mã −2.048 cho $2^{22}$. LUT thực có cực tiểu −156 nên thử
+  cực trị đó bằng kích thích tổng hợp ở bộ nhân.
+- Với PV, kiểm hết $S$ cho độ lớn $U$ tối đa 524.164. Dùng cận
+  65.535 cho $M$, không phụ thuộc giá trị lớn nhất 65.534 của model.
+  S20 của $U$ và S39 của tích FFN bảo toàn mã S21 và S40 khi mở
+  dấu. Không thay cổng golden hay thứ tự các điểm làm tròn.
+
+### Đo, kiểm chứng và cách tra tài liệu
+
+- **P1.13, P2.10, P2.11.** Giữ `cmd_state` tách biệt pha đếm.
+  Mã nguyên nhân bằng chỉ số bộ đếm, ưu tiên điều kiện ngăn phát
+  kể cả khi có đủ W. Chỉ ghi BRAM khi đã biết pha đổi hoặc kết thúc.
+  Cạnh nhận mô tả thuộc pha mới, cạnh hoàn tất hoặc hủy thuộc pha
+  hiện hành. Ưu tiên hủy giải quyết trường hợp trùng cạnh mà vẫn
+  chỉ cần một cổng ghi. Testbench theo dõi riêng từng chỉ số chín
+  head vào và ra bộ chia để bắt đảo thứ tự. Kiểm thêm trạng thái
+  khởi tạo vì [Verilator chủ yếu mô phỏng hai trạng thái](https://verilator.org/guide/latest/languages.html#unknown-states).
+- **P2.2, P2.4, P2.12, P2.14.** Giữ một nguồn quy tắc cho mỗi nội
+  dung. Phần 1 phân biệt cận lấy từ model và hình học phần cứng,
+  tránh sinh bộ nhân địa chỉ tổng quát. Phần 3 giữ bố trí và đỉnh
+  truyền, kể cả up dùng 2 hoặc 6 từ. Phần 6 giữ phép tính và ca
+  biên. Phần 7 giữ thời gian sống của tensor. Phần 9 giữ dây và
+  độ trễ. Phần 10 giữ tên, tọa độ golden và mã thống kê. Sửa hình
+  theo cùng thứ tự sự kiện và dùng thuật ngữ ngăn theo từng bộ đệm.
+- **S2 và B0.** Nếu nhận tám burst ở cạnh 0 tới 14, từ đầu burst 8
+  phải qua ít nhất $30+7\cdot64-14=464$ cạnh chờ. Tách thời gian
+  chờ cấp yêu cầu khỏi độ trễ sau bắt tay. Với ca S2, hạn chế nhịp
+  nhận ở mô hình nhớ để đạt độ trễ đã duyệt. Khi ép nghẽn, vẫn kiểm
+  đúng mã và thu hồi. Đo `busy` cho decode dùng lại model và layer 0,
+  tắt logits, không chặn token. B0 là mục tiêu, không phải timeout.
+  Prefill báo riêng. Giữ các mốc nạp lại và bật logits để truy ra
+  lưu lượng tăng thêm.
+- **Đánh giá PPA.** So các cấu hình cùng FPGA, ràng buộc, seed,
+  lịch chờ và chuỗi token. Đo riêng ảnh hưởng của ánh xạ bank và
+  của hai làn FFN, mỗi lần chỉ đổi một lựa chọn. Kiểm mã và số lần
+  truy cập trước khi so
+  WNS, TNS, LUT, FF, DSP, RAM, `busy`, `wait_drn`, `drn_block`,
+  `wait_w`, `w_full`, chuyển mạch và năng lượng mỗi token. Chưa có
+  RTL tích hợp hoặc kết quả đặt mạch trên VCU118 cho bản sửa này.
+  Các chênh lệch so với cách bố trí trước chỉ là dự toán, không dùng
+  làm kết luận so sánh kiến trúc theo D08.
