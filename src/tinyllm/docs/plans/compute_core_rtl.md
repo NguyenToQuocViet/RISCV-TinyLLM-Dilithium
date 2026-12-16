@@ -7,6 +7,47 @@
 thuộc [PLAN](../PLAN.md#5-viết-rtl-và-kiểm-tra-từng-khối). Phạm vi kết thúc
 ở cổng lõi. Phần vỏ, firmware thật, MIG và tích hợp SoC thuộc các chặng sau.
 
+## Lộ trình hoàn thiện lõi
+
+Dựng môi trường kiểm thử → làm và ghép từng khối → kiểm một decoder layer →
+ghép đường chạy 30 layer → kiểm toàn lõi qua nhiều lệnh → đối chiếu hiệu năng
+và tài nguyên. Khi tiếp tục công việc, xem [trạng thái từng mốc](#theo-dõi-tiến-độ),
+tra ca áp dụng trong [kế hoạch kiểm thử](compute_core_verification.md) và mở
+bằng chứng đã ghi trong [sổ kết quả](../verification/compute_core_results.md).
+
+### Chặng 5 — Từ từng khối đến 30 layer
+
+| Mốc | Việc thực hiện | Bằng chứng chính |
+|---|---|---|
+| **5A** | Chuẩn bị bộ chạy mô phỏng, mẫu golden, ảnh DDR và mô hình DDR có thể chặn hoặc tiêm lỗi. | Bộ kiểm bắt được lỗi cài trước. Ảnh DDR giải ngược khớp dữ liệu gốc. Mô hình DDR tự kiểm được thứ tự giao dịch và phản hồi. |
+| **5B** | Xây gói kiểu, khung cổng, phép tính số nguyên, PE, RAM và FIFO. | Kiểm cấu hình hợp lệ và cấu hình sai, mã số học, độ trễ thực và quy tắc giữ chỗ. |
+| **5C** | Ghép DMA, nhận lệnh và nạp model, bộ đệm trọng số và hệ số, activation, KV cache và bộ đếm. | Dữ liệu đi đúng đích, KV ghi xuống RAM rồi đọc lại đúng từng byte và giao dịch kết thúc đúng khi bị chặn hoặc gặp lỗi. |
+| **5D** | Ghép mảng OS-G với nguồn dữ liệu và hậu xử lý để chạy trọn đường Linear từ DDR tới đích ghi. | Tổng cộng dồn và mã sau hậu xử lý khớp từng bit. Nhãn và mặt nạ tới đúng đích khi đổi phép hoặc xử lý tile lẻ. |
+| **5E** | Khép đường embedding và RMSNorm, Q/K/V và RoPE, attention, FFN, rồi LM head và chọn token. | Kiểm từng đường với golden và xác nhận các điểm ghép, gồm KV ghi xong trước QK, cặp gate/up đúng chỉ số và đầu ra khi bật hoặc tắt ghi logits. |
+| **5F** | Kiểm một layer thật ở 5F.1. Khi có kết quả 5F.1 và đường LM head ở 5E.5, thử chuyển 0 → 1 và 28 → 29 rồi hoàn thiện vòng 30 layer ở 5F.2. | Một layer khớp golden. Vết phát việc và xác nhận cho thấy đúng thứ tự layer, đổi nửa bộ đệm và chuyển sang LM head đúng điều kiện. |
+
+Ba việc 5A có thể bắt đầu cùng lúc. Khi đủ phần nền 5B và mẫu 5A.2, có thể
+phát triển từng khối 5E song song với các đường cấp dữ liệu và xử lý xung quanh.
+Khi hai đầu sẵn sàng, nối RTL thật và chạy `LINK` ngay. Trước 6A, chạy lại các
+cấu hình cấp khối và layer từ bản dựng sạch, rồi rà bằng chứng 5.1–5.4.
+Chi tiết đầu vào và phép kiểm nằm trong [bảng Chặng 5](#chặng-5).
+
+### Chặng 6 — Kiểm toàn lõi và chuẩn bị quyết định tích hợp
+
+| Mốc | Việc thực hiện | Bằng chứng chính |
+|---|---|---|
+| **6A** | Chạy đỉnh lõi với đủ 30 layer và bộ tham số thật. Bắt đầu bằng lệnh ngắn rồi kiểm các trường hợp nạp mới, dùng lại, ghi logits và các độ dài bắt buộc. | Có đối chiếu từng layer, logits, ID, KV, giao dịch và vùng DDR. |
+| **6B** | Sau lượt ngắn 6A, để testbench đóng vai firmware, đưa ID lõi trả về vào lệnh decode kế tiếp. | So chuỗi ID và độ dài cache. Xác nhận dừng đúng khi gặp EOS, đạt giới hạn sinh hoặc hết context. |
+| **6C** | Song song với 6B, thử lệnh sai, ảnh lỗi, lỗi DDR, reset và chạy lại. | Đúng mã lỗi, thu hồi giao dịch, giữ phần tiền tố còn hiệu lực và đối chiếu được lượt chạy lại. |
+| **6D** | Khi đường chạy ổn định, kiểm `COUNT` và hiệu chuẩn mô hình DDR rồi đo. | Có chu kỳ và số byte theo lệnh. Đối chiếu decode với B0 và báo riêng prefill, nạp lại, ghi logits. |
+| **6E** | Khi đủ RTL đã kiểm và XDC, tổng hợp riêng toàn lõi trên U200. Có thể chạy cùng 6D trên cùng bản RTL. | Có báo cáo cấu trúc, tài nguyên so với S4 và timing sau tổng hợp. Đích triển khai và kiểm timing sau đặt và định tuyến là VCU118. |
+
+Dùng RTL thật bên trong lõi cho các ca toàn lõi ở [Chặng 6](#chặng-6). Trước
+khi rà chuyển sang tích hợp SoC, đối chiếu 6.1 và 6.2 trên cùng phiên bản đã
+kiểm và ghi rõ bằng chứng còn thiếu hoặc giới hạn của phép đo. Sau khi kiểm
+thử Chặng 6 đạt, đối chiếu RTL với đặc tả để chủ thiết kế chốt theo
+[D07](../DECISIONS.md#d07-thời-điểm-chốt-đặc-tả-nội-bộ-lõi-tính-toán-tinyllm).
+
 ## Cách thực hiện từng mốc
 
 1. Trước khi viết RTL và testbench cho một mốc, chủ thiết kế đọc kỹ các mục
@@ -49,6 +90,8 @@ chứng còn hiệu lực. Ghi điểm chặn, việc còn thiếu hoặc liên 
 trong cột cuối. Khi ghi **Đạt**, dẫn tới hồ sơ của bản đã kiểm.
 
 Lưu kết quả từng ca con và phạm vi rà trong [sổ kết quả](../verification/compute_core_results.md).
+Ghi quyết định, việc còn mở và thông tin bàn giao giữa các phiên trong
+[nhật ký hiện thực](../notes/compute_core_implementation_log.md).
 Đối chiếu DR qua [ma trận truy vết](compute_core_verification.md#ma-trận-truy-vết)
 và bằng chứng của ca tương ứng. Khi kết quả bị vô hiệu, cập nhật các dòng mốc
 bị ảnh hưởng và ghi phép kiểm cần chạy lại.
@@ -61,14 +104,16 @@ bị ảnh hưởng và ghi phép kiểm cần chạy lại.
 bảy tham số model, quy ước §0, §1, §9 và các điểm đối chiếu §6.8, §10.
 Dùng 5A để chuẩn bị hạ tầng kiểm thử chung và xác định phạm vi từng mốc.
 Rà chi tiết đặc tả, DR, ca con, cấu hình và assertion tương ứng trước khi làm
-từng mốc. Các mục chưa đến lượt giữ trạng thái chờ rà. Ba việc dưới đây có
-thể khởi động cùng lúc, chưa cần RTL đầy đủ.
+từng mốc. Các mục chưa đến lượt giữ trạng thái chờ rà.
+
+**Đạt ngày 2026-12-16.** [Hồ sơ nghiệm thu 5A](../verification/compute_core_results.md#nghiệm-thu-5a)
+xác nhận đủ bằng chứng cấp hạ tầng, dữ liệu và nguồn giả để bàn giao sang 5B.
 
 | Nhánh | Sản phẩm và thời điểm phải có | Kiểm đầu vào | Trạng thái | Bằng chứng hoặc việc còn thiếu |
 |---|---|---|---|---|
-| 5A.1 | Bộ chạy dựng lại được, chọn đỉnh và cấu hình, đồng hồ và reset, bộ lái và nhận, giám sát bắt tay, hàng đợi tham chiếu và ghi kết quả. Có lệnh dựng sạch và ca cố ý làm trượt trước 5B | [Môi trường](compute_core_verification.md#môi-trường-và-cách-chạy), CFG và PIPE trên mạch mẫu. Kết quả của RTL thật lấy tại mốc dùng | Chưa ghi nhận | — |
-| 5A.2 | Lấy lại đúng W8, hệ số, LUT và token. Xuất mẫu golden từng khối, từng layer và cả chuỗi, gồm KV trước và sau. Viết công cụ đóng gói DDR, bảng model và bộ đọc độc lập. Khóa ảnh tốt, ảnh lỗi và bản đồ vùng trước khi kiểm nạp thật | [PACK](compute_core_verification.md#dữ-liệu-và-ảnh-ddr), [V-MẪU](compute_core_verification.md#đối-chiếu-theo-tọa-độ). Có thể dùng vector số nguyên tự tạo khi đang chờ ảnh | Chưa ghi nhận | — |
-| 5A.3 | Mô hình DDR theo byte và hàng đợi đáp ứng, lái riêng từng kênh, lịch chặn và tiêm lỗi. Tự kiểm thứ tự và phản hồi sai trước 5C.1. Hiệu chuẩn S2 trước 6D | [DMA, WRITE, FLOW](compute_core_verification.md#ca-nền-và-giao-diện), ERR bằng nguồn giả, [V-S2](compute_core_verification.md#điều-kiện-s2-và-b0) | Chưa ghi nhận | — |
+| 5A.1 | Bộ chạy dựng lại được, chọn đỉnh và cấu hình, đồng hồ và reset, bộ lái và nhận, giám sát bắt tay, hàng đợi tham chiếu và ghi kết quả. Có lệnh dựng sạch và ca cố ý làm trượt trước 5B | [Môi trường](compute_core_verification.md#môi-trường-và-cách-chạy), CFG và PIPE trên mạch mẫu. Kết quả của RTL thật lấy tại mốc dùng | Đạt | [5A1-SV](../verification/compute_core_results.md#đợt-kiểm). CFG/PIPE trên mạch mẫu, bắt đúng assertion và lệch cạnh. |
+| 5A.2 | Lấy lại đúng W8, hệ số, LUT và token. Xuất mẫu golden từng khối, từng layer và cả chuỗi, gồm KV trước và sau. Viết công cụ đóng gói DDR, bảng model và bộ đọc độc lập. Khóa ảnh tốt, ảnh lỗi và bản đồ vùng trước khi kiểm nạp thật | [PACK](compute_core_verification.md#dữ-liệu-và-ảnh-ddr), [V-MẪU](compute_core_verification.md#đối-chiếu-theo-tọa-độ). Có thể dùng vector số nguyên tự tạo khi đang chờ ảnh | Đạt | [Đợt 5A2-20261216](../verification/compute_core_results.md#đợt-kiểm). Có vector, ba bố trí DDR, ảnh lỗi, PACK/G, V-MẪU và ca ghép 64 byte. [Danh mục A-NUM](../verification/compute_core_a_num.md) ghi các điểm lấy bằng chứng trên RTL thật. |
+| 5A.3 | Mô hình DDR theo byte và hàng đợi đáp ứng, lái riêng từng kênh, lịch chặn và tiêm lỗi. Tự kiểm thứ tự và phản hồi sai trước 5C.1. Hiệu chuẩn S2 trước 6D | [DMA, WRITE, FLOW](compute_core_verification.md#ca-nền-và-giao-diện), ERR bằng nguồn giả, [V-S2](compute_core_verification.md#điều-kiện-s2-và-b0) | Đạt | [5A3-DDR và 5A3-JOIN](../verification/compute_core_results.md#đợt-kiểm). Đạt mức nguồn giả và probe dữ liệu 5A.2. Ma trận 36 cấu hình ở 5C.1, V-S2 trước 6D. |
 
 ### Nền và ghép từng cặp
 

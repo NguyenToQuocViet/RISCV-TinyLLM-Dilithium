@@ -1,0 +1,167 @@
+{
+  "configuration": {
+    "top": "pipe_sample",
+    "lat": 3,
+    "case_id": "5A-pipe",
+    "seed": 1234,
+    "case": "/ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/5a/cases/pipe/case.json",
+    "case_sha256": "7558bafe353a5d7c0832ebd4e2e9decc1bef33e04694a2a13e41e84ba8d89954",
+    "golden_sample": null,
+    "golden_payload_sha256": {},
+    "input_sha256": {}
+  },
+  "results": [
+    {
+      "subcase": "CFG-bad-lat--1",
+      "status": "PASS",
+      "exit": 1,
+      "hits": 1,
+      "expected_diagnostic": "CFG_LAT_RANGE",
+      "first_mismatch": "%Warning-USERERROR: /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/5a/pipe_sample.sv:14:9: CFG_LAT_RANGE",
+      "metrics": {},
+      "log": "CFG-bad-lat--1.log",
+      "wave": null
+    },
+    {
+      "subcase": "CFG-bad-lat-4",
+      "status": "PASS",
+      "exit": 1,
+      "hits": 1,
+      "expected_diagnostic": "CFG_LAT_RANGE",
+      "first_mismatch": "%Warning-USERERROR: /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/5a/pipe_sample.sv:14:9: CFG_LAT_RANGE",
+      "metrics": {},
+      "log": "CFG-bad-lat-4.log",
+      "wave": null
+    },
+    {
+      "subcase": "CFG-good",
+      "status": "PASS",
+      "exit": 0,
+      "hits": 1,
+      "expected_diagnostic": null,
+      "first_mismatch": null,
+      "metrics": {
+        "accepted": "39",
+        "fixed": "39",
+        "delivered": "39",
+        "stalled": "0",
+        "cancelled": "0",
+        "cancelled_due": "0"
+      },
+      "log": "CFG-good.log",
+      "wave": "CFG-good.vcd"
+    },
+    {
+      "subcase": "PIPE-continuous",
+      "status": "PASS",
+      "exit": 0,
+      "hits": 1,
+      "expected_diagnostic": null,
+      "first_mismatch": null,
+      "metrics": {
+        "accepted": "39",
+        "fixed": "39",
+        "delivered": "39",
+        "stalled": "0",
+        "cancelled": "0",
+        "cancelled_due": "0"
+      },
+      "log": "PIPE-continuous.log",
+      "wave": "PIPE-continuous.vcd"
+    },
+    {
+      "subcase": "PIPE-bubbles",
+      "status": "PASS",
+      "exit": 0,
+      "hits": 1,
+      "expected_diagnostic": null,
+      "first_mismatch": null,
+      "metrics": {
+        "accepted": "26",
+        "fixed": "26",
+        "delivered": "26",
+        "stalled": "0",
+        "cancelled": "0",
+        "cancelled_due": "0"
+      },
+      "log": "PIPE-bubbles.log",
+      "wave": "PIPE-bubbles.vcd"
+    },
+    {
+      "subcase": "PIPE-stall",
+      "status": "PASS",
+      "exit": 0,
+      "hits": 1,
+      "expected_diagnostic": null,
+      "first_mismatch": null,
+      "metrics": {
+        "accepted": "32",
+        "fixed": "32",
+        "delivered": "32",
+        "stalled": "7",
+        "cancelled": "0",
+        "cancelled_due": "0"
+      },
+      "log": "PIPE-stall.log",
+      "wave": "PIPE-stall.vcd"
+    },
+    {
+      "subcase": "PIPE-reset",
+      "status": "PASS",
+      "exit": 0,
+      "hits": 1,
+      "expected_diagnostic": null,
+      "first_mismatch": null,
+      "metrics": {
+        "accepted": "14",
+        "fixed": "11",
+        "delivered": "10",
+        "stalled": "6",
+        "cancelled": "4",
+        "cancelled_due": "3"
+      },
+      "log": "PIPE-reset.log",
+      "wave": "PIPE-reset.vcd"
+    },
+    {
+      "subcase": "PIPE-kill",
+      "status": "PASS",
+      "exit": 0,
+      "hits": 1,
+      "expected_diagnostic": null,
+      "first_mismatch": null,
+      "metrics": {
+        "accepted": "14",
+        "fixed": "11",
+        "delivered": "10",
+        "stalled": "6",
+        "cancelled": "4",
+        "cancelled_due": "3"
+      },
+      "log": "PIPE-kill.log",
+      "wave": "PIPE-kill.vcd"
+    },
+    {
+      "subcase": "PIPE-assertion",
+      "status": "PASS",
+      "exit": -6,
+      "hits": 1,
+      "expected_diagnostic": "Assertion failed in TOP.pipe_sample.A_SAMPLE_ASSERTION",
+      "first_mismatch": "[7] %Fatal: pipe_sample.sv:54: Assertion failed in TOP.pipe_sample.A_SAMPLE_ASSERTION: A_SAMPLE_ASSERTION",
+      "metrics": {},
+      "log": "PIPE-assertion.log",
+      "wave": "PIPE-assertion.vcd"
+    },
+    {
+      "subcase": "PIPE-wrong-edge",
+      "status": "PASS",
+      "exit": 1,
+      "hits": 1,
+      "expected_diagnostic": "A_LAT_",
+      "first_mismatch": "A_LAT_VALID edge=3 expected=0 actual=1",
+      "metrics": {},
+      "log": "PIPE-wrong-edge.log",
+      "wave": "PIPE-wrong-edge.vcd"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "case_id": "5A-5A2-packed-probe",
+  "seed": 1234,
+  "golden_manifest": "../../../data5a/example/golden/manifest.json",
+  "ddr_image": "../../../data5a/generated/ddr/model.bin",
+  "ddr_regions": "../../../data5a/generated/ddr/regions.json",
+  "output_dir": "out"
+}

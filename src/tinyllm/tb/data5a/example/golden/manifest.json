@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "tensors": {},
+  "samples": [
+    {"run": "example", "point": "sat", "name": "fixture", "layer": 0,
+     "coordinate": [0, 0], "value": -79, "bits": 8, "signed": true}
+  ]
+}

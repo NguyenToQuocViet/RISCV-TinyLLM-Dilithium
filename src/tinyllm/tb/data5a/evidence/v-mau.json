@@ -1,0 +1,203 @@
+{
+  "clean": {
+    "status": "PASS",
+    "expected": 4,
+    "observed": 4,
+    "matched": 4,
+    "hits": 0,
+    "first_mismatch": null
+  },
+  "drop": {
+    "status": "PASS",
+    "expected": 4,
+    "observed": 3,
+    "matched": 3,
+    "hits": 1,
+    "first_mismatch": {
+      "reason": "missing",
+      "expected": {
+        "stream": "sat",
+        "coordinate": [
+          2,
+          1,
+          5,
+          353
+        ],
+        "value": 5,
+        "lane": 6,
+        "cycle": 12
+      },
+      "actual": null
+    }
+  },
+  "repeat": {
+    "status": "PASS",
+    "expected": 4,
+    "observed": 5,
+    "matched": 2,
+    "hits": 1,
+    "first_mismatch": {
+      "reason": "duplicate",
+      "expected": {
+        "stream": "sat",
+        "coordinate": [
+          2,
+          1,
+          5,
+          225
+        ],
+        "value": -79,
+        "lane": 0,
+        "cycle": 10
+      },
+      "actual": {
+        "stream": "sat",
+        "coordinate": [
+          2,
+          1,
+          5,
+          225
+        ],
+        "value": -79,
+        "lane": 0,
+        "cycle": 10
+      }
+    }
+  },
+  "reorder": {
+    "status": "PASS",
+    "expected": 4,
+    "observed": 4,
+    "matched": 1,
+    "hits": 1,
+    "first_mismatch": {
+      "reason": "order",
+      "expected": {
+        "stream": "sat",
+        "coordinate": [
+          2,
+          1,
+          5,
+          289
+        ],
+        "value": 33,
+        "lane": 3,
+        "cycle": 11
+      },
+      "actual": {
+        "stream": "sat",
+        "coordinate": [
+          2,
+          1,
+          5,
+          289
+        ],
+        "value": 33,
+        "lane": 3,
+        "cycle": 11
+      }
+    }
+  },
+  "sign": {
+    "status": "PASS",
+    "expected": 4,
+    "observed": 4,
+    "matched": 1,
+    "hits": 1,
+    "first_mismatch": {
+      "reason": "value",
+      "expected": {
+        "stream": "sat",
+        "coordinate": [
+          2,
+          1,
+          5,
+          225
+        ],
+        "value": -79,
+        "lane": 0,
+        "cycle": 10
+      },
+      "actual": {
+        "stream": "sat",
+        "coordinate": [
+          2,
+          1,
+          5,
+          225
+        ],
+        "value": 177,
+        "lane": 0,
+        "cycle": 10
+      }
+    }
+  },
+  "lane": {
+    "status": "PASS",
+    "expected": 4,
+    "observed": 4,
+    "matched": 1,
+    "hits": 1,
+    "first_mismatch": {
+      "reason": "lane",
+      "expected": {
+        "stream": "sat",
+        "coordinate": [
+          2,
+          1,
+          5,
+          225
+        ],
+        "value": -79,
+        "lane": 0,
+        "cycle": 10
+      },
+      "actual": {
+        "stream": "sat",
+        "coordinate": [
+          2,
+          1,
+          5,
+          225
+        ],
+        "value": -79,
+        "lane": 3,
+        "cycle": 10
+      }
+    }
+  },
+  "bit": {
+    "status": "PASS",
+    "expected": 4,
+    "observed": 4,
+    "matched": 1,
+    "hits": 1,
+    "first_mismatch": {
+      "reason": "value",
+      "expected": {
+        "stream": "sat",
+        "coordinate": [
+          2,
+          1,
+          5,
+          225
+        ],
+        "value": -79,
+        "lane": 0,
+        "cycle": 10
+      },
+      "actual": {
+        "stream": "sat",
+        "coordinate": [
+          2,
+          1,
+          5,
+          225
+        ],
+        "value": -80,
+        "lane": 0,
+        "cycle": 10
+      }
+    }
+  }
+}

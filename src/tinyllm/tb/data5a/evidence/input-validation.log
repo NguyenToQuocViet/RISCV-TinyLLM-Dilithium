@@ -1,0 +1,8 @@
+golden_manifest: exit=1, golden_manifest: missing file /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/data5a/generated/input-checks/absent
+ddr_image: exit=1, ddr_image: missing file /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/data5a/generated/input-checks/absent
+ddr_regions: exit=1, ddr_regions: missing file /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/data5a/generated/input-checks/absent
+ddr_schedule: exit=1, ddr_schedule: missing file /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/data5a/generated/input-checks/absent
+golden_manifest: exit=1, /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/data5a/generated/input-checks/malformed.json: expected schema_version 1
+ddr_regions: exit=1, /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/data5a/generated/input-checks/malformed.json: expected schema_version 1
+ddr_schedule: exit=1, /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/data5a/generated/input-checks/malformed.json: expected schema_version 1
+ddr_image: exit=1, /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/data5a/generated/input-checks/empty.bin: invalid raw DDR image size for MEM_AW=31

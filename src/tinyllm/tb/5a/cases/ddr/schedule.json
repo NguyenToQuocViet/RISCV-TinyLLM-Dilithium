@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "blocks": [
+    {"channel": "ar", "start": 1, "cycles": 2},
+    {"channel": "aw", "start": 1, "cycles": 65},
+    {"channel": "w", "start": 2, "cycles": 63},
+    {"channel": "r", "start": 1, "cycles": 64},
+    {"channel": "b", "start": 1, "cycles": 1}
+  ],
+  "faults": [
+    {"channel": "r", "transaction": 0, "beat": 0, "kind": "response", "code": 2},
+    {"channel": "b", "transaction": 0, "kind": "response", "code": 3}
+  ]
+}

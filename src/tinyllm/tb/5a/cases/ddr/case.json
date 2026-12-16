@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "case_id": "5A-ddr",
+  "seed": 1234,
+  "golden_manifest": "manifest.json",
+  "ddr_image": "model.bin",
+  "ddr_regions": "regions.json",
+  "ddr_schedule": "schedule.json",
+  "output_dir": "out"
+}

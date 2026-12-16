@@ -1,0 +1,115 @@
+Running as unit: run-re9cc3422a73a48b1b5e24c271dc60df0.scope; invocation ID: a810bb6b7b6945f0955fc3e0b9e2f3ce
+25000 100000
++ bash src/tinyllm/scripts/rtl_toolchain.sh verilator --lint-only --assert -Wall --top-module ddr_sample src/tinyllm/tb/5a/ddr_sample.sv
++ bash src/tinyllm/scripts/rtl_toolchain.sh verilator --cc --exe --build -j 1 --trace --assert -Wall --top-module ddr_sample --Mdir /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/ddr -CFLAGS -std=c++17 /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/5a/ddr_sample.sv /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/5a/ddr.cpp
+make: Entering directory '/ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/ddr'
+g++  -I.  -MMD -I/usr/share/verilator/include -I/usr/share/verilator/include/vltstd -DVM_COVERAGE=0 -DVM_SC=0 -DVM_TRACE=1 -DVM_TRACE_FST=0 -DVM_TRACE_VCD=1 -faligned-new -fcf-protection=none -Wno-bool-operation -Wno-overloaded-virtual -Wno-shadow -Wno-sign-compare -Wno-uninitialized -Wno-unused-but-set-parameter -Wno-unused-but-set-variable -Wno-unused-parameter -Wno-unused-variable     -std=c++17   -Os -c -o ddr.o /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/5a/ddr.cpp
+g++ -Os  -I.  -MMD -I/usr/share/verilator/include -I/usr/share/verilator/include/vltstd -DVM_COVERAGE=0 -DVM_SC=0 -DVM_TRACE=1 -DVM_TRACE_FST=0 -DVM_TRACE_VCD=1 -faligned-new -fcf-protection=none -Wno-bool-operation -Wno-overloaded-virtual -Wno-shadow -Wno-sign-compare -Wno-uninitialized -Wno-unused-but-set-parameter -Wno-unused-but-set-variable -Wno-unused-parameter -Wno-unused-variable     -std=c++17   -c -o verilated.o /usr/share/verilator/include/verilated.cpp
+g++ -Os  -I.  -MMD -I/usr/share/verilator/include -I/usr/share/verilator/include/vltstd -DVM_COVERAGE=0 -DVM_SC=0 -DVM_TRACE=1 -DVM_TRACE_FST=0 -DVM_TRACE_VCD=1 -faligned-new -fcf-protection=none -Wno-bool-operation -Wno-overloaded-virtual -Wno-shadow -Wno-sign-compare -Wno-uninitialized -Wno-unused-but-set-parameter -Wno-unused-but-set-variable -Wno-unused-parameter -Wno-unused-variable     -std=c++17   -c -o verilated_vcd_c.o /usr/share/verilator/include/verilated_vcd_c.cpp
+g++ -Os  -I.  -MMD -I/usr/share/verilator/include -I/usr/share/verilator/include/vltstd -DVM_COVERAGE=0 -DVM_SC=0 -DVM_TRACE=1 -DVM_TRACE_FST=0 -DVM_TRACE_VCD=1 -faligned-new -fcf-protection=none -Wno-bool-operation -Wno-overloaded-virtual -Wno-shadow -Wno-sign-compare -Wno-uninitialized -Wno-unused-but-set-parameter -Wno-unused-but-set-variable -Wno-unused-parameter -Wno-unused-variable     -std=c++17   -c -o verilated_threads.o /usr/share/verilator/include/verilated_threads.cpp
+/usr/bin/python3 /usr/share/verilator/bin/verilator_includer -DVL_INCLUDE_OPT=include Vddr_sample.cpp Vddr_sample___024root__DepSet_h23e7db1c__0.cpp Vddr_sample___024root__DepSet_h47dfb417__0.cpp Vddr_sample__Trace__0.cpp Vddr_sample___024root__Slow.cpp Vddr_sample___024root__DepSet_h47dfb417__0__Slow.cpp Vddr_sample__Syms.cpp Vddr_sample__Trace__0__Slow.cpp Vddr_sample__TraceDecls__0__Slow.cpp > Vddr_sample__ALL.cpp
+g++ -Os  -I.  -MMD -I/usr/share/verilator/include -I/usr/share/verilator/include/vltstd -DVM_COVERAGE=0 -DVM_SC=0 -DVM_TRACE=1 -DVM_TRACE_FST=0 -DVM_TRACE_VCD=1 -faligned-new -fcf-protection=none -Wno-bool-operation -Wno-overloaded-virtual -Wno-shadow -Wno-sign-compare -Wno-uninitialized -Wno-unused-but-set-parameter -Wno-unused-but-set-variable -Wno-unused-parameter -Wno-unused-variable     -std=c++17   -c -o Vddr_sample__ALL.o Vddr_sample__ALL.cpp
+echo "" > Vddr_sample__ALL.verilator_deplist.tmp
+Archive ar -rcs Vddr_sample__ALL.a Vddr_sample__ALL.o
+g++     ddr.o verilated.o verilated_vcd_c.o verilated_threads.o Vddr_sample__ALL.a    -pthread -lpthread -latomic   -o Vddr_sample
+rm Vddr_sample__ALL.verilator_deplist.tmp
+make: Leaving directory '/ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/ddr'
++ python3 -u /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/check.py /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9
+$ /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/ddr/Vddr_sample replay /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/ddr-r-delay-1.schedule - /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/ddr-r-delay-1.vcd 0 -
+edge=1 fire=7 ar=3968/1 aw=8192/1 r_tx=-1 r_last=0 r_err=0 b_tx=-1 b_err=0
+edge=2 fire=13 ar=4096/0 aw=0/0 r_tx=0 r_last=0 r_err=0 b_tx=-1 b_err=0
+edge=3 fire=30 ar=0/0 aw=8320/1 r_tx=0 r_last=1 r_err=0 b_tx=0 b_err=0
+edge=4 fire=12 ar=0/0 aw=0/0 r_tx=1 r_last=1 r_err=0 b_tx=-1 b_err=0
+edge=5 fire=16 ar=0/0 aw=0/0 r_tx=-1 r_last=0 r_err=0 b_tx=1 b_err=0
+edge=6 fire=1 ar=8192/1 aw=0/0 r_tx=-1 r_last=0 r_err=0 b_tx=-1 b_err=0
+edge=7 fire=8 ar=0/0 aw=0/0 r_tx=2 r_last=0 r_err=0 b_tx=-1 b_err=0
+edge=8 fire=8 ar=0/0 aw=0/0 r_tx=2 r_last=1 r_err=0 b_tx=-1 b_err=0
+AR=3 R=5 AW=2 W=4 B=2 max_read_debt=2 max_write_debt=1 first_r_delay=1 first_b_delay=1 errors=0 first_error=0 ar_after_error=0 w_after_error=0 reset_debt=0 order_mask=4 stalls=0,0,0,0,0, last_edge=11
+exit=0
+PASS delay=1, all transactions retired
+$ /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/ddr/Vddr_sample replay /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/ddr-r-delay-301.schedule - /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/ddr-r-delay-301.vcd 0 -
+edge=1 fire=7 ar=3968/1 aw=8192/1 r_tx=-1 r_last=0 r_err=0 b_tx=-1 b_err=0
+edge=2 fire=5 ar=4096/0 aw=0/0 r_tx=-1 r_last=0 r_err=0 b_tx=-1 b_err=0
+edge=3 fire=22 ar=0/0 aw=8320/1 r_tx=-1 r_last=0 r_err=0 b_tx=0 b_err=0
+edge=4 fire=4 ar=0/0 aw=0/0 r_tx=-1 r_last=0 r_err=0 b_tx=-1 b_err=0
+edge=5 fire=16 ar=0/0 aw=0/0 r_tx=-1 r_last=0 r_err=0 b_tx=1 b_err=0
+edge=6 fire=1 ar=8192/1 aw=0/0 r_tx=-1 r_last=0 r_err=0 b_tx=-1 b_err=0
+edge=302 fire=8 ar=0/0 aw=0/0 r_tx=0 r_last=0 r_err=0 b_tx=-1 b_err=0
+edge=303 fire=8 ar=0/0 aw=0/0 r_tx=0 r_last=1 r_err=0 b_tx=-1 b_err=0
+edge=304 fire=8 ar=0/0 aw=0/0 r_tx=1 r_last=1 r_err=0 b_tx=-1 b_err=0
+edge=305 fire=8 ar=0/0 aw=0/0 r_tx=2 r_last=0 r_err=0 b_tx=-1 b_err=0
+edge=306 fire=8 ar=0/0 aw=0/0 r_tx=2 r_last=1 r_err=0 b_tx=-1 b_err=0
+AR=3 R=5 AW=2 W=4 B=2 max_read_debt=3 max_write_debt=1 first_r_delay=301 first_b_delay=1 errors=0 first_error=0 ar_after_error=0 w_after_error=0 reset_debt=0 order_mask=4 stalls=0,0,0,0,0, last_edge=309
+exit=0
+PASS delay=301, all transactions retired
+$ /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/ddr/Vddr_sample replay /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/ddr-r-delay-1024.schedule - /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/ddr-r-delay-1024.vcd 0 -
+edge=1 fire=7 ar=3968/1 aw=8192/1 r_tx=-1 r_last=0 r_err=0 b_tx=-1 b_err=0
+edge=2 fire=5 ar=4096/0 aw=0/0 r_tx=-1 r_last=0 r_err=0 b_tx=-1 b_err=0
+edge=3 fire=22 ar=0/0 aw=8320/1 r_tx=-1 r_last=0 r_err=0 b_tx=0 b_err=0
+edge=4 fire=4 ar=0/0 aw=0/0 r_tx=-1 r_last=0 r_err=0 b_tx=-1 b_err=0
+edge=5 fire=16 ar=0/0 aw=0/0 r_tx=-1 r_last=0 r_err=0 b_tx=1 b_err=0
+edge=6 fire=1 ar=8192/1 aw=0/0 r_tx=-1 r_last=0 r_err=0 b_tx=-1 b_err=0
+edge=1025 fire=8 ar=0/0 aw=0/0 r_tx=0 r_last=0 r_err=0 b_tx=-1 b_err=0
+edge=1026 fire=8 ar=0/0 aw=0/0 r_tx=0 r_last=1 r_err=0 b_tx=-1 b_err=0
+edge=1027 fire=8 ar=0/0 aw=0/0 r_tx=1 r_last=1 r_err=0 b_tx=-1 b_err=0
+edge=1028 fire=8 ar=0/0 aw=0/0 r_tx=2 r_last=0 r_err=0 b_tx=-1 b_err=0
+edge=1029 fire=8 ar=0/0 aw=0/0 r_tx=2 r_last=1 r_err=0 b_tx=-1 b_err=0
+AR=3 R=5 AW=2 W=4 B=2 max_read_debt=3 max_write_debt=1 first_r_delay=1024 first_b_delay=1 errors=0 first_error=0 ar_after_error=0 w_after_error=0 reset_debt=0 order_mask=4 stalls=0,0,0,0,0, last_edge=1032
+exit=0
+PASS delay=1024, all transactions retired
+PASS real golden emb_x[0, 0]=-6
+$ /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/ddr/Vddr_sample probe /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/ddr-image-contiguous.schedule /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/data5a/generated/ddr/model.bin /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/ddr-image-contiguous.vcd 0 544c4c4d0100000000100000f40000001e000000400200000006000009000000030000004000000000c000000000000000000000000000000000000000000000
+edge=1 fire=1 ar=0/0 aw=0/0 r_tx=-1 r_last=0 r_err=0 b_tx=-1 b_err=0
+edge=2 fire=8 ar=0/0 aw=0/0 r_tx=0 r_last=1 r_err=0 b_tx=-1 b_err=0
+AR=1 R=1 AW=0 W=0 B=0 max_read_debt=1 max_write_debt=0 first_r_delay=1 first_b_delay=0 errors=0 first_error=0 ar_after_error=0 w_after_error=0 reset_debt=0 order_mask=0 stalls=0,0,0,0,0, last_edge=5
+matched_ddr_bytes=64 addr=0
+exit=0
+$ /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/ddr/Vddr_sample probe /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/ddr-image-reversed.schedule /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/data5a/generated/ddr/model-reversed.bin /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/ddr-image-reversed.vcd 64 544c4c4d0100000000100000f40000001e000000400200000006000009000000030000004000000000c000000000000000000000000000000000000000000000
+edge=1 fire=1 ar=64/0 aw=0/0 r_tx=-1 r_last=0 r_err=0 b_tx=-1 b_err=0
+edge=2 fire=8 ar=0/0 aw=0/0 r_tx=0 r_last=1 r_err=0 b_tx=-1 b_err=0
+AR=1 R=1 AW=0 W=0 B=0 max_read_debt=1 max_write_debt=0 first_r_delay=1 first_b_delay=0 errors=0 first_error=0 ar_after_error=0 w_after_error=0 reset_debt=0 order_mask=0 stalls=0,0,0,0,0, last_edge=5
+matched_ddr_bytes=64 addr=64
+exit=0
+SHA256 OK quantize/results/numerical/shared_smooth/artifact_fold/config.json
+SHA256 OK quantize/results/numerical/shared_smooth/artifact_fold/coefficients.safetensors
+SHA256 OK quantize/results/numerical/shared_smooth/artifact_fold/weights.safetensors
+SHA256 OK quantize/data/wikitext_selection.json
+SHA256 OK tb/data5a/generated/case.json
+SHA256 OK tb/data5a/generated/ddr/bad-desc-magic.bin
+SHA256 OK tb/data5a/generated/ddr/bad-post-shift-17.bin
+SHA256 OK tb/data5a/generated/ddr/model-gapped.bin
+SHA256 OK tb/data5a/generated/ddr/model-reversed.bin
+SHA256 OK tb/data5a/generated/ddr/model.bin
+SHA256 OK tb/data5a/generated/ddr/regions-contiguous.json
+SHA256 OK tb/data5a/generated/ddr/regions-gapped.json
+SHA256 OK tb/data5a/generated/ddr/regions-reversed.json
+SHA256 OK tb/data5a/generated/ddr/regions.json
+SHA256 OK tb/data5a/generated/ddr/variants.json
+SHA256 OK tb/data5a/generated/golden/manifest.json
+SHA256 OK tb/data5a/generated/golden/tensors.bin
+SHA256 OK tb/data5a/generated/pack.json
+SHA256 OK tb/data5a/generated/v-mau.json
+PASS 19 hashes, 1507078699 bytes
+	Command being timed: "bash /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9/run.sh /ssd3/workspaces-ssd/hunglnh/.tinyllm-5a-close.ZgW8F9"
+	User time (seconds): 9.59
+	System time (seconds): 2.00
+	Percent of CPU this job got: 13%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:23.34
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 253644
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1724
+	Minor (reclaiming a frame) page faults: 283655
+	Voluntary context switches: 11681
+	Involuntary context switches: 937
+	Swaps: 0
+	File system inputs: 2704608
+	File system outputs: 4960
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

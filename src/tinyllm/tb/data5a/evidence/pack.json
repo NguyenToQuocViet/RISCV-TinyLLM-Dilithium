@@ -1,0 +1,376 @@
+{
+  "packer_version": 1,
+  "descriptor_format_version": 1,
+  "layouts": {
+    "gapped": {
+      "status": "PASS",
+      "hits": {
+        "W8": 162791424,
+        "W8_QK": 13271040,
+        "W8_tied_each": 28311552,
+        "coeff_pairs": 353131,
+        "QK_coeff_pairs": 23040,
+        "padding_bytes": 4056008,
+        "exp": 34560,
+        "exp_zero": 270,
+        "exp_cutoff": 270,
+        "rope": 32768,
+        "rope_added_c": 9257,
+        "rope_added_s": 8484,
+        "r192_nodes": 193,
+        "r192_codes": 196608,
+        "silu": 122880,
+        "epsilon": 1,
+        "descriptor_words": 1024,
+        "descriptor_entries": 244,
+        "descriptor_u": 244,
+        "logit_guard_bytes": 128
+      },
+      "first_mismatch": null,
+      "sha256": "b598cf2bc5cd1b49732fd71cec1b304b3fcb56b304d5198066a553bed354f646",
+      "image_size": 168550528,
+      "descriptor_address": 0,
+      "logits_address": 168501312
+    },
+    "reversed": {
+      "status": "PASS",
+      "hits": {
+        "W8": 162791424,
+        "W8_QK": 13271040,
+        "W8_tied_each": 28311552,
+        "coeff_pairs": 353131,
+        "QK_coeff_pairs": 23040,
+        "padding_bytes": 3060680,
+        "exp": 34560,
+        "exp_zero": 270,
+        "exp_cutoff": 270,
+        "rope": 32768,
+        "rope_added_c": 9257,
+        "rope_added_s": 8484,
+        "r192_nodes": 193,
+        "r192_codes": 196608,
+        "silu": 122880,
+        "epsilon": 1,
+        "descriptor_words": 1024,
+        "descriptor_entries": 244,
+        "descriptor_u": 244,
+        "logit_guard_bytes": 128
+      },
+      "first_mismatch": null,
+      "sha256": "27634846e11f55cfa37f5601e284fc97c849799afa2cb57e98c69de0759e8022",
+      "image_size": 167555200,
+      "descriptor_address": 64,
+      "logits_address": 167505984
+    },
+    "contiguous": {
+      "status": "PASS",
+      "hits": {
+        "W8": 162791424,
+        "W8_QK": 13271040,
+        "W8_tied_each": 28311552,
+        "coeff_pairs": 353131,
+        "QK_coeff_pairs": 23040,
+        "padding_bytes": 3056584,
+        "exp": 34560,
+        "exp_zero": 270,
+        "exp_cutoff": 270,
+        "rope": 32768,
+        "rope_added_c": 9257,
+        "rope_added_s": 8484,
+        "r192_nodes": 193,
+        "r192_codes": 196608,
+        "silu": 122880,
+        "epsilon": 1,
+        "descriptor_words": 1024,
+        "descriptor_entries": 244,
+        "descriptor_u": 244,
+        "logit_guard_bytes": 128
+      },
+      "first_mismatch": null,
+      "sha256": "44ae40b9e5602920c1090c372944082082a0e89661a101662872542ba216e5f9",
+      "image_size": 167551104,
+      "descriptor_address": 0,
+      "logits_address": 167501888
+    }
+  },
+  "input_rejections": {
+    "post-M-low": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "post-M-low: multiplier outside scale class"
+    },
+    "post-M-high-bit": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "post-M-high-bit: multiplier outside scale class"
+    },
+    "post-shift-low": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "post-shift-low: shift outside [18, 33]"
+    },
+    "post-shift-high": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "post-shift-high: shift outside [18, 33]"
+    },
+    "gamma-zero": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "gamma-zero: multiplier outside gamma class"
+    },
+    "gamma-shift": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "gamma-shift: shift outside [15, 32]"
+    },
+    "norm-M-negative": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "norm-M-negative: multiplier outside total class"
+    },
+    "norm-shift": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "norm-shift: shift outside [-6, 19]"
+    },
+    "rope-shift": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "rope-shift: shift outside [15, 16]"
+    },
+    "ffn-shift": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "ffn-shift: shift outside [20, 27]"
+    },
+    "embedding-shift": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "embedding-shift: shift outside [15, 18]"
+    },
+    "left-shift": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "left-shift: shift outside [1, 15]"
+    },
+    "right-shift": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "right-shift: shift outside [6, 18]"
+    },
+    "derived-PV": {
+      "status": "PASS",
+      "hits": 130306,
+      "shift": [
+        12,
+        21
+      ],
+      "reciprocal": [
+        65521,
+        131040
+      ]
+    },
+    "directed-exp-127/128": {
+      "status": "PASS",
+      "hits": 9
+    },
+    "exp-cutoff": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "softmax cutoff at 128"
+    },
+    "exp-zero": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "softmax T[0]"
+    }
+  },
+  "image_checks": {
+    "DESC-magic": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor magic"
+    },
+    "DESC-version": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor version"
+    },
+    "DESC-length": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor length"
+    },
+    "DESC-count": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor count"
+    },
+    "DESC-reserved": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor reserved words"
+    },
+    "DESC-last_word": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor reserved words"
+    },
+    "DESC-entry_tag": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor tag 0"
+    },
+    "DESC-entry_type": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor tag 0"
+    },
+    "DESC-entry_layer": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor layer 0"
+    },
+    "DESC-entry_length": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor item length 0"
+    },
+    "DESC-entry_alignment": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor item alignment 0"
+    },
+    "DESC-descriptor_overlap": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor table overlap 0"
+    },
+    "DESC-entry_overlap": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor order/overlap 1"
+    },
+    "DESC-entry_bit63": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor item range 0"
+    },
+    "DESC-n_layer": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor model parameter"
+    },
+    "DESC-d_model": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor model parameter"
+    },
+    "DESC-d_ff": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor model parameter"
+    },
+    "DESC-n_head": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor model parameter"
+    },
+    "DESC-n_kv_head": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor model parameter"
+    },
+    "DESC-d_head": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor model parameter"
+    },
+    "DESC-vocab": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor model parameter"
+    },
+    "DESC-U64-overflow": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor item range 0"
+    },
+    "DESC-duplicate": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor duplicate 1"
+    },
+    "DESC-order": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "descriptor order/overlap 1"
+    },
+    "PACK-W8": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "model.layers.0.self_attn.q_proj.weight rows from 0(np.int64(0), np.int64(0)): actual -8, expected -7"
+    },
+    "PACK-tied-embedding": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "embedding W(np.int64(0), np.int64(0)): actual -29, expected -30"
+    },
+    "PACK-rope": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "RoPE cos(np.int64(0), np.int64(0)): actual 32768, expected 32767"
+    },
+    "PACK-R192": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "R192 nodes(np.int64(0),): actual 16382, expected 16383"
+    },
+    "PACK-SiLU": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "model.layers.0.SiLU(np.int64(0),): actual -1, expected -2"
+    },
+    "PACK-exp-zero": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "model.layers.0.exp[0](np.int64(0),): actual 254, expected 255"
+    },
+    "PACK-padding": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "layer 0 at word 5781: nonzero padding"
+    },
+    "LOAD-q-scale": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "model.layers.0.self_attn.q_proj.output.M(np.int64(0),): actual 45864, expected 45865"
+    },
+    "BAD-gamma-zero": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "model.layers.0.input_layernorm.gamma_output.M(np.int64(0),): actual 0, expected 10892503"
+    },
+    "BAD-post-shift-17": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "model.layers.0.self_attn.q_proj.output.shift(np.int64(0),): actual 17, expected 29"
+    },
+    "BAD-post-shift-34": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "model.layers.0.self_attn.q_proj.output.shift(np.int64(0),): actual 34, expected 29"
+    },
+    "BAD-ffn-shift-19": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "model.layers.0.mlp.product.shift(np.int64(0),): actual 19, expected 24"
+    },
+    "BAD-ffn-shift-28": {
+      "status": "PASS",
+      "hits": 1,
+      "rejection": "model.layers.0.mlp.product.shift(np.int64(0),): actual 28, expected 24"
+    }
+  }
+}

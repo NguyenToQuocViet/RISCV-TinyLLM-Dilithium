@@ -311,12 +311,13 @@ phải đo trực tiếp khoảng cách giữa các `w_take`, tách riêng thờ
 và kiểm tra mức đầy của bộ đệm ở từng chu kỳ. Tổng số chu kỳ chờ không cho biết
 khoảng dừng liên tục dài nhất.
 
-**Hoạt động chuyển mạch.** Trong mô phỏng, testbench đếm riêng số hàng thực hiện
-tích hữu ích, số lần bật đọc/ghi từng bank và số lần đổi bit trên các đường W,
-activation, xả và điều khiển. Với QK, các cột bị che không được tính vào số tích
-hữu ích.
+**Hoạt động của mạch.** Trong cùng cửa sổ mô phỏng, testbench đếm số hàng
+hoạt động, số tích hữu ích và số lần bật đọc và ghi của từng bank. Với QK,
+các cột bị che không được tính vào số tích hữu ích. Khi cần chẩn đoán mức
+chuyển mạch, testbench có thể đếm thêm số bit đổi trên các đường W,
+activation, xả và điều khiển.
 
 Các lần đo chỉ được so với nhau khi có cùng chuỗi ID, tiền tố, cấu hình và lịch
-đáp ứng bộ nhớ. Phải ghi cả thời gian chờ và số lần chuyển trên mỗi token. Các
-số này chỉ phản ánh mức hoạt động của mạch. Chỉ được báo năng lượng mỗi token
-khi có phép đo hoặc ước tính công suất, kèm phương pháp và cửa sổ đo.
+đáp ứng bộ nhớ. Phải ghi cả thời gian chờ, tổng các số đếm và số đếm trên mỗi
+token. Chỉ được báo năng lượng mỗi token khi có phép đo hoặc ước tính công
+suất, kèm phương pháp và cửa sổ đo.

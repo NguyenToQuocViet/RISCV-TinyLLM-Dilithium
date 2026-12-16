@@ -28,7 +28,7 @@ cổng vào cùng tên của khối đích. Các bảng dùng quy ước sau.
 
 Các quy tắc chung cho mọi kênh:
 
-- Mỗi kênh chuyển tối đa một bộ trường mỗi chu kỳ.
+- Mỗi kênh thực hiện tối đa một lần truyền trong mỗi chu kỳ, trong đó tất cả các trường tín hiệu của kênh được truyền đồng thời.
 - **DR-09-04** Một yêu cầu đọc cố định ở cạnh $n$ trả đúng một kết quả ở cạnh $n+D$ nếu chưa
   bị hủy, với $D$ là độ trễ của kênh. Bit hợp lệ vẫn được dịch qua các tầng khi
   bên phát ngừng phát. Chỉ số và mặt nạ phải được làm trễ cùng dữ liệu.

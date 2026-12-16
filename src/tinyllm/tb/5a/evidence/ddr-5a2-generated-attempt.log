@@ -1,0 +1,4 @@
+$ python3 src/tinyllm/tb/5a/run.py run --top ddr --case src/tinyllm/tb/data5a/generated/case.json
+golden_manifest: missing file /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/data5a/generated/golden/manifest.json
+exit=1
+5A.2 vectors.log

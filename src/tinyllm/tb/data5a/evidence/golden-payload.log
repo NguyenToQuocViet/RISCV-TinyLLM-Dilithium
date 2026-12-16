@@ -1,0 +1,14 @@
+smoke-prefill: T=3 L_prev=0 ID=198, 453 named tensors, 60 KV prefix/append checks
+smoke-decode: T=1 L_prev=3 ID=198, 453 named tensors, 60 KV prefix/append checks
+gen-eos-0: T=8 L_prev=0 ID=0, 453 named tensors, 60 KV prefix/append checks
+gen-limit-0: T=100 L_prev=0 ID=260, 453 named tensors, 60 KV prefix/append checks
+gen-limit-1: T=1 L_prev=100 ID=3018, 453 named tensors, 60 KV prefix/append checks
+gen-limit-2: T=1 L_prev=101 ID=6958, 453 named tensors, 60 KV prefix/append checks
+gen-limit-3: T=1 L_prev=102 ID=282, 453 named tensors, 60 KV prefix/append checks
+gen-alt-0: T=9 L_prev=0 ID=31, 453 named tensors, 60 KV prefix/append checks
+gen-alt-1: T=1 L_prev=9 ID=3333, 453 named tensors, 60 KV prefix/append checks
+gen-alt-2: T=1 L_prev=10 ID=30, 453 named tensors, 60 KV prefix/append checks
+gen-alt-3: T=1 L_prev=11 ID=83, 453 named tensors, 60 KV prefix/append checks
+gen-ctx-0: T=511 L_prev=0 ID=691, 453 named tensors, 60 KV prefix/append checks
+gen-ctx-1: T=1 L_prev=511 ID=404, 453 named tensors, 60 KV prefix/append checks
+PASS: 8439 tensor views, 510725560 bytes, 1 sample reads, 13 logits and KV sets

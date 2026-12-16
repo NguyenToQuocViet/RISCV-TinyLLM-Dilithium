@@ -33,7 +33,7 @@ theo thủ tục trong hướng dẫn trước khi dùng bằng chứng để ng
 |---|---|
 | G | Công cụ trên máy tính và bộ tham số gốc, ảnh tốt và từng biến thể hỏng |
 | B | Khối hoặc hai đầu ghép thật đang kiểm, phần còn thiếu do testbench lái. Dùng giá trị mặc định và biến thể nêu ở ca |
-| V | Như B. Trên DMA, quét 36 cấu hình theo độ rộng/độ dài (128/8, 256/7, 512/6), `MEM_AW` 28 hoặc 31, hạn mức đọc 1, 3 hoặc 8 và ghi 1 hoặc 2. Bổ sung ca địa chỉ rộng và độ sâu đệm theo CFG/DESC |
+| V | Như B. Ở 5C.1 với DMA thật, quét 36 cấu hình theo độ rộng/độ dài (128/8, 256/7, 512/6), `MEM_AW` 28 hoặc 31, hạn mức đọc 1, 3 hoặc 8 và ghi 1 hoặc 2. Bổ sung ca địa chỉ rộng và độ sâu đệm theo CFG/DESC |
 | L | Một decoder layer thật, lần lượt dùng chỉ số 0, 1, 29 và dữ liệu tương ứng. Kiểm thêm ghép hai layer kề |
 | C | Toàn lõi 30 layer với ảnh gốc đã kiểm và cấu hình mặc định bên dưới, trừ các biến thể ghi rõ ở bảng ca toàn lõi. Kiểm nguồn và đích luôn sẵn sàng rồi thử có chặn. Chỉ LOAD/BAD chức năng dùng ảnh thử riêng có dấu nhận dạng |
 | S | C ở 300 MHz giả định với [lịch DDR danh định](#điều-kiện-s2-và-b0) đã hiệu chuẩn. Chặn và tiêm lỗi để kiểm chức năng được chạy riêng |
@@ -212,9 +212,11 @@ Lưu phạm vi, số mẫu và chênh lệch từng cạnh. Nếu thiếu thư v
 ## Ca nền và giao diện
 
 Mỗi mã dưới đây là một nhóm ca bắt buộc. Mỗi điều kiện phân biệt trong dòng
-là một ca con cần ghi kết quả riêng. Dùng ca có dữ liệu nhận dạng theo chỉ số
-để bắt đảo thứ tự ngay từ khối, sau đó dùng ảnh thật ở các mốc ghép. Cách đọc
-các mã A và hồ sơ nằm trước [ma trận](#ma-trận-truy-vết).
+là một ca con cần ghi kết quả riêng. Một lượt có thể kiểm nhiều ca con khi
+bộ kiểm ghi riêng điều kiện đã trúng, kết luận và sai lệch đầu tiên. Các ca
+con dùng chung mã đợt, bản kê cấu hình và log. Tự kiểm hạ tầng 5A bằng cấu
+hình đại diện trên mạch mẫu hoặc nguồn giả. Dùng dữ liệu nhận dạng theo chỉ
+số để bắt đảo thứ tự ngay từ khối, sau đó dùng ảnh thật ở các mốc ghép.
 
 | Mã | Kích thích và phép kiểm |
 |---|---|
@@ -248,9 +250,11 @@ lượt kiểm. Chạy thêm độ trễ 1, 301 và 1024 cạnh, dừng ngẫu n
 
 ## Ca đường tính
 
-**A-NUM** được cụ thể hóa thành một assertion cho **mỗi đại lượng** có cận bắt buộc,
-kể cả trong công thức, danh sách và bảng mà mã đứng ở đoạn dẫn. Với đầu vào
-hợp lệ, kiểm miền toán hạng và kết quả mỗi khi tầng có hiệu lực. Đối chiếu
+**A-NUM** kiểm **mỗi đại lượng** có cận bắt buộc, kể cả trong công thức, danh
+sách và bảng mà mã đứng ở đoạn dẫn. Có thể dùng chung một assertion hoặc bộ
+theo dõi cho các cận cùng cách kiểm khi kết quả được ghi riêng cho từng đại
+lượng. Với đầu vào hợp lệ, kiểm miền toán hạng và kết quả mỗi khi tầng có
+hiệu lực. Đối chiếu
 giá trị **trước cắt bit** bằng số nguyên rộng độc lập. Kiểm bit cao trước thu
 hẹp, dấu, số bit nhớ, thứ tự RNE và bão hòa. Ghi cận nào đã kích hoạt, số mẫu
 và min/max. Cận phụ thuộc bộ tham số được kiểm thêm ở PACK. Các con số quan sát
@@ -486,10 +490,11 @@ thiếu khe, kể cả khi điều kiện đủ về n₀ hoặc f₀ không th�
 phép đầy nhưng phải tránh ghi đè hoặc đọc lại từ DDR.
 
 **V-HĐ** theo [§10.5](../design/compute_core/10-quan-sat.md#105-đối-chiếu-hiệu-năng-và-hoạt-động-chuyển-mạch).
-Trong cùng cửa sổ, đếm hàng hoạt động, tích hữu ích loại cột che, lần bật đọc
-và ghi từng bank, số bit đổi giữa hai cạnh trên W, activation, xả và điều khiển.
-Ghi mẫu khởi đầu và miền tín hiệu có hiệu lực, tổng và số lần trên mỗi token.
-Chỉ so khi cùng ID, tiền tố, cấu hình và lịch bộ nhớ. Không suy ra năng lượng.
+Trong cùng cửa sổ, đếm hàng hoạt động, tích hữu ích loại cột che và lần bật
+đọc và ghi của từng bank. Ghi thời gian chờ, tổng và số đếm trên mỗi token.
+Chỉ so khi cùng ID, tiền tố, cấu hình và lịch bộ nhớ. Có thể đếm thêm số bit
+đổi giữa hai cạnh để chẩn đoán. Phép đối chiếu năng lượng cần số đo hoặc ước
+tính công suất theo §10.5.
 
 ## Tổng hợp OOC
 
@@ -622,7 +627,7 @@ của [Chặng 5](../PLAN.md#5-viết-rtl-và-kiểm-tra-từng-khối) và
 | V-X | [§10.1](../design/compute_core/10-quan-sat.md#101-lấy-mẫu-trong-mô-phỏng), 5.2, 5.4, 6.1 | RST, RAM, LINK ở B và L; CORE/C tại đường ghép và tái dùng RAM. Bản ghi trạng thái X và mặt nạ hiệu lực theo cạnh, làn và bank |
 | V-DSP | [§4.3](../design/compute_core/04-matmul-os-g.md#43-pe), [§10.1](../design/compute_core/10-quan-sat.md#101-lấy-mẫu-trong-mô-phỏng), 5.2 | MAC/B có đối chiếu UNISIM. Ghi CE, OPMODE và P theo cạnh. LAY/L và CORE/C dẫn về cùng bản primitive đã đối chiếu |
 | V-S2 | [§0.3](../design/compute_core/00-ranh-gioi.md#03-giả-định-hệ-thống), 6.2 | Hiệu chuẩn mô hình DDR bằng bộ cấp đủ tải trước khi chạy PERF, RELOAD và GAP ở S. Lưu lịch bắt tay, nhịp, nợ và trễ từng yêu cầu |
-| V-HĐ | [§10.5](../design/compute_core/10-quan-sat.md#105-đối-chiếu-hiệu-năng-và-hoạt-động-chuyển-mạch), 6.2 | PERF ở S, kèm dữ liệu hoạt động chuyển mạch theo đúng cấu hình và cửa sổ đã đo để tái hiện |
+| V-HĐ | [§10.5](../design/compute_core/10-quan-sat.md#105-đối-chiếu-hiệu-năng-và-hoạt-động-chuyển-mạch), 6.2 | PERF ở S, kèm số hàng hoạt động, tích hữu ích và lượt đọc/ghi theo bank trong đúng cửa sổ đo |
 
 **Hồ sơ giai đoạn 1.** Mỗi đợt có một mã và một bản kê chung gồm commit và
 phần sửa chưa commit nếu có, phiên bản công cụ, giá trị thực của từng tham số, tệp ca, dấu
