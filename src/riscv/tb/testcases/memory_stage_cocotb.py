@@ -1,13 +1,22 @@
 #------------------------------------------------------------------------------
 # Module      : memory_stage_cocotb
-# Description : Directed MEM request/response wiring and coordination checks.
+# Description : Directed MEM request/response wiring and coordination checks,
+#               including the BASE_CI target router and the BASE tie-off.
 # Author      : Viet Nguyen To Quoc
 # Date        : 2026-10-24
 #------------------------------------------------------------------------------
 
+import os
+
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, ReadOnly, ReadWrite, RisingEdge, Timer
+
+# Build profile of this run, set by the runner together with the CORE_PROFILE parameter.
+# Values from the build profiles of 5-stage-baseline-core.md: BASE 0, BASE_CI 1.
+PROFILE_BASE = 0
+PROFILE_BASE_CI = 1
+PROFILE = int(os.environ["CORE_PROFILE"])
 
 
 async def reset_dut(dut):
@@ -22,6 +31,12 @@ async def reset_dut(dut):
     dut.gnt.value               = 0
     dut.rvalid.value            = 0
     dut.rdata.value             = 0
+    dut.ci.value                = 0
+    dut.ci_funct3.value         = 0
+    dut.ci_funct7.value         = 0
+    dut.dil_gnt.value           = 0
+    dut.dil_rvalid.value        = 0
+    dut.dil_status.value        = 0
 
     await RisingEdge(dut.clk)
     await FallingEdge(dut.clk)
@@ -49,6 +64,28 @@ def check_request(dut, expected_addr, expected_be, expected_we):
     assert int(dut.we.value) == expected_we, (
         f"we: expected {expected_we}, got {dut.we.value}"
     )
+
+
+def check_ports(dut, expected_req, expected_dil_req, expected_wait):
+    # one owner, one port: a CI never drives req, a load or store never drives dil_req
+    check_control(dut, expected_req, expected_wait)
+    assert int(dut.dil_req.value) == expected_dil_req, (
+        f"dil_req: expected {expected_dil_req}, got {dut.dil_req.value}"
+    )
+
+
+def check_dil_payload(dut, group, op, src, dst):
+    # raw EX/MEM fields, not the formatted request (TR-D4)
+    for name, expected in (("dil_group", group), ("dil_op", op),
+                           ("dil_src", src), ("dil_dst", dst)):
+        result = int(getattr(dut, name).value)
+        assert result == expected, f"{name}: expected 0x{expected:X}, got 0x{result:X}"
+
+
+def check_dil_zero(dut):
+    # BASE: the five dil_* outputs are constant 0 (MEM-D11)
+    for name in ("dil_req", "dil_group", "dil_op", "dil_src", "dil_dst"):
+        assert int(getattr(dut, name).value) == 0, f"{name}: expected 0 in BASE"
 
 
 @cocotb.test()
@@ -341,6 +378,235 @@ async def test_idle_and_reset(dut):
     await Timer(1, unit="ns")
     check_control(dut, expected_req=0, expected_wait=0)
     assert int(dut.load_result.value) == 0xFFFF_F123
+
+    await RisingEdge(dut.clk)
+    await ReadWrite()
+    dut.instruction_valid.value = 0
+    await ReadOnly()
+    check_control(dut, expected_req=0, expected_wait=0)
+
+    await FallingEdge(dut.clk)
+    dut.rvalid.value = 0
+    clock.stop()
+
+
+@cocotb.test(skip=PROFILE != PROFILE_BASE_CI)
+async def test_ci_path(dut):
+    # BASE_CI, MEM-D10: store, CI with a late grant, CI back to back, load.
+    # Every value is distinct, so a swapped or misrouted net changes an output.
+    clock = Clock(dut.clk, 10, unit="ns")
+    clock.start(start_high=False)
+    await reset_dut(dut)
+
+    #store S on the data port: dil_req stays 0
+    await FallingEdge(dut.clk)
+    dut.instruction_valid.value = 1
+    dut.mem_en.value            = 1
+    dut.mem_write.value         = 1
+    dut.mem_type.value          = 2
+    dut.ex_result.value         = 0x2000_0044
+    dut.store_data.value        = 0x1111_2222
+    dut.gnt.value               = 1
+    await Timer(1, unit="ns")
+    check_ports(dut, expected_req=1, expected_dil_req=0, expected_wait=1)
+    check_request(dut, expected_addr=0x2000_0044, expected_be=0b1111, expected_we=1)
+    await RisingEdge(dut.clk)
+    await ReadOnly()
+    check_ports(dut, expected_req=0, expected_dil_req=0, expected_wait=1)
+
+    await FallingEdge(dut.clk)
+    dut.gnt.value    = 0
+    dut.rvalid.value = 1
+    dut.rdata.value  = 0xDEAD_BEEF
+    await Timer(1, unit="ns")
+    check_ports(dut, expected_req=0, expected_dil_req=0, expected_wait=0)
+
+    #S completes; parent replaces it with CI A (decoded as a word load)
+    #ex_result[1:0] = 11, so a request through the request formatter would lose bits
+    await RisingEdge(dut.clk)
+    await ReadWrite()
+    dut.ci.value         = 1
+    dut.mem_write.value  = 0
+    dut.mem_type.value   = 2
+    dut.ci_funct7.value  = 0x2D
+    dut.ci_funct3.value  = 0b011
+    dut.ex_result.value  = 0x0000_8243
+    dut.store_data.value = 0x0000_0051
+    await ReadOnly()
+    check_ports(dut, expected_req=0, expected_dil_req=1, expected_wait=1)
+    check_dil_payload(dut, group=0x2D, op=0b011, src=0x0000_8243, dst=0x0000_0051)
+
+    #grant one cycle late: the request and its payload hold
+    await FallingEdge(dut.clk)
+    dut.rvalid.value = 0
+    await Timer(1, unit="ns")
+    check_ports(dut, expected_req=0, expected_dil_req=1, expected_wait=1)
+    await RisingEdge(dut.clk)
+    await ReadOnly()
+    check_ports(dut, expected_req=0, expected_dil_req=1, expected_wait=1)
+    check_dil_payload(dut, group=0x2D, op=0b011, src=0x0000_8243, dst=0x0000_0051)
+
+    await FallingEdge(dut.clk)
+    dut.dil_gnt.value = 1
+    await Timer(1, unit="ns")
+    check_ports(dut, expected_req=0, expected_dil_req=1, expected_wait=1)
+    await RisingEdge(dut.clk)
+    await ReadOnly()
+    check_ports(dut, expected_req=0, expected_dil_req=0, expected_wait=1)
+
+    #grant stays high through the response wait: one transfer, no repeat
+    await FallingEdge(dut.clk)
+    await Timer(1, unit="ns")
+    check_ports(dut, expected_req=0, expected_dil_req=0, expected_wait=1)
+    await RisingEdge(dut.clk)
+    await ReadOnly()
+    check_ports(dut, expected_req=0, expected_dil_req=0, expected_wait=1)
+
+    #response two cycles after the grant; the data port holds other data
+    await FallingEdge(dut.clk)
+    dut.dil_rvalid.value = 1
+    dut.dil_status.value = 5
+    dut.rdata.value      = 0x89AB_CDEF
+    await Timer(1, unit="ns")
+    check_ports(dut, expected_req=0, expected_dil_req=0, expected_wait=0)
+    assert int(dut.load_result.value) == 5, (
+        f"CI A load_result: expected dil_status 5, got {dut.load_result.value}"
+    )
+
+    #A completes; parent replaces it with CI B, back to back
+    #B's request appears after the response edge, not on it
+    await RisingEdge(dut.clk)
+    await ReadWrite()
+    dut.ci_funct7.value  = 0x01
+    dut.ci_funct3.value  = 0b110
+    dut.ex_result.value  = 0x0000_0102
+    dut.store_data.value = 0x0000_0042
+    await ReadOnly()
+    check_ports(dut, expected_req=0, expected_dil_req=1, expected_wait=1)
+    check_dil_payload(dut, group=0x01, op=0b110, src=0x0000_0102, dst=0x0000_0042)
+
+    #grant is still high, so B transfers at the next edge
+    await FallingEdge(dut.clk)
+    dut.dil_rvalid.value = 0
+    await Timer(1, unit="ns")
+    check_ports(dut, expected_req=0, expected_dil_req=1, expected_wait=1)
+    await RisingEdge(dut.clk)
+    await ReadOnly()
+    check_ports(dut, expected_req=0, expected_dil_req=0, expected_wait=1)
+
+    #response one cycle after the transfer, the earliest allowed
+    await FallingEdge(dut.clk)
+    dut.dil_gnt.value    = 0
+    dut.dil_rvalid.value = 1
+    dut.dil_status.value = 2
+    await Timer(1, unit="ns")
+    check_ports(dut, expected_req=0, expected_dil_req=0, expected_wait=0)
+    assert int(dut.load_result.value) == 2, (
+        f"CI B load_result: expected dil_status 2, got {dut.load_result.value}"
+    )
+
+    #B completes; parent replaces it with load L on the data port
+    await RisingEdge(dut.clk)
+    await ReadWrite()
+    dut.ci.value         = 0
+    dut.ci_funct7.value  = 0
+    dut.ci_funct3.value  = 0
+    dut.ex_result.value  = 0x3000_0080
+    dut.store_data.value = 0
+    dut.gnt.value        = 1
+    await ReadOnly()
+    check_ports(dut, expected_req=1, expected_dil_req=0, expected_wait=1)
+    check_request(dut, expected_addr=0x3000_0080, expected_be=0b1111, expected_we=0)
+
+    await FallingEdge(dut.clk)
+    dut.dil_rvalid.value = 0
+    await RisingEdge(dut.clk)
+    await ReadOnly()
+    check_ports(dut, expected_req=0, expected_dil_req=0, expected_wait=1)
+
+    #L takes rdata, not dil_status
+    await FallingEdge(dut.clk)
+    dut.gnt.value        = 0
+    dut.rvalid.value     = 1
+    dut.rdata.value      = 0x89AB_CDEF
+    dut.dil_status.value = 6
+    await Timer(1, unit="ns")
+    check_ports(dut, expected_req=0, expected_dil_req=0, expected_wait=0)
+    assert int(dut.load_result.value) == 0x89AB_CDEF
+
+    await RisingEdge(dut.clk)
+    await ReadWrite()
+    dut.instruction_valid.value = 0
+    await ReadOnly()
+    check_ports(dut, expected_req=0, expected_dil_req=0, expected_wait=0)
+
+    await FallingEdge(dut.clk)
+    dut.rvalid.value = 0
+    clock.stop()
+
+
+@cocotb.test(skip=PROFILE != PROFILE_BASE)
+async def test_ci_tieoff(dut):
+    # BASE, MEM-D11: ci = 1 on a live load has no effect. The dil_* outputs stay 0,
+    # and the dil_* inputs neither grant the request nor release the wait.
+    clock = Clock(dut.clk, 10, unit="ns")
+    clock.start(start_high=False)
+    await reset_dut(dut)
+
+    #word load with ci 1; dil_gnt and dil_rvalid high, data grant low
+    await FallingEdge(dut.clk)
+    dut.instruction_valid.value = 1
+    dut.mem_en.value            = 1
+    dut.mem_write.value         = 0
+    dut.mem_type.value          = 2
+    dut.ci.value                = 1
+    dut.ci_funct7.value         = 0x2D
+    dut.ci_funct3.value         = 0b011
+    dut.ex_result.value         = 0x0000_8240
+    dut.store_data.value        = 0x0000_0051
+    dut.dil_gnt.value           = 1
+    dut.dil_rvalid.value        = 1
+    dut.dil_status.value        = 5
+    await Timer(1, unit="ns")
+    check_control(dut, expected_req=1, expected_wait=1)
+    check_request(dut, expected_addr=0x0000_8240, expected_be=0b1111, expected_we=0)
+    check_dil_zero(dut)
+
+    #dil_gnt does not grant the data request
+    await RisingEdge(dut.clk)
+    await ReadOnly()
+    check_control(dut, expected_req=1, expected_wait=1)
+    check_dil_zero(dut)
+
+    await FallingEdge(dut.clk)
+    dut.gnt.value        = 1
+    dut.dil_gnt.value    = 0
+    dut.dil_rvalid.value = 0
+    await RisingEdge(dut.clk)
+    await ReadOnly()
+    check_control(dut, expected_req=0, expected_wait=1)
+    check_dil_zero(dut)
+
+    #dil_rvalid does not release the wait
+    await FallingEdge(dut.clk)
+    dut.gnt.value        = 0
+    dut.dil_rvalid.value = 1
+    await Timer(1, unit="ns")
+    check_control(dut, expected_req=0, expected_wait=1)
+    check_dil_zero(dut)
+    await RisingEdge(dut.clk)
+    await ReadOnly()
+    check_control(dut, expected_req=0, expected_wait=1)
+
+    #the data response completes it, with rdata as the load result
+    await FallingEdge(dut.clk)
+    dut.dil_rvalid.value = 0
+    dut.rvalid.value     = 1
+    dut.rdata.value      = 0x89AB_CDEF
+    await Timer(1, unit="ns")
+    check_control(dut, expected_req=0, expected_wait=0)
+    check_dil_zero(dut)
+    assert int(dut.load_result.value) == 0x89AB_CDEF
 
     await RisingEdge(dut.clk)
     await ReadWrite()

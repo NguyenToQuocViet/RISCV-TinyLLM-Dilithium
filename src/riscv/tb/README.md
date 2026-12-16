@@ -184,6 +184,38 @@ the new tests were uncommitted at the run. Python 3.14.8, cocotb 2.1.0,
 pytest 9.1.1 and Verilator 5.046. No RTL changed; a full regression was not run.
 Result XML: `tb/sim_build/memory_stage/test_memory_stage.result.xml` (ignored).
 
+### MEM target router extension
+
+Việt approved this thin plan on 2026-12-16 against
+[memory-stage.md](../docs/designs/memory-stage.md) section 9, rows MEM-D10 and
+MEM-D11, with amendment CI-A2. The CI change in `memory_stage` is wiring: the
+target router and the controller keep their own leaf tests, so these tests check
+only that each net reaches the right port. The runner builds `memory_stage`
+twice, with `CORE_PROFILE` 0 and 1, into `tb/sim_build/memory_stage_p0` and
+`tb/sim_build/memory_stage_p1`, adds `target_router.sv`, and passes the profile
+in the `CORE_PROFILE` environment variable. Each new test is skipped in the
+other profile; the three tests above run unchanged in both builds.
+
+| Test | Profile | Stimulus | Expected |
+| --- | --- | --- | --- |
+| `test_ci_path` | BASE_CI | Store, CI A with `dil_gnt` one cycle late and held high, response two cycles after the grant, CI B back to back with the earliest response, load | `req` 0 for a CI and `dil_req` 0 for the store and load; `dil_req` held until the grant, one transfer; `mem_wait` 1 until `dil_rvalid`; `load_result` is `dil_status`, and `rdata` for the load; `dil_group`, `dil_op`, `dil_src`, `dil_dst` are the raw EX/MEM fields |
+| `test_ci_tieoff` | BASE | Word load with `ci` 1; `dil_gnt`, `dil_rvalid`, `dil_status` driven | The five `dil_*` outputs stay 0; `dil_gnt` grants nothing, `dil_rvalid` releases nothing; the load completes on `rvalid` with `rdata` |
+
+Every driven value is distinct, so a swapped net changes an output: CI A has
+`ex_result` 0x0000_8243, whose low bits a formatted request would clear. No delay
+sweep is run, because the delays exercise the controller, which its leaf test
+covers, and the router is combinational. The pass does not establish payload
+retention or MEM/WB capture in the core.
+
+Verification checkpoint, 2026-12-16 (Asia/Ho_Chi_Minh):
+`rtk proxy .venv/bin/python -m pytest tb/runners/test_memory_stage.py -v -s`
+passed both entries: `base` with 4 passed and 1 skipped, `base_ci` with 4 passed
+and 1 skipped. Base RTL revision `569edc7`; the tests were uncommitted at the
+run. Seven wiring mutants on a copy (`dil_src` from the aligned address,
+`ex_result` and `store_data` swapped into the router, `dil_status` from `rdata`,
+router `ci` tied 0, `dil_rvalid` from `rvalid`, BASE `dil_req` from the
+controller request, `dil_gnt` tied 1) each made one of the two new tests fail.
+
 ## Data OBI controller verification
 
 Việt approved the directed leaf plan on 2026-10-23 against
