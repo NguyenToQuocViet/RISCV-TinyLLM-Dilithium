@@ -7,30 +7,36 @@ ngay_chot:
 
 ## 9.1. Quy ước cổng và thời gian
 
-**DR-09-01** Mỗi dòng trong các bảng nối dây xác định đồng thời cổng ra của khối nguồn và
-cổng vào cùng tên của khối đích. Các bảng dùng quy ước sau.
+Một nhóm tín hiệu gồm các tín hiệu đi cùng nhau trong một lần truyền giữa hai
+khối. Tên nhóm đứng đầu tên các tín hiệu thành phần. Ví dụ, nhóm `id` truyền
+`id_t` rộng 9 bit và `id_token` rộng 16 bit. Bên phát đưa ra `id_valid`, bên
+nhận đưa ra `id_ready`. Bên nhận lấy cả hai giá trị ở cạnh lên của `clk` khi
+`id_valid` và `id_ready` cùng bằng 1.
 
-- Với kênh `x`, trường `f:w` là tín hiệu `x_f` rộng $w$ bit. Trường là unsigned
-  nếu không ghi S. Trường một bit được bỏ phần độ rộng.
-- Mảng $n\times w$ xếp phần tử 0 ở $w$ bit thấp.
-- **DR-09-02** Các trường mà một phép không dùng trong mô tả phép và nhãn được đặt bằng 0.
-- Làn bị che có thể vẫn cho ra một giá trị vật lý, nhưng giá trị này không được
+**DR-09-01** Nối cổng ra của khối nguồn với cổng vào cùng tên ở khối đích
+theo các bảng nối dây. Mỗi tín hiệu phải đúng hướng, độ rộng, dấu và thứ tự
+phần tử.
+
+- Trong các bảng viết gọn, mục `data:32` của nhóm `x` chỉ tín hiệu `x_data`
+  rộng 32 bit. Ký hiệu S chỉ số có dấu. Mặc định là số không dấu. Tín hiệu
+  một bit có thể được ghi bằng tên.
+- **DR-09-02** Các thành phần của mô tả phép và nhãn được đặt bằng 0 nếu phép
+  đó không dùng chúng. Làn bị che có thể vẫn cho ra một giá trị vật lý, nhưng giá trị này không được
   cập nhật trạng thái số học của token.
 
-| Loại | Dây điều khiển ngoài các trường trong bảng | Cạnh chuyển |
+| Kiểu truyền | Tín hiệu điều khiển của nhóm `x` | Cạnh chuyển |
 |----|-----------------|----------------------|
-| Bắt tay | `x_valid` đi xuôi, `x_ready` đi ngược | Cả hai bằng 1 |
-| Cố định | `x_valid` đi xuôi | Mỗi cạnh có `x_valid` bằng 1. Bên phát phải giữ chỗ ở bên nhận trước khi khởi động |
-| Xung | Chính tên trong bảng, một bit đi xuôi | Mỗi cạnh bằng 1 là một sự kiện, kể cả hai cạnh liên tiếp |
-| Mức | Chỉ các trường trong bảng | Đích lấy mẫu ở cạnh sử dụng |
+| Bắt tay | Bên phát đưa ra `x_valid`, bên nhận đưa ra `x_ready` | Cả hai bằng 1 |
+| Cố định | Bên phát đưa ra `x_valid` | Bên nhận lấy dữ liệu ở mỗi cạnh lên của clk có x_valid = 1 |
+| Xung | Bên phát đưa ra tín hiệu một bit mang tên ghi trong bảng | Mỗi cạnh bằng 1 là một sự kiện, kể cả hai cạnh liên tiếp |
+| Mức | Chỉ có các tín hiệu ghi trong bảng | Đích lấy mẫu ở cạnh sử dụng |
 
-: **DR-09-03** Các loại kênh nội bộ. "Cố định" là kênh có độ trễ cố định, không có `ready`.
+: **DR-09-03** Kiểu truyền của các nhóm tín hiệu. Kiểu cố định có độ trễ cố định và dùng `valid` làm tín hiệu điều khiển duy nhất.
 
-Các quy tắc chung cho mọi kênh:
-
-- Mỗi kênh thực hiện tối đa một lần truyền trong mỗi chu kỳ, trong đó tất cả các trường tín hiệu của kênh được truyền đồng thời.
+- Mỗi nhóm truyền tối đa một lần mỗi chu kỳ. Bên nhận lấy các tín hiệu của
+  nhóm ở cùng một cạnh.
 - **DR-09-04** Một yêu cầu đọc cố định ở cạnh $n$ trả đúng một kết quả ở cạnh $n+D$ nếu chưa
-  bị hủy, với $D$ là độ trễ của kênh. Bit hợp lệ vẫn được dịch qua các tầng khi
+  bị hủy, với $D$ là độ trễ của đường đọc. Bit hợp lệ vẫn được dịch qua các tầng khi
   bên phát ngừng phát. Chỉ số và mặt nạ phải được làm trễ cùng dữ liệu.
 - **DR-09-05** Quyết định nhận hay không nhận dùng trạng thái trước cạnh.
 - Dữ liệu không hợp lệ không được gây ra lần ghi, thay đổi tổng, thay đổi nhãn
@@ -49,76 +55,76 @@ năng vẫn quan sát các giao dịch ở cổng ngoài tới khi thu hồi xon
   ra lấy từ khối argmax và các tín hiệu `perf_*` nối với khối thống kê.
 - Cổng bộ nhớ nối với DMA.
 
-Ngoài các tham số tổng hợp chung, DMA dùng năm tham số của cổng bộ nhớ, matmul
-engine dùng `A_TREE_LAT` và `DRN_FIFO_DEPTH`, còn khối hậu xử lý dùng các độ trễ
-và độ sâu ở mục 9.6.2. Các bộ sinh địa chỉ và FIFO nằm trong khối quản lý chúng.
 Các cổng trong phần này là ranh giới chức năng, có hiệu lực kể cả khi hai khối
 được ghép trong cùng một module RTL.
 
-**DR-09-08** Bảng dưới đây quy định khối nào được cập nhật từng trạng thái dùng chung, cùng
-thời điểm bắt đầu giữ và thời điểm trả.
+**DR-09-08** Bảng quy định khối nào cập nhật từng trạng thái dùng chung và
+sự kiện nào làm trạng thái đó thay đổi.
 
-| Trạng thái | Khối quản lý | Bắt đầu giữ hoặc nhận | Hoàn tất hoặc trả |
-|-------|-------|---------------|---------------|
-| Yêu cầu ngoài | DMA | Cạnh chọn | Nhịp đọc cuối hoặc phản hồi ghi, kể cả khi hủy |
-| Hệ số layer và SiLU | DMA | Chọn yêu cầu đầu khi nửa trống | `half_free`, sau khi chốt hệ số cuối của down |
-| W | DMA | Chọn yêu cầu; số từ có sẵn chỉ tăng khi dữ liệu được ghi | Chế độ tách: nhóm 2 đọc từ cuối của khe. Chế độ chung: `last_use` |
-| FIFO xả | Matmul engine | Dành bước có `cap` | Lấy cột 63 |
-| Tài nguyên hậu xử lý | Tầng lấy mục | `drn_valid` và `drn_ready` cùng bằng 1 | Theo từng đường ở mục 9.6 |
-| Tổng bình phương | Bảng tổng bình phương | `square_valid`, ở các bank có bit cho phép bằng 1 | Khi ghi thật; phát `sum_done` nếu mục có `last` |
-| Cờ chờ của bộ điều phối | Bộ điều phối | Xung hiện tại hoặc cờ đang giữ | Theo bước ở mục 8.4.3 |
+| Đối tượng | Khối cập nhật | Khi nào cập nhật |
+|---|---|---|
+| Yêu cầu đọc hoặc ghi ở cổng bộ nhớ | DMA | Bắt đầu theo dõi tại cạnh chọn yêu cầu. Kết thúc theo dõi khi nhận nhịp đọc cuối hoặc phản hồi ghi, kể cả khi lượt bị hủy. |
+| Nửa bộ đệm hệ số layer và SiLU | DMA | Đánh dấu nửa trống là `LOADING` khi chọn yêu cầu nạp đầu tiên. Tầng đọc hệ số phát `half_free` tại cạnh chốt dữ liệu đọc cho mục xả cuối của down. DMA có thể dùng lại nửa đó từ chu kỳ sau. |
+| Bộ đệm trọng số W | DMA | Dành chỗ khi chọn yêu cầu đọc. Chỉ tính một từ là sẵn sàng khi từ đó đã được ghi vào bộ đệm. Ở chế độ tách, giải phóng khe khi nhóm 2 đọc từ cuối của khe. Ở chế độ chung, giải phóng vùng của tile khi `last_use = 1`. |
+| Ngăn FIFO xả | Matmul engine | Dành một ngăn khi chọn bước có `cap`. Ngăn dùng lại được từ chu kỳ sau khi tầng lấy mục nhận cột 63. |
+| Tài nguyên hậu xử lý | Tầng lấy mục | Dành tài nguyên tại cạnh `drn_valid` và `drn_ready` cùng bằng 1. Thời điểm dùng lại tùy đường xử lý, theo mục 9.6. |
+| Ô tổng bình phương | Bảng tổng bình phương | Khi `square_valid = 1`, nhận phần đóng góp cho các bank được bật. Phát `sum_done` tại cạnh ghi thật của mục có `last = 1`. |
+| Cờ hoàn tất công việc | Bộ điều phối | Xét cả xung hoàn tất vừa tới và cờ đã ghi từ chu kỳ trước. Nếu đã dùng để chuyển bước thì xóa cờ. Nếu chưa dùng thì ghi nhớ để xét ở chu kỳ sau, theo mục 8.4.3. |
 
-: Khối quản lý các trạng thái dùng chung.
+: Thời điểm cập nhật các trạng thái dùng chung.
 
-Reset có ưu tiên cao hơn hủy. Hủy có ưu tiên cao hơn mọi cập nhật nội bộ, trừ
-các giao dịch phải hoàn tất ở mục 5.9 và bộ đếm thống kê ở phần 10.
+Tại cạnh lên của `clk`, mỗi khối thực hiện reset nếu reset có hiệu lực.
+Khi reset không có hiệu lực và `kill = 1`, khối vô hiệu hóa công việc nội bộ
+của lượt, kể cả các lần ghi và cờ hoàn tất lẽ ra được cập nhật tại cạnh đó.
+DMA vẫn ghi nhận các lần bắt tay ở cổng bộ nhớ và hoàn tất các giao dịch đã
+chọn theo [mục 5.9](05-dma.md#59-lỗi-phản-hồi). Các bộ đếm cổng bộ nhớ tiếp
+tục cập nhật theo [Phần 10](10-quan-sat.md#1032-chỉ-số-toàn-lượt) tới hết
+`DRAIN`. Ở các cạnh còn lại, mỗi khối cập nhật theo quy tắc hoạt động của nó.
 
 ## 9.2. Phát công việc và nhận kết quả
 
 ### 9.2.1. Cấu hình
 
-| Kênh | Nguồn → đích | Loại và trường |
-|--------|--------------|-------------------------|
-| `start` | Điều phối → DMA, hậu xử lý | Cố định, `prev:10, count:10, logits`. Riêng DMA nhận thêm `load, model_addr:MEM_AW, logits_addr:MEM_AW` |
-| `model` | Điều phối → DMA, mảng, hậu xử lý | Mức, `ok, layers:5, hidden:10, ffn:11, heads:4, kv_heads:2, dim:7, vocab:16` |
-| `run_enable` | Điều phối → DMA | Mức, cho phép các luồng 2–5 chạy |
-| `id` | Điều phối → DMA | Bắt tay, `t:9, token:16` |
-| `emb` | Điều phối → ghi embedding | Bắt tay khởi động, dùng `start_count` đã chốt |
-| `norm` | Điều phối → RMSNorm | Bắt tay, `kind:2, layer:5, first:9, count:10` |
-| `copy` | Điều phối → đọc hệ số | Bắt tay, `layer:5` |
-| `mm` | Điều phối → mảng | Bắt tay, mô tả ở bảng sau |
+| Nhóm tín hiệu | Nguồn → đích | Kiểu truyền | Tín hiệu và độ rộng |
+|---|---|---|---|
+| `start` | Điều phối → DMA, hậu xử lý | Cố định | `start_prev` (10 bit), `start_count` (10 bit), `start_logits` (1 bit). Riêng DMA nhận thêm `start_load` (1 bit), `start_model_addr` (`MEM_AW` bit), `start_logits_addr` (`MEM_AW` bit) |
+| `model` | Điều phối → DMA, mảng, hậu xử lý | Mức | `model_ok` (1 bit), `model_layers` (5 bit), `model_hidden` (10 bit), `model_ffn` (11 bit), `model_heads` (4 bit), `model_kv_heads` (2 bit), `model_dim` (7 bit), `model_vocab` (16 bit) |
+| `run_enable` | Điều phối → DMA | Mức | `run_enable` (1 bit) cho phép các luồng 2–5 chạy |
+| `id` | Điều phối → DMA | Bắt tay | `id_t` (9 bit) là vị trí token trong lượt. `id_token` (16 bit) là ID dùng để chọn bản ghi embedding |
+| `emb` | Điều phối → ghi embedding | Bắt tay khởi động | Khối ghi embedding dùng `start_count` đã chốt |
+| `norm` | Điều phối → RMSNorm | Bắt tay | `norm_kind` (2 bit), `norm_layer` (5 bit), `norm_first` (9 bit), `norm_count` (10 bit) |
+| `copy` | Điều phối → đọc hệ số | Bắt tay | `copy_layer` (5 bit) |
+| `mm` | Điều phối → mảng | Bắt tay | Xem bảng mô tả phép `mm` bên dưới |
 
-: **DR-09-09** Các kênh cấu hình.
+: **DR-09-09** Các nhóm tín hiệu cấu hình.
 
 - `start_valid` xảy ra ở cùng cạnh nhận lệnh hợp lệ. $L_{prev}$, $T$ và
   `cmd_logits_en` được chốt cho cả lượt.
-- Các trường của `model` theo thứ tự bảy tham số ở mục 1.3.2 và chỉ được dùng
+- Bảy tín hiệu tham số của `model` theo thứ tự ở mục 1.3.2 và chỉ được dùng
   khi `model_ok` bằng 1.
 - `norm_kind` bằng 0 cho RMSNorm trước attention, 1 cho RMSNorm trước FFN và 2
   cho RMSNorm cuối.
 - Các bước không thuộc layer decoder nào dùng giá trị layer 31.
 
-| Trường của `mm` | Bit | Giá trị tại cạnh nhận |
+| Tín hiệu của `mm` | Bit | Giá trị tại cạnh nhận |
 |-------|----|-------------------------------|
-| `op, layer` | 4, 5 | Mã phép của [mục 8.5.3](08-bo-dieu-phoi.md#853-mã-và-vị-trí-lỗi), layer của phép |
-| `split, row_en` | 1, 9 | Chế độ và mặt nạ hàng, được bộ điều phối giải mã một lần từ `op, count` theo mục 4.2.3 và 4.8.6 |
-| `first, count` | 9, 10 | $t_0,C$ của phép. QK và PV có $C=1$ |
-| `k_len, keys` | 11, 10 | Số bước tích $K$; số key $L$, chỉ dùng cho QK và PV |
-| `base, span` | 5, 9 | Chỉ số đầu và **số lượng** tile chung, vòng tách hoặc khối key |
+| `mm_op`, `mm_layer` | 4, 5 | Mã phép của [mục 8.5.3](08-bo-dieu-phoi.md#853-mã-và-vị-trí-lỗi), layer của phép |
+| `mm_split`, `mm_row_en` | 1, 9 | Chế độ và mặt nạ hàng, được bộ điều phối giải mã một lần từ `mm_op` và `mm_count` theo mục 4.2.3 và 4.8.6 |
+| `mm_first`, `mm_count` | 9, 10 | $t_0,C$ của phép. QK và PV có $C=1$ |
+| `mm_k_len`, `mm_keys` | 11, 10 | Số bước tích $K$; số key $L$, chỉ dùng cho QK và PV |
+| `mm_base`, `mm_span` | 5, 9 | Chỉ số đầu và **số lượng** tile chung, vòng tách hoặc khối key |
 
-: **DR-09-10** Các trường của mô tả phép `mm`.
+: **DR-09-10** Các tín hiệu mô tả phép `mm`.
 
-- `base` bằng $a$ cho gate và up, bằng 0 cho các phép khác.
-- `span` bằng 1 cho PV và cho mỗi nhánh gate/up, bằng $\lceil L/64\rceil$ cho QK
-  và bằng 256 cho LM head. Với các Linear còn lại, `span` là số tile hoặc số
+- `mm_base` bằng $a$ cho gate và up, bằng 0 cho các phép khác.
+- `mm_span` bằng 1 cho PV và cho mỗi nhánh gate/up, bằng $\lceil L/64\rceil$ cho QK
+  và bằng 256 cho LM head. Với các Linear còn lại, `mm_span` là số tile hoặc số
   vòng của phép. Giá trị lớn nhất là 256 nên vừa 9 bit.
-- Trong mỗi mô tả, chỉ số chạy từ `base` tới `base + span − 1`. Phép cộng này
+- Trong mỗi mô tả, chỉ số chạy từ `mm_base` tới `mm_base + mm_span − 1`. Phép cộng này
   phải được tính đủ rộng trước khi thu hẹp.
 - Số khối token ở chế độ chung là $\lceil C/9\rceil$.
-- Hai nguồn toán hạng được giải mã từ `op` theo
+- Hai nguồn toán hạng được giải mã từ `mm_op` theo
   [mục 8.4.1](08-bo-dieu-phoi.md#841-mô-tả-công-việc).
-
-Điều kiện bắt tay của các kênh như sau.
 
 - **DR-09-11** **`norm`:** bộ điều phối đặt `norm_valid` khi residual và tổng bình phương đã
   được ghi đủ. Khối RMSNorm đặt `norm_ready` khi khối đang rỗi, được quyền dùng
@@ -127,13 +133,13 @@ các giao dịch phải hoàn tất ở mục 5.9 và bộ đếm thống kê �
 - **`emb`:** bộ điều phối đặt `emb_valid` khi đã vào trạng thái `EMB`. Khối ghi
   embedding nhận một lần khi rỗi, kể cả khi chưa có bản ghi nào.
 - **DR-09-12** **`copy` và `mm`:** `copy_valid` và `mm_valid` được giữ độc lập tới khi từng
-  kênh được nhận. Khối chép hệ số chỉ nhận khi đủ điều kiện ở mục 6.3.2. Nếu
+  nhóm được nhận. Khối chép hệ số chỉ nhận khi đủ điều kiện ở mục 6.3.2. Nếu
   mảng nhận `mm` trước, chỉ tầng lấy mục của layer mới phải chờ tới khi chép
   xong.
 - **`id`:** dữ liệu lấy từ thanh ghi chờ ID của bộ điều phối.
 - **DR-09-13** **Mảng nhận `mm`** khi chưa giữ mô tả nào, hoặc từ cạnh ngay sau khi dành chu
   kỳ kết thúc của phép trước. Mảng có thể dành toán hạng đầu ngay tại cạnh nhận
-  nếu đủ điều kiện ở mục 9.4. Nếu cần đổi chế độ hoặc `row_en`, mảng chốt mô tả
+  nếu đủ điều kiện ở mục 9.4. Nếu cần đổi chế độ hoặc `mm_row_en`, mảng chốt mô tả
   mới rồi đợi tới khi rỗi theo mục 4.4.5. Cấu hình cũ vẫn đi theo các bước đang
   trong pipeline.
 

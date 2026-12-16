@@ -5,16 +5,16 @@ date: 2026-11-28
 
 # Mục đích và cách dùng
 
-- Sườn này liệt kê mọi nội dung mà đặc tả lõi tính toán phải có để viết RTL không phải đoán. Khi mọi mục đã có giá trị đã quyết, hoặc là tham số kèm khoảng hợp lệ đã kiểm chứng, đặc tả đủ điều kiện cho [chặng 5 của PLAN](../PLAN.md#5-viết-rtl-và-kiểm-tra-từng-khối).
-- Đây là **sườn, chưa phải đặc tả**. Giá trị ghi ở đây là đề xuất hoặc trỏ tới nguồn hiện có, không phải quyết định. Đặc tả được viết tại [design/compute_core/](../design/compute_core/README.md), mỗi phần ở đây ứng với một file cùng số; sườn là danh sách câu hỏi mà file đó phải trả lời.
-- Phần vỏ `tinyllm_top`, tích hợp SoC và firmware không thuộc đặc tả này; các mục của chúng được theo dõi ở [PLAN chặng 7](../PLAN.md#7-chuẩn-bị-phần-mềm-và-tích-hợp-vào-soc).
+- Sườn này liệt kê mọi nội dung mà đặc tả lõi tính toán phải có để viết RTL không phải đoán. Khi mọi mục đã có giá trị đã quyết, hoặc là tham số kèm khoảng hợp lệ đã kiểm chứng, đặc tả đủ điều kiện cho [chặng 5 của PLAN](../../PLAN.md#5-viết-rtl-và-kiểm-tra-từng-khối).
+- Đây là **sườn, chưa phải đặc tả**. Giá trị ghi ở đây là đề xuất hoặc trỏ tới nguồn hiện có, không phải quyết định. Đặc tả được viết tại [design/compute_core/](../../design/compute_core/README.md), mỗi phần ở đây ứng với một file cùng số; sườn là danh sách câu hỏi mà file đó phải trả lời.
+- Phần vỏ `tinyllm_top`, tích hợp SoC và firmware không thuộc đặc tả này; các mục của chúng được theo dõi ở [PLAN chặng 7](../../PLAN.md#7-chuẩn-bị-phần-mềm-và-tích-hợp-vào-soc).
 
-Nguồn được trích: *contract §x* là [numerical contract](../design/numerical_contract.md); *OS-G* là [os_g_matmul_engine.md](os_g_matmul_engine.md); *dataflow* là [os_g_dataflow.md](os_g_dataflow.md); D0x là [DECISIONS.md](../DECISIONS.md).
+Nguồn được trích: *contract §x* là [numerical contract](../../design/numerical_contract.md); *OS-G* là [os_g_matmul_engine.md](os_g_matmul_engine.md); *dataflow* là [os_g_dataflow.md](os_g_dataflow.md); D0x là [DECISIONS.md](../../DECISIONS.md).
 
 ## Thứ tự làm các phần
 
 Các bước dưới đây ghi trình tự xác lập thiết kế ở Chặng 4. Mốc chốt chính
-thức của đặc tả theo [D07](../DECISIONS.md#d07-thời-điểm-chốt-đặc-tả-nội-bộ-lõi-tính-toán-tinyllm).
+thức của đặc tả theo [D07](../../DECISIONS.md#d07-thời-điểm-chốt-đặc-tả-nội-bộ-lõi-tính-toán-tinyllm).
 
 Các phần phụ thuộc lẫn nhau, nên không viết và chốt lần lượt theo số. Một phần chỉ đi vào chi tiết khi các mục phần 0 mà nó phụ thuộc đã chốt. Thứ tự làm:
 
@@ -113,7 +113,7 @@ Lõi chỉ có bốn giao diện, cộng xung nhịp và reset. Mọi chi tiết
 | # | Mục | Ảnh hưởng tới lõi | Hiện có / đề xuất |
 |---|---|---|---|
 | B0 | Mục tiêu hiệu năng: ms/token khi decode, thời gian prefill ở $T = 512$ | Chọn $M$, $G$, kênh DDR | Lấy theo S1–S4 |
-| B1 | Mức tự chủ của lõi | Bộ điều phối; đường đưa token từ argmax quay lại embedding | Đề xuất: một lệnh chạy trọn một lượt, từ embedding tới argmax. Chế độ tự sinh $N$ token tới EOS là tùy chọn; nếu chọn thì phải sửa phân chia ở [PROJECT §5](../PROJECT.md#5-phân-chia-firmwarecpu-rv32i-và-rtl), nơi firmware đang điều khiển vòng sinh |
+| B1 | Mức tự chủ của lõi | Bộ điều phối; đường đưa token từ argmax quay lại embedding | Đề xuất: một lệnh chạy trọn một lượt, từ embedding tới argmax. Chế độ tự sinh $N$ token tới EOS là tùy chọn; nếu chọn thì phải sửa phân chia ở [PROJECT §5](../../PROJECT.md#5-phân-chia-firmwarecpu-rv32i-và-rtl), nơi firmware đang điều khiển vòng sinh |
 | B2 | Ngữ nghĩa lệnh và KV | Bộ điều phối, KV cache, kiểm tra lỗi | KV giữ lại giữa các lệnh; lõi từ chối $L_{prev} + T > 512$. Còn mở: có cho prefill chia đoạn không ($L_{prev} > 0$, $T > 1$; contract §5 cho phép) |
 | B3 | Chính sách chọn token | Dữ liệu lõi xuất ra | Greedy argmax, hòa thì chọn ID nhỏ nhất (contract §11). Muốn lấy mẫu kiểu khác thì lõi phải xuất logits |
 | B4 | Dữ liệu xuất ngoài token | Cổng ghi | Logits của token cuối, bộ đếm. Không dump tensor trung gian; boundary bên trong so với golden bằng testbench |
@@ -130,7 +130,7 @@ Lõi chỉ có bốn giao diện, cộng xung nhịp và reset. Mọi chi tiết
 ## 0.6. Điều kiện chốt phần 0
 
 - Mọi mục từ 0.1 đến 0.5 có giá trị đã quyết hoặc khoảng hợp lệ. Đại lượng chưa đo được thì thành tham số kèm khoảng.
-- Quyết định có ảnh hưởng lâu dài được ghi vào DECISIONS.md; quyết định thuộc giao diện dùng chung ghi theo [PROJECT_MANAGEMENT](../../../../docs/PROJECT_MANAGEMENT.md).
+- Quyết định có ảnh hưởng lâu dài được ghi vào DECISIONS.md; quyết định thuộc giao diện dùng chung ghi theo [PROJECT_MANAGEMENT](../../../../../docs/PROJECT_MANAGEMENT.md).
 
 # Phần 1. Tổng quan kiến trúc lõi
 
@@ -147,7 +147,7 @@ Phải xác định:
 
 Phải xác định:
 
-- Phiên bản và candidate áp dụng theo [numerical contract v2.0](../design/numerical_contract.md). Candidate hiện hành là [`w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut_g8`](../../quantize/results/numerical/shared_smooth/artifact_fold/config.json), dùng bộ tham số nguồn `w8a12kv8_smoothquant_shared`. Q/K/V dùng chung một vector smoothing, gate/up dùng chung một vector khác. RMSNorm dùng R192, RoPE dùng hệ số 16 bit, Softmax dùng bảng mũ trực tiếp và chuẩn hóa sau EV (E8), SiLU tra bảng sinh từ hàm thực, phép cộng residual căn hai nhánh với 8 bit lẻ.
+- Phiên bản và candidate áp dụng theo [numerical contract v2.0](../../design/numerical_contract.md). Candidate hiện hành là [`w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut_g8`](../../../quantize/results/numerical/shared_smooth/artifact_fold/config.json), dùng bộ tham số nguồn `w8a12kv8_smoothquant_shared`. Q/K/V dùng chung một vector smoothing, gate/up dùng chung một vector khác. RMSNorm dùng R192, RoPE dùng hệ số 16 bit, Softmax dùng bảng mũ trực tiếp và chuẩn hóa sau EV (E8), SiLU tra bảng sinh từ hàm thực, phép cộng residual căn hai nhánh với 8 bit lẻ.
 - Bảng ánh xạ từ mỗi boundary trong `config.formats` sang module tạo ra và module nhận; độ rộng logic lớn nhất ở từng cổng datapath.
 - Các phép tính nền dùng chung (RNE, `rshift_RNE`, saturation, requant theo cặp $M$, shift): cổng, độ rộng tích, số tầng pipeline, độ trễ, số bản sao theo throughput ở phần 6.
 - Lõi không có khác biệt số học so với contract hiện hành. Thay đổi số học mới được cập nhật vào contract và đánh giá theo D03, D05, D06 trước khi hiện thực RTL.

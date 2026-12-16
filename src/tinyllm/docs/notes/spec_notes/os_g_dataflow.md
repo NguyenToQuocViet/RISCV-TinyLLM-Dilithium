@@ -33,7 +33,7 @@ date: 2026-12-04
 
 - Mọi phép trên OS-G có dạng $Y = X \cdot B$: ma trận trái $X$ (activation, $Q$ hoặc $E$, phía 12 bit) vào **cạnh trái**, mỗi hàng của $X$ vào một hàng của mảng; ma trận trên $B$ ($W^{\mathsf T}$, $K^{\mathsf T}$ hoặc $V$, phía 8 bit) vào **cạnh trên**, mỗi cột của $B$ vào một cột của mảng; chiều chung của hai ma trận chạy theo **thời gian**, mỗi chu kỳ một bước. Kết quả nằm yên trong ô, xong thì xả ra.
 - **Prefill**: 9 hàng dùng chung một luồng 64 byte mỗi chu kỳ. **Decode**: 3 nhóm nhận 3 luồng khác nhau: 3 tile đầu ra (Linear, LM head), hoặc $K$, $V$ của 3 head K/V (QK, PV), mỗi nhóm một head K/V.
-- Ghi chú này vẽ lại đề xuất trong [os_g_matmul_engine.pdf](os_g_matmul_engine.pdf) (gọi tắt là *ghi chú chính*) với kích thước mảng đã chốt ở [đặc tả lõi, phần 4](../design/compute_core/04-matmul-os-g.md): $9 \times 64$, 3 nhóm, mỗi nhóm 3 hàng. Ghi chú chính vẫn dùng kích thước đề xuất cũ $24 \times 64$, 4 nhóm. Chưa có RTL. Chi tiết tự suy ra thêm được ghi *suy ra*.
+- Ghi chú này vẽ lại đề xuất trong [os_g_matmul_engine.pdf](os_g_matmul_engine.pdf) (gọi tắt là *ghi chú chính*) với kích thước mảng đã chốt ở [đặc tả lõi, phần 4](../../design/compute_core/04-matmul-os-g.md): $9 \times 64$, 3 nhóm, mỗi nhóm 3 hàng. Ghi chú chính vẫn dùng kích thước đề xuất cũ $24 \times 64$, 4 nhóm. Chưa có RTL. Chi tiết tự suy ra thêm được ghi *suy ra*.
 - Attention khi prefill có hai cách xếp hàng, vẽ cạnh nhau để đối chiếu; đặc tả chưa chọn.
 
 # Cách đọc hình

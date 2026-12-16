@@ -34,7 +34,7 @@ date: 2026-12-04
   - **Xả theo cột**: chuỗi chạy ngang từng hàng. Mỗi chu kỳ ra một cột của tile, tức 9 giá trị qua 9 **làn**. Một tile xả trong 64 chu kỳ.
 - Trong mảng, hai cách tốn như nhau: 576 thanh ghi đệm 32 bit. Chúng khác nhau ở **dạng dòng dữ liệu ra**, và dạng này quyết định khối hậu xử lý cùng cách ghi vào bộ nhớ.
 - Mỗi cách có cái giá riêng; hình và bảng ở mục 7 liệt kê đủ. Ghi chú này **đề xuất xả theo cột**. Lý do chính: khối hậu xử lý chỉ cần 9 làn, và mỗi làn là một hàng (token hoặc head), khớp với nơi kết quả được dùng tiếp. Mọi phép đặt trên đường xả đều nhân lên theo số làn (xem [os_g_on_the_fly.pdf](os_g_on_the_fly.pdf)).
-- Giả định: mảng $9 \times 64$ ([đặc tả, phần 4](../design/compute_core/04-matmul-os-g.md)); prefill attention theo **cách B** (9 hàng là 9 head của một token, đề xuất, chưa chốt); điểm QK, Q và context là signed 8 (`config.formats`). Số liệu là ước tính, *suy ra* từ các giả định này.
+- Giả định: mảng $9 \times 64$ ([đặc tả, phần 4](../../design/compute_core/04-matmul-os-g.md)); prefill attention theo **cách B** (9 hàng là 9 head của một token, đề xuất, chưa chốt); điểm QK, Q và context là signed 8 (`config.formats`). Số liệu là ước tính, *suy ra* từ các giả định này.
 
 Màu trong hình: xanh dương là mảng và phép tính; vàng cam là kết quả và đường xả; xanh ngọc là bộ nhớ; đỏ là chỗ phải chờ hoặc xung đột. Mảng vẽ 8 cột thay cho 64.
 

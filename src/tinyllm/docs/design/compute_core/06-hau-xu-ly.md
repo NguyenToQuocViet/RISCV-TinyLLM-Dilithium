@@ -360,7 +360,7 @@ giới hạn giữ chỗ ở mục 9.6.2.
 RTL được đối chiếu với golden ở hai điểm: mã tại `sat` trước khối theo phép và
 mã tại `result` sau khối theo phép. Việc đối chiếu áp dụng cho cả các tensor
 không được lưu vào bộ nhớ. Với đường không tạo `result`, testbench lấy mẫu trực
-tiếp tại khối nhận theo [mục 10.2](10-quan-sat.md#102-ánh-xạ-mã-và-điểm-so).
+tiếp tại khối nhận.
 
 ## 6.9. RoPE
 

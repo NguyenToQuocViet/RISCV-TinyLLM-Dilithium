@@ -1,6 +1,6 @@
 # Cơ sở lựa chọn thiết kế lõi TinyLLM
 
-Ghi chú này giải thích các lựa chọn trong [đặc tả lõi](../design/compute_core/README.md).
+Ghi chú này giải thích các lựa chọn trong [đặc tả lõi](../../design/compute_core/README.md).
 Khi viết RTL, tra quy tắc và trạng thái chốt trong từng phần. Các con số
 so sánh dưới đây là ước tính, trừ kết quả đo được ghi rõ.
 [Bản ghi quyết định ngày 2026-12-15](#quyết-định-sau-rà-soát-ngày-2026-12-15)
@@ -24,7 +24,7 @@ tổng hợp các thay đổi trước khi viết RTL.
 - **DDR và xung nhịp.** Một kênh riêng tránh tranh băng thông với CPU và
   Dilithium khi đọc 128,25 MiB W mỗi token. Refresh, đổi hàng và đổi chiều
   làm giảm băng thông. Mức 8 yêu cầu chờ tạo dự phòng so với 5 yêu cầu ở
-  [S2](../design/compute_core/00-ranh-gioi.md#03-giả-định-hệ-thống).
+  [S2](../../design/compute_core/00-ranh-gioi.md#03-giả-định-hệ-thống).
   Với DDR4-2400, MIG tỉ lệ 4:1 đưa 512 bit ở 300 MHz, đủ 19,2 GB/s.
   Ở 250 MHz, giới hạn 16,0 GB/s có thể làm decode chậm thêm khoảng 8%
   ở đầu cao của S2. Địa chỉ 31 bit bao phủ cả kênh.
@@ -32,7 +32,7 @@ tổng hợp các thay đổi trước khi viết RTL.
   chậm qua ranh giới SLR. Theo AMD DS923, ở VCCINT 0,85 V, tần số tối đa
   (FMAX) của riêng DSP48E2 là 775 MHz, của URAM có thanh ghi đầu ra là 600 MHz.
   Ở 0,72 V, giới hạn thấp hơn khoảng 17–21%. Cần kiểm tra phiên bản board.
-- **Prefill không có tiền tố.** Theo [lịch phát của mảng](../design/compute_core/04-matmul-os-g.md#414-hệ-quả),
+- **Prefill không có tiền tố.** Theo [lịch phát của mảng](../../design/compute_core/04-matmul-os-g.md#414-hệ-quả),
   với $T\ge4$ và $I=\lceil T/9\rceil$, số bước Linear là
   $29\cdot55.296I+3.456I+17.280$. Đặt
   $a(L)=64\lceil L/64\rceil+\max(L,64)$. QK và PV cần
@@ -43,14 +43,14 @@ tổng hợp các thay đổi trước khi viết RTL.
   RMSNorm, kết thúc, phụ thuộc ghi, LM head, argmax, chờ dữ liệu và
   chờ nhận kết quả. Không cộng cơ học các khoảng có thể chồng lấp.
 - **Decode.** Nếu giữ được luồng đọc liên tục, lấy
-  [số byte mỗi token](../design/compute_core/03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển)
+  [số byte mỗi token](../../design/compute_core/03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển)
   chia cho băng thông S2 (13,4–17,3 GB/s) được 7,9–10,2 ms/token.
   Ở 300 MHz và 57,7 byte mỗi chu kỳ, mảng có thể ngừng nhận trọng số
   tổng cộng khoảng 43.000 chu kỳ mỗi layer nếu bộ đệm còn chỗ.
 
 ## Số học và điều khiển
 
-- **Làm tròn.** Trong [công thức RNE](../design/compute_core/02-so-hoc.md#231-làm-tròn-rne),
+- **Làm tròn.** Trong [công thức RNE](../../design/compute_core/02-so-hoc.md#231-làm-tròn-rne),
   viết $n=2^s u+r$ với $u=\lfloor n/2^s\rfloor$ và $0\le r<2^s$.
   Bit $n_s$ là bit thấp nhất của $u$. Cộng $2^{s-1}-1+n_s$ trước khi dịch
   chỉ làm thương tăng khi $r>2^{s-1}$ hoặc khi đúng nửa và $u$ lẻ.
@@ -71,7 +71,7 @@ tổng hợp các thay đổi trước khi viết RTL.
 
 - **Trọng số.** Căn mục theo 4 KiB cho phép DMA phát yêu cầu trọn khối.
   Cả khối layer và khối toàn cục đều có các khoảng đệm về biên bảng.
-  Trong [bố trí W](../design/compute_core/03-du-lieu-bo-nho.md#313-trọng-số-decoder),
+  Trong [bố trí W](../../design/compute_core/03-du-lieu-bo-nho.md#313-trọng-số-decoder),
   chuyển vị sẵn trên máy tính tránh đổi thứ tự trong lõi. Xen ba tile
   trong DDR buộc prefill đọc cách quãng hoặc giữ cả ba tile down
   (3 × 96 KiB) cùng các tile kế. Tách gate và up cho phép đổi thứ tự đọc
@@ -161,7 +161,7 @@ tổng hợp các thay đổi trước khi viết RTL.
   giúp prefill ngắn khi $T=2,3$ và tiền tố dài, nhưng không rút ngắn
   attention. Giảm còn 96 KiB chỉ giữ vừa một tile down và mất khả năng
   nạp trước trọn tile kế. Kiểm tra riêng decode theo
-  [mục 5.4.5](../design/compute_core/05-dma.md#545-điều-kiện-để-ddr-không-phải-chờ).
+  [mục 5.4.5](../../design/compute_core/05-dma.md#545-điều-kiện-để-ddr-không-phải-chờ).
   Ước lượng cũ $(196.608-8\cdot4.096)/57{,}7$ cho khoảng 2.839 chu kỳ
   giả sử đệm trống và DDR cấp đều. Không dùng nó làm bảo đảm vì một khe
   phải giữ cả ba mẩu và dữ liệu có thể trở về liên tục ở tốc độ đỉnh.
@@ -356,7 +356,7 @@ tổng hợp các thay đổi trước khi viết RTL.
 
 - **Giữ tile W qua mọi khối token.** Khi $T=512$, một tile phục vụ 57
   khối token. Đưa vòng khối token ra ngoài mà không giữ được ma trận
-  sẽ đọc một tile tới 57 lần. Trật tự ở [mục 7.1](../design/compute_core/07-lich-thuc-thi.md#71-thứ-tự-và-phụ-thuộc)
+  sẽ đọc một tile tới 57 lần. Trật tự ở [mục 7.1](../../design/compute_core/07-lich-thuc-thi.md#71-thứ-tự-và-phụ-thuộc)
   giữ lưu lượng W độc lập với $T$. Đánh đổi là phải giữ activation của cả
   lượt. Vùng product dùng lại chỗ của Q và context nên vẫn vừa ngân sách.
 - **Q, K rồi V ở layer thường.** V không đi qua RoPE. Trong khi mảng tính V,
@@ -543,7 +543,7 @@ trỏ, khoảng chờ và hủy. Thêm ngăn không sửa được lịch phát 
 
 ## Quyết định sau rà soát ngày 2026-12-15
 
-Áp dụng cho bản sửa của [đặc tả](../design/compute_core/README.md).
+Áp dụng cho bản sửa của [đặc tả](../../design/compute_core/README.md).
 Giữ số học v2.0, định dạng model trong DDR và các giả định S1–S6.
 Không thêm chân ở biên lõi. Các quy tắc trao đổi với phần vỏ dưới đây
 là điều kiện ghép lõi cần kiểm lại khi tích hợp. Việc duyệt S1–S6
@@ -552,7 +552,7 @@ trên nền `0a34fe8`. Mỗi quyết định dưới đây có thể đọc đ�
 
 ### Lệnh, bộ nhớ và hủy
 
-- **P0.2, P1.4.** [Phần 0](../design/compute_core/00-ranh-gioi.md#023-cổng-token)
+- **P0.2, P1.4.** [Phần 0](../../design/compute_core/00-ranh-gioi.md#023-cổng-token)
   dùng `st_err` làm mốc bỏ token đang chờ. Phần vỏ không thấy `kill`
   nội bộ, còn `tok_in_ready=0` cũng có thể do thiếu chỗ. Chờ tới khi
   thấy lỗi rồi bỏ cả token chưa chuyển tránh kẹt nếu xóa lỗi ngay cạnh
@@ -560,7 +560,7 @@ trên nền `0a34fe8`. Mỗi quyết định dưới đây có thể đọc đ�
   yêu cầu đã đưa ra vẫn ràng buộc hai bên. Trả đọc từ cạnh sau nhận
   địa chỉ và trả ghi từ cạnh sau khi đủ địa chỉ và dữ liệu giúp dùng
   FIFO yêu cầu đồng bộ, không phải chuyển tắt metadata trên cùng cạnh.
-- **P1.3.** [DMA](../design/compute_core/05-dma.md#52-các-luồng)
+- **P1.3.** [DMA](../../design/compute_core/05-dma.md#52-các-luồng)
   chốt lựa chọn trước khi phát, phân biệt giữ chỗ và đã được nhận.
   Chấp nhận thêm một cạnh giữa hai yêu cầu để tách phân xử khỏi
   `ready`. Một burst W dài 64 nhịp nên không cần chọn lại cùng cạnh.
@@ -585,7 +585,7 @@ trên nền `0a34fe8`. Mỗi quyết định dưới đây có thể đọc đ�
   $32+257+1.024+193+576+2=2.084$ từ cần ghi, 158 lỗ trong 2.242
   vị trí đầu và 830 từ đuôi. Vẫn phải nhận và kiểm lỗi tới cuối.
   Tương tự, ngăn embedding dành cho một ID xuyên cả hai đoạn.
-- **P0.1, P2.3.** [Nửa hệ số và SiLU](../design/compute_core/05-dma.md#55-hệ-số-layer-và-nạp-sẵn-layer-0)
+- **P0.1, P2.3.** [Nửa hệ số và SiLU](../../design/compute_core/05-dma.md#55-hệ-số-layer-và-nạp-sẵn-layer-0)
   có cùng vòng đời. Chỉ yêu cầu đầu cần nửa trống, mọi lần ghi cần
   nửa đang nạp. Mở đọc sau khi ghi cặp SiLU cuối để không lẫn hai
   layer. Dùng lại trạng thái và số layer của nửa 0 khi nhận lệnh
@@ -594,7 +594,7 @@ trên nền `0a34fe8`. Mỗi quyết định dưới đây có thể đọc đ�
 
 ### Thời điểm và quyền sở hữu dữ liệu
 
-- **P0.4.** [RoPE](../design/compute_core/06-hau-xu-ly.md#695-nhận-mục-lịch-phát-và-mục-ra)
+- **P0.4.** [RoPE](../../design/compute_core/06-hau-xu-ly.md#695-nhận-mục-lịch-phát-và-mục-ra)
   dùng chung N1 cho tích pha và $P_0$. Nếu $P_0$ trễ 5 cạnh, làn 7
   của cặp trước dùng N1 ở cạnh 19 và làn 8 ở 21. Nhận cặp kế tại 19
   làm trùng cả hai cạnh. Giữ cùng pha cho mọi lần nhận lẻ, kể cả
@@ -602,7 +602,7 @@ trên nền `0a34fe8`. Mỗi quyết định dưới đây có thể đọc đ�
   cạnh khi mở lại, giữ nhịp 18 khi liên tục, tránh thêm một DSP hoặc
   hàng đợi phân xử. Bit dự báo ở đầu đường và thanh ghi chẵn thật ở
   cuối đường có thể khác nhau trong $P$ cạnh nên giữ cả hai.
-- **P1.1, P1.2, P1.11.** [Mốc thời gian OS-G](../design/compute_core/04-matmul-os-g.md#445-đổi-phép-và-đổi-chế-độ)
+- **P1.1, P1.2, P1.11.** [Mốc thời gian OS-G](../../design/compute_core/04-matmul-os-g.md#445-đổi-phép-và-đổi-chế-độ)
   tách cạnh dành $n$ và cạnh nạp gốc $f=n+H$. Độ lệch nhóm $g$
   cộng nắn lệch $2-g$ luôn bằng 2. Không cộng hai trường hợp xấu
   nhất của hai nhóm khác nhau. Viết cột cuối tại $f+D+66$, đổi hàng
@@ -612,7 +612,7 @@ trên nền `0a34fe8`. Mỗi quyết định dưới đây có thể đọc đ�
   dữ liệu DSP. Cấu hình thanh ghi cascade khớp AREG và BREG, đưa
   carry không dùng về 0 để mô hình tương đương phép cộng đã chọn
   theo [AMD UG579](https://docs.amd.com/api/khub/documents/pTysoma4TYgNH95BrY1Sbw/content#page=30).
-- **P0.5, P1.7, P2.1, P2.13.** [Phạm vi token](../design/compute_core/04-matmul-os-g.md#486-layer-cuối-khi-prefill)
+- **P0.5, P1.7, P2.1, P2.13.** [Phạm vi token](../../design/compute_core/04-matmul-os-g.md#486-layer-cuối-khi-prefill)
   dùng $C$ của phép và vị trí thật. Với $T=512$, token 511 ở làn 7
   khối 56 của norm nhưng ở hàng 0, 3, 6 của Q tách. Giữ `row_en`
   và `split` dưới dạng dây giải mã chung. Mặt nạ kết quả còn phải
@@ -639,7 +639,7 @@ trên nền `0a34fe8`. Mỗi quyết định dưới đây có thể đọc đ�
   phát 576 bước của mảng làm khoảng cách giữa hai lần đầy. Mỗi bank
   xả nửa đầy cũ nhất độc lập. Hai cờ K và V cuối phân biệt hết việc
   với lúc bộ gom còn trống trước khi nhận dữ liệu.
-- **P1.11.** [Bảng giới hạn pipeline](../design/compute_core/09-giao-dien-noi-bo.md#962-thời-điểm-trả-chỗ)
+- **P1.11.** [Bảng giới hạn pipeline](../../design/compute_core/09-giao-dien-noi-bo.md#962-thời-điểm-trả-chỗ)
   phân biệt số cạnh thực của từng đường với ngân sách của cả lịch.
   Khi FIFO đã ghi còn cần một cạnh để lấy và một cạnh để tái cấp.
   Đường chỉ trả chỗ cần ít hơn một cạnh. Độ trễ của các khối dựa trên

@@ -331,7 +331,7 @@ ngoài từ vựng, lỗi phản hồi đọc và lỗi phản hồi ghi.
 **DR-00-38** **Lượt xong** tại cạnh mà bên ngoài nhận token ra. Lõi chỉ đưa token ra khi đã
 có kết quả argmax và DMA đã hoàn tất mọi giao dịch của lượt mà không có lỗi.
 
-Kết quả quan sát qua cổng được quy định tại [mục 10.1](10-quan-sat.md#101-lấy-mẫu-trong-mô-phỏng).
+Giới hạn quan sát qua cổng lõi theo [mục 10.1](10-quan-sat.md#101-giới-hạn-quan-sát-qua-cổng-lõi).
 
 ### 0.2.6. Xung nhịp và reset
 

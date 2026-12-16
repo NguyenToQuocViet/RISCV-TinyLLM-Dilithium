@@ -5,8 +5,8 @@ dưới đây là nội dung dự kiến. Bằng chứng Chặng 4 ghi riêng tr
 [Trình tự ghép](compute_core_rtl.md)
 quy định khi nào cần từng phép kiểm. Mục tiêu và quyền quyết định chuyển chặng
 theo [PLAN](../PLAN.md#5-viết-rtl-và-kiểm-tra-từng-khối) và [D04–D08](../DECISIONS.md#d04-hoàn-thành-đặc-tả-thiết-kế-trước-khi-viết-rtl-đầy-đủ).
-[Bản nháp ca kiểm thử](../verification/compute_core.md) chỉ dùng tham khảo.
-Ghi kết quả và bằng chứng Chặng 5–6 trong [sổ kết quả](../verification/compute_core_results.md).
+Ghi tóm tắt kết quả Chặng 5–6 và liên kết tới bằng chứng trong
+[sổ kết quả](../verification/compute_core_results.md).
 Xem trạng thái bàn giao từng mốc tại [kế hoạch RTL](compute_core_rtl.md#theo-dõi-tiến-độ).
 
 - [Môi trường và dữ liệu](#môi-trường-và-cách-chạy) · [Đóng gói](#dữ-liệu-và-ảnh-ddr) · [Đối chiếu](#đối-chiếu-theo-tọa-độ)
@@ -168,40 +168,149 @@ hàm số học tương ứng. Với layer, cắt dữ liệu đầu vào và k�
 lượt golden đầy đủ, gồm residual, tổng bình phương và KV cũ. Với toàn lõi, cấp
 cùng ID và vị trí tăng từ tiền tố đã cắt. Giữ bản KV chuẩn độc lập qua lệnh.
 
-**Kiểm bộ đối chiếu V-MẪU** theo [§10.1–10.2](../design/compute_core/10-quan-sat.md#101-lấy-mẫu-trong-mô-phỏng)
-và [§6.8](../design/compute_core/06-hau-xu-ly.md#68-điểm-quan-sát). Trước ghép, cố ý
-bỏ, lặp, đảo, sai dấu, sai làn và đổi một bit của một mẫu để chứng minh bộ kiểm
-bắt được từng lỗi. Mọi điểm kiểm dùng tín hiệu nội bộ trong mô phỏng, không thêm
-cổng phần cứng. Tại cạnh lên dùng trạng thái trước cập nhật cho bắt tay, kênh
-cố định có valid, xung, lần ghi vật lý và byte enable. Đọc thanh ghi kết quả
-sau cạnh cập nhật cuối. Không làm chậm RTL khi chờ golden.
+### Lấy mẫu và báo sai lệch
 
-| Điểm lấy | Khôi phục và đối chiếu |
+**Kiểm bộ đối chiếu V-MẪU.** Dùng các điểm quan sát ở
+[§6.8](../design/compute_core/06-hau-xu-ly.md#68-điểm-quan-sát),
+[bảng ánh xạ tensor](#ánh-xạ-các-tensor-có-tên-trong-configformats) và
+[bảng đối chiếu KV, biến nội bộ và kết quả lệnh](#đối-chiếu-kv-biến-nội-bộ-và-kết-quả-lệnh).
+Testbench quan sát tín hiệu nội bộ trong mô phỏng theo
+[DR-10-01](../design/compute_core/10-quan-sat.md#101-giới-hạn-quan-sát-qua-cổng-lõi).
+Trước khi ghép, cố ý bỏ, lặp, đảo, sai dấu, sai làn và đổi một bit của mẫu.
+Bộ đối chiếu phải phát hiện từng loại lỗi.
+
+| Điểm quan sát | Khi nào lấy mẫu |
 |---|---|
-| `drn`, `lane`, `sat`, `result`, `out` | Dùng [nhãn của chính mục](../design/compute_core/09-giao-dien-noi-bo.md#951-mã-hóa), mask, cột c, làn m=3g+r. Chung lấy token nhãn cộng m và kênh 64j+c. Tách lấy token nhãn cộng r và kênh 64(3p+g)+c. LM chỉ làn 0,3,6. So tổng, hệ số, mã trước và sau khối, kể cả đường không lưu |
-| Q, K, V | Áp π một lần khi về chiều gốc của Q/K. Sau quay, byte thấp ứng với c−1 và byte cao ứng với c. Tách `result` K và `sat` V khỏi 453 tên. V giữ chiều gốc |
-| QK và PV | Head m, key 64b+c hoặc chiều c. Mỗi hàng đúng L điểm hữu ích. Cột thừa vật lý bằng 0 và không góp max, tổng. Golden phần mềm có cả điểm bị che. Chỉ so điểm hợp lệ. Không cho phép phát khối sau đường chéo |
-| `row, eg, exp, den, div_in, div_out, pv` | Tính độc lập từ điểm và LUT gốc. Đếm riêng từng luồng theo hàng, key, head khi thực sự chuyển. Hai phía FIFO E mỗi bên L lần × 9 mã, đủ chín tổng và chín cặp mỗi hàng. Context so cả tại sat và ghi |
-| `emb_x, square, sum_q, norm_u, norm_y, write` | Dùng t,k hoặc khối × 9 cộng làn bật. Kiểm từng đóng góp vào bank, tổng và cặp chuẩn hóa từ mã residual chuẩn. Kiểm riêng bank, ô, bit mở rộng và mặt nạ ghi theo §3.2.3 |
-| `collect, kv_wr, kv_q` | Giải §3.3.4 với bank là KV head, K lấy vị trí từ khối và byte, V lấy vị trí từ từ nhớ và chiều từ byte. So cả đọc lại với KV của golden. Mỗi loại K/V có 3 × T × 64 byte mới mỗi layer, mỗi byte ghi đúng một lần. Cấm cả ghi lại cùng mã vào tiền tố |
-| LM, argmax, token và DDR | So đủ 49152 logit S8 hàng cuối kể cả khi tắt ghi. Kiểm logit tốt nhất, ID giữ và ID bàn giao. Ghép dữ liệu DDR theo thứ tự yêu cầu dù dữ liệu đi trước địa chỉ, so lại vùng đích và mọi phản hồi |
+| Nhóm tín hiệu bắt tay | Một mẫu ở mỗi cạnh lên có cả `valid` và `ready` bằng 1 ngay trước khi thanh ghi cập nhật. |
+| Nhóm tín hiệu có độ trễ cố định | Một mẫu ở mỗi cạnh lên có `valid = 1` ngay trước khi thanh ghi cập nhật. |
+| Xung | Đọc giá trị xung trước khi thanh ghi cập nhật ở cạnh lên. |
+| Cổng ghi bộ nhớ | Lấy mẫu ở từng lần ghi vật lý theo tín hiệu và byte bật ghi trước khi thanh ghi cập nhật. |
+| Kết quả trong thanh ghi | Đọc giá trị sau cạnh cập nhật cuối. |
 
-Lập trước tập khóa `(lượt, điểm, tên, layer, t, k hoặc head và chiều/key)`
-theo [§10.2.1](../design/compute_core/10-quan-sat.md#1021-các-tensor-có-tên-trong-configformats)
-cho từng lần tạo và từng lần lưu riêng. Dùng đúng 15 tên mỗi layer và ba tên
-toàn cục. Với 29 layer đầu tính mọi token, layer 29 khi prefill chỉ giữ đủ
-T cho norm đầu và K/V, phần còn lại chỉ token cuối. Chuẩn hóa cuối và LM luôn
-chỉ hàng cuối. Từng mã hợp lệ phải đúng tuyệt đối, đúng độ rộng logic, dấu
-và phần mở rộng. Xóa khóa đúng một lần. Bắt tọa độ ngoài tập, thừa, thiếu,
+Nếu golden chưa có dữ liệu khi RTL phát mẫu, testbench lưu mẫu để so sau.
+Testbench không làm chậm RTL để chờ golden. Với sai lệch đầu tiên, ghi chu kỳ,
+lượt, tọa độ logic, mã mong đợi và mã thực tế. Với dữ liệu trên đường xả,
+ghi thêm nhãn, cột và làn. Với lần ghi bộ nhớ, ghi thêm bank, địa chỉ và
+mặt nạ byte.
+
+Khi lấy mẫu ở `drn`, `lane`, `sat`, `result` hoặc `out`, dùng
+[nhãn đi cùng mục](../design/compute_core/09-giao-dien-noi-bo.md#951-mã-hóa),
+mặt nạ, cột $c$ và làn $m=3g+r$. Nhãn xác định tensor ngay cả khi bộ điều
+phối đã chuyển sang phép khác. Ở chế độ chung, token bằng token trong nhãn
+cộng $m$, còn kênh là $64j+c$. Ở chế độ tách, token bằng token trong nhãn cộng
+$r$, còn kênh là $64(3p+g)+c$. Với LM head chỉ xét các làn 0, 3 và 6. So cả
+tổng, hệ số và mã trước và sau khối, kể cả đường không lưu. Với đường không
+tạo `result`, lấy mẫu trực tiếp tại khối nhận.
+
+Đánh số lượt tại cạnh nhận lệnh. Lưu $L_{prev}$, $T$, trạng thái model,
+tiền tố KV và dãy ID đã nhận. RTL và golden dùng cùng mã trọng số, hệ số và
+bảng tra. Từ lệnh, kích thước model và
+[phạm vi tính ở §7.1.1](../design/compute_core/07-lich-thuc-thi.md#711-vòng-lặp-của-một-lượt),
+lập trước tập khóa `(lượt, điểm, tên, layer, t, k hoặc head và chiều/key)`
+theo [bảng ánh xạ tensor](#ánh-xạ-các-tensor-có-tên-trong-configformats)
+cho từng lần tạo và từng lần lưu riêng. Vị trí token tuyệt đối là $L_{prev}+t$.
+Khôi phục tọa độ từ tín hiệu RTL và ghép với mẫu golden theo khóa tương ứng.
+Dùng phạm vi token ở bảng ánh xạ. Mỗi mã hợp lệ phải khớp từng bit theo độ
+rộng logic và dấu quy định. Kiểm riêng các bit mở rộng. Xóa khóa đúng một
+lần. Bắt tọa độ ngoài tập, thừa, thiếu,
 trùng và sai thứ tự từng kênh, không ép thứ tự giữa luồng độc lập. Khi giao
 token phải hết mọi khóa, hàng đợi và nợ của lượt. Kiểm tiếp xung done, lệnh
-kế và không có ghi muộn. Khi hủy, giữ sai lệch trước hủy, bỏ yêu cầu đủ kết quả
-của lượt dở, tiếp tục kiểm thu hồi. Chỉ cập nhật cache chuẩn khi thành công,
-bỏ đuôi cũ, dùng đúng tiền tố còn hiệu lực sau lỗi và bỏ toàn bộ khi reset.
+kế và không có ghi muộn. Khi reset hoặc hủy, giữ sai lệch đã phát hiện và bỏ
+yêu cầu đủ mẫu cho lượt bị ngắt. Kiểm tra rằng lõi không báo thành công cho
+lượt đó và tiếp tục kiểm các giao dịch cổng bộ nhớ còn phải thu hồi. Khi lõi
+báo lỗi, kiểm tra mã và vị trí lỗi theo
+[§8.5.3](../design/compute_core/08-bo-dieu-phoi.md#853-mã-và-vị-trí-lỗi).
+Kiểm tra riêng tiền tố KV theo mục đối chiếu KV. Sau lỗi, dùng đúng tiền tố
+còn hiệu lực. Reset làm mất hiệu lực toàn bộ tiền tố.
 
-**V-X và V-DSP** theo §10.1. Giữ bản đồ hiệu lực độc lập tới từng byte và từng
-tầng, lặp với khởi tạo 0, 1 và giả ngẫu nhiên. Kiểm X trên mọi làn dùng,
-địa chỉ, điều khiển và xung bằng mô phỏng bốn trạng thái trong XSim.
+### Ánh xạ các tensor có tên trong config.formats
+
+Trong bảng, các tên được viết lược tiền tố `model.layers.`$\ell$`.`. Riêng ba
+tên bắt đầu bằng `model.` hoặc `lm_head.` là tên đầy đủ.
+
+| Điểm và điều kiện | Tên trong `formats` | Chỉ số so sau token |
+|--------------------------|---------------------------------------------|--------------------------|
+| `emb_x`, trước mở rộng dấu | `model.embed_tokens.output` | $k$ |
+| `norm_y`, trước attention | `input_layernorm.output` | $k$ |
+| `sat` của Q, K | `self_attn.q_proj.output`, `self_attn.k_proj.output` | $64h+\pi(c)$ |
+| `result` của Q | `self_attn.query_post_rope` | $h,\pi(c-1)$ và $h,\pi(c)$ |
+| `sat` của QK | `self_attn.score` | $m,64b+c$ nếu key hợp lệ |
+| `sat` của PV và ghi context | `self_attn.context` | $64m+c$ |
+| `sat` của O | `self_attn.o_proj.output` | Kênh ra |
+| `result` của O | `residual_after_attention` | Kênh ra |
+| `norm_y`, trước FFN | `post_attention_layernorm.output` | $k$ |
+| `sat` của gate, up | `mlp.gate_proj.output`, `mlp.up_proj.output` | Kênh ra |
+| `result` của gate, up | `mlp.silu_output`, `mlp.gate_product` | Kênh ra |
+| `sat` của down | `mlp.down_proj.output` | Kênh ra |
+| `result` của down | `residual_after_ffn` | Kênh ra |
+| `norm_y`, cuối | `model.norm.output` | $k$ |
+| `sat` của LM head và ghi DDR nếu bật | `lm_head.output` | $192p+64g+c$ |
+
+Có 15 tên mỗi layer và 3 tên toàn cục, tổng $30\cdot15+3=453$.
+
+Mỗi tên trong bảng ứng với một tập tọa độ riêng. Khi đối chiếu thêm ở nơi lưu dữ
+liệu, lập một tập thứ hai. Trước khi so, testbench phải kiểm tra tập tên và định
+dạng có khớp với bộ tham số đã nạp hay không; chỉ kiểm tra số lượng tên là chưa
+đủ.
+
+- Chiều gốc của Q và K được khôi phục bằng $\pi$ ở
+  [§3.1.3](../design/compute_core/03-du-lieu-bo-nho.md#313-trọng-số-decoder). Với K, $h$ là KV head.
+  Với Q sau RoPE, byte thấp ứng với cột $c-1$ (cột chẵn) và byte cao ứng với
+  cột $c$. V và context giữ nguyên thứ tự chiều.
+- Các làn bị che không được so. Với QK, khi key nằm ngoài phạm vi, testbench chỉ
+  kiểm tra rằng điểm vật lý bằng 0; điểm này không được so với điểm hữu ích và
+  không được tính vào max hay tổng. Kiểm tra QK không phát khối sau đường chéo.
+  Mỗi query head của token $t$ có đúng
+  $L_{prev}+t+1$ điểm.
+- Với prefill ở layer cuối, RMSNorm trước attention, K và V vẫn được so cho đủ
+  $T$ token. Các tensor còn lại, từ Q tới residual sau FFN, chỉ được so ở token
+  $T-1$. RMSNorm cuối và LM head luôn chỉ có token $T-1$.
+- Ví dụ, với $T=512$, xét mục xả Q ở vòng đầu của layer 29, cột 1, làn 3. Mục
+  này ứng với token 511, head 1, chiều gốc 32. Vì vậy phải so kênh 96 trước
+  RoPE, và hai chiều 0, 32 của head 1 sau RoPE.
+
+### Đối chiếu KV, biến nội bộ và kết quả lệnh
+
+| Nơi kiểm | Quy tắc đối chiếu |
+|----------|----------------------------------|
+| `result` của K, `sat` của V | So mã K sau RoPE và mã V theo thang KV8 của golden. Hai tập này tách khỏi danh sách 453 tên |
+| `collect`, `kv_wr`, `kv_q` | Giải mã bank là KV head theo [§3.3.4](../design/compute_core/03-du-lieu-bo-nho.md#334-kv-cache) và kiểm từng byte được bật. Với K, lấy vị trí từ khối key và chỉ số byte. Với V, lấy vị trí từ địa chỉ và chiều từ chỉ số byte. So cả giá trị đọc lại với KV của golden. |
+| `eg` và `exp` | So chín mã $E$ theo thứ tự key ở cả đầu vào và đầu ra FIFO. Với mỗi token có tính attention, mỗi bên phải có đúng $L$ lần chuyển |
+| `row` | So max từng head, nhãn hàng và số key hữu ích với giá trị tính từ điểm chuẩn. |
+| `den`, `div_in`, `div_out` và `pv` | Tính lại $S$ và $(R,k)$ từ điểm chuẩn và bảng mũ. So theo từng head ở hai đầu bộ chia và lúc chốt cặp chuẩn hóa cho mục PV. Mỗi hàng phải có đủ chín tổng và chín cặp chuẩn hóa. |
+| `square`, `sum_q`, `norm_u` | Tính độc lập phần đóng góp của từng bank, tổng $Q_t$ và cặp $(u_t,e_t)$ từ residual chuẩn, kể cả với embedding |
+| Argmax và cổng token | Tính trên đủ 49.152 logit S8 cùng thang và lấy ID nhỏ nhất khi bằng nhau. So cả logit tốt nhất và ID đang giữ, rồi so ID tại cạnh bắt tay |
+| Ghi logits | Nếu bật, ghép các byte từ những lần chuyển dữ liệu theo thứ tự yêu cầu, kể cả khi dữ liệu đi trước địa chỉ. So từ địa chỉ gốc tới byte 49.151 và kiểm tra phản hồi. Nếu tắt, không được có giao dịch ghi nào |
+
+Không được tạo tên giả trong `formats` cho các điểm này. Giá trị mong đợi của
+các biến bên trong phải được tính bằng hàm tham chiếu số học độc lập với lịch
+RTL. Phải so từng mã nguyên, không dùng sai số số thực và không chỉ so token
+cuối.
+
+Với `eg`, `exp` và hai đầu bộ chia, testbench giữ các chỉ số riêng theo thứ tự
+hàng, key và head. Mỗi chỉ số chỉ tăng ở lần chuyển thực tế trên chính đường đó.
+Reset hoặc hủy lượt xóa các chỉ số của lượt.
+
+Testbench dùng một mô hình địa chỉ riêng theo
+[§3.2.3](../design/compute_core/03-du-lieu-bo-nho.md#323-bộ-đệm-activation)
+để kiểm tra bank, ô và mặt nạ tại từng lần ghi activation. Kiểm cả hai lần
+ghi chiều của Q và các tổng bình phương đã gộp theo token.
+
+Đối chiếu mỗi loại K và V theo [DR-10-02](../design/compute_core/10-quan-sat.md#102-hành-vi-kv-cache-qua-các-lượt).
+Với SmolLM2-135M, mỗi layer có $3 \times T \times 64$ byte mới cho mỗi loại.
+Kiểm tra từng tọa độ mới được ghi đúng một lần và không có lần ghi lên tiền tố.
+Khi lệnh thành công, cập nhật bản KV chuẩn tới $L_{prev}+T$. Nếu lệnh rút ngắn
+cache, bỏ phần đuôi cũ. Ở lượt nối tiếp, đối chiếu dữ liệu KV đọc ra và còn
+hợp lệ với bản chuẩn, kể cả key hai phía biên 64. Lấy mã mong đợi từ mô hình
+số học độc lập thay vì từ kết quả ghi của RTL.
+
+### Kiểm tra dữ liệu chưa khởi tạo và DSP
+
+**V-X và V-DSP.** Giữ bản đồ hiệu lực độc lập tới từng byte và từng tầng,
+lặp với khởi tạo 0, 1 và giả ngẫu nhiên. Phải kiểm tra giá trị X trên các làn
+hợp lệ bằng mô phỏng bốn trạng thái hoặc chứng minh tương đương về khởi tạo
+và hiệu lực. Báo lỗi ngay nếu gặp X trên làn hợp lệ. Ca V-X dùng mô phỏng
+bốn trạng thái trong XSim để kiểm X trên làn dùng, địa chỉ, điều khiển và xung.
 Lặp khi ghép hai đầu thật và khi vùng RAM được tái dùng. Kiểm giá trị chưa
 khởi tạo, làn che và việc bỏ khóa sau hủy mà vẫn giữ lỗi đã thấy trước đó.
 Đối chiếu mô hình DSP48E2 từng tầng của Verilator với primitive trong XSim
@@ -369,22 +478,22 @@ chứa hệ số layer 0 và cache dài 70. Bắt đầu mỗi nhánh sau từ c
 ## Bộ đếm và hiệu năng
 
 **COUNT** là điều kiện trước khi dùng số liệu. Theo [§9.8](../design/compute_core/09-giao-dien-noi-bo.md#98-tín-hiệu-đo)
-và [§10.3–10.5](../design/compute_core/10-quan-sat.md#103-đếm-chu-kỳ-và-lưu-lượng),
+và [§10.3–10.4](../design/compute_core/10-quan-sat.md#103-đếm-chu-kỳ-và-lưu-lượng),
 dựng bộ đếm tham chiếu từ các cạnh cổng, quyết định dành bước và xác nhận thực.
 Không lấy `array_event`, `w_full` hay xung cuối pha làm chân lý. Tính lại từ
 điều kiện nguồn, quyền, chỗ và lần ghi. Đối chiếu cả dây sự kiện và kết quả đọc.
 
 - Xóa logic lúc nhận lệnh kể cả sai. Bắt đầu từ cạnh kế, tính mọi cạnh có
   `st_busy` trước cập nhật, gồm cạnh giao token hoặc kết thúc DRAIN. Loại thời
-  gian rỗi, done và chờ xóa lỗi. COUNT-ĐỌC ở B, V và C đọc hết 512 chỉ số
-  trước lệnh kế. COUNT-SÁT ở lượt lặp riêng nhận lệnh vào cạnh rỗi đầu, dùng
-  lấy mẫu thụ động và kiểm yêu cầu đọc bị bỏ. Để thử mẫu cũ, nhận `perf_req`
-  ở cạnh trước, nhận lệnh mới ở cạnh trả và so cả cờ tràn cũ.
+  gian rỗi, done và chờ xóa lỗi. Đọc hết các chỉ số cần dùng trước khi phát
+  lệnh kế. COUNT-ĐỌC ở B, V và C đọc hết 512 chỉ số trước lệnh kế. Với
+  COUNT-SÁT, chạy một lượt lặp riêng, nhận lệnh vào cạnh rỗi đầu, lấy mẫu thụ
+  động và kiểm yêu cầu đọc bị bỏ. Để thử mẫu cũ, nhận `perf_req` ở cạnh
+  trước, nhận lệnh mới ở cạnh trả và so cả cờ tràn cũ.
 - So từng chỉ số 0…21, 30 × 11 ô ở `32+16ℓ+o` với o=4…14 và các ô chưa
   dùng. Kiểm thứ tự chọn khi có nhiều lý do chờ, hủy trùng chuyển pha, chặn
-  xả, đầy W và bắt tay ngoài, DRAIN dài và lỗi thứ hai. Trước tràn, đối soát
-  ba đẳng thức hoặc bất đẳng thức §10.5 và tổng byte theo giao dịch. Không
-  cộng chờ hay `rd_gap` lần nữa vào busy.
+  xả, đầy W và bắt tay ngoài, DRAIN dài và lỗi thứ hai. Khi không tràn,
+  [đối soát các số đếm và tổng byte](#kiểm-tra-tính-nhất-quán-của-bộ-đếm).
 - Thử đọc liền, khi bận, ERROR, trùng nhận lệnh và trùng trả kết quả cũ, reset
   giữa hỏi và trả. Ép từng loại bộ đếm sát trần ở cấp khối. Thử vừa bằng trần,
   vượt một, vượt nhiều byte, đọc lại sau xóa lỗi và lệnh mới. Theo dõi số lần
@@ -393,6 +502,26 @@ Không lấy `array_event`, `w_full` hay xung cuối pha làm chân lý. Tính l
   lặp sát tràn ở B, cộng nhiều byte sát tràn ở V. Tạo đồng thời dữ liệu đọc
   và ghi rồi dừng riêng đọc để phân biệt `data_idle` và `rd_gap`. Chạy lại
   kiểm đếm trên lượt thật trước đo.
+
+### Kiểm tra tính nhất quán của bộ đếm
+
+Trong COUNT và PERF, kiểm [DR-10-32 và DR-10-33](../design/compute_core/10-quan-sat.md#105-quan-hệ-giữa-các-số-đếm)
+ở cấp S khi bộ đếm không tràn. Đối chiếu số byte với các giao dịch thực tế.
+Ví dụ, lượt decode dùng lại model và hệ số layer 0 đọc 136.028.800 byte,
+ghi 0 hoặc 49.152 byte tùy cấu hình ghi logits.
+
+Cộng 11 ô của mỗi layer để lấy thời gian layer đó. Cộng các ô cùng mã phép
+qua tất cả layer để lấy tổng theo phép. Không cộng thêm thời gian chờ hay
+`rd_gap` vào `busy`.
+
+**Ý nghĩa của các bộ đếm chờ.** `drn_block` đo việc bị chặn ngay trước khối hậu
+xử lý, còn `wait_drn` chỉ đo phần chặn đã lan tới mảng. `data_idle` đo cổng dữ
+liệu trống tại biên lõi; không được suy ra trạng thái vật lý của DRAM từ tín
+hiệu này.
+
+Số chu kỳ theo pha biểu thị thời gian trôi qua theo lịch. Ví dụ, khi mảng
+đang phát V trong lúc K còn xả, chu kỳ được tính cho V. Nếu lượt bị hủy,
+số chu kỳ của pha đang chạy chỉ tính tới cạnh phát hiện lỗi.
 
 **PV ngắn trong ATT và COUNT.** Theo [§4.7.4](../design/compute_core/04-matmul-os-g.md#474-điều-kiện-bắt-đầu-tile)
 và [DR-10-09](../design/compute_core/10-quan-sat.md#1032-chỉ-số-toàn-lượt),
@@ -456,18 +585,22 @@ vẫn kiểm chức năng riêng, không dùng so B0.
 | RELOAD | Đối chứng PERF-D tại L=1 với nạp bảng và khối toàn cục. Thêm lượt dùng lại model hợp lệ sau hủy làm mất nửa 0 | Lượt thiếu nửa 0 thêm 45056 byte. Nạp lại còn thêm 4096+12288 byte. Báo riêng phần chu kỳ DESC, GLOBAL và chênh toàn lượt |
 | PERF-W | Lặp PERF-D cùng ID, KV và lịch cấp, chỉ bật logits. Thử gốc căn trang và lệch trang | Đọc như PERF-D, ghi 49152 byte. Đo từ chọn đoạn đầu tới phản hồi cuối và chênh busy, không cộng phần chồng lấp |
 
-Với mỗi lượt, báo `busy`, byte đọc/ghi ở cạnh chuyển thật, chu kỳ theo pha,
-chờ nguồn, chờ bộ đệm, tràn và trạng thái đối chiếu mã.
-Quy đổi `ms = 1000 × busy / 300000000` và decode
-`token/s = 300000000 / busy`. Ghi **300 MHz giả định**, không dùng thời gian
-chạy trình mô phỏng. Tách điểm trong khoảng, nhanh hơn và chậm hơn B0, giải
+Với mỗi lượt, ghi $T$, $L_{prev}$, độ rộng cổng bộ nhớ, trạng thái nạp model
+và hệ số layer 0, cờ ghi logits, cách cấp token, điều kiện nhận kết quả và
+lịch đáp ứng bộ nhớ. Báo `busy`, byte đọc và ghi ở cạnh chuyển thật, chu kỳ
+theo pha, chờ nguồn, chờ bộ đệm, tràn và trạng thái đối chiếu mã.
+Với tần số $f$ Hz, thời gian lượt là `busy` $/f$ giây. Với decode một lệnh
+mỗi token, tốc độ riêng của lõi là $f/$ `busy` token/s. Thay $f=300.000.000$
+cho lượt đo danh định và ghi **300 MHz giả định**. Dùng số cạnh của RTL để
+quy đổi thời gian. Tách điểm trong khoảng, nhanh hơn và chậm hơn B0, giải
 thích chênh theo độ dài context và trạng thái đầu lệnh. Không tự đặt
 ngưỡng mới. Không báo tốc độ từ lượt lỗi, tràn, sai mã, thiếu mẫu hoặc
 COUNT chưa đạt.
 
 **GAP** đo trực tiếp ở đầu đường căn hàng, cho mọi L của PERF-D. Giữ dãy
 cạnh `w_take` nhóm 0 và loại phép. Mỗi khoảng là hiệu hai cạnh liên tiếp trừ
-một. Phân loại từng cạnh theo [§7.1.3](../design/compute_core/07-lich-thuc-thi.md#713-khoảng-dừng-nhận-w-khi-decode).
+một. Tìm khoảng dài nhất trực tiếp từ dãy cạnh này. Phân loại từng cạnh theo
+[§7.1.3](../design/compute_core/07-lich-thuc-thi.md#713-khoảng-dừng-nhận-w-khi-decode).
 Tách thiếu W, thiếu hệ số do DMA, khởi động, token và nghẽn ghi khỏi dừng nội
 bộ. Nếu nhiều lý do chồng nhau, ghi từng cờ, đếm thời gian thực một lần và thử
 lại ở B hoặc L với nguồn có sẵn để xác định phần nội bộ. GAP/S chỉ lấy mẫu
@@ -489,12 +622,15 @@ byte/busy của lõi đang nghẽn làm cận. Đối chiếu từng cạnh ch�
 thiếu khe, kể cả khi điều kiện đủ về n₀ hoặc f₀ không thỏa. Prefill được
 phép đầy nhưng phải tránh ghi đè hoặc đọc lại từ DDR.
 
-**V-HĐ** theo [§10.5](../design/compute_core/10-quan-sat.md#105-đối-chiếu-hiệu-năng-và-hoạt-động-chuyển-mạch).
-Trong cùng cửa sổ, đếm hàng hoạt động, tích hữu ích loại cột che và lần bật
-đọc và ghi của từng bank. Ghi thời gian chờ, tổng và số đếm trên mỗi token.
-Chỉ so khi cùng ID, tiền tố, cấu hình và lịch bộ nhớ. Có thể đếm thêm số bit
-đổi giữa hai cạnh để chẩn đoán. Phép đối chiếu năng lượng cần số đo hoặc ước
-tính công suất theo §10.5.
+### Đo hoạt động chuyển mạch
+
+**V-HĐ.** Trong cùng cửa sổ mô phỏng, đếm số hàng hoạt động, tích hữu ích và
+số lần bật đọc và ghi ở từng bank. Với QK, loại các cột bị che khỏi số tích
+hữu ích. Khi cần chẩn đoán, đếm thêm số bit đổi giữa hai cạnh trên các đường
+W, activation, xả và điều khiển. Ghi thời gian chờ, tổng số đếm và số đếm trên
+mỗi token. Chỉ so các lượt có cùng chuỗi ID, tiền tố, cấu hình và lịch đáp ứng
+bộ nhớ. Chỉ báo năng lượng mỗi token khi có phép đo hoặc ước tính công suất,
+kèm phương pháp và cửa sổ đo.
 
 ## Tổng hợp OOC
 
@@ -623,11 +759,11 @@ của [Chặng 5](../PLAN.md#5-viết-rtl-và-kiểm-tra-từng-khối) và
 
 | Phép kiểm | Nguồn và tiêu chí | Ca, cấp và hồ sơ kết quả |
 |---|---|---|
-| V-MẪU | [§6.8](../design/compute_core/06-hau-xu-ly.md#68-điểm-quan-sát), [§10.1–10.2](../design/compute_core/10-quan-sat.md#101-lấy-mẫu-trong-mô-phỏng), 5.2, 5.4, 6.1 | LINK và các đường số học ở B, LAY/L, CORE/C. Bảng khóa dự kiến/thực tế cho từng điểm, kể cả đường gộp, nhãn cũ, không có `result`, mẫu trước/sau cạnh, K/V riêng, hai phía E, lần ghi vật lý và khóa bị hủy. Giữ sai lệch đầu trước kill |
-| V-X | [§10.1](../design/compute_core/10-quan-sat.md#101-lấy-mẫu-trong-mô-phỏng), 5.2, 5.4, 6.1 | RST, RAM, LINK ở B và L; CORE/C tại đường ghép và tái dùng RAM. Bản ghi trạng thái X và mặt nạ hiệu lực theo cạnh, làn và bank |
-| V-DSP | [§4.3](../design/compute_core/04-matmul-os-g.md#43-pe), [§10.1](../design/compute_core/10-quan-sat.md#101-lấy-mẫu-trong-mô-phỏng), 5.2 | MAC/B có đối chiếu UNISIM. Ghi CE, OPMODE và P theo cạnh. LAY/L và CORE/C dẫn về cùng bản primitive đã đối chiếu |
+| V-MẪU | [§6.8](../design/compute_core/06-hau-xu-ly.md#68-điểm-quan-sát), [ánh xạ tensor](#ánh-xạ-các-tensor-có-tên-trong-configformats), [lấy mẫu](#lấy-mẫu-và-báo-sai-lệch), 5.2, 5.4, 6.1 | LINK và các đường số học ở B, LAY/L, CORE/C. Bảng khóa dự kiến/thực tế cho từng điểm, kể cả đường gộp, nhãn cũ, không có `result`, mẫu trước/sau cạnh, K/V riêng, hai phía E, lần ghi vật lý và khóa bị hủy. Giữ sai lệch đầu trước kill |
+| V-X | [Kiểm tra X](#kiểm-tra-dữ-liệu-chưa-khởi-tạo-và-dsp), 5.2, 5.4, 6.1 | RST, RAM, LINK ở B và L; CORE/C tại đường ghép và tái dùng RAM. Bản ghi trạng thái X và mặt nạ hiệu lực theo cạnh, làn và bank |
+| V-DSP | [§4.3](../design/compute_core/04-matmul-os-g.md#43-pe), [đối chiếu DSP](#kiểm-tra-dữ-liệu-chưa-khởi-tạo-và-dsp), 5.2 | MAC/B có đối chiếu UNISIM. Ghi CE, OPMODE và P theo cạnh. LAY/L và CORE/C dẫn về cùng bản primitive đã đối chiếu |
 | V-S2 | [§0.3](../design/compute_core/00-ranh-gioi.md#03-giả-định-hệ-thống), 6.2 | Hiệu chuẩn mô hình DDR bằng bộ cấp đủ tải trước khi chạy PERF, RELOAD và GAP ở S. Lưu lịch bắt tay, nhịp, nợ và trễ từng yêu cầu |
-| V-HĐ | [§10.5](../design/compute_core/10-quan-sat.md#105-đối-chiếu-hiệu-năng-và-hoạt-động-chuyển-mạch), 6.2 | PERF ở S, kèm số hàng hoạt động, tích hữu ích và lượt đọc/ghi theo bank trong đúng cửa sổ đo |
+| V-HĐ | [Đo hoạt động chuyển mạch](#đo-hoạt-động-chuyển-mạch), 6.2 | PERF ở S, kèm số hàng hoạt động, tích hữu ích và lượt đọc/ghi theo bank trong đúng cửa sổ đo |
 
 **Hồ sơ giai đoạn 1.** Mỗi đợt có một mã và một bản kê chung gồm commit và
 phần sửa chưa commit nếu có, phiên bản công cụ, giá trị thực của từng tham số, tệp ca, dấu
@@ -643,16 +779,16 @@ Tách dữ liệu mô phỏng, ước tính sau tổng hợp và phép đo trên
 So sánh kiến trúc phục vụ bài báo nằm ngoài phạm vi theo
 [D08](../DECISIONS.md#d08-nghiên-cứu-và-lấy-số-đo-cho-paper-sau-khi-có-lõi-hoàn-chỉnh).
 
-Trong [sổ kết quả](../verification/compute_core_results.md), truy vết bằng
-`(DR, ca con, cấp, cấu hình, phiên bản)` tới mã lượt chạy. Ghi kết luận ở cấp
-ca con và dùng liên kết DR để đối chiếu phạm vi yêu cầu đã kiểm. Ghi riêng
-tình trạng rà đặc tả, DR và ca kiểm theo mốc
-để phân biệt phần đã rà với phần chờ rà. Tách tình trạng hiện thực bộ kiểm,
-lệnh chạy, lượt đã thử, tính hợp lệ, điều kiện đã trúng và kết luận. Một lượt
-dùng chung được đếm một lần, dù liên kết nhiều DR. Lưu bằng chứng riêng từng biến thể. Nếu
-điều kiện bất khả thi ở một cấp, ghi lý do và cấp thay thế; kết quả cấp thay
-thế chỉ chứng minh phạm vi đã kích thích. Vô hiệu kết quả bị ảnh hưởng khi
-RTL, bộ kiểm, tham số, dữ liệu, lịch hoặc cấu hình dựng thay đổi.
+Truy vết từ [sổ kết quả](../verification/compute_core_results.md) qua mã đợt
+tới hồ sơ chứa `(DR, ca con, cấp, cấu hình, phiên bản)` và kết luận từng ca
+con. Gộp tóm tắt các ca liên quan trong sổ, giữ từng kết quả và bằng chứng
+biến thể trong hồ sơ chạy. Ghi phạm vi đã rà và điểm còn mở riêng với kết
+quả thực thi. Trong hồ sơ chạy, phân biệt hiện thực bộ kiểm, lệnh chạy,
+lượt đã thử, tính hợp lệ, điều kiện đã trúng và kết luận. Một lượt dùng
+chung được đếm một lần, dù liên kết nhiều DR. Nếu điều kiện bất khả thi ở
+một cấp, ghi lý do và cấp thay thế. Kết quả cấp thay thế chỉ chứng minh
+phạm vi đã kích thích. Vô hiệu kết quả bị ảnh hưởng khi RTL, bộ kiểm,
+tham số, dữ liệu, lịch hoặc cấu hình dựng thay đổi.
 
 ## Ma trận truy vết
 
@@ -703,7 +839,7 @@ nơi truy vết. Các phép kiểm riêng theo cấp và hành vi vẫn giữ.
 | [7](#phần-7-lịch-thực-thi) | 16 | Thứ tự, chồng lấp, dừng và gộp. Ví dụ lịch minh họa không ấn định mọi chu kỳ |
 | [8](#phần-8-bộ-điều-phối) | 51 | Kiểm lệnh, bảng, trạng thái, phát việc, lỗi và khôi phục. Trách nhiệm firmware được lái ở GEN |
 | [9](#phần-9-giao-diện-giữa-các-khối-bên-trong) | 78 | Kênh, trường, thời điểm, quyền và giới hạn tham số. Tên tín hiệu logic được ánh xạ tới RTL thực trong LINK |
-| [10](#phần-10-quan-sát-gỡ-lỗi-và-hiệu-năng) | 33 | Trạng thái và đếm trong lõi. Quy trình quan sát §10.1–10.2 gồm V-MẪU, V-X, V-DSP. §10.5 còn có V-HĐ và đối chiếu V-S2 với §0.3 |
+| [10](#phần-10-quan-sát-gỡ-lỗi-và-hiệu-năng) | 33 | Giới hạn cổng quan sát, hành vi KV qua các lượt, bộ đếm, cổng đọc và quan hệ giữa các số đếm. |
 
 ### Phép kiểm và hồ sơ
 
@@ -1279,9 +1415,9 @@ Giữ cả hồ sơ riêng của từng ca thành phần khi một dòng có nhi
 
 | DR | Nguồn | Ca hoặc lượt đo | Phép kiểm | Cấu hình | Tiêu chí đạt | Hồ sơ |
 |---|---|---|---|---|---|---|
-| DR-10-01 | [10.1](../design/compute_core/10-quan-sat.md#101-lấy-mẫu-trong-mô-phỏng) | CFG, CORE, OOC | A-PORT | B/C/U | CFG/B kiểm cổng, CORE/C kiểm vết DDR và OOC/U kiểm không có mạch quan sát phụ | H/D |
-| DR-10-02 | [10.2.2](../design/compute_core/10-quan-sat.md#1022-cache-biến-nội-bộ-và-kết-quả-lệnh) | CACHE, CORE | A-KV | C | Mỗi byte KV mới đúng một lần, không ghi tiền tố dù mã giống nhau | M |
-| DR-10-03 | [10.2.2](../design/compute_core/10-quan-sat.md#1022-cache-biến-nội-bộ-và-kết-quả-lệnh) | CORE | A-BIT | C | Chia lệnh và chạy liền cùng mã ở vị trí cuối | M |
+| DR-10-01 | [10.1](../design/compute_core/10-quan-sat.md#101-giới-hạn-quan-sát-qua-cổng-lõi) | CFG, CORE, OOC | A-PORT | B/C/U | CFG/B kiểm cổng, CORE/C kiểm vết DDR và OOC/U kiểm không có mạch quan sát phụ | H/D |
+| DR-10-02 | [10.2](../design/compute_core/10-quan-sat.md#102-hành-vi-kv-cache-qua-các-lượt) | CACHE, CORE | A-KV | C | Mỗi byte KV mới đúng một lần, không ghi tiền tố dù mã giống nhau | M |
+| DR-10-03 | [10.2](../design/compute_core/10-quan-sat.md#102-hành-vi-kv-cache-qua-các-lượt) | CORE | A-BIT | C | Chia lệnh và chạy liền cùng mã ở vị trí cuối | M |
 | DR-10-04 | [10.3.1](../design/compute_core/10-quan-sat.md#1031-cửa-sổ-đo) | COUNT | A-TIME | B | Xóa khi reset hoặc nhận lệnh cả lệnh sai, giữ qua xóa lỗi | P |
 | DR-10-05 | [10.3.1](../design/compute_core/10-quan-sat.md#1031-cửa-sổ-đo) | COUNT | A-TIME | B | busy tính tới giao token hoặc hết DRAIN, loại rỗi và done | P |
 | DR-10-06 | [10.3.1](../design/compute_core/10-quan-sat.md#1031-cửa-sổ-đo) | COUNT, CMD | A-TIME | C | Đọc đủ mọi chỉ số sau từ chối, tất cả bằng 0 | P |
@@ -1310,5 +1446,5 @@ Giữ cả hồ sơ riêng của từng ca thành phần khi một dòng có nhi
 | DR-10-29 | [10.3.3](../design/compute_core/10-quan-sat.md#1033-phân-thời-gian-theo-phép-và-layer) | COUNT | A-RAM | B | Ô chưa ghi trả 0 dù RAM còn dữ liệu cũ | P |
 | DR-10-30 | [10.4](../design/compute_core/10-quan-sat.md#104-đọc-bộ-đếm) | COUNT | A-HS | B | Chỉ nhận lúc không bận và không nhận lệnh, trả sau một cạnh, reset hủy | P |
 | DR-10-31 | [10.4](../design/compute_core/10-quan-sat.md#104-đọc-bộ-đếm) | COUNT | A-LAT | B | Trả mẫu cũ nếu trùng lệnh mới, chỉ bật RAM khi ô có hiệu lực | P |
-| DR-10-32 | [10.5](../design/compute_core/10-quan-sat.md#105-đối-chiếu-hiệu-năng-và-hoạt-động-chuyển-mạch) | COUNT, PERF | A-TIME | S | Không tràn thì tổng pha bằng busy, tổng 1…7 không vượt busy | P |
-| DR-10-33 | [10.5](../design/compute_core/10-quan-sat.md#105-đối-chiếu-hiệu-năng-và-hoạt-động-chuyển-mạch) | COUNT, PERF | A-TIME | S | Lượt tốt có out bằng out_wait cộng một, lưu lượng khớp cấu hình | P |
+| DR-10-32 | [10.5](../design/compute_core/10-quan-sat.md#105-quan-hệ-giữa-các-số-đếm) | COUNT, PERF | A-TIME | S | Không tràn thì tổng pha bằng busy, tổng 1…7 không vượt busy | P |
+| DR-10-33 | [10.5](../design/compute_core/10-quan-sat.md#105-quan-hệ-giữa-các-số-đếm) | COUNT, PERF | A-TIME | S | Lượt thành công có out bằng out_wait cộng một, lưu lượng khớp cấu hình | P |

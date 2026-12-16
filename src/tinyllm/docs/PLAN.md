@@ -89,7 +89,7 @@ Chặng này chốt phần contract mà mọi khối phần cứng dựa vào. T
 
 ### 4. Đặc tả thiết kế chi tiết và golden số học
 
-Đặc tả mô tả lõi tính toán của accelerator, từ embedding lookup tới chọn token và gồm cả bộ điều phối, đủ chi tiết để viết golden số học và RTL mà không phải đoán. Chặng 4 hoàn thành bản đặc tả đủ chi tiết để hiện thực và kiểm thử. Contract được cập nhật trong chặng này khi chốt thuật toán phi tuyến. Sườn đặc tả nằm tại [compute_core_spec_outline.md](notes/compute_core_spec_outline.md); đặc tả được viết tại [design/compute_core/](design/compute_core/README.md), mỗi phần một file. Phần vỏ `tinyllm_top` và tích hợp SoC được làm ở chặng 7, trong khuôn khổ ranh giới lõi chốt ở chặng này.
+Đặc tả mô tả lõi tính toán của accelerator, từ embedding lookup tới chọn token và gồm cả bộ điều phối, đủ chi tiết để viết golden số học và RTL mà không phải đoán. Chặng 4 hoàn thành bản đặc tả đủ chi tiết để hiện thực và kiểm thử. Contract được cập nhật trong chặng này khi chốt thuật toán phi tuyến. Sườn đặc tả nằm tại [compute_core_spec_outline.md](notes/spec_notes/compute_core_spec_outline.md); đặc tả được viết tại [design/compute_core/](design/compute_core/README.md), mỗi phần một file. Phần vỏ `tinyllm_top` và tích hợp SoC được làm ở chặng 7, trong khuôn khổ ranh giới lõi chốt ở chặng này.
 
 **Công việc:**
 
@@ -136,7 +136,7 @@ Bắt đầu viết RTL đầy đủ từ bản đặc tả đã rà soát ở C
 
 **Công việc:**
 
-- Lập khung kiểm chứng chung cho Chặng 5–6. Trước khi hiện thực từng mốc, chủ thiết kế rà kỹ phần đặc tả, DR và ca kiểm thử áp dụng cho mốc đó. Cập nhật những điểm cần điều chỉnh trước khi viết RTL và testbench cho phần liên quan.
+- Lập khung kiểm chứng chung cho Chặng 5–6. Trước khi hiện thực từng mốc, đối chiếu đặc tả, các yêu cầu và ca kiểm thử áp dụng. Chủ thiết kế duyệt phạm vi và tiêu chí kiểm chứng của mốc. Cập nhật các điểm cần điều chỉnh trước khi viết RTL và testbench cho phần liên quan.
 - Hiện thực và kiểm thử theo từng mốc, từ các khối tính toán, DMA, bộ nhớ và điều phối đến một decoder layer. Chạy phép kiểm ở mỗi mốc và sau khi ghép, đối chiếu từng bit với golden tại các điểm số học đã quy định.
 - Thêm phần điều khiển để chạy đủ số layer. Chuẩn bị ảnh bộ nhớ đúng định dạng và dữ liệu cho mô phỏng toàn lõi.
 

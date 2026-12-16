@@ -9,7 +9,7 @@ date: 2026-11-19
 - Khi sinh văn bản, **decode chiếm khoảng 93% thời gian** và bị giới hạn bởi tốc độ đọc trọng số từ DDR. OS-G cho prefill dùng chung trọng số trên cả mảng, còn decode biến 4 nhóm thành 4 engine nhân ma trận–vector ăn trọng số nhanh gấp 4 lần DDR, che được mọi lúc phải chờ.
 - Đây là **đề xuất**: số học bám numerical contract v1; số thời gian và tài nguyên là ước tính, chưa có RTL.
 
-Ký hiệu nguồn trong ghi chú: *contract §x* là mục của [numerical contract](../design/numerical_contract.md) (mốc v1 ở phụ lục A, đã kiểm chứng bằng phần mềm); *ước tính* là tính từ công thức ở mục 4; *kiến thức chung* là tài liệu FPGA hoặc bài báo.
+Ký hiệu nguồn trong ghi chú: *contract §x* là mục của [numerical contract](../../design/numerical_contract.md) (mốc v1 ở phụ lục A, đã kiểm chứng bằng phần mềm); *ước tính* là tính từ công thức ở mục 4; *kiến thức chung* là tài liệu FPGA hoặc bài báo.
 
 # Trực giác: trọng số đi trên băng chuyền
 
@@ -47,7 +47,7 @@ Vì decode quyết định thời gian, engine phải **giữ băng chuyền ch�
 
 ## Bức tranh tổng thể
 
-![Đường đi của dữ liệu. Xanh dương: trọng số và K/V (phía 8 bit); cam: activation (phía 12 bit); xanh lục: kết quả.](figures/os_g_overview.pdf)
+![Đường đi của dữ liệu. Xanh dương: trọng số và K/V (phía 8 bit); cam: activation (phía 12 bit); xanh lục: kết quả.](../figures/os_g_overview.pdf)
 
 - **Bộ đệm nạp trước** nhận trọng số từ DDR qua **DMA** (khối tự chép dữ liệu, không cần CPU điều khiển từng byte).
 - **KV cache** đủ nhỏ để nằm trong **URAM** (bộ nhớ trên chip của FPGA, nhanh nhưng dung lượng có hạn): 5,625 MiB khi đủ 512 token (contract §13).
@@ -61,7 +61,7 @@ Trọng số đi tiếp xuống ô dưới, activation đi tiếp sang ô phải
 
 Ghép PE thành lưới $M$ hàng × 64 cột: mỗi cột lo một đầu ra, mỗi hàng lo một token. Kiểu tổ chức này gọi là **output-stationary (OS)**: kết quả đứng yên trong ô, dữ liệu chảy qua. Vì vậy không cần bộ nhớ riêng để cất các tổng dở dang.
 
-![(a) Một PE. (b) Prefill: 4 nhóm dùng chung một luồng trọng số, mọi ô làm việc. (c) Decode: mỗi nhóm nhận luồng trọng số riêng và tính một nhóm đầu ra riêng; chỉ hàng đầu của nhóm làm việc, các hàng khác được tắt xung nhịp (clock gating) để tiết kiệm điện. Hình thu nhỏ: 6 cột đại diện 64 cột, 8 hàng đại diện 24 hàng.](figures/os_g_array.pdf)
+![(a) Một PE. (b) Prefill: 4 nhóm dùng chung một luồng trọng số, mọi ô làm việc. (c) Decode: mỗi nhóm nhận luồng trọng số riêng và tính một nhóm đầu ra riêng; chỉ hàng đầu của nhóm làm việc, các hàng khác được tắt xung nhịp (clock gating) để tiết kiệm điện. Hình thu nhỏ: 6 cột đại diện 64 cột, 8 hàng đại diện 24 hàng.](../figures/os_g_array.pdf)
 
 Chọn **64 cột** vì ba lý do. Một kênh DDR4 cấp khoảng 64 byte trọng số mỗi chu kỳ (mục 4). Mỗi head có 64 chiều. Mọi lớp Linear của SmolLM2 đều có số đầu ra là bội của 64 (576, 192, 1536, 49.152).
 
@@ -76,7 +76,7 @@ Trọng số không phụ thuộc kết quả tính, nên DMA **đọc trước*
 $$\text{dung lượng bộ đệm} \ge B \cdot t_w \quad\text{và}\quad G \cdot 64 > B$$
 Khi đó thời gian một token decode $\approx W/B$, với $W$ là số byte trọng số. Với hai kênh DDR ($B \approx 130$), $G = 4$ vẫn cho dư gấp 2 lần.
 
-![Một layer khi decode. (a) Mảng không nhanh hơn DDR: thời gian chờ attention cộng thẳng vào token. (b) Với G = 4: bộ đệm đầy lên lúc mảng chờ, sau đó mảng chạy 4× để đuổi kịp; DDR không ngừng.](figures/os_g_catchup.pdf){width=78%}
+![Một layer khi decode. (a) Mảng không nhanh hơn DDR: thời gian chờ attention cộng thẳng vào token. (b) Với G = 4: bộ đệm đầy lên lúc mảng chờ, sau đó mảng chạy 4× để đuổi kịp; DDR không ngừng.](../figures/os_g_catchup.pdf){width=78%}
 
 Thêm một mẹo đơn giản: trọng số được xếp sẵn trong DDR **đúng theo thứ tự mảng sẽ dùng**. Mỗi token decode khi đó chỉ là một lượt đọc tuần tự dài, kiểu truy cập DDR đạt tốc độ cao nhất.
 
@@ -84,7 +84,7 @@ Thêm một mẹo đơn giản: trọng số được xếp sẵn trong DDR **đ
 
 Khi decode, mỗi phép QK chỉ có 3 hàng câu hỏi (3 head dùng chung một head K/V). Một nhóm chỉ cần 3 hàng, nên 4 nhóm cùng lúc xử lý 4 khối key khác nhau. PV làm tương tự: 4 nhóm chia nhau các key, cuối cùng cộng 4 tổng lúc xả.
 
-![QK khi decode: 4 nhóm cùng lúc xử lý 4 khối 64 key khác nhau, rồi chuyển sang 4 khối tiếp theo. Trong mỗi nhóm, 3 hàng là 3 head câu hỏi dùng chung key.](figures/os_g_attention.pdf)
+![QK khi decode: 4 nhóm cùng lúc xử lý 4 khối 64 key khác nhau, rồi chuyển sang 4 khối tiếp theo. Trong mỗi nhóm, 3 hàng là 3 head câu hỏi dùng chung key.](../figures/os_g_attention.pdf)
 
 Khi prefill, hàng là các cặp (token, head câu hỏi), cột là 64 key (QK) hoặc 64 chiều (PV). **Causal mask** quy định mỗi token chỉ được nhìn các token trước nó. Vì vậy khối key nằm hoàn toàn sau mọi token trong tile được bỏ qua hẳn.
 
@@ -99,7 +99,7 @@ Khi prefill, hàng là các cặp (token, head câu hỏi), cột là 64 key (QK
 3. Chỉ chia một lần cho mỗi hàng:
 $$\text{out}_d = \frac{1}{S}\sum_l E_l \, V_{l,d}$$
 
-![Softmax nằm ở đầu vào hàng của mảng khi tính PV. Không còn bước chia riêng cho từng key.](figures/os_g_softmax.pdf)
+![Softmax nằm ở đầu vào hàng của mảng khi tính PV. Không còn bước chia riêng cho từng key.](../figures/os_g_softmax.pdf)
 
 Max của hàng vẫn phải biết trước khi tra bảng mũ. Vì vậy điểm QK của một khối hàng được giữ trong bộ đệm, max tính trong lúc xả QK, rồi mới chạy PV.
 

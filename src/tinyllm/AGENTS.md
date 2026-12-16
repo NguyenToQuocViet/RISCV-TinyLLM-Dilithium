@@ -28,7 +28,7 @@ Load both routes only when both deliverables are requested. Ordinary status resp
 ## Numerical Contract
 
 - Keep [the numerical contract](docs/design/numerical_contract.md) as the single complete document for the current version. When the contract version changes, edit the affected rules and the version in the title in place. Keep the filename stable and use Git history for previous versions. Do not create versioned copies or documents that only list changes.
-- When the active candidate or contract version changes, search all of TinyLLM for the previous name, version, artifact paths and descriptions of the current configuration. Update every reference to the active configuration in the same change, including the [compute-core outline](docs/notes/compute_core_spec_outline.md), specification, plans, code, tests and generated outputs. Verify the candidate name against the runtime artifact's `config.json` and recheck for stale references. Preserve historical results, baselines and reproduction instructions with their original candidate and version.
+- When the active candidate or contract version changes, search all of TinyLLM for the previous name, version, artifact paths and descriptions of the current configuration. Update every reference to the active configuration in the same change, including the [compute-core outline](docs/notes/spec_notes/compute_core_spec_outline.md), specification, plans, code, tests and generated outputs. Verify the candidate name against the runtime artifact's `config.json` and recheck for stale references. Preserve historical results, baselines and reproduction instructions with their original candidate and version.
 - Follow [D03](docs/DECISIONS.md#d03-chốt-contract-theo-từng-phần-hàm-phi-tuyến-chọn-trong-lúc-thiết-kế) for evaluating numerical changes and recording selection evidence.
 
 ## Working Process
@@ -37,6 +37,7 @@ Load both routes only when both deliverables are requested. Ordinary status resp
 - For large or architectural changes, present a plan and wait for the user's approval before implementing.
 - Material scope expansion or changes to approved requirements need a user decision.
 - Self-review is not independent review; do not report it as one.
+- Keep agent-specific instructions in agent guides and working documents. Describe engineering scope, decisions and acceptance criteria in the main project documents without assigning work to agents there.
 
 ## Verification and Evidence
 
@@ -48,7 +49,9 @@ Load both routes only when both deliverables are requested. Ordinary status resp
 ### Compute-core progress in Stages 5–6
 
 - When starting or resuming a compute-core milestone, read the [Stages 5–6 roadmap](docs/plans/compute_core_rtl.md#lộ-trình-hoàn-thiện-lõi) for the integration order and handoff criteria. Check the milestone row in the same plan, the applicable requirements and checks in the [verification plan](docs/plans/compute_core_verification.md), and the linked evidence in the [results log](docs/verification/compute_core_results.md).
+- Review the applicable specification, DRs, interfaces and subcases yourself. Give the owner a short explanation of the behavior, a representative case with its expected outcome, and the decisions or gaps that need their attention. On request, explain the details and link directly to the source or evidence. The owner approves changes to design and acceptance criteria.
 - In each session that runs RTL tools, run `bash src/tinyllm/scripts/rtl_toolchain.sh info` from the repository root before the first RTL invocation and after switching tool installations. Use the same launcher for the run, and save its report with the evidence. Follow the [local toolchain setup](docs/verification/rtl_toolchain.md) and the verification plan when the installed versions differ from the reference environment.
-- Before handing off work, update the affected milestone rows in the RTL plan with their current status and a link to the evidence or the work still open. Mark a milestone accepted only when its applicable checks and handoff criteria have current evidence. Record specification review separately in the results log.
-- Record each subcase result in the results log at its actual integration level, configuration, and verified revision. Link each execution to its evidence and reuse that record when it supports multiple requirements. Use the traceability matrix and current evidence to assess DR coverage. Record open DRs where they affect acceptance.
+- Before handing off work, update the affected rows in the RTL plan. Use the results log for the scope reviewed, outcome, decisions, open items, next step, and links to the run records. Update these existing files for each handoff. Mark a milestone accepted only when its applicable checks and handoff criteria have current evidence.
+- Keep every subcase result in the run evidence at its actual integration level, configuration, and verified revision. Summarize related checks together in the results log and link to the detailed results. Reuse a run record when it supports several requirements. Use the traceability matrix and current evidence to assess DR coverage and record gaps that affect acceptance.
+- Run tests and builds sequentially within the resource limits assigned to the account by the server.
 - When a change invalidates evidence, flag the affected results as invalid, update affected milestone rows, and rerun the required checks. Keep prior executions for traceability.

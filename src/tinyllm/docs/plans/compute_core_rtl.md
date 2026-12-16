@@ -50,13 +50,13 @@ thử Chặng 6 đạt, đối chiếu RTL với đặc tả để chủ thiết
 
 ## Cách thực hiện từng mốc
 
-1. Trước khi viết RTL và testbench cho một mốc, chủ thiết kế đọc kỹ các mục
-   đặc tả cần dùng và phần phụ thuộc ở hai đầu giao diện. Rà DR và ca kiểm
-   trong [ma trận](compute_core_verification.md#ma-trận-truy-vết). Xác nhận
-   kiểu dữ liệu, độ trễ, quyền ghi, điều kiện giữ chỗ và cạnh kết thúc cho
-   phần sắp làm. Nếu cần điều chỉnh thiết kế, cập nhật đồng bộ đặc tả, DR và
-   ca kiểm bị ảnh hưởng trước khi hiện thực phần liên quan. Nếu đổi số học
-   hoặc giao diện dùng chung, xử lý theo quyết định và quyền duyệt hiện hành.
+1. Đọc kỹ các [mục đặc tả của mốc](#đặc-tả-cần-đọc-theo-mốc), gồm DR
+   đặt cạnh quy định. Đối chiếu hai đầu giao diện để xác định kiểu dữ liệu,
+   độ trễ, quyền ghi, điều kiện giữ chỗ và cạnh kết thúc. Xem phép kiểm tại
+   dòng mốc và tra ca con trong
+   [kế hoạch kiểm thử](compute_core_verification.md) theo
+   [ma trận truy vết](compute_core_verification.md#ma-trận-truy-vết).
+   Cập nhật đồng bộ đặc tả, DR và ca bị ảnh hưởng khi thiết kế thay đổi.
    Gắn tín hiệu logic §9–10 với tín hiệu thực và chọn
    [cấu hình kiểm thử](compute_core_verification.md#môi-trường-và-cách-chạy)
    theo cấp ghép.
@@ -80,6 +80,48 @@ thử Chặng 6 đạt, đối chiếu RTL với đặc tả để chủ thiết
    cho cấu hình cuối. Mọi mã ca trong bảng tra tại kế hoạch kiểm thử liên kết
    ngay trước bảng.
 
+## Đặc tả cần đọc theo mốc
+
+Mỗi mục đặc tả xuất hiện ở mốc đầu tiên cần đọc kỹ. Các mốc sau vẫn áp dụng
+quy định đã đọc khi ghép hoặc kiểm lại. Liên kết của một dải số mở mục đầu của
+dải. DR nằm cạnh quy định trong đặc tả. Phép kiểm của từng mốc nằm trong các
+bảng [Chặng 5](#chặng-5) và [Chặng 6](#chặng-6).
+
+### Chặng 5 — Đặc tả theo nhánh hiện thực
+
+| Mốc | Mục đặc tả cần đọc kỹ |
+|---|---|
+| 5A.1 | [§0.1.4 ranh giới lõi](../design/compute_core/00-ranh-gioi.md#014-các-trường-hợp-ở-biên). [§0.2 dẫn nhập về các cổng lõi](../design/compute_core/00-ranh-gioi.md#02-giao-diện-của-lõi). [§0.2.1 bắt tay](../design/compute_core/00-ranh-gioi.md#021-quy-tắc-chung). [§0.2.6 clock và reset](../design/compute_core/00-ranh-gioi.md#026-xung-nhịp-và-reset). [§0.5 quy ước RTL](../design/compute_core/00-ranh-gioi.md#05-quy-ước-rtl-chung). [§1.1–1.2 sơ đồ và các đường trong lõi](../design/compute_core/01-tong-quan.md#11-sơ-đồ-khối). [§9.1 kiểu kênh và cạnh](../design/compute_core/09-giao-dien-noi-bo.md#91-quy-ước-cổng-và-thời-gian). [§10.1 giới hạn cổng quan sát](../design/compute_core/10-quan-sat.md#101-giới-hạn-quan-sát-qua-cổng-lõi). Xem [cách lấy mẫu trong kế hoạch kiểm chứng](compute_core_verification.md#lấy-mẫu-và-báo-sai-lệch). |
+| 5A.2 | [§1.3.2 tham số model](../design/compute_core/01-tong-quan.md#132-tham-số-model). [§2.1 phiên bản số học](../design/compute_core/02-so-hoc.md#21-phiên-bản-số-học). [§2.5 cận và kiểm dữ liệu đóng gói](../design/compute_core/02-so-hoc.md#25-cận-và-tràn-số). [§3.1 bố trí ảnh DDR](../design/compute_core/03-du-lieu-bo-nho.md#31-bố-trí-trong-ddr). [§3.4 đổi thứ tự dữ liệu](../design/compute_core/03-du-lieu-bo-nho.md#34-chuyển-vị). [§8.2.1 định dạng bảng model](../design/compute_core/08-bo-dieu-phoi.md#821-định-dạng-trong-ddr). [§6.8 điểm quan sát hậu xử lý](../design/compute_core/06-hau-xu-ly.md#68-điểm-quan-sát). Xem [ánh xạ mẫu golden trong kế hoạch kiểm chứng](compute_core_verification.md#ánh-xạ-các-tensor-có-tên-trong-configformats). |
+| 5A.3 | [§0.1.3 ranh giới truy cập bộ nhớ](../design/compute_core/00-ranh-gioi.md#013-truy-cập-bộ-nhớ). [§0.2.4 kênh bộ nhớ và phản hồi](../design/compute_core/00-ranh-gioi.md#024-cổng-bộ-nhớ). [§0.3 giả định hệ thống, nhất là S2](../design/compute_core/00-ranh-gioi.md#03-giả-định-hệ-thống). |
+| 5B.1 | [§0.2.2–0.2.3 cổng lệnh và token](../design/compute_core/00-ranh-gioi.md#022-cổng-lệnh). [§0.2.5 cổng trạng thái](../design/compute_core/00-ranh-gioi.md#025-cổng-trạng-thái). [§1.3.1 tham số tổng hợp](../design/compute_core/01-tong-quan.md#131-tham-số-lúc-tổng-hợp). [§1.4.1 giới hạn cấu hình](../design/compute_core/01-tong-quan.md#141-ngoài-phạm-vi). [§2.2 kiểu số](../design/compute_core/02-so-hoc.md#22-biểu-diễn-số). [§2.6.1–2.6.2 biên và độ rộng cổng](../design/compute_core/02-so-hoc.md#261-module-tạo-và-module-nhận). [§4.1 tham số mảng](../design/compute_core/04-matmul-os-g.md#41-kích-thước-và-tham-số). [§8.6 clock enable, reset và hủy](../design/compute_core/08-bo-dieu-phoi.md#86-cho-phép-hoạt-động-theo-khối). [§9.2.1 trường cấu hình](../design/compute_core/09-giao-dien-noi-bo.md#921-cấu-hình). [§9.5.1 nhãn và mặt nạ](../design/compute_core/09-giao-dien-noi-bo.md#951-mã-hóa). [§9.6.2 công thức độ trễ và trả chỗ](../design/compute_core/09-giao-dien-noi-bo.md#962-thời-điểm-trả-chỗ). |
+| 5B.2 | [§2.3–2.4 phép tính nền, cộng dồn và thu hẹp](../design/compute_core/02-so-hoc.md#23-phép-tính-nền). [§2.6.3 số bản phép tính nền](../design/compute_core/02-so-hoc.md#263-bản-phép-tính-nền). [§4.3 PE, DSP48E2 và xả một PE](../design/compute_core/04-matmul-os-g.md#43-pe). |
+| 5B.3 | [§3.2.1 loại RAM, cổng và độ trễ](../design/compute_core/03-du-lieu-bo-nho.md#321-danh-sách). [§9.5.2 FIFO, đọc trước và giữ/trả ngăn](../design/compute_core/09-giao-dien-noi-bo.md#952-lưu-và-trả-chỗ). |
+| 5C.1 | [§3.3 dẫn nhập về sinh địa chỉ](../design/compute_core/03-du-lieu-bo-nho.md#33-sinh-địa-chỉ). [§3.3.1 địa chỉ và cắt trang DDR](../design/compute_core/03-du-lieu-bo-nho.md#331-đọc-và-ghi-ddr). [§5.1–5.3 luồng, phân xử và dữ liệu trả về](../design/compute_core/05-dma.md#51-cấu-trúc). [§5.6.1–5.6.2 đổi độ rộng](../design/compute_core/05-dma.md#561-cấu-trúc-và-giữ-chỗ). [§5.8–5.10 ghi logits, nợ, lỗi và reset DMA](../design/compute_core/05-dma.md#58-ghi-logits). [§9.3 DMA với các đích](../design/compute_core/09-giao-dien-noi-bo.md#93-dma-và-các-bộ-đệm). |
+| 5C.2 | [§5.7 nạp bảng và hệ số toàn cục](../design/compute_core/05-dma.md#57-bảng-mô-tả-và-khối-hệ-số-toàn-cục). [§8.1 phân cấp điều khiển](../design/compute_core/08-bo-dieu-phoi.md#81-phân-cấp-điều-khiển). [§8.2.2 kiểm và giữ bảng](../design/compute_core/08-bo-dieu-phoi.md#822-kiểm-tra-và-giữ-bảng). [§8.3 nhận lệnh, trạng thái và token](../design/compute_core/08-bo-dieu-phoi.md#83-máy-trạng-thái-của-lệnh). [§8.4.1 mô tả công việc](../design/compute_core/08-bo-dieu-phoi.md#841-mô-tả-công-việc). [§8.5.2–8.5.3 thu hồi, phục hồi và báo lỗi](../design/compute_core/08-bo-dieu-phoi.md#852-dừng-và-phục-hồi). [§9.2.2 các xác nhận](../design/compute_core/09-giao-dien-noi-bo.md#922-xác-nhận). |
+| 5C.3 | [§3.2.2 bộ đệm W](../design/compute_core/03-du-lieu-bo-nho.md#322-bộ-đệm-nạp-trước). [§3.2.5 bộ đệm hệ số](../design/compute_core/03-du-lieu-bo-nho.md#325-bộ-đệm-hệ-số). [§3.3.2 địa chỉ W](../design/compute_core/03-du-lieu-bo-nho.md#332-bộ-đệm-nạp-trước). [§5.4–5.5 nạp W, đổi chế độ và nạp hệ số layer](../design/compute_core/05-dma.md#54-luồng-w-và-bộ-đệm-nạp-trước). [§5.6.3 hệ số LM head](../design/compute_core/05-dma.md#563-hệ-số-lm-head). [§6.3.2 chép hệ số và bảng mũ](../design/compute_core/06-hau-xu-ly.md#632-thanh-ghi-hệ-số-theo-head-và-bảng-mũ). |
+| 5C.4 | [§3.2.3–3.2.4 activation và KV cache](../design/compute_core/03-du-lieu-bo-nho.md#323-bộ-đệm-activation). [§3.3.3–3.3.4 địa chỉ activation và KV](../design/compute_core/03-du-lieu-bo-nho.md#333-bộ-đệm-activation). [§9.7.2 kênh ghi, đọc lại và gom KV](../design/compute_core/09-giao-dien-noi-bo.md#972-ghi-và-đọc-lại). |
+| 5C.5 | [§9.8 nguồn sự kiện](../design/compute_core/09-giao-dien-noi-bo.md#98-tín-hiệu-đo). [§10.3–10.4 cửa sổ đo, bộ đếm và cổng đọc](../design/compute_core/10-quan-sat.md#103-đếm-chu-kỳ-và-lưu-lượng). |
+| 5D.1 | [§4.2 tổ chức mảng](../design/compute_core/04-matmul-os-g.md#42-cấu-trúc-mảng). [§4.4–4.7 căn và cấp toán hạng, dừng, xả](../design/compute_core/04-matmul-os-g.md#44-truyền-dữ-liệu-và-cách-dừng). [§4.8.1 ánh xạ Linear](../design/compute_core/04-matmul-os-g.md#481-linear). [§4.8.5 chọn chế độ](../design/compute_core/04-matmul-os-g.md#485-chọn-chế-độ-theo-số-token-của-phép). [§9.4 ghép cặp toán hạng](../design/compute_core/09-giao-dien-noi-bo.md#94-ghép-hai-toán-hạng). |
+| 5D.2 | [§6.1 cấu trúc hậu xử lý](../design/compute_core/06-hau-xu-ly.md#61-cấu-trúc). [§6.2.1–6.2.3 nhân–dịch từng làn](../design/compute_core/06-hau-xu-ly.md#621-phép-tính). [§6.3.1 chọn hệ số](../design/compute_core/06-hau-xu-ly.md#631-hệ-số-của-từng-làn). [§6.3.3 chờ hệ số](../design/compute_core/06-hau-xu-ly.md#633-hệ-số-chưa-sẵn-sàng). [§6.4–6.7 lấy mục, giữ chỗ, ghi đích và nhịp](../design/compute_core/06-hau-xu-ly.md#64-lấy-mục-và-giữ-chỗ). [§9.6.1 máy trạng thái lấy mục](../design/compute_core/09-giao-dien-noi-bo.md#961-máy-trạng-thái). [§9.7.1 kênh hệ số và làn](../design/compute_core/09-giao-dien-noi-bo.md#971-hệ-số-và-các-làn). |
+| 5E.1 | [§3.3.6 địa chỉ bộ nhớ, bắt đầu từ ngăn embedding](../design/compute_core/03-du-lieu-bo-nho.md#336-bộ-nhớ-của-ffn-embedding-và-argmax). [§6.11–6.12 residual, tổng bình phương và RMSNorm](../design/compute_core/06-hau-xu-ly.md#611-cộng-residual). [§6.14 ghi embedding](../design/compute_core/06-hau-xu-ly.md#614-khối-ghi-embedding). [§7.2 gộp phép và dữ liệu giữ lại](../design/compute_core/07-lich-thuc-thi.md#72-gộp-phép-và-tensor-không-lưu). [§8.4.3 xác nhận ghi xong ở đích](../design/compute_core/08-bo-dieu-phoi.md#843-xác-nhận-kết-quả). [§9.7.4 kênh RMSNorm, SiLU và embedding](../design/compute_core/09-giao-dien-noi-bo.md#974-rmsnorm-silu-và-embedding). |
+| 5E.2 | [§3.3.5 bộ nhớ RoPE và attention](../design/compute_core/03-du-lieu-bo-nho.md#335-bộ-nhớ-của-attention). [§6.9 RoPE và đường trả kết quả](../design/compute_core/06-hau-xu-ly.md#69-rope). [§7.1.2 điểm chờ và chồng lấp, gồm ghi KV xong trước QK](../design/compute_core/07-lich-thuc-thi.md#712-điểm-chờ-và-chạy-chồng-lấp). |
+| 5E.3 | [§4.8.2–4.8.3 ánh xạ QK và PV](../design/compute_core/04-matmul-os-g.md#482-qk). [§6.2.4 chuẩn hóa PV](../design/compute_core/06-hau-xu-ly.md#624-chuẩn-hóa-hàng-của-pv). [§6.10 mặt nạ, softmax, chia và thứ tự token](../design/compute_core/06-hau-xu-ly.md#610-softmax). [§9.7.3 kênh softmax và chuẩn hóa](../design/compute_core/09-giao-dien-noi-bo.md#973-softmax-và-chuẩn-hóa). |
+| 5E.4 | [§6.13 ghép gate/up, SiLU và đường down](../design/compute_core/06-hau-xu-ly.md#613-ffn). |
+| 5E.5 | [§4.8.4 ánh xạ LM head](../design/compute_core/04-matmul-os-g.md#484-lm-head). [§6.15 argmax và gom logits](../design/compute_core/06-hau-xu-ly.md#615-argmax-và-logits). [§8.5.1 hoàn tất và trả token](../design/compute_core/08-bo-dieu-phoi.md#851-trả-token). |
+| 5F.1 | [§4.8.6 layer cuối khi prefill](../design/compute_core/04-matmul-os-g.md#486-layer-cuối-khi-prefill). [§7.1.1 thứ tự phép và phạm vi token](../design/compute_core/07-lich-thuc-thi.md#711-vòng-lặp-của-một-lượt). [§8.4.2 chuyển bước và bộ đếm phát việc](../design/compute_core/08-bo-dieu-phoi.md#842-bước-và-bộ-đếm). |
+| 5F.2 | Áp dụng lịch và giao diện đã đọc cho đường ghép nhiều layer. Tập trung vào đổi nửa hệ số, giữ layer 0 và chuyển sang LM head. |
+
+### Chặng 6 — Đặc tả theo nhánh kiểm toàn lõi
+
+| Mốc | Mục đặc tả cần đọc kỹ |
+|---|---|
+| 6A | [§0.1.1 phạm vi hành vi ở cổng lõi](../design/compute_core/00-ranh-gioi.md#011-trong-lõi). [§3.5 các đường vận chuyển và số byte theo lượt](../design/compute_core/03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển). |
+| 6B | Áp dụng quy ước lệnh, token và KV đã đọc qua nhiều lượt. Đọc ca [GEN](compute_core_verification.md#ca-ghép-và-phục-hồi) cho vòng sinh bằng testbench và các điều kiện dừng. |
+| 6C | Áp dụng các quy tắc lỗi, hủy và reset đã đọc ở cấp toàn lõi. Đọc các ca [lỗi và phục hồi](compute_core_verification.md#ca-ghép-và-phục-hồi) để theo dõi giao dịch còn nợ, tiền tố KV và lượt thử lại. |
+| 6D | [§0.4 mốc hiệu năng B0](../design/compute_core/00-ranh-gioi.md#04-quyết-định-ranh-giới-do-tinyllm-chốt). [§4.9 chu kỳ của mảng](../design/compute_core/04-matmul-os-g.md#49-số-chu-kỳ-và-throughput). [§5.11 thời gian nạp](../design/compute_core/05-dma.md#511-thời-gian-nạp). [§7.1.3 khoảng dừng nhận W](../design/compute_core/07-lich-thuc-thi.md#713-khoảng-dừng-nhận-w-khi-decode). Xem [quy trình đối chiếu bộ đếm, hiệu năng và chuyển mạch](compute_core_verification.md#bộ-đếm-và-hiệu-năng). |
+| 6E | [§3.6 dự toán BRAM, URAM và DSP đối chiếu với báo cáo tổng hợp](../design/compute_core/03-du-lieu-bo-nho.md#36-tổng-tài-nguyên). |
+
 ## Theo dõi tiến độ
 
 Cập nhật trực tiếp dòng mốc khi bàn giao công việc. Dùng **Chưa ghi nhận**
@@ -89,22 +131,19 @@ và còn kiểm thử hoặc rà bằng chứng, **Đạt** khi đủ tiêu chí
 chứng còn hiệu lực. Ghi điểm chặn, việc còn thiếu hoặc liên kết tới đợt kiểm
 trong cột cuối. Khi ghi **Đạt**, dẫn tới hồ sơ của bản đã kiểm.
 
-Lưu kết quả từng ca con và phạm vi rà trong [sổ kết quả](../verification/compute_core_results.md).
-Ghi quyết định, việc còn mở và thông tin bàn giao giữa các phiên trong
-[nhật ký hiện thực](../notes/compute_core_implementation_log.md).
-Đối chiếu DR qua [ma trận truy vết](compute_core_verification.md#ma-trận-truy-vết)
-và bằng chứng của ca tương ứng. Khi kết quả bị vô hiệu, cập nhật các dòng mốc
-bị ảnh hưởng và ghi phép kiểm cần chạy lại.
+Dùng [sổ kết quả](../verification/compute_core_results.md) để ghi phạm vi rà,
+kết luận, quyết định, việc còn mở và bước tiếp theo khi bàn giao. Giữ kết quả
+từng ca con trong hồ sơ chạy và dẫn từ sổ. Đối chiếu DR qua
+[ma trận truy vết](compute_core_verification.md#ma-trận-truy-vết) và bằng chứng
+của ca tương ứng. Khi kết quả bị vô hiệu, cập nhật các dòng mốc bị ảnh hưởng
+và ghi phép kiểm cần chạy lại.
 
 ## Chặng 5
 
 ### 5A. Chuẩn bị dữ liệu và môi trường
 
-Đầu vào gồm mã nguồn Chặng 4, [hồ sơ phần mềm](../verification/stage4_software.md),
-bảy tham số model, quy ước §0, §1, §9 và các điểm đối chiếu §6.8, §10.
-Dùng 5A để chuẩn bị hạ tầng kiểm thử chung và xác định phạm vi từng mốc.
-Rà chi tiết đặc tả, DR, ca con, cấu hình và assertion tương ứng trước khi làm
-từng mốc. Các mục chưa đến lượt giữ trạng thái chờ rà.
+Đầu vào gồm mã nguồn Chặng 4, [hồ sơ phần mềm](../verification/stage4_software.md)
+và bảy tham số model. Dùng 5A để chuẩn bị hạ tầng kiểm thử chung cho các mốc sau.
 
 **Đạt ngày 2026-12-16.** [Hồ sơ nghiệm thu 5A](../verification/compute_core_results.md#nghiệm-thu-5a)
 xác nhận đủ bằng chứng cấp hạ tầng, dữ liệu và nguồn giả để bàn giao sang 5B.

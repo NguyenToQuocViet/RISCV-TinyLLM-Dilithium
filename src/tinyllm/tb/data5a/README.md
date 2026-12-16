@@ -23,6 +23,15 @@ toàn tệp theo bản ghi tại `3c119d6`. Dùng artifact đã khôi phục đ�
 `quantize/results/numerical/shared_smooth/artifact_fold/`. Có thể truyền
 `--artifact` khi đặt cùng ba tệp tại thư mục khác.
 
+Nếu chỉ thiếu W8, có thể xuất lại từ checkpoint đúng revision và bộ qparams
+đã đóng băng ở `candidates/w8a12kv8_smoothquant_shared/` trong checkout
+`3c119d6`. Dùng bước nạp `PTQAdapter` theo `ArtifactCompiler` trong
+`ptq/contract/search.py`, nạp qparams với `recompute_weights=False`, áp dụng
+`full_signed_range`, chọn chế độ `quantize` rồi gọi `prepare_shared_weights`
+trong thư mục riêng. Cách này đã tái tạo đúng SHA-256 toàn tệp của W8 ở 5A.
+So lại toàn bộ artifact với mốc gốc trước khi dùng. Quy trình tái tạo đầy đủ
+nằm trong [kế hoạch kiểm thử](../../docs/plans/compute_core_verification.md#dữ-liệu-và-ảnh-ddr).
+
 Chạy các lệnh đối chiếu nguồn trong `src/tinyllm/quantize`.
 
 ```bash

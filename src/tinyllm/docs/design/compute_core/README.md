@@ -3,10 +3,10 @@
 Đặc tả thiết kế lõi tính toán của accelerator SmolLM2-135M, từ embedding lookup
 tới chọn token, gồm cả bộ điều phối. Phạm vi và vai trò của đặc tả theo
 [PLAN chặng 4](../../PLAN.md#4-đặc-tả-thiết-kế-chi-tiết-và-golden-số-học). Các
-câu hỏi mỗi phần phải trả lời nằm ở [sườn đặc tả](../../notes/compute_core_spec_outline.md).
+câu hỏi mỗi phần phải trả lời nằm ở [sườn đặc tả](../../notes/spec_notes/compute_core_spec_outline.md).
 Quy trình viết, rà soát, chốt và dựng PDF theo skill
 [design-spec](../../../../../.agents/skills/design-spec/SKILL.md).
-[Ghi chú thiết kế](../../notes/compute_core_rationale.md) giải thích các lựa chọn
+[Ghi chú thiết kế](../../notes/spec_notes/compute_core_rationale.md) giải thích các lựa chọn
 và đánh đổi. Các quy tắc RTL nằm trong các phần đánh số bên dưới.
 
 Mã **DR-PP-NN** đặt cạnh quy định cần kiểm. PP là số phần khi cấp mã,
@@ -21,7 +21,6 @@ lý do thiết kế và giả định hệ thống không trở thành yêu cầ
 dùng chung cho Chặng 5–6. Tra mã DR trong
 [ma trận truy vết](../../plans/compute_core_verification.md#ma-trận-truy-vết).
 Các mã đã chuyển về nguồn chính có [bảng đối chiếu mã cũ và mã đích](../../plans/compute_core_verification.md#mã-đã-chuyển-về-nguồn-chính).
-[Bản nháp ca kiểm thử](../../verification/compute_core.md) chỉ dùng tham khảo.
 Các tài liệu này nằm ngoài PDF.
 
 ## Các file

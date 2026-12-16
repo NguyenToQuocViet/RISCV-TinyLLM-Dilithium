@@ -117,7 +117,7 @@ Trong Chặng 5–6, dùng pipeline mặc định theo [DR-02-19](design/compute
 
 Thiết kế dùng SmolLM2-135M theo [số học v2.0 đã đóng băng](design/numerical_contract.md). Mỗi lệnh xử lý một lượt, giữ tiền tố KV trên chip, trả token theo greedy argmax và cho phép ghi logits cuối. Firmware điều khiển vòng sinh. Ranh giới và mục tiêu hiệu năng theo [mục 0.4](design/compute_core/00-ranh-gioi.md#04-quyết-định-ranh-giới-do-tinyllm-chốt).
 
-Dùng chung mảng OS-G cho Linear, attention và LM head, giữ chỗ trước các đường không dừng, đối chiếu mã nội bộ trong mô phỏng và đo hiệu năng qua bộ đếm. [Ghi chú thiết kế](notes/compute_core_rationale.md) trình bày chi phí và các phương án đã cân nhắc.
+Dùng chung mảng OS-G cho Linear, attention và LM head, giữ chỗ trước các đường không dừng, đối chiếu mã nội bộ trong mô phỏng và đo hiệu năng qua bộ đếm. [Ghi chú thiết kế](notes/spec_notes/compute_core_rationale.md) trình bày chi phí và các phương án đã cân nhắc.
 
 Phạm vi quyết định thuộc TinyLLM. [Các giả định S1–S6](design/compute_core/00-ranh-gioi.md#03-giả-định-hệ-thống) đã được kiến trúc sư SoC duyệt, ghi nhận ngày 2026-12-15. Băng thông và độ trễ DDR giữ theo khoảng S2, không đo riêng trên VCU118. Số đo trên phần cứng và các tiêu chí còn lại theo [kế hoạch](PLAN.md#tiến-độ-và-công-việc-còn-lại).
 

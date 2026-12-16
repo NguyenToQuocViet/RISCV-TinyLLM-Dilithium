@@ -391,7 +391,7 @@ Các container trong bảng là quy ước trao đổi gọn theo độ rộng l
 | Artifact runtime | [`artifact_fold/config.json`](../../quantize/results/numerical/shared_smooth/artifact_fold/config.json), `coefficients.safetensors`, `weights.safetensors` trong cùng thư mục |
 | Mốc FP32 của gate KV64 | [`fp32_kv64.json`](../../quantize/results/nonlinear/fasteval/fp32_kv64.json) |
 | Bản ghi đánh giá | [Kết quả đầy đủ v2.0](../../quantize/results/nonlinear/fasteval/baseline_v2.json) và [campaign.json](../../quantize/results/numerical/shared_smooth/campaign.json), khóa `artifact_fold`, `structure_fold`, `verify_v2`, `contract_decision_v2`. Các khóa `verify_v1_3`, `contract_decision_v1_3` là bản ghi v1.3; `full_result_fold`, `qualification_fold` và `contract_decision` là bản ghi v1.1 |
-| Bằng chứng chọn R192 và SiLU | [Khảo sát và phép đo riêng từng thay đổi](../notes/rmsnorm_silu_microarchitecture.md) trên mốc v1.2 |
+| Bằng chứng chọn R192 và SiLU | [Khảo sát và phép đo riêng từng thay đổi](../notes/spec_notes/rmsnorm_silu_microarchitecture.md) trên mốc v1.2 |
 | Bằng chứng chọn Softmax | [`softmax_d_e8/`](../../quantize/results/nonlinear/softmax_d_e8/campaign.json) |
 | Công cụ | [`ptq/experiments/shared_smooth.py`](../../quantize/ptq/experiments/shared_smooth.py), lệnh con có `--fold`; [`ptq/evaluation/fast.py`](../../quantize/ptq/evaluation/fast.py) chấm gate |
 
@@ -505,7 +505,7 @@ Tỷ lệ PPL so với FP32 lần lượt là 1.03653, 1.02908 và 1.03692. So v
 
 **Đạt cả bốn ngưỡng và mọi kiểm tra bắt buộc.** Cấu hình v1.3 có 122 boundary S8, 211 S12 và 120 S16. Cả 211 Linear đều nhận trực tiếp A12. Hệ số trước MAC bằng `(32768,15)` ở mọi kênh.
 
-Theo D03, [khảo sát trên v1.2](../notes/rmsnorm_silu_microarchitecture.md) chấm riêng từng thay đổi trước khi ghép. Hai hàng giữa lấy từ phép thử `rms` và `silu` của khảo sát. Hàng cuối là lần chấm lại từ đầu bằng bộ tham số v1.3 đã xuất ở §12.1. Tất cả dùng cùng RoPE16, D·E8, W8 và thang lượng tử hóa.
+Theo D03, [khảo sát trên v1.2](../notes/spec_notes/rmsnorm_silu_microarchitecture.md) chấm riêng từng thay đổi trước khi ghép. Hai hàng giữa lấy từ phép thử `rms` và `silu` của khảo sát. Hàng cuối là lần chấm lại từ đầu bằng bộ tham số v1.3 đã xuất ở §12.1. Tất cả dùng cùng RoPE16, D·E8, W8 và thang lượng tử hóa.
 
 | Cấu hình | Full64 PPL | PIQA đúng / 919 | KV64, tiền tố 32 | KV64, tiền tố 448 |
 | --- | ---: | ---: | ---: | ---: |
@@ -543,7 +543,7 @@ Chấm riêng từng thay đổi theo [D03](../DECISIONS.md#d03-chốt-contract-
 | Chỉ bảng mũ trực tiếp, giữ P12 | 23.4136 | 610 | chưa đo | chưa đo |
 | Cả hai (v1.2) | 23.4265626307 | 612 | 33.0496937492 (1.03179) | 16.5863133542 (1.03942) |
 
-Phép đo "chỉ bảng mũ trực tiếp" được đo ngày 2026-12-12 với gate 8 cửa sổ (cache `26.6861` và `12.3462`, đều đạt) trong [ghi chú attention](../notes/attention_softmax_rope.md); owner quyết định không đo lại trên KV64.
+Phép đo "chỉ bảng mũ trực tiếp" được đo ngày 2026-12-12 với gate 8 cửa sổ (cache `26.6861` và `12.3462`, đều đạt) trong [ghi chú attention](../notes/spec_notes/attention_softmax_rope.md); owner quyết định không đo lại trên KV64.
 
 So từng cửa sổ Full64 với v1.1, NLL trung bình mỗi token tăng `0.00149` (sai số chuẩn `0.00210`; 30/64 cửa sổ tốt hơn); chênh lệch này chưa đủ để kết luận v1.2 khác v1.1. PIQA thêm 33 câu đúng và mất 26 câu. Gate có khoảng dư nhỏ nhất là KV64 prefill 448: tỷ lệ `1.03942`, còn khoảng 0.169 PPL tới ngưỡng.
 
