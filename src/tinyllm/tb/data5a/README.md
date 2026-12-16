@@ -86,7 +86,8 @@ KV mới có trục `head, token, dim`; K luôn ở chiều gốc, bộ nhận �
 chiều vật lý khi giải mẫu. Tensor rỗng hợp lệ với KV trước lệnh đầu.
 
 `runs` giữ ID đầu vào, vị trí, nguồn đoạn selection, các biên đã cắt theo
-§10.2, logits cuối, ID greedy, KV trước/sau và phần mới. Hai lượt smoke
+[bảng ánh xạ tensor](../../docs/plans/compute_core_verification.md#ánh-xạ-các-tensor-có-tên-trong-configformats),
+logits cuối, ID greedy, KV trước/sau và phần mới. Hai lượt smoke
 có đầu vào residual, tổng bình phương và các biên theo từng layer để dùng
 khi dựng bài LAY. `blocks` tham chiếu toán hạng và kết quả cấp khối.
 `sequences` giữ thứ tự lượt và điều kiện dừng, gồm GEN-EOS, GEN-LIMIT,

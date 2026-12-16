@@ -12,6 +12,12 @@ Bằng chứng phần mềm Chặng 4 nằm trong [hồ sơ Chặng 4](stage4_so
 Ghi riêng phạm vi đặc tả, DR, hai đầu giao diện và ca cần kiểm trước khi hiện
 thực từng mốc. Ghi điểm còn mở để nối tiếp lần rà sau.
 
+Các số mục §10.1–10.2 trong hồ sơ 5A dưới đây theo bản đặc tả tại
+`5a29e1c`. Quy tắc
+[lấy mẫu](../plans/compute_core_verification.md#lấy-mẫu-và-báo-sai-lệch) và
+[ánh xạ tensor](../plans/compute_core_verification.md#ánh-xạ-các-tensor-có-tên-trong-configformats)
+hiện nằm trong kế hoạch kiểm thử.
+
 | Mốc | Bản đặc tả và phạm vi | DR, ca con và cấu hình đã rà | Điểm còn mở |
 |---|---|---|---|
 | 5A | Bản đặc tả rà soát Chặng 5–6. Chủ thiết kế đã duyệt phạm vi 5A.1–5A.3 ngày 2026-12-16 | CFG/PIPE trên mạch mẫu, PACK/G và V-MẪU, DMA/WRITE/FLOW/ERR trên nguồn giả | Bằng chứng trên RTL thật lấy tại các mốc dùng tương ứng. |

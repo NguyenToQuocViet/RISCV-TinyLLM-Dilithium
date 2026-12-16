@@ -45,7 +45,8 @@ Một phần trong bước 3 chỉ chốt khi mọi đoạn đã đi qua nó. Cu
 
 Trong bước 3, kiểm tra ngay hai điều sau khi chọn cách gộp phép và số bản sao của một khối.
 
-- Nếu không lưu tensor trung gian, xác định điểm so khớp thay thế với golden (mục 7.2 và phần 10).
+- Nếu gộp phép và bỏ lưu tensor trung gian theo mục 7.2, xác định điểm lấy
+  mẫu để so với golden trong kế hoạch kiểm thử.
 - Đối chiếu dung lượng bộ nhớ và số DSP theo cấu trúc với ngân sách S4. Kiểm tra nhịp cấp, nhịp xả và độ sâu bộ đệm ở các phần 3–6.
 
 # Phần 0. Ranh giới lõi và các mục chốt trước
@@ -88,7 +89,8 @@ Lõi chỉ có bốn giao diện, cộng xung nhịp và reset. Mọi chi tiết
 
 **Trạng thái, lỗi và quan sát**
 
-- Tín hiệu bận/xong (xung hay mức), mã lỗi kèm vị trí lỗi (layer, phép), token cuối, bộ đếm hiệu năng (phần 10), cổng đọc phục vụ gỡ lỗi.
+- Tín hiệu bận/xong (xung hay mức), mã lỗi kèm vị trí lỗi (layer, phép), token
+  cuối, cổng đọc bộ đếm hiệu năng và giới hạn quan sát (phần 10).
 
 **Xung nhịp và reset**
 
@@ -289,7 +291,8 @@ Mục tiêu là giảm đọc/ghi bộ nhớ. Phải có bảng ghi, cho mỗi b
 
 - Tensor được tính on-the-fly rồi dùng ngay không lưu, lưu trên chip, hay ghi DDR.
 - Nếu được gộp thì gộp vào đường xả của phép trước hay đường cấp của phép sau, ở khối nào.
-- Nếu tensor không còn được lưu: so khớp với golden ở đâu (phần 10).
+- Nếu tensor không còn được lưu, xác định điểm so với golden trong kế hoạch
+  kiểm thử.
 
 Ứng viên cần xét:
 
@@ -327,8 +330,9 @@ Phải xác định:
 
 # Phần 10. Quan sát, gỡ lỗi và hiệu năng
 
-- Điểm so khớp của testbench, ánh xạ tới tên boundary trong `config.formats` (D05). Lõi không dump tensor trung gian.
-- Bộ đếm hiệu năng: chu kỳ theo phép và theo layer, chu kỳ mảng chờ trọng số, số byte đọc/ghi, số chu kỳ DDR rảnh.
+- Các kết quả và thống kê được phép xuất qua cổng lõi.
+- Quy tắc ghi KV mới, giữ tiền tố và kết quả khi chia chuỗi ID thành nhiều lệnh.
+- Cửa sổ đo, bộ đếm theo lượt và theo layer, cổng đọc và quan hệ giữa các số đếm.
 
 # Điều kiện đặc tả đủ để viết RTL
 
