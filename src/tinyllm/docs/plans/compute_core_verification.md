@@ -6,6 +6,8 @@ dưới đây là nội dung dự kiến. Bằng chứng Chặng 4 ghi riêng tr
 quy định khi nào cần từng phép kiểm. Mục tiêu và quyền quyết định chuyển chặng
 theo [PLAN](../PLAN.md#5-viết-rtl-và-kiểm-tra-từng-khối) và [D04–D08](../DECISIONS.md#d04-hoàn-thành-đặc-tả-thiết-kế-trước-khi-viết-rtl-đầy-đủ).
 [Bản nháp ca kiểm thử](../verification/compute_core.md) chỉ dùng tham khảo.
+Ghi kết quả và bằng chứng Chặng 5–6 trong [sổ kết quả](../verification/compute_core_results.md).
+Xem trạng thái bàn giao từng mốc tại [kế hoạch RTL](compute_core_rtl.md#theo-dõi-tiến-độ).
 
 - [Môi trường và dữ liệu](#môi-trường-và-cách-chạy) · [Đóng gói](#dữ-liệu-và-ảnh-ddr) · [Đối chiếu](#đối-chiếu-theo-tọa-độ)
 - [Ca nền](#ca-nền-và-giao-diện) · [Đường tính](#ca-đường-tính) · [Ghép và phục hồi](#ca-ghép-và-phục-hồi)
@@ -21,6 +23,11 @@ cạnh. Nếu một thuộc tính không được hỗ trợ, viết bộ theo d
 lại bằng lỗi cài trước. Lưu phiên bản đầy đủ, tùy chọn biên dịch và danh sách
 assertion đã bật. Dùng XSim của Vivado 2023.2 để kiểm bốn trạng thái và
 thư viện UNISIM để đối chiếu DSP48E2. Dùng Vivado **2023.2** cho OOC.
+
+Trước khi chạy trên mỗi máy, dùng [bộ chọn công cụ cục bộ](../verification/rtl_toolchain.md)
+để xác nhận đường dẫn và phiên bản thực, rồi lưu báo cáo cùng hồ sơ đợt kiểm.
+Nếu dùng bản khác cấu hình tham chiếu, ghi rõ phạm vi của kết quả và kiểm lại
+theo thủ tục trong hướng dẫn trước khi dùng bằng chứng để nghiệm thu.
 
 | Mã | Cấu hình dùng trong ma trận |
 |---|---|
@@ -56,11 +63,10 @@ tới mã C++, `BUILD` tách theo cấu hình. Bộ chạy dự kiến đọc m�
 qua đối số đầu tiên, gồm cả đường dẫn dữ liệu, lịch chặn và chỗ ghi kết quả.
 
 ```bash
-verilator --version
-g++ --version
-verilator --lint-only --assert -Wall --top-module "$TOP" -f "$FILES"
-verilator --cc --exe --build --assert --top-module "$TOP" --Mdir "$BUILD" \
-  -f "$FILES" "$DRIVER"
+bash scripts/rtl_toolchain.sh info
+bash scripts/rtl_toolchain.sh verilator --lint-only --assert -Wall --top-module "$TOP" -f "$FILES"
+bash scripts/rtl_toolchain.sh verilator --cc --exe --build --assert --top-module "$TOP" \
+  --Mdir "$BUILD" -f "$FILES" "$DRIVER"
 "$BUILD/V$TOP" "$CASE_FILE"
 ```
 
@@ -493,8 +499,9 @@ hậu xử lý, mọi RAM và thống kê. Loại testbench, mô hình hành vi,
 vỏ SoC và MIG. Giữ cổng lệnh, token, bộ nhớ và trạng thái thật. Không buộc hằng
 các đầu vào để giảm diện tích. Dùng primitive hoặc RAM suy ra như thiết kế thật.
 
-Quy trình Tcl dự kiến chạy bằng `vivado -mode batch -source "$SCRIPT"` trong
-thư mục kết quả riêng. Tệp nguồn, tên đỉnh, generic và XDC sẽ lấy từ cấu hình
+Quy trình Tcl dự kiến chạy bằng bộ chọn công cụ cục bộ với đối số
+`vivado -mode batch -source "$SCRIPT"` trong thư mục kết quả riêng. Tệp nguồn,
+tên đỉnh, generic và XDC sẽ lấy từ cấu hình
 đã kiểm. Đọc XDC **trước** tổng hợp, có `create_clock -name clk -period 3.333 [get_ports clk]`
 (mục tiêu 300 MHz, làm tròn ns). Ghi rõ ràng buộc I/O giả định nếu có,
 báo các đường chưa ràng buộc, không đặt ngoại lệ để che đường nội bộ.
@@ -631,8 +638,10 @@ Tách dữ liệu mô phỏng, ước tính sau tổng hợp và phép đo trên
 So sánh kiến trúc phục vụ bài báo nằm ngoài phạm vi theo
 [D08](../DECISIONS.md#d08-nghiên-cứu-và-lấy-số-đo-cho-paper-sau-khi-có-lõi-hoàn-chỉnh).
 
-Sổ trạng thái sử dụng khóa `(DR, ca con, cấp, cấu hình, phiên bản)` và liên
-kết tới mã lượt chạy. Ghi riêng tình trạng rà đặc tả, DR và ca kiểm theo mốc
+Trong [sổ kết quả](../verification/compute_core_results.md), truy vết bằng
+`(DR, ca con, cấp, cấu hình, phiên bản)` tới mã lượt chạy. Ghi kết luận ở cấp
+ca con và dùng liên kết DR để đối chiếu phạm vi yêu cầu đã kiểm. Ghi riêng
+tình trạng rà đặc tả, DR và ca kiểm theo mốc
 để phân biệt phần đã rà với phần chờ rà. Tách tình trạng hiện thực bộ kiểm,
 lệnh chạy, lượt đã thử, tính hợp lệ, điều kiện đã trúng và kết luận. Một lượt
 dùng chung được đếm một lần, dù liên kết nhiều DR. Lưu bằng chứng riêng từng biến thể. Nếu
