@@ -2,7 +2,7 @@
 // Module      : tb_mldsa_ci_wrapper
 // Description : Tests CI status, configuration and SHAKE wrapper flow.
 // Author      : Nguyen Van Hung
-// Date        : 2026-12-13
+// Date        : 2026-12-17
 //------------------------------------------------------------------------------
 `timescale 1ns/1ps
 
@@ -12,13 +12,12 @@ module tb_mldsa_ci_wrapper;
 
     logic clk = 1'b0;
     logic rst = 1'b1;
-    logic dil_req_valid;
-    logic [2:0] dil_req_funct3;
-    logic [6:0] dil_req_funct7;
-    logic [31:0] dil_req_rs1, dil_req_rs2;
-    logic dil_rsp_ready;
-    logic [31:0] dil_rsp_result;
-    logic dil_busy;
+    logic dil_req, dil_gnt;
+    logic [6:0] dil_group;
+    logic [2:0] dil_op;
+    logic [31:0] dil_src, dil_dst;
+    logic dil_rvalid;
+    logic [31:0] dil_status;
     logic mmio_req_valid, mmio_req_ready, mmio_req_write;
     logic [1:0] mmio_req_window;
     logic [17:0] mmio_req_offset;
@@ -37,26 +36,28 @@ module tb_mldsa_ci_wrapper;
     ) dut (.*);
 
     task automatic issue_ci(
-        input logic [6:0] funct7,
-        input logic [2:0] funct3,
-        input logic [31:0] rs1,
-        input logic [31:0] rs2,
+        input logic [6:0] group,
+        input logic [2:0] op,
+        input logic [31:0] src,
+        input logic [31:0] dst,
         input logic [31:0] expected_status
     );
         begin
-            while (dil_busy) @(posedge clk);
             @(negedge clk);
-            dil_req_funct7 = funct7;
-            dil_req_funct3 = funct3;
-            dil_req_rs1 = rs1;
-            dil_req_rs2 = rs2;
-            dil_req_valid = 1'b1;
-            while (!dil_rsp_ready) @(posedge clk);
-            if (dil_rsp_result !== expected_status)
+            dil_group = group;
+            dil_op = op;
+            dil_src = src;
+            dil_dst = dst;
+            dil_req = 1'b1;
+            do begin
+                @(posedge clk);
+            end while (!dil_gnt);
+            @(negedge clk);
+            dil_req = 1'b0;
+            while (!dil_rvalid) @(posedge clk);
+            if (dil_status !== expected_status)
                 $fatal(1, "unexpected CI status: got %0d expected %0d",
-                       dil_rsp_result, expected_status);
-            @(negedge clk);
-            dil_req_valid = 1'b0;
+                       dil_status, expected_status);
         end
     endtask
 
@@ -107,11 +108,11 @@ module tb_mldsa_ci_wrapper;
     endtask
 
     initial begin
-        dil_req_valid = 1'b0;
-        dil_req_funct3 = '0;
-        dil_req_funct7 = '0;
-        dil_req_rs1 = '0;
-        dil_req_rs2 = '0;
+        dil_req = 1'b0;
+        dil_group = '0;
+        dil_op = '0;
+        dil_src = '0;
+        dil_dst = '0;
         mmio_req_valid = 1'b0;
         mmio_req_write = 1'b0;
         mmio_req_window = '0;

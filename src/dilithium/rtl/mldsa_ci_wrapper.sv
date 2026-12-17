@@ -2,7 +2,7 @@
 // Module      : mldsa_ci_wrapper
 // Description : Blocking ML-DSA CI, MMIO and SHAKE-context wrapper.
 // Author      : Nguyen Van Hung
-// Date        : 2026-12-13
+// Date        : 2026-12-17
 //------------------------------------------------------------------------------
 `timescale 1ns/1ps
 
@@ -16,14 +16,14 @@ module mldsa_ci_wrapper #(
     input  logic          clk,
     input  logic          rst,
 
-    input  logic          dil_req_valid,
-    input  logic [2:0]    dil_req_funct3,
-    input  logic [6:0]    dil_req_funct7,
-    input  logic [31:0]   dil_req_rs1,
-    input  logic [31:0]   dil_req_rs2,
-    output logic          dil_rsp_ready,
-    output logic [31:0]   dil_rsp_result,
-    output logic          dil_busy,
+    input  logic          dil_req,
+    output logic          dil_gnt,
+    input  logic [6:0]    dil_group,
+    input  logic [2:0]    dil_op,
+    input  logic [31:0]   dil_src,
+    input  logic [31:0]   dil_dst,
+    output logic          dil_rvalid,
+    output logic [31:0]   dil_status,
 
     input  logic          mmio_req_valid,
     output logic          mmio_req_ready,
@@ -66,6 +66,7 @@ module mldsa_ci_wrapper #(
     command_kind_t  req_kind;
     logic [31:0]    decoded_status;
     logic [31:0]    response_status;
+    logic           dil_busy;
 
     logic [95:0] poly_bank0 [0:POLY_MEM_WORDS-1];
     logic [95:0] poly_bank1 [0:POLY_MEM_WORDS-1];
@@ -143,8 +144,8 @@ module mldsa_ci_wrapper #(
     endfunction
 
     always_comb begin
-        req_ctx_id_valid = dil_req_rs1[7:0] < SHAKE_CTX_NUM;
-        req_desc_id_valid = dil_req_rs1[15:8] < SHAKE_DESC_NUM;
+        req_ctx_id_valid = dil_src[7:0] < SHAKE_CTX_NUM;
+        req_desc_id_valid = dil_src[15:8] < SHAKE_DESC_NUM;
         req_ctx_mode = KECCAK_MODE_SHAKE128;
         req_ctx_phase = KECCAK_PHASE_EMPTY;
         req_ctx_pos = '0;
@@ -152,13 +153,13 @@ module mldsa_ci_wrapper #(
         req_desc_word1 = '0;
 
         if (req_ctx_id_valid) begin
-            req_ctx_mode = shake_ctx_mode[dil_req_rs1[7:0]];
-            req_ctx_phase = shake_ctx_phase[dil_req_rs1[7:0]];
-            req_ctx_pos = shake_ctx_pos[dil_req_rs1[7:0]];
+            req_ctx_mode = shake_ctx_mode[dil_src[7:0]];
+            req_ctx_phase = shake_ctx_phase[dil_src[7:0]];
+            req_ctx_pos = shake_ctx_pos[dil_src[7:0]];
         end
         if (req_desc_id_valid) begin
-            req_desc_word0 = shake_desc[{dil_req_rs1[15:8], 1'b0}];
-            req_desc_word1 = shake_desc[{dil_req_rs1[15:8], 1'b1}];
+            req_desc_word0 = shake_desc[{dil_src[15:8], 1'b0}];
+            req_desc_word1 = shake_desc[{dil_src[15:8], 1'b1}];
         end
 
         req_in_addr = req_desc_word0[15:0];
@@ -167,7 +168,7 @@ module mldsa_ci_wrapper #(
         req_rate_bytes = keccak_rate_bytes(req_ctx_mode);
 
         req_shake_phase_valid = 1'b0;
-        unique case (dil_req_funct3)
+        unique case (dil_op)
             CI_SHAKE_INIT_ABSORB_128,
             CI_SHAKE_INIT_ABSORB_256:
                 req_shake_phase_valid = 1'b1;
@@ -191,51 +192,51 @@ module mldsa_ci_wrapper #(
     always_comb begin
         req_kind = CMD_NONE;
         decoded_status = CI_STATUS_ERR_OP;
-        poly_mode = ci_poly_engine_mode(dil_req_funct3);
+        poly_mode = ci_poly_engine_mode(dil_op);
 
-        unique case (dil_req_funct7)
+        unique case (dil_group)
             CI_GROUP_POLY: begin
-                if (ci_poly_op_valid(dil_req_funct3)) begin
+                if (ci_poly_op_valid(dil_op)) begin
                     req_kind = CMD_POLY;
                     decoded_status = CI_STATUS_OK;
 
-                    unique case (dil_req_funct3)
+                    unique case (dil_op)
                         CI_POLY_NTT,
                         CI_POLY_INTT: begin
-                            if (dil_req_rs1[31:8] != '0 || dil_req_rs2[31:8] != '0)
+                            if (dil_src[31:8] != '0 || dil_dst[31:8] != '0)
                                 decoded_status = CI_STATUS_ERR_RSVD;
-                            else if (!slot_valid(dil_req_rs1[7:0]) ||
-                                     !slot_valid(dil_req_rs2[7:0]))
+                            else if (!slot_valid(dil_src[7:0]) ||
+                                     !slot_valid(dil_dst[7:0]))
                                 decoded_status = CI_STATUS_ERR_ID;
-                            else if (dil_req_rs1[7] != dil_req_rs2[7])
+                            else if (dil_src[7] != dil_dst[7])
                                 decoded_status = CI_STATUS_ERR_BANK;
-                            else if (dil_req_rs1[7:0] != dil_req_rs2[7:0])
+                            else if (dil_src[7:0] != dil_dst[7:0])
                                 decoded_status = CI_STATUS_ERR_ALIAS;
                         end
 
                         CI_POLY_PWMACC: begin
-                            if (dil_req_rs1[31:24] != '0 || dil_req_rs2[31:8] != '0)
+                            if (dil_src[31:24] != '0 || dil_dst[31:8] != '0)
                                 decoded_status = CI_STATUS_ERR_RSVD;
-                            else if (!slot_valid(dil_req_rs1[7:0]) ||
-                                     !slot_valid(dil_req_rs1[15:8]) ||
-                                     !slot_valid(dil_req_rs1[23:16]) ||
-                                     !slot_valid(dil_req_rs2[7:0]))
+                            else if (!slot_valid(dil_src[7:0]) ||
+                                     !slot_valid(dil_src[15:8]) ||
+                                     !slot_valid(dil_src[23:16]) ||
+                                     !slot_valid(dil_dst[7:0]))
                                 decoded_status = CI_STATUS_ERR_ID;
-                            else if (dil_req_rs1[7] != dil_req_rs1[23] ||
-                                     dil_req_rs1[7] == dil_req_rs1[15] ||
-                                     dil_req_rs1[15] != dil_req_rs2[7])
+                            else if (dil_src[7] != dil_src[23] ||
+                                     dil_src[7] == dil_src[15] ||
+                                     dil_src[15] != dil_dst[7])
                                 decoded_status = CI_STATUS_ERR_BANK;
                         end
 
                         default: begin
-                            if (dil_req_rs1[31:16] != '0 || dil_req_rs2[31:8] != '0)
+                            if (dil_src[31:16] != '0 || dil_dst[31:8] != '0)
                                 decoded_status = CI_STATUS_ERR_RSVD;
-                            else if (!slot_valid(dil_req_rs1[7:0]) ||
-                                     !slot_valid(dil_req_rs1[15:8]) ||
-                                     !slot_valid(dil_req_rs2[7:0]))
+                            else if (!slot_valid(dil_src[7:0]) ||
+                                     !slot_valid(dil_src[15:8]) ||
+                                     !slot_valid(dil_dst[7:0]))
                                 decoded_status = CI_STATUS_ERR_ID;
-                            else if (dil_req_rs1[7] == dil_req_rs1[15] ||
-                                     dil_req_rs1[15] != dil_req_rs2[7])
+                            else if (dil_src[7] == dil_src[15] ||
+                                     dil_src[15] != dil_dst[7])
                                 decoded_status = CI_STATUS_ERR_BANK;
                         end
                     endcase
@@ -243,20 +244,20 @@ module mldsa_ci_wrapper #(
             end
 
             CI_GROUP_SHAKE: begin
-                if (ci_shake_op_valid(dil_req_funct3)) begin
+                if (ci_shake_op_valid(dil_op)) begin
                     req_kind = CMD_SHAKE;
-                    if (dil_req_rs1[31:16] != '0 || dil_req_rs2 != '0)
+                    if (dil_src[31:16] != '0 || dil_dst != '0)
                         decoded_status = CI_STATUS_ERR_RSVD;
                     else if (!req_ctx_id_valid || !req_desc_id_valid)
                         decoded_status = CI_STATUS_ERR_ID;
                     else if (!req_shake_phase_valid)
                         decoded_status = CI_STATUS_ERR_OP;
-                    else if ((dil_req_funct3 == CI_SHAKE_INIT_ABSORB_128 ||
-                              dil_req_funct3 == CI_SHAKE_INIT_ABSORB_256 ||
-                              dil_req_funct3 == CI_SHAKE_ABSORB) &&
+                    else if ((dil_op == CI_SHAKE_INIT_ABSORB_128 ||
+                              dil_op == CI_SHAKE_INIT_ABSORB_256 ||
+                              dil_op == CI_SHAKE_ABSORB) &&
                              !descriptor_input_valid(req_in_addr, req_in_len))
                         decoded_status = CI_STATUS_ERR_DESC;
-                    else if (dil_req_funct3 == CI_SHAKE_SQUEEZE &&
+                    else if (dil_op == CI_SHAKE_SQUEEZE &&
                              !descriptor_output_valid(req_out_addr, req_rate_bytes))
                         decoded_status = CI_STATUS_ERR_DESC;
                     else
@@ -265,11 +266,11 @@ module mldsa_ci_wrapper #(
             end
 
             CI_GROUP_CFG: begin
-                if (dil_req_funct3 == CI_CFG_SETCFG) begin
+                if (dil_op == CI_CFG_SETCFG) begin
                     req_kind = CMD_CFG;
-                    if (!profile_valid(dil_req_rs1[2:0]))
+                    if (!profile_valid(dil_src[2:0]))
                         decoded_status = CI_STATUS_ERR_OP;
-                    else if (dil_req_rs1[31:3] != '0 || dil_req_rs2 != '0)
+                    else if (dil_src[31:3] != '0 || dil_dst != '0)
                         decoded_status = CI_STATUS_ERR_RSVD;
                     else
                         decoded_status = CI_STATUS_OK;
@@ -351,11 +352,12 @@ module mldsa_ci_wrapper #(
         end
     end
 
-    assign dil_rsp_ready = state_r == WR_RESPOND;
-    assign dil_rsp_result = response_status;
+    assign dil_gnt = state_r == WR_IDLE;
+    assign dil_rvalid = state_r == WR_RESPOND;
+    assign dil_status = response_status;
     assign dil_busy = state_r != WR_IDLE;
 
-    assign mmio_req_ready = state_r == WR_IDLE && !dil_req_valid && !mmio_rsp_valid;
+    assign mmio_req_ready = state_r == WR_IDLE && !dil_req && !mmio_rsp_valid;
 
     initial begin
         if (POLY_SLOTS_PER_BANK == 0 || POLY_SLOTS_PER_BANK > 128)
@@ -502,42 +504,42 @@ module mldsa_ci_wrapper #(
         end else begin
             unique case (state_r)
                 WR_IDLE: begin
-                    if (dil_req_valid) begin
+                    if (dil_req) begin
                         response_status <= decoded_status;
                         if (decoded_status != CI_STATUS_OK) begin
                             state_r <= WR_RESPOND;
                         end else begin
                             unique case (req_kind)
                                 CMD_CFG: begin
-                                    sec_lvl <= dil_req_rs1[2:0];
+                                    sec_lvl <= dil_src[2:0];
                                     state_r <= WR_RESPOND;
                                 end
 
                                 CMD_POLY: begin
                                     active_poly_mode <= poly_mode;
-                                    active_bank_swap <= dil_req_rs1[7];
-                                    active_a_id <= dil_req_rs1[7:0];
-                                    active_b_id <= dil_req_rs1[15:8];
-                                    if (dil_req_funct3 == CI_POLY_NTT ||
-                                        dil_req_funct3 == CI_POLY_INTT)
-                                        active_c_id <= dil_req_rs1[7:0];
+                                    active_bank_swap <= dil_src[7];
+                                    active_a_id <= dil_src[7:0];
+                                    active_b_id <= dil_src[15:8];
+                                    if (dil_op == CI_POLY_NTT ||
+                                        dil_op == CI_POLY_INTT)
+                                        active_c_id <= dil_src[7:0];
                                     else
-                                        active_c_id <= dil_req_rs1[23:16];
-                                    active_dst_id <= dil_req_rs2[7:0];
+                                        active_c_id <= dil_src[23:16];
+                                    active_dst_id <= dil_dst[7:0];
                                     state_r <= WR_POLY_START;
                                 end
 
                                 CMD_SHAKE: begin
-                                    active_shake_op <= dil_req_funct3;
-                                    active_ctx_id <= dil_req_rs1[7:0];
+                                    active_shake_op <= dil_op;
+                                    active_ctx_id <= dil_src[7:0];
                                     active_in_addr <= req_in_addr;
                                     active_in_len <= req_in_len;
                                     active_out_addr <= req_out_addr;
                                     active_in_sent <= '0;
                                     active_out_written <= '0;
-                                    if (dil_req_funct3 == CI_SHAKE_INIT_ABSORB_128)
+                                    if (dil_op == CI_SHAKE_INIT_ABSORB_128)
                                         active_rate_bytes <= keccak_rate_bytes(KECCAK_MODE_SHAKE128);
-                                    else if (dil_req_funct3 == CI_SHAKE_INIT_ABSORB_256)
+                                    else if (dil_op == CI_SHAKE_INIT_ABSORB_256)
                                         active_rate_bytes <= keccak_rate_bytes(KECCAK_MODE_SHAKE256);
                                     else
                                         active_rate_bytes <= req_rate_bytes;
