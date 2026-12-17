@@ -17,7 +17,7 @@ length after an exactness check against the plain full-forward path. ``--piqa-pa
 Selection data only; heldout is never opened.
 
 Example (from quantize/):
-  .venv/bin/python -m ptq.evaluation.fast --variant ptq.contract.fast_runtime:load_fast_contract \
+  ../.venv/bin/python -m ptq.evaluation.fast --variant ptq.contract.fast_runtime:load_fast_contract \
       --mode screen --out results/local/v11_screen.json
 """
 import argparse

@@ -1,4 +1,4 @@
-# Môi trường CPU Python 3.12 đã dùng để tạo và kiểm bộ chuẩn.
+# Môi trường CPU Python 3.12 dùng chung cho TinyLLM.
 --extra-index-url https://download.pytorch.org/whl/cpu # Bổ sung nơi tải các gói Pytorch dành cho CPU
 certifi==2026.7.22
 charset-normalizer==3.5.2

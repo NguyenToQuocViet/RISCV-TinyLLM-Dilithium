@@ -46,8 +46,8 @@ CPU, PyTorch 2.6.0+cpu và 4 luồng. Trình đối chiếu kết thúc với m�
 Bộ pytest đạt 276 ca sau khi chuyển golden và 288 ca ở lần chạy cuối.
 
 ```bash
-.venv/bin/python -m pytest
-PYTHONPATH=.:.. .venv/bin/python -u -m tb.golden.verify --threads 4
+../.venv/bin/python -m pytest
+PYTHONPATH=.:.. ../.venv/bin/python -u -m tb.golden.verify --threads 4
 ```
 
 ## Heldout theo D06
@@ -76,8 +76,8 @@ Cùng thư mục chạy như trên. Lệnh `--check` xác minh dữ liệu và b
 rồi in cấu hình trước khi chấm. Lệnh thứ hai ghi lần chấm D06 của v2.0.
 
 ```bash
-.venv/bin/python -m ptq.evaluation.heldout --check
-.venv/bin/python -u -m ptq.evaluation.heldout --threads 4 --out results/numerical/shared_smooth/heldout_v2.json
+../.venv/bin/python -m ptq.evaluation.heldout --check
+../.venv/bin/python -u -m ptq.evaluation.heldout --threads 4 --out results/numerical/shared_smooth/heldout_v2.json
 ```
 
 [Hồ sơ heldout](../../quantize/results/numerical/shared_smooth/heldout_v2.json)

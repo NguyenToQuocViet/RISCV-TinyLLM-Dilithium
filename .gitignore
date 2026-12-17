@@ -9,3 +9,30 @@ Thumbs.db
 
 # Local VS Code settings
 /.vscode/
+
+# Local test caches
+/.pytest_cache/
+
+# TinyLLM tool settings and generated verification files
+/src/tinyllm/.rtl-toolchain.local.sh
+/src/tinyllm/.venv/
+/src/tinyllm/tb/out/
+/src/tinyllm/tb/**/__pycache__/
+/src/tinyllm/tools/**/__pycache__/
+/src/tinyllm/docs/design/compute_core/build/.tmp/
+
+# TinyLLM quantization caches and local artifacts
+/src/tinyllm/quantize/**/.cache/
+/src/tinyllm/quantize/**/__pycache__/
+/src/tinyllm/quantize/**/.venv/
+/src/tinyllm/quantize/**/.pytest_cache/
+/src/tinyllm/quantize/calibration/
+/src/tinyllm/quantize/results/**/*.log
+/src/tinyllm/quantize/results/local/
+/src/tinyllm/quantize/results/numerical/**/weights.safetensors
+/src/tinyllm/quantize/results/numerical/contract_improvement/artifacts/screening/
+/src/tinyllm/quantize/results/numerical/a8_variants/*/intermediate_calibration.json
+/src/tinyllm/quantize/results/numerical/a8_variants/*/intermediate_qparams.safetensors
+/src/tinyllm/quantize/results/numerical/a8_variants/artifacts/
+/src/tinyllm/quantize/results/numerical/shared_smooth/artifact/
+/src/tinyllm/quantize/results/numerical/shared_smooth/intermediate_calibration.json

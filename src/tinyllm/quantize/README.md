@@ -21,20 +21,17 @@ Ví dụ, `ptq/calibration/` chứa mã hiệu chỉnh, còn `calibration/` ch�
 
 ## Cài đặt
 
-Chạy từ gốc kho mã trên Linux x86_64 với Python 3.12. Các lệnh tiếp theo chạy trong `quantize/`.
+Thiết lập [môi trường Python chung của TinyLLM](../docs/PROJECT.md#7-môi-trường-python).
+Sau đó chạy các lệnh trong trang này từ `src/tinyllm/quantize`.
 
 ```bash
-cd src/tinyllm/quantize
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m pip check
-.venv/bin/python -m pytest -q
+../.venv/bin/python -m pytest -q
 ```
 
 [Fast Eval](ptq/evaluation/fast.py) đọc `config.json`, `coefficients.safetensors` và `weights.safetensors`
 trong [artifact_fold/](results/numerical/shared_smooth/artifact_fold/). Nếu đã có đủ ba tệp, có thể chấm ngay.
 
-**Khi mới tải kho mã**, Git không có trọng số. Chạy `.venv/bin/python -m ptq.reference.fp32 fetch`
+**Khi mới tải kho mã**, Git không có trọng số. Chạy `../.venv/bin/python -m ptq.reference.fp32 fetch`
 để tải đúng phiên bản mô hình được cố định trong [ptq/reference/fp32.py](ptq/reference/fp32.py).
 Sau đó chạy bốn bước `calibrate`, `intermediate`, `--fold prepare` và `--fold structure`
 theo [mục 12.1 của contract](../docs/design/numerical_contract.md#121-bộ-tham-số-và-artifact-v20).
@@ -45,7 +42,7 @@ Các bước này có thể ghi lại tệp cùng tên trong `results/numerical/
 Để chấm đầy đủ, chạy một lệnh. Thư mục `results/local/` dành cho kết quả cá nhân và được Git bỏ qua.
 
 ```bash
-.venv/bin/python -m ptq.evaluation.fast --mode full --out results/local/v2.full.json
+../.venv/bin/python -m ptq.evaluation.fast --mode full --out results/local/v2.full.json
 ```
 
 | Mốc | Cửa sổ PPL | PIQA | Kiểm tra KV cache |
@@ -64,9 +61,9 @@ Khi sàng lọc nhiều phương án, có thể chấm tăng dần và dùng l�
 
 ```bash
 OUT=results/local
-.venv/bin/python -m ptq.evaluation.fast --mode quick4 --out "$OUT/v2.quick4.json"
-.venv/bin/python -m ptq.evaluation.fast --mode screen --reuse "$OUT/v2.quick4.json" --out "$OUT/v2.screen.json"
-.venv/bin/python -m ptq.evaluation.fast --mode full --reuse "$OUT/v2.screen.json" --out "$OUT/v2.full.json"
+../.venv/bin/python -m ptq.evaluation.fast --mode quick4 --out "$OUT/v2.quick4.json"
+../.venv/bin/python -m ptq.evaluation.fast --mode screen --reuse "$OUT/v2.quick4.json" --out "$OUT/v2.screen.json"
+../.venv/bin/python -m ptq.evaluation.fast --mode full --reuse "$OUT/v2.screen.json" --out "$OUT/v2.full.json"
 ```
 
 - `--reuse` yêu cầu cùng mã nguồn, dữ liệu, bộ tham số, biến thể và cấu hình chạy.
@@ -77,7 +74,7 @@ OUT=results/local
 - `--threads` và `--batch-size` mặc định đều là 4. Dùng `--piqa-path full` để chấm riêng từng đáp án
   nếu thuật toán phụ thuộc vào cả các vị trí bị che.
 - Để kiểm tra thêm runtime tham chiếu so với runtime nhanh, sinh văn bản greedy và nạp lại bộ tham số,
-  chạy `.venv/bin/python -m ptq.experiments.shared_smooth --offline --fold verify` theo mục 12.1 của contract.
+  chạy `../.venv/bin/python -m ptq.experiments.shared_smooth --offline --fold verify` theo mục 12.1 của contract.
 - [Golden số học](../tb/golden/model.py) ghép các khối tính toán và xuất mã của tất cả biên theo
   `config.formats`. Các lệnh kiểm thử khối, đối chiếu prefill/decode và giao thức heldout nằm trong
   [hồ sơ kiểm chứng phần mềm Chặng 4](../docs/verification/stage4_software.md).
@@ -95,21 +92,21 @@ OUT=results/local
   và [SmoothQuant](reports/ptq_a_extensions.md). Dùng `data/` cho các lệnh cũ ghi `data/alpha_sweep_runtime`.
 - [Mốc đối chiếu v1](../docs/design/numerical_contract.md#phụ-lục-a-mốc-đối-chiếu-v1) dùng thống kê từ
   [ptq/calibration/intermediate.py](ptq/calibration/intermediate.py). Chạy
-  `.venv/bin/python -m ptq.contract.search --offline --output-dir results/local/v1 --stage <bước>` theo thứ tự
+  `../.venv/bin/python -m ptq.contract.search --offline --output-dir results/local/v1 --stage <bước>` theo thứ tự
   `artifact-prepare`, `profile`, `artifact-baseline`, `artifact-factor-quick`, `artifact-prepare-combined`,
   `artifact-quick`, `artifact-full`. Khi PPL đạt, chạy `artifact-prepare-diagnostics` rồi `artifact-qualify`.
 - [Thử nghiệm smoothing](results/numerical/shared_smooth/campaign.json) lưu cả kết quả trước khi gộp.
-  Để dựng lại bộ đó sau bước `intermediate`, chạy `.venv/bin/python -m ptq.experiments.shared_smooth --offline prepare`.
+  Để dựng lại bộ đó sau bước `intermediate`, chạy `../.venv/bin/python -m ptq.experiments.shared_smooth --offline prepare`.
 - [Thử nghiệm A8](results/numerical/a8_variants/campaign.json) giữ điểm và [bảng alpha](results/numerical/a8_variants/alpha_map.json).
   Đường dẫn trong các bản ghi cũ trỏ tới đầu ra có thể tạo lại. Ví dụ sau dựng lại một biến thể
   và cập nhật thông tin chuẩn bị trong `campaign.json`.
 
 ```bash
 name=c1_a050
-.venv/bin/python -m ptq.experiments.a8_variants --offline calibrate --variant "$name"
-.venv/bin/python -m ptq.calibration.intermediate --offline --candidate "calibration/a8_variants/$name" \
+../.venv/bin/python -m ptq.experiments.a8_variants --offline calibrate --variant "$name"
+../.venv/bin/python -m ptq.calibration.intermediate --offline --candidate "calibration/a8_variants/$name" \
     --output-dir "results/numerical/a8_variants/$name"
-.venv/bin/python -m ptq.experiments.a8_variants --offline prepare --variant "$name"
+../.venv/bin/python -m ptq.experiments.a8_variants --offline prepare --variant "$name"
 ```
 
 Riêng `r_a8sq_a090` bỏ qua `calibrate` và dùng `--candidate candidates/w8a8kv8_smoothquant_a09`.

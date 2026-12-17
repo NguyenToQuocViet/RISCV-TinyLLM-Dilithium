@@ -406,14 +406,14 @@ So với `w8a12kv8_smoothquant_shared_fold_d_e8_r192_silu_lut` của v1.3, v2.0 
 Dựng lại từ `quantize/`:
 
 ```bash
-.venv/bin/python -u -m ptq.experiments.shared_smooth --offline calibrate
-.venv/bin/python -u -m ptq.experiments.shared_smooth --offline intermediate
-.venv/bin/python -u -m ptq.experiments.shared_smooth --offline --fold prepare
-.venv/bin/python -u -m ptq.experiments.shared_smooth --offline --fold structure
-.venv/bin/python -u -m ptq.evaluation.fast --fp32-kv64
-.venv/bin/python -u -m ptq.evaluation.fast --mode full --out results/local/v2.full.json
-.venv/bin/python -u -m ptq.experiments.shared_smooth --offline --fold verify
-.venv/bin/python -u -m ptq.evaluation.fast --write-baseline results/local/v2.full.json
+../.venv/bin/python -u -m ptq.experiments.shared_smooth --offline calibrate
+../.venv/bin/python -u -m ptq.experiments.shared_smooth --offline intermediate
+../.venv/bin/python -u -m ptq.experiments.shared_smooth --offline --fold prepare
+../.venv/bin/python -u -m ptq.experiments.shared_smooth --offline --fold structure
+../.venv/bin/python -u -m ptq.evaluation.fast --fp32-kv64
+../.venv/bin/python -u -m ptq.evaluation.fast --mode full --out results/local/v2.full.json
+../.venv/bin/python -u -m ptq.experiments.shared_smooth --offline --fold verify
+../.venv/bin/python -u -m ptq.evaluation.fast --write-baseline results/local/v2.full.json
 ```
 
 `--fp32-kv64` chỉ cần khi chưa có mốc FP32. Chỉ dùng `--write-baseline` để cập nhật mốc sau khi `status=complete`, `gates.pass_v1_3=true` và `--fold verify` đạt. Khóa `pass_v1_3` là tên của bộ gate §14.3, có từ v1.3 và giữ nguyên ở v2.0. Với `--fold`, lệnh `full` và `qualify` của v1.1 bị chặn; artifact không gộp vẫn dùng chúng.

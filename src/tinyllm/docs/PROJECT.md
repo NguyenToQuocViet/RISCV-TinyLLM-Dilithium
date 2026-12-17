@@ -64,3 +64,21 @@ Theo phân chia đề xuất này, RTL đảm nhiệm đường tính toán suy 
 Đích triển khai của toàn bộ dự án là board **VCU118**. Mục tiêu là tạo bitstream, nạp lên board và demo hệ thống SoC tích hợp.
 
 TinyLLM cần được phát triển và tích hợp theo hướng chạy được luồng suy luận đã nêu trên VCU118, sử dụng ứng dụng demo và trọng số có sẵn. Định hướng nền tảng cấp dự án được ghi trong [README](../../../README.md).
+
+## 7. Môi trường Python
+
+TinyLLM dùng chung Python 3.12 trong `src/tinyllm/.venv` cho chuẩn bị dữ liệu,
+lượng tử hóa và kiểm thử. Từ gốc kho mã:
+
+```bash
+cd src/tinyllm
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip check
+```
+
+Môi trường dùng bản PyTorch CPU đã cố định trong [requirements.txt](../requirements.txt).
+Chạy từ `src/tinyllm` bằng `.venv/bin/python`, hoặc từ `src/tinyllm/quantize`
+bằng `../.venv/bin/python`. Xem [kế hoạch kiểm thử](plans/compute_core_verification.md)
+để biết cách gọi Verilator và [hướng dẫn lượng tử hóa](../quantize/README.md)
+để chạy các lệnh PTQ.
