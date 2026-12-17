@@ -102,6 +102,58 @@ Flow nằm trong `xp_isa.py`, test trong `isa_rv32ui_cocotb.py`.
 - **Lệch so với plan:** row A-01/A-02 và §8 của `core-verification.md` vẫn ghi riscv-arch-test + Sail. Tôi chưa sửa sheet, việc chuyển sang riscv-tests chờ Việt quyết.
 - **PASS không chứng minh:** RV32I compliance đầy đủ, hành vi misaligned, `fence.i`, trap hay CSR, timing và synth.
 
+## CI core test (2026-12-16)
+
+Một chương trình asm chạy lệnh CI (CUSTOM-1) thật qua cả pipeline của `core_top`, với một accelerator giả trên cổng `dil_*`. Oracle lấy từ §9 của `dilithium-compute-extension.md`, CI-A2 và ISA. Riêng BASE lấy từ `control-unit.md`: word không được hỗ trợ không ghi register, không truy cập bộ nhớ, không gửi CI.
+
+- **Hạ tầng thêm:**
+  - `xp_dil_model.py` (`DilModel`): grant delay, latency và status theo từng transfer, có log transfer, không tính toán gì. `dil_gnt` không nhìn `dil_req`.
+  - `Monitors(profile)`: ở profile 1, cổng `dil` theo M1–M3 như một cổng OBI không có `rready`, M6 bỏ 5 output `dil_*`, M7 thêm `dil_req`. Profile 0 giữ nguyên như cũ.
+  - `Core(profile, dil)` khởi động model cùng lúc với `imem`/`dmem`.
+  - Runner có thêm entry `core_ci_cocotb@base` và `@base_ci`. `@base_ci` build vào `xp_core_top_p1` với `CORE_PROFILE=1`.
+  - Encoder có `ci()`. `test_encoder_cross_check` giờ chạy tự động phép đối chiếu với GNU as: 28/28 word khớp.
+- **Chương trình** (`core_ci_cocotb.py`):
+  - CI A lấy `rs2` từ một `lw` ngay trước nó (load-use).
+  - CI B lấy `rs1` là kết quả của A.
+  - Một `add` đọc kết quả của B.
+  - Một `beq` taken nhảy qua CI C.
+  - Sentinel 7 được nạp sẵn vào ba `rd` của CI.
+- **Kết quả:**
+
+  | Test | Entry | Kết quả | Kiểm tra |
+  | --- | --- | --- | --- |
+  | `test_ci_fast` | `@base_ci` | PASS | gnt 0, latency 1 |
+  | `test_ci_slow` | `@base_ci` | PASS | gnt 2, latency 4 |
+  | `test_ci_base_noop` | `@base` | PASS | CUSTOM-1 là no-op trong BASE |
+
+  Trong cả hai test BASE_CI:
+  - log transfer đúng `[(0x2D, 3, 0x123, 0x456), (0x01, 6, 5, 0x456)]`;
+  - bộ nhớ `5, 2, 2, 7`;
+  - có 6 truy cập data;
+  - grant wait và latency đo trên trace bằng đúng cấu hình;
+  - `mem_wait=1` đến trước cạnh response và bằng 0 ở cạnh response;
+  - không có vi phạm monitor.
+
+  Ở BASE, bộ nhớ là `7, 7, 7, 7`.
+- **Đối chứng âm:** `XP_FLIP=1` làm cả 3 test FAIL.
+- **Gài lỗi** (bản sao RTL, profile 1, mỗi diff chỉ đổi đúng dòng định sửa):
+
+  | Lỗi | Bắt bởi | Thông báo |
+  | --- | --- | --- |
+  | `OPC_CUSTOM_1` vào nhãn I-type (`immediate_generator.sv`) | fast, slow | `tx0 src: expected 0x123, got 0x6c9` |
+  | `ci_funct7 = instruction[30:24]` (`decode_stage.sv`) | fast, slow | `tx0 group: expected 0x2d, got 0x5a` |
+  | `load_use = 1'b0` (`hazard_control_unit.sv`) | fast, slow | fast: `tx0 dst: expected 0x456, got 0x0`; slow: `tx1 src: expected 0x5, got 0x7` |
+  | bỏ `redirect_fire` khỏi `id_ex_flush` (`hazard_control_unit.sv`) | fast, slow | `transfer count: expected 0x2, got 0x3` |
+  | đảo `dil_src`/`dil_dst` ở instance MEM (`core_top.sv`) | fast, slow | `tx0 src: expected 0x123, got 0x456` |
+
+- **Sửa testbench:** bảng `CROSS_CHECK` ghi đích branch/jal bằng số trần (`beq x0, x0, 64`). GNU as hiểu số trần là địa chỉ tuyệt đối, nên sinh relocation và nới branch thành `bne` + `jal`, làm ra 32 word thay vì 28. Các dòng này được đổi sang dạng tương đối `. + off`. Encoder không đổi.
+- **PASS không chứng minh:**
+  - cycle chính xác của CI (stage test đã kiểm);
+  - reset giữa lúc CI đang chạy (mục mở của CI-A2);
+  - dữ liệu tính toán thật và cách wrapper thật đọc §9 (firmware với wrapper của Hùng sẽ kiểm);
+  - status lỗi khác 0 và các `funct3`/`funct7` ngoài 4 cặp đã dùng;
+  - timing và synth.
+
 ## Lệnh (từ `src/riscv`)
 
 ```sh
@@ -113,4 +165,6 @@ XP_FLIP=1 rtk proxy .venv/bin/python -m pytest tb/exploratory -q -s -k sw_progra
 git clone https://github.com/riscv-software-src/riscv-tests tb/exploratory/isa/riscv-tests && git -C tb/exploratory/isa/riscv-tests checkout 3df703c
 rtk proxy .venv/bin/python -m pytest tb/exploratory -q -s -k isa_rv32ui            # 2 test ISA, khoảng 25 s
 XP_FLIP=1 rtk proxy .venv/bin/python -m pytest tb/exploratory -q -s -k isa_rv32ui  # phải FAIL cả 2
+rtk proxy .venv/bin/python -m pytest tb/exploratory -q -s -k "core_ci or encoder"         # 2 entry CI + đối chiếu GNU as
+XP_FLIP=1 rtk proxy .venv/bin/python -m pytest tb/exploratory -q -s -k core_ci     # phải FAIL cả 3 test CI
 ```

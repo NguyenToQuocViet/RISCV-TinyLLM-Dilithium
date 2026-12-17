@@ -11,6 +11,7 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge, Timer
 
+from xp_dil_model import DilModel
 from xp_monitors import Monitors
 from xp_obi_memory import ObiMemory, SAMPLE_NS
 from xp_rv32i import NOP, addi, jal, lui, sw
@@ -41,7 +42,7 @@ def finish(status=1):
 
 class Core:
     def __init__(self, dut, program, data=None, igrant=0, ilat=1, dgrant=0, dlat=1,
-                 grant_limit=200, response_limit=200, total_limit=3000, keep_trace=True):
+                 grant_limit=200, response_limit=200, total_limit=3000, keep_trace=True, profile=0, dil=None):
         self.dut = dut
         self.keep_trace = keep_trace  # False for long SW runs: monitors still run, no per-cycle history
         self.imem = ObiMemory(dut, "instr", CODE_BASE, CODE_SIZE, 0x0000_0000, igrant, ilat)
@@ -49,7 +50,9 @@ class Core:
         self.imem.load(CODE_BASE, program)
         for addr, word in (data or {}).items():
             self.dmem.words[addr] = word
-        self.mon = Monitors()
+        self.mon = Monitors(profile)
+        # dil: dict(gnt_delay, latency, status) drives a DilModel; None keeps the dil inputs constant
+        self.dil = DilModel(dut, **dil) if dil is not None else None
         self.trace = []  # pre-edge sample per rising edge, index = edge number - 1
         self.edge = 0    # rising edges observed since boot
         self.limits = dict(grant=grant_limit, response=response_limit, total=total_limit)
@@ -66,6 +69,8 @@ class Core:
     def stop(self):
         self.imem.stop()
         self.dmem.stop()
+        if self.dil:
+            self.dil.stop()
         self.observer.cancel()
         self.clock.stop()
 
@@ -75,12 +80,15 @@ class Core:
         while _active:
             _active.pop().stop()
         dut.rst_n.value = 0
-        dut.dil_gnt.value = inputs.get("dil_gnt", 0)
-        dut.dil_rvalid.value = inputs.get("dil_rvalid", 0)
-        dut.dil_status.value = inputs.get("dil_status", 0)
+        if self.dil is None:
+            dut.dil_gnt.value = inputs.get("dil_gnt", 0)
+            dut.dil_rvalid.value = inputs.get("dil_rvalid", 0)
+            dut.dil_status.value = inputs.get("dil_status", 0)
         dut.irq_external.value = inputs.get("irq_external", 0)
         self.imem.start()
         self.dmem.start()
+        if self.dil:
+            self.dil.start()
         self.clock = Clock(dut.clk, 10, unit="ns")
         self.clock.start(start_high=False)
         self.observer = cocotb.start_soon(self._observe())
@@ -97,7 +105,7 @@ class Core:
         for port in ("instr", "data"):
             for f in PORT_FIELDS:
                 s[f"{port}_{f}"] = int(getattr(dut, f"{port}_{f}").value)
-        for net in NETS:
+        for net in NETS + ("dil_gnt", "dil_rvalid", "dil_status"):
             s[net] = int(getattr(dut, net).value)
         for r in REG_INSTANCES:
             s[f"{r}_valid_i"] = int(getattr(dut, f"{r}_reg").valid_i.value)

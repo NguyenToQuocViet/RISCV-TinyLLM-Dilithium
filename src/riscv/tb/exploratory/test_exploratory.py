@@ -5,6 +5,8 @@
 # Date        : 2026-11-19
 #------------------------------------------------------------------------------
 
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -50,7 +52,26 @@ BLOCKS = {
     "core_payload_cocotb": ("core_top", None, CORE_ARGS),
     "sw_programs_cocotb": ("core_top", None, CORE_ARGS),
     "isa_rv32ui_cocotb": ("core_top", None, CORE_ARGS),
+    "core_ci_cocotb@base": ("core_top", None, CORE_ARGS),
+    "core_ci_cocotb@base_ci": ("core_top", None, CORE_ARGS),
 }
+
+
+def test_encoder_cross_check(tmp_path):
+    # every CROSS_CHECK line assembled by GNU as must give the encoder word
+    from xp_rv32i import CROSS_CHECK
+    from xp_sw import PREFIX
+    if shutil.which(PREFIX + "as") is None:
+        pytest.skip(f"{PREFIX}as not found")
+    src, obj, binf = tmp_path / "x.s", tmp_path / "x.o", tmp_path / "x.bin"
+    src.write_text("".join(f"{text}\n" for text, _ in CROSS_CHECK))
+    subprocess.run([PREFIX + "as", "-march=rv32i", "-mabi=ilp32", str(src), "-o", str(obj)], check=True)
+    subprocess.run([PREFIX + "objcopy", "-O", "binary", "-j", ".text", str(obj), str(binf)], check=True)
+    raw = binf.read_bytes()
+    words = [int.from_bytes(raw[4 * k:4 * k + 4], "little") for k in range(len(raw) // 4)]
+    assert len(words) == len(CROSS_CHECK)
+    bad = [(text, f"{w:#010x}", f"{e:#010x}") for (text, e), w in zip(CROSS_CHECK, words) if w != e]
+    assert not bad, f"encoder differs from GNU as: {bad}"
 
 
 @pytest.mark.parametrize("profile", [0, 1, 2, 3])
@@ -74,9 +95,13 @@ def test_exploratory(key):
         pytest.skip(f"{module}.py not written")
     toplevel, sources, args = BLOCKS[key]
     sources = sources or core_sources()
-    build_dir = RISCV_DIR / "tb" / "sim_build" / f"xp_{toplevel}"
+    # @base_ci builds core_top with CORE_PROFILE=1 in its own dir; every other entry keeps
+    # the shared default build (no parameters), so it is not rebuilt
+    profile = 1 if key.endswith("@base_ci") else 0
+    build_dir = RISCV_DIR / "tb" / "sim_build" / (f"xp_{toplevel}_p1" if profile else f"xp_{toplevel}")
+    params = {"CORE_PROFILE": 1} if profile else {}
     runner = get_runner("verilator")
     runner.build(sources=sources, hdl_toplevel=toplevel, build_dir=build_dir,
-                 build_args=args, timescale=("1ns", "1ps"))
-    runner.test(hdl_toplevel=toplevel, test_module=module,
+                 build_args=args, parameters=params, timescale=("1ns", "1ps"))
+    runner.test(hdl_toplevel=toplevel, test_module=module, extra_env={"XP_PROFILE": str(profile)},
                 results_xml=str(build_dir / f"{key.replace('@', '_')}.xml"))
