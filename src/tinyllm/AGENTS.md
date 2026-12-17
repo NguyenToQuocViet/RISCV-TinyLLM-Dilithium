@@ -41,6 +41,7 @@ Load both routes only when both deliverables are requested. Ordinary status resp
 
 ## Verification and Evidence
 
+- Before adding or changing tests or shared verification tooling, read [the testbench guide](tb/README.md). Follow its layout and reuse rules, and update the guide when shared verification infrastructure changes.
 - Match checks to the change. Documentation changes need diff, structure, link, and format checks, plus any task or deliverable checks. After the final relevant source, test, fixture, configuration, or selector change, rerun affected required checks.
 - Record actual commands, tool versions, backend/configuration, selectors, exit status, and outcomes; include seeds/timeouts when relevant. Map campaigns to every required testcase/subcase; names alone do not prove backend or coverage.
 - Keep test oracles/reference computations independent. Never weaken accepted assertions, numerical tolerances, interfaces, timeout requirements, or coverage to obtain a pass. For RTL decisions, consider timing, area, power, numerical accuracy, and testability when relevant.

@@ -27,7 +27,7 @@ Khi bàn giao, ghi các ca còn thiếu theo mã.
 | Công cụ đóng gói và ảnh DDR đầy đủ | Từ `config.json`, `coefficients.safetensors` và `weights.safetensors` của bộ tham số v2.0, sinh được ảnh chứa bảng mô tả và đủ 244 mục cho SmolLM2-135M. Bàn giao lệnh tạo ảnh, ảnh đã sinh, địa chỉ nạp và địa chỉ bảng mô tả để testbench có thể nạp và truy cập ảnh. Đọc lại ảnh theo đặc tả để kiểm dữ liệu gốc và chạy các ca đầu vào sai bên dưới. [Bộ tham số v2.0](../design/numerical_contract.md#121-bộ-tham-số-và-artifact-v20) · [Bố trí DDR](../design/compute_core/03-du-lieu-bo-nho.md#31-bố-trí-trong-ddr) · [Bảng mô tả model](../design/compute_core/08-bo-dieu-phoi.md#821-định-dạng-trong-ddr) | `5A-02`, `5A-03` |
 | Mô hình DDR cho testbench | Nạp ảnh DDR và phục vụ yêu cầu đọc, ghi qua cổng bộ nhớ của lõi. Dùng nguồn yêu cầu giả để xác nhận việc đọc ảnh đầy đủ, ghi và đọc lại, chặn luồng và trả lỗi. [Giao thức cổng bộ nhớ](../design/compute_core/00-ranh-gioi.md#024-cổng-bộ-nhớ) | `5A-04`, `5A-05` |
 
-### Tệp bàn giao và cách dùng
+### Tệp bàn giao
 
 - [`tb/sim/run.py`](../../tb/sim/run.py) dựng và chạy một đỉnh SystemVerilog
   với testbench C++. [`clock.hpp`](../../tb/sim/clock.hpp) hỗ trợ điều khiển
@@ -39,10 +39,6 @@ Khi bàn giao, ghi các ca còn thiếu theo mã.
   [`verify.py`](../../tools/ddr_image/verify.py) giải mã độc lập từ bảng mô tả.
 - [`tb/sim/ddr.hpp`](../../tb/sim/ddr.hpp) cung cấp mô hình cổng DDR mặc định
   512 bit, địa chỉ 31 bit, tối đa 8 yêu cầu đọc và 2 yêu cầu ghi đang chờ.
-  Tạo `Ddr(image_path, load_address)` để nạp ảnh. Mỗi chu kỳ gọi `drive` khi
-  xung ở mức thấp, để tín hiệu ổn định, gọi `commit` theo tín hiệu bắt tay
-  trước cạnh lên, rồi chạy cạnh lên. Dùng `Ddr::Gates` để chặn tiếp nhận
-  hoặc trì hoãn phản hồi, và `Ddr::Error` để chọn phản hồi báo lỗi.
 - [`tb/run.py`](../../tb/run.py) chạy tuần tự các ca trong
   [`tb/tests/`](../../tb/tests/). Các mẫu gồm
   [mạch và testbench tự kiểm khung](../../tb/tests/sim_runner/pipe_sample.sv)
@@ -52,47 +48,11 @@ Khi bàn giao, ghi các ca còn thiếu theo mã.
   [nguồn yêu cầu giả](../../tb/tests/ddr_port/ddr.cpp) và
   [mạch lấy mẫu bắt tay](../../tb/tests/ddr_port/ddr_sample.sv).
 
-Từ `src/tinyllm`, chạy bằng [môi trường Python chung](../PROJECT.md#7-môi-trường-python).
-Mô phỏng cần Verilator trong `PATH` hoặc biến `VERILATOR`, GNU Make và trình
-biên dịch C++17.
+- Ảnh DDR và thông tin nạp của lượt bàn giao nằm tại
+  `tb/out/compute-core/ddr/model.bin` và `tb/out/compute-core/ddr/model.bin.json`.
 
-```bash
-.venv/bin/python -m tb.run
-```
-
-Mặc định lệnh chạy mọi ca đã đăng ký. Có thể lặp `--case` để chọn nhiều ca
-theo tên trong bảng bên dưới. Các ca cần ảnh sẽ tự chạy ca tạo và kiểm ảnh
-trước. Lượt chạy mặc định ghi `results.json`, nhật ký và ảnh DDR vào
-`tb/out/compute-core/`. Trước khi bắt đầu lượt mặc định tiếp theo, lệnh chuyển
-thư mục của lượt cũ sang `tb/out/archive/`. Có thể dùng `--out` để chạy vào
-một thư mục mới khi cần giữ nguyên lượt hiện tại. Hồ sơ bàn giao được lưu
-trong [thư mục chung cho Chặng 5–6](../verification/runs/).
-
-Để dựng một đỉnh mới, truyền các tệp RTL và testbench vào lệnh dùng chung.
-Có thể lặp `--sv`, `--cpp` và truyền đối số bằng `--arg=<giá-trị>`. Ví dụ
-sau tạo kết quả trong thư mục do `--out` chỉ định.
-
-```bash
-.venv/bin/python tb/sim/run.py --top pipe_sample \
-  --sv tb/tests/sim_runner/pipe_sample.sv --cpp tb/tests/sim_runner/pipe.cpp \
-  --out tb/out/compute-core/examples/pipe --arg=correct
-```
-
-Để tạo ảnh DDR riêng, chọn đường dẫn đầu ra cho `pack`, rồi dùng cùng
-đường dẫn cho `verify`:
-
-```bash
-.venv/bin/python -m tools.ddr_image.image pack tb/out/compute-core/ddr/model.bin
-.venv/bin/python -m tools.ddr_image.image verify tb/out/compute-core/ddr/model.bin
-```
-
-Lệnh `pack` sinh thêm `model.bin.json`. Nạp tệp ảnh bắt đầu tại
-`load_address` và dùng `descriptor_address` để truy cập bảng mô tả. Hai địa
-chỉ mặc định đều là `0x00010000`. Dùng `--artifact` để chỉ định thư mục bộ
-tham số và `--load-address` để đặt địa chỉ nạp căn 4 KiB trong không gian
-31 bit. Ảnh và thông tin nạp của lượt bàn giao là
-`tb/out/compute-core/ddr/model.bin` và `tb/out/compute-core/ddr/model.bin.json`.
-Git bỏ qua `tb/out/`, nên các đầu ra cục bộ được tạo khi chạy lệnh.
+Xem [hướng dẫn sử dụng hạ tầng kiểm thử](../../tb/README.md) để chạy các ca,
+tạo ảnh DDR và dùng mô hình bộ nhớ trong testbench mới.
 
 ### Ca kiểm tra 5A
 
