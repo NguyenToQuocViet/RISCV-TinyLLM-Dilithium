@@ -1,7 +1,0 @@
-$ /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/5a/.build/ddr/Vddr_sample probe /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/data5a/generated/example-out/ddr/DDR-image-read.schedule /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/data5a/example/ddr/model.bin /ssd3/workspaces-ssd/hunglnh/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/data5a/generated/example-out/ddr/DDR-image-read.vcd 0 544c4c4d303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030
-edge=1 fire=1 ar=0/0 aw=0/0 r_tx=-1 r_last=0 r_err=0 b_tx=-1 b_err=0
-edge=2 fire=8 ar=0/0 aw=0/0 r_tx=0 r_last=1 r_err=0 b_tx=-1 b_err=0
-AR=1 R=1 AW=0 W=0 B=0 max_read_debt=1 max_write_debt=0 first_r_delay=1 first_b_delay=0 errors=0 first_error=0 ar_after_error=0 w_after_error=0 reset_debt=0 order_mask=0 stalls=0,0,0,0,0, last_edge=5
-matched_ddr_bytes=64 addr=0
-
-exit=0

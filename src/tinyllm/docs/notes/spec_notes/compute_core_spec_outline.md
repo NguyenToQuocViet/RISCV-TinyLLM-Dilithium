@@ -46,7 +46,7 @@ Một phần trong bước 3 chỉ chốt khi mọi đoạn đã đi qua nó. Cu
 Trong bước 3, kiểm tra ngay hai điều sau khi chọn cách gộp phép và số bản sao của một khối.
 
 - Nếu gộp phép và bỏ lưu tensor trung gian theo mục 7.2, xác định điểm lấy
-  mẫu để so với golden trong kế hoạch kiểm thử.
+  mẫu để so với golden tại các biên tương ứng.
 - Đối chiếu dung lượng bộ nhớ và số DSP theo cấu trúc với ngân sách S4. Kiểm tra nhịp cấp, nhịp xả và độ sâu bộ đệm ở các phần 3–6.
 
 # Phần 0. Ranh giới lõi và các mục chốt trước

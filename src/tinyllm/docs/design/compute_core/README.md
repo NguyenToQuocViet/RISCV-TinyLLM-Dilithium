@@ -16,12 +16,7 @@ bảng áp dụng cho các dòng quy định trong bảng. Mã ở đầu đoạ
 áp dụng cho quy tắc và các điều kiện đi kèm cho tới quy tắc kế tiếp. Ví dụ,
 lý do thiết kế và giả định hệ thống không trở thành yêu cầu của RTL.
 
-[Kế hoạch hiện thực](../../plans/compute_core_rtl.md) và
-[kế hoạch kiểm thử và đánh giá](../../plans/compute_core_verification.md)
-dùng chung cho Chặng 5–6. Tra mã DR trong
-[ma trận truy vết](../../plans/compute_core_verification.md#ma-trận-truy-vết).
-Các mã đã chuyển về nguồn chính có [bảng đối chiếu mã cũ và mã đích](../../plans/compute_core_verification.md#mã-đã-chuyển-về-nguồn-chính).
-Các tài liệu này nằm ngoài PDF.
+[Kế hoạch hiện thực](../../plans/compute_core_rtl.md) mô tả các mốc Chặng 5–6.
 
 ## Các file
 

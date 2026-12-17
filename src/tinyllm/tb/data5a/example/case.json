@@ -1,9 +1,0 @@
-{
-  "schema_version": 1,
-  "case_id": "5A-data-example",
-  "seed": 1234,
-  "golden_manifest": "golden/manifest.json",
-  "ddr_image": "ddr/model.bin",
-  "ddr_regions": "ddr/regions.json",
-  "output_dir": "../generated/example-out"
-}

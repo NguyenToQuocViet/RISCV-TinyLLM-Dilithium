@@ -130,19 +130,19 @@ Chặng này chốt phần contract mà mọi khối phần cứng dựa vào. T
 
 ### 5. Viết RTL và kiểm tra từng khối
 
-Hai chặng 5–6 dùng chung [kế hoạch hiện thực lõi](plans/compute_core_rtl.md) và [kế hoạch kiểm thử và đánh giá lõi](plans/compute_core_verification.md).
+Trình tự thực hiện Chặng 5–6 nằm trong [kế hoạch hiện thực lõi](plans/compute_core_rtl.md).
 
 Bắt đầu viết RTL đầy đủ từ bản đặc tả đã rà soát ở Chặng 4 theo [D07](DECISIONS.md#d07-thời-điểm-chốt-đặc-tả-nội-bộ-lõi-tính-toán-tinyllm). Khối thỏa điều kiện ngoại lệ của [D04](DECISIONS.md#d04-hoàn-thành-đặc-tả-thiết-kế-trước-khi-viết-rtl-đầy-đủ) có thể được viết trong chặng 4.
 
 **Công việc:**
 
-- Lập khung kiểm chứng chung cho Chặng 5–6. Trước khi hiện thực từng mốc, đối chiếu đặc tả, các yêu cầu và ca kiểm thử áp dụng. Chủ thiết kế duyệt phạm vi và tiêu chí kiểm chứng của mốc. Cập nhật các điểm cần điều chỉnh trước khi viết RTL và testbench cho phần liên quan.
+- Trước khi hiện thực từng mốc, đối chiếu đặc tả, các yêu cầu và ca kiểm thử áp dụng. Chủ thiết kế duyệt phạm vi và tiêu chí kiểm chứng của mốc. Cập nhật các điểm cần điều chỉnh trước khi viết RTL và testbench cho phần liên quan.
 - Hiện thực và kiểm thử theo từng mốc, từ các khối tính toán, DMA, bộ nhớ và điều phối đến một decoder layer. Chạy phép kiểm ở mỗi mốc và sau khi ghép, đối chiếu từng bit với golden tại các điểm số học đã quy định.
 - Thêm phần điều khiển để chạy đủ số layer. Chuẩn bị ảnh bộ nhớ đúng định dạng và dữ liệu cho mô phỏng toàn lõi.
 
 **Tiêu chí hoàn thành:**
 
-- Kế hoạch kiểm chứng RTL bao quát từng khối và toàn lõi.
+- Phạm vi kiểm tra RTL bao quát từng khối và toàn lõi.
 - Các khối và một layer khớp golden số học tới từng bit.
 - Bộ kiểm tra chạy lại đạt yêu cầu sau khi ghép hoặc sửa mã.
 - Không còn lỗi đã biết trong việc truyền dữ liệu và điều khiển giữa các khối.
@@ -223,4 +223,4 @@ Cập nhật ngày 2026-12-15. Chặng 1–3 đã có [mốc FP32](../quantize/r
 - [Golden từng khối](../tb/golden/blocks.py) đã được ghép thành golden toàn model. Đối chiếu đạt ở cả 453 biên tensor và đầu ra khi prefill và decode. Các ca chạy nằm trong [hồ sơ kiểm chứng phần mềm](verification/stage4_software.md#đối-chiếu-mã-số-nguyên).
 - v2.0 đạt các ngưỡng trong lần [xác nhận trên heldout hiện tại](verification/stage4_software.md#heldout-theo-d06) theo [D06](DECISIONS.md#d06-dùng-selection-và-heldout-trong-giai-đoạn-thiết-kế). Hồ sơ ghi rõ ngưỡng PIQA và giao thức KV64.
 
-**Chặng tiếp theo là chặng 5.** Các chặng 5–8 còn gồm kế hoạch kiểm chứng (kèm kiểm tra độ trễ các đường và dung lượng FIFO theo lịch), RTL và kiểm tra từng khối, ghép và kiểm tra toàn lõi, tích hợp phần vỏ với phần mềm và SoC, rồi triển khai và đo trên VCU118. Nghiên cứu, đối chứng với baseline và lấy số đo cho paper được xét sau khi có lõi tính toán hoàn chỉnh, theo [D08](DECISIONS.md#d08-nghiên-cứu-và-lấy-số-đo-cho-paper-sau-khi-có-lõi-hoàn-chỉnh).
+**Chặng tiếp theo là chặng 5.** Các chặng 5–8 còn gồm hiện thực và kiểm tra RTL từng khối, kể cả độ trễ các đường và dung lượng FIFO theo lịch, sau đó ghép và kiểm tra toàn lõi, tích hợp phần vỏ với phần mềm và SoC, rồi triển khai và đo trên VCU118. Nghiên cứu, đối chứng với baseline và lấy số đo cho paper được xét sau khi có lõi tính toán hoàn chỉnh, theo [D08](DECISIONS.md#d08-nghiên-cứu-và-lấy-số-đo-cho-paper-sau-khi-có-lõi-hoàn-chỉnh).

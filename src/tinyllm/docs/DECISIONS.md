@@ -130,3 +130,29 @@ Phạm vi quyết định thuộc TinyLLM. [Các giả định S1–S6](design/c
 **Lý do:** Mục tiêu trước mắt là hoàn thành lõi chạy đúng, chưa cần tới so sánh này.
 
 **Giới hạn:** Chưa chốt baseline. Cho tới khi có đối chứng, các lợi ích của OS-G so với phương án khác chỉ là ước tính.
+
+## D09. Hiện thực RTL và ánh xạ tài nguyên FPGA
+
+Trong Chặng 5–6, hiện thực lõi bằng SystemVerilog thông thường. Để Vivado
+suy diễn DSP48E2, BRAM và URAM từ RTL, rồi đối chiếu ánh xạ sau tổng hợp.
+Chỉ điều chỉnh cách hiện thực các tài nguyên này nếu kết quả tổng hợp
+không đáp ứng yêu cầu ánh xạ.
+
+Verilator là trình mô phỏng RTL duy nhất dùng trong Chặng 5–6.
+
+- **DSP48E2.** Trong mỗi PE của mảng OS-G, phép nhân và cộng dồn phải nằm
+  trong cùng một DSP48E2. Đối chiếu cấu hình phần cứng đích theo
+  [đặc tả PE](design/compute_core/04-matmul-os-g.md#431-cấu-hình-dsp48e2).
+- **BRAM và URAM.** Mô tả RAM đồng bộ với số cổng, độ trễ đọc và chế độ ghi
+  theo đặc tả. Với URAM, giữ nguyên các byte nằm ngoài mặt nạ ghi. Sau tổng
+  hợp, kiểm tra loại, số lượng khối nhớ và cấu hình cổng, gồm khả năng ghi
+  theo byte ở những nơi cần dùng. Xem
+  [quy định bộ nhớ trên chip](design/compute_core/03-du-lieu-bo-nho.md#321-danh-sách).
+- **DDR.** Hiện thực DMA và logic đọc/ghi phía lõi bằng SystemVerilog. Khi
+  mô phỏng bằng Verilator, testbench giữ ảnh DDR, trả dữ liệu theo yêu cầu
+  đọc, cập nhật ảnh nhớ theo yêu cầu ghi và trả phản hồi qua cổng bộ nhớ của
+  lõi. Testbench có thể thay đổi độ trễ hoặc trả lỗi để kiểm hành vi DMA.
+  Khi triển khai trên bo mạch, phần vỏ SoC nối cổng lõi qua AXI tới bộ điều
+  khiển và PHY của MIG để truy cập DDR4 ngoài chip. Xem
+  [cổng bộ nhớ của lõi](design/compute_core/00-ranh-gioi.md#024-cổng-bộ-nhớ) và
+  [phạm vi tích hợp SoC](PLAN.md#7-chuẩn-bị-phần-mềm-và-tích-hợp-vào-soc).

@@ -1,8 +1,0 @@
-{
-  "schema_version": 1,
-  "tensors": {},
-  "samples": [
-    {"run": "local", "point": "fixed", "name": "byte0", "layer": null,
-     "coordinate": [0], "value": 3, "bits": 8, "signed": false}
-  ]
-}

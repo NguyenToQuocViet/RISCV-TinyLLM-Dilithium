@@ -1,8 +1,0 @@
-golden_manifest missing exit=1 golden_manifest: missing file /tmp/tinyllm-5a-input-m34vufst/golden_manifest
-golden_manifest invalid exit=1 /tmp/tinyllm-5a-input-m34vufst/golden_manifest: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
-ddr_image missing exit=1 ddr_image: missing file /tmp/tinyllm-5a-input-m34vufst/ddr_image
-ddr_image invalid exit=1 /tmp/tinyllm-5a-input-m34vufst/ddr_image: invalid raw DDR image size for MEM_AW=31
-ddr_regions missing exit=1 ddr_regions: missing file /tmp/tinyllm-5a-input-m34vufst/ddr_regions
-ddr_regions invalid exit=1 /tmp/tinyllm-5a-input-m34vufst/ddr_regions: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
-ddr_schedule missing exit=1 ddr_schedule: missing file /tmp/tinyllm-5a-input-m34vufst/ddr_schedule
-ddr_schedule invalid exit=1 /tmp/tinyllm-5a-input-m34vufst/ddr_schedule: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)

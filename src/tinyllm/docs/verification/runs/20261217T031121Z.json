@@ -1,0 +1,430 @@
+{
+  "run_utc": "2026-12-17T03:11:21+00:00",
+  "invocation": {
+    "cwd": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm",
+    "command": [
+      "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/quantize/.venv/bin/python",
+      "-m",
+      "tb.run"
+    ]
+  },
+  "output_directory": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core",
+  "selected_cases": [
+    "sim-runner",
+    "ddr-image-roundtrip",
+    "ddr-image-rejection",
+    "ddr-read-write",
+    "ddr-stalls-error"
+  ],
+  "environment": {
+    "VERILATOR": "/home/hoang_hung/miniforge3/pkgs/verilator-5.022-h7cd9344_1/bin/verilator",
+    "VERILATOR_ROOT": "/home/hoang_hung/miniforge3/pkgs/verilator-5.022-h7cd9344_1/share/verilator",
+    "VERILATOR_BIN": "../../bin/verilator_bin",
+    "MAKEFLAGS": "CXX=g++ LINK=g++ AR=ar PYTHON3=python3"
+  },
+  "source_sha256": {
+    "tb/run.py": "3478fc4db60977cf24221836adc2d8f28b5a25acba200d9019cff5962db185bd",
+    "tb/sim/case.py": "017aa318e3bae60e613ebe57ea6643bd9d65d3a336f9247c8db658422d62d370",
+    "tb/sim/clock.hpp": "ea7e32bf80bcfef976c1d6b3645b0bd24456cd100a61c9ccf9e0d2f951acb6ba",
+    "tb/sim/ddr.hpp": "66a1d16324961e077cf0d94f588321d8c68e5dba9b68430072481a790d054ae0",
+    "tb/sim/run.py": "fad6fd17f09faa78acc6dbee278420290886ed2cc99ecd891a03d04dbe0907d5",
+    "tb/tests/ddr_image/cases.py": "e1156cfd40531c828529911df930397602c81ad6d71c1ecd4c5fffd989eb0481",
+    "tb/tests/ddr_port/cases.py": "33a921e27215ca39122ba11333d7d64c14ea35c5157f72ead2fc0c1b63d9626a",
+    "tb/tests/ddr_port/ddr.cpp": "a0cc89df9f0d2dbf4b5f6111ac9db57c03d67b3178b9df9e5e3752b77f493238",
+    "tb/tests/ddr_port/ddr_sample.sv": "40c0d82571ecbfab68e6fb15d5a85b92d2544d7359ffb614cabbaade5ff0c319",
+    "tb/tests/sim_runner/cases.py": "284d8f07c92b5ffb8e7b89ead4e4bfaef5cb700e06d530001dc204eefee074b6",
+    "tb/tests/sim_runner/pipe.cpp": "a161102f0a6f71e3d02379c93aacbf5c631339abdd84aa19c90b5589ca9b4bf8",
+    "tb/tests/sim_runner/pipe_sample.sv": "a8987156852d9075f93e47774b93b237b892e21f6662f23052044275a4c338fe",
+    "tools/ddr_image/image.py": "b95120dca797a6097b13ecf305a2c36a34d9b36b22890b22ed955d83d4facb02",
+    "tools/ddr_image/pack.py": "4dc4365361fb869f5b50812cabb2907cd1676d25432a8b7cc976d1bad24763ba",
+    "tools/ddr_image/source.py": "7435945870ddc6990b202efde25c948c036a1c7240db1ac6a659b954a7d15825",
+    "tools/ddr_image/verify.py": "589d2935fdb08ffa72480881d8aee24076ad6942092d713e6267cef88e8a1274"
+  },
+  "cases": {
+    "sim-runner": {
+      "acceptance": "PASS",
+      "correct": {
+        "command": [
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/quantize/.venv/bin/python",
+          "tb/sim/run.py",
+          "--top",
+          "pipe_sample",
+          "--sv",
+          "tb/tests/sim_runner/pipe_sample.sv",
+          "--cpp",
+          "tb/tests/sim_runner/pipe.cpp",
+          "--out",
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/pipe-correct",
+          "--arg=correct"
+        ],
+        "exit": 0,
+        "timeout_s": 360,
+        "log": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/pipe-correct.log",
+        "backend": "Verilator",
+        "top": "pipe_sample",
+        "build": [
+          "/home/hoang_hung/miniforge3/pkgs/verilator-5.022-h7cd9344_1/bin/verilator",
+          "--cc",
+          "--exe",
+          "--build",
+          "-j",
+          "1",
+          "--assert",
+          "-CFLAGS",
+          "-std=c++17",
+          "--top-module",
+          "pipe_sample",
+          "--Mdir",
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/pipe-correct/obj_dir",
+          "-o",
+          "sim",
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/tests/sim_runner/pipe_sample.sv",
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/tests/sim_runner/pipe.cpp"
+        ],
+        "run": [
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/pipe-correct/obj_dir/sim",
+          "correct"
+        ],
+        "build_timeout_s": 180,
+        "run_timeout_s": 120,
+        "build_exit": 0,
+        "run_exit": 0,
+        "status": "PASS",
+        "build_log": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/pipe-correct/build.log",
+        "run_log": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/pipe-correct/run.log",
+        "tools": {
+          "verilator": "Verilator 5.022 2024-02-24 rev conda-forge build 1",
+          "g++": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0"
+        },
+        "simulation_output": [
+          "PASS sim-runner: out_valid at edges 3 and 4; both output values matched"
+        ]
+      },
+      "intentionally_wrong": {
+        "command": [
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/quantize/.venv/bin/python",
+          "tb/sim/run.py",
+          "--top",
+          "pipe_sample",
+          "--sv",
+          "tb/tests/sim_runner/pipe_sample.sv",
+          "--cpp",
+          "tb/tests/sim_runner/pipe.cpp",
+          "--out",
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/pipe-wrong",
+          "--arg=wrong-value"
+        ],
+        "exit": 1,
+        "timeout_s": 360,
+        "log": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/pipe-wrong.log",
+        "backend": "Verilator",
+        "top": "pipe_sample",
+        "build": [
+          "/home/hoang_hung/miniforge3/pkgs/verilator-5.022-h7cd9344_1/bin/verilator",
+          "--cc",
+          "--exe",
+          "--build",
+          "-j",
+          "1",
+          "--assert",
+          "-CFLAGS",
+          "-std=c++17",
+          "--top-module",
+          "pipe_sample",
+          "--Mdir",
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/pipe-wrong/obj_dir",
+          "-o",
+          "sim",
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/tests/sim_runner/pipe_sample.sv",
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/tests/sim_runner/pipe.cpp"
+        ],
+        "run": [
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/pipe-wrong/obj_dir/sim",
+          "wrong-value"
+        ],
+        "build_timeout_s": 180,
+        "run_timeout_s": 120,
+        "build_exit": 0,
+        "run_exit": 1,
+        "status": "FAIL",
+        "build_log": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/pipe-wrong/build.log",
+        "run_log": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/pipe-wrong/run.log",
+        "tools": {
+          "verilator": "Verilator 5.022 2024-02-24 rev conda-forge build 1",
+          "g++": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0"
+        },
+        "simulation_output": [
+          "FAIL sim-runner: out_data mismatch at edge 3 expected=18678 actual=18679"
+        ]
+      }
+    },
+    "ddr-image-roundtrip": {
+      "acceptance": "PASS",
+      "source_reference": {
+        "path": "quantize/results/numerical/shared_smooth/heldout_v2.json",
+        "sha256": "19a7491ad96668f3eb1c829a1c5ebc84aa4c698a8bee55bf0d86c70050cde590"
+      },
+      "inputs_sha256": {
+        "config.json": "cf5770c3aa005b471fb5c86570bc3dff3cc5a55a14311ae471df13b2da518ade",
+        "coefficients.safetensors": "3566e0face59ab5e9ca93deaa8b3f9e7d890b90818ae90c76a917d965a6ab9ed",
+        "weights.safetensors": "c7cb6163c8c9b83a2d7b944566e6c363effa3d49bc25fa562ce0c83b58534d10"
+      },
+      "pack": {
+        "command": [
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/quantize/.venv/bin/python",
+          "-m",
+          "tools.ddr_image.image",
+          "pack",
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr/model.bin",
+          "--artifact",
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/quantize/results/numerical/shared_smooth/artifact_fold"
+        ],
+        "exit": 0,
+        "timeout_s": 360,
+        "log": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr/pack.log"
+      },
+      "verify": {
+        "command": [
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/quantize/.venv/bin/python",
+          "-m",
+          "tools.ddr_image.image",
+          "verify",
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr/model.bin",
+          "--artifact",
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/quantize/results/numerical/shared_smooth/artifact_fold"
+        ],
+        "exit": 0,
+        "timeout_s": 360,
+        "log": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr/verify.log"
+      },
+      "image": {
+        "format_version": 1,
+        "contract_version": "2.0",
+        "load_address": 65536,
+        "descriptor_address": 65536,
+        "image_size": 167501824,
+        "word_bytes": 64,
+        "sha256": "ece7c79ba1f4ca8a79bfd4bb4ef9cc50e6759c933875f4c7f5c5b4d281995576"
+      },
+      "verified": {
+        "W8": 162791424,
+        "W8_QK": 13271040,
+        "W8_tied_each": 28311552,
+        "coeff_pairs": 353131,
+        "QK_coeff_pairs": 23040,
+        "padding_bytes": 3007608,
+        "exp": 34560,
+        "exp_zero": 270,
+        "exp_cutoff": 270,
+        "rope": 32768,
+        "rope_added_c": 9257,
+        "rope_added_s": 8484,
+        "r192_nodes": 193,
+        "r192_codes": 196608,
+        "silu": 122880,
+        "epsilon": 1,
+        "descriptor_words": 1024,
+        "descriptor_entries": 244
+      }
+    },
+    "ddr-image-rejection": {
+      "acceptance": "PASS",
+      "invalid_shift": {
+        "command": [
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/quantize/.venv/bin/python",
+          "-m",
+          "tools.ddr_image.image",
+          "pack",
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr/tmpgab6uyf0/rejected.bin",
+          "--artifact",
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr/tmpgab6uyf0"
+        ],
+        "exit": 1,
+        "timeout_s": 360,
+        "log": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr/invalid-shift.log",
+        "changed": {
+          "tensor": "model.layers.0.self_attn.q_proj.output.shift",
+          "index": 0,
+          "value": 17
+        },
+        "diagnostic": "pack failed: model.layers.0.self_attn.q_proj.output: shift outside [18, 33]"
+      },
+      "corrupt_r192": {
+        "command": [
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/quantize/.venv/bin/python",
+          "-m",
+          "tools.ddr_image.image",
+          "verify",
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr/tmpgab6uyf0/corrupt.bin",
+          "--artifact",
+          "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/quantize/results/numerical/shared_smooth/artifact_fold"
+        ],
+        "exit": 1,
+        "timeout_s": 360,
+        "log": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr/corrupt-r192.log",
+        "changed": {
+          "offset": 167495168,
+          "old_byte": 255,
+          "new_byte": 254
+        },
+        "diagnostic": "verify failed: R192 nodes(np.int64(0),): actual 16382, expected 16383"
+      }
+    },
+    "ddr-read-write": {
+      "acceptance": "PASS",
+      "command": [
+        "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/quantize/.venv/bin/python",
+        "tb/sim/run.py",
+        "--top",
+        "ddr_sample",
+        "--sv",
+        "tb/tests/ddr_port/ddr_sample.sv",
+        "--cpp",
+        "tb/tests/ddr_port/ddr.cpp",
+        "--out",
+        "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr-read-write",
+        "--arg=ddr-read-write",
+        "--arg=/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr/model.bin",
+        "--arg=65536",
+        "--arg=65536",
+        "--arg=167501824"
+      ],
+      "exit": 0,
+      "timeout_s": 360,
+      "log": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr-read-write.log",
+      "backend": "Verilator",
+      "top": "ddr_sample",
+      "build": [
+        "/home/hoang_hung/miniforge3/pkgs/verilator-5.022-h7cd9344_1/bin/verilator",
+        "--cc",
+        "--exe",
+        "--build",
+        "-j",
+        "1",
+        "--assert",
+        "-CFLAGS",
+        "-std=c++17",
+        "--top-module",
+        "ddr_sample",
+        "--Mdir",
+        "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr-read-write/obj_dir",
+        "-o",
+        "sim",
+        "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/tests/ddr_port/ddr_sample.sv",
+        "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/tests/ddr_port/ddr.cpp"
+      ],
+      "run": [
+        "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr-read-write/obj_dir/sim",
+        "ddr-read-write",
+        "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr/model.bin",
+        "65536",
+        "65536",
+        "167501824"
+      ],
+      "build_timeout_s": 180,
+      "run_timeout_s": 120,
+      "build_exit": 0,
+      "run_exit": 0,
+      "status": "PASS",
+      "build_log": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr-read-write/build.log",
+      "run_log": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr-read-write/run.log",
+      "tools": {
+        "verilator": "Verilator 5.022 2024-02-24 rev conda-forge build 1",
+        "g++": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0"
+      },
+      "simulation_output": [
+        "Checked image bytes=167501824 bursts=40894 descriptor_address=65536",
+        "PASS ddr-read-write: write address edges 2658113, 2658114; data edges 2658111, 2658116, 2658119; response edges 2658117, 2658120; 192 bytes read back at address 167567360"
+      ],
+      "port": {
+        "MEM_DW": 512,
+        "MEM_AW": 31,
+        "MEM_LEN_W": 6,
+        "RD_OUTSTANDING": 8,
+        "WR_OUTSTANDING": 2
+      }
+    },
+    "ddr-stalls-error": {
+      "acceptance": "PASS",
+      "command": [
+        "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/quantize/.venv/bin/python",
+        "tb/sim/run.py",
+        "--top",
+        "ddr_sample",
+        "--sv",
+        "tb/tests/ddr_port/ddr_sample.sv",
+        "--cpp",
+        "tb/tests/ddr_port/ddr.cpp",
+        "--out",
+        "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr-stalls-error",
+        "--arg=ddr-stalls-error",
+        "--arg=/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr/model.bin",
+        "--arg=65536",
+        "--arg=65536",
+        "--arg=167501824"
+      ],
+      "exit": 0,
+      "timeout_s": 360,
+      "log": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr-stalls-error.log",
+      "backend": "Verilator",
+      "top": "ddr_sample",
+      "build": [
+        "/home/hoang_hung/miniforge3/pkgs/verilator-5.022-h7cd9344_1/bin/verilator",
+        "--cc",
+        "--exe",
+        "--build",
+        "-j",
+        "1",
+        "--assert",
+        "-CFLAGS",
+        "-std=c++17",
+        "--top-module",
+        "ddr_sample",
+        "--Mdir",
+        "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr-stalls-error/obj_dir",
+        "-o",
+        "sim",
+        "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/tests/ddr_port/ddr_sample.sv",
+        "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/tests/ddr_port/ddr.cpp"
+      ],
+      "run": [
+        "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr-stalls-error/obj_dir/sim",
+        "ddr-stalls-error",
+        "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr/model.bin",
+        "65536",
+        "65536",
+        "167501824"
+      ],
+      "build_timeout_s": 180,
+      "run_timeout_s": 120,
+      "build_exit": 0,
+      "run_exit": 0,
+      "status": "PASS",
+      "build_log": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr-stalls-error/build.log",
+      "run_log": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/compute-core/ddr-stalls-error/run.log",
+      "tools": {
+        "verilator": "Verilator 5.022 2024-02-24 rev conda-forge build 1",
+        "g++": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0"
+      },
+      "simulation_output": [
+        "PASS ddr-stalls-error: request stall edges 1-3, accepted 4/5, read beat at 5, reply stalled 6-8, error 10b at 9, accepted second request drained at 10"
+      ],
+      "port": {
+        "MEM_DW": 512,
+        "MEM_AW": 31,
+        "MEM_LEN_W": 6,
+        "RD_OUTSTANDING": 8,
+        "WR_OUTSTANDING": 2
+      }
+    }
+  },
+  "git_head": "934688c8834bb8dad7189bcc30618e20b65e63e5",
+  "tools": {
+    "python": "3.12.3",
+    "numpy": "2.2.3",
+    "safetensors": "0.5.3"
+  },
+  "status": "PASS",
+  "archived_output_directory": "src/tinyllm/tb/out/archive/20261217T031450Z",
+  "identical_image_in_run": "20261217T031450Z.json"
+}
