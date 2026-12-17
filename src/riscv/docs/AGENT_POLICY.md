@@ -133,6 +133,31 @@ These rules do not prohibit files or abstractions that the accepted design genui
 
 ## Verification and Human Accountability
 
+### Owner-readable testbenches
+
+Việt's primary role is RTL design; verification supports that work. Deliberate,
+incremental development preserves his understanding and ownership. A testbench
+must let him recall a testcase's intent, stimulus, expected behavior and timing
+within roughly 1–3 minutes, without tracing a chain of helpers. Passing tests
+alone do not satisfy this requirement.
+
+Before implementing verification for a new block or materially expanding its
+scope, present a compact test plan and the proposed testcase organization for
+owner review. Prefer explicit directed checks, or an independently reviewed
+golden model with random stimulus when approved. Use small, single-purpose
+helpers where they improve readability; keep the transaction sequence visible
+in the testcase. Repetition is acceptable when it makes that sequence easier
+to follow. A scoreboard, monitor or reusable framework needs a concrete
+verification purpose and owner approval before introduction.
+
+Follow [the testbench conventions](../tb/README.md#testbench-conventions) when
+planning, writing or reviewing tests. Simplifying organization does not waive
+accepted verification obligations. Keep DUT behavior checks distinct from
+stimulus validation and checker self-tests, and report any pending obligation
+explicitly.
+
+### Evidence and review
+
 No change is acceptable merely because AI produced it and tests pass. Before approval, the responsible human reviewer or owner must be able to explain:
 
 - the problem and why the change exists;
@@ -144,13 +169,59 @@ No change is acceptable merely because AI produced it and tests pass. Before app
 
 For material RTL, require a predicted cycle or transaction trace, a state-transition explanation where applicable, and at least one test capable of falsifying the intended behavior. Report exact commands and observed results. Compilation alone is not functional verification, and unit evidence is not end-to-end evidence.
 
+## Authorship and Commit Identity
+
+The RISC-V owner determines attribution. Code generation is a normal function
+of the AI tool; generating code, proposing a plan or executing a commit does
+not by itself confer authorship. Delegating implementation is not automatically
+delegating authorship.
+
+For owner-led work, including work where Việt directs, decides, resolves
+trade-offs and reviews AI-generated code, file headers use
+`Author: Viet Nguyen To Quoc`. Preserve that attribution when assisting with
+edits. Do not add an AI author or co-author without explicit owner approval.
+
+Only work explicitly outsourced by Việt with separate AI attribution approved
+uses `Author: OpenAI Codex`. Việt confirmed this classification for the existing
+EX verification suite: its runner, testcase modules, helpers and registered
+harness, not the human-authored EX RTL. Retain their existing headers and
+history; do not create retrospective attribution-only commits for that suite.
+
+Việt decided on 2026-11-11 that agent-scale work written by Claude Code is
+attributed to Claude Code: harnesses and tests that agents write and run at
+scale, and tooling that agents write at scale, such as the synthesis
+scripts. Việt's own hand tests, the core RTL, and boilerplate that only types
+out his decisions stay owner-led. These files use
+`Author: Claude Code (Anthropic)` and `Reviewer: Viet Nguyen To Quoc`. The
+commit body records Việt's part: the targets, the plan he created or approved,
+and his review. Their commits follow the separate-commit rule below with
+`Claude Code <noreply@anthropic.com>` as Git Author and Committer.
+
+For future commits containing separately attributed outsourced work, set both
+Git Author and Committer to `OpenAI Codex <noreply@openai.com>` for that command
+only. Keep owner-led work in separate commits under the owner's Git identity.
+Describe the delegated scope, validation and evidence limits in the commit
+body. Do not change global or repository-wide Git identity, rewrite old commits,
+or claim the commit is bot-authenticated or signed merely because its metadata
+names Codex. Push uses the authorized credentials actually available and still
+requires the normal owner authorization.
+
+Before committing RTL or verification sources, inspect their complete headers
+and the intended Git Author/Committer against this classification. Apply the
+header format in the local `docs/RTL_CONVENTIONS.md`. Attribution corrections
+to owner-led work do not transfer authorship of that work to the correcting tool.
+
 ## AI Transparency
 
 Disclose material AI assistance at pull-request level, or in the commit description when no pull request exists. State what the agent contributed and what the human reviewed or decided.
 
+This disclosure records tool assistance; it is distinct from authorship and
+does not authorize an AI name in a header, Git identity or co-author trailer
+beyond the attribution that the Authorship section records.
+
 Assistance is material when AI substantially contributes nontrivial RTL or algorithms, a test oracle or reference model, verification strategy, a specification or ADR adopted by the project, build infrastructure, a substantial refactor, experimental analysis, or wording and reasoning used in a research claim.
 
-Mechanical execution of human-specified edits, file moves, scaffolding, routine commands, autocomplete, formatting, typo fixes, syntax corrections, simple API lookup, and small reviewed boilerplate does not by itself require disclosure. Per-file markers and mandatory AI attribution in every commit are unnecessary. Mark files as generated only when a deterministic generator owns them and humans should not edit them directly.
+Mechanical execution of human-specified edits, file moves, scaffolding, routine commands, autocomplete, formatting, typo fixes, syntax corrections, simple API lookup, and boilerplate whose every decision the owner made, such as a file list, is not disclosed. The agent is a tool there, and a tool does not sign its output: the commit carries the subject line only, with no statement of who typed it, who decided it, or which checks passed. A commit body carries only technical information a later reader needs. Per-file markers and mandatory AI attribution in every commit are unnecessary. Mark files as generated only when a deterministic generator owns them and humans should not edit them directly.
 
 ## Research Integrity
 
