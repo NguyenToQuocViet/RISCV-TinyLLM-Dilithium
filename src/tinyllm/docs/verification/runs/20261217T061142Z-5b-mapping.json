@@ -1,0 +1,277 @@
+{
+  "case": "5B-06",
+  "recorded_utc": "2026-12-17T06:14:42+00:00",
+  "git_head": "8ab76cd63f6a7b2b8b8a1e41840440505a629c53",
+  "backend": "Vivado synthesis out of context",
+  "tool": "Vivado v2023.2 (64-bit), SW Build 4029153",
+  "part": "xcu200-fsgd2104-2-e",
+  "output_directory": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/20261217T061142Z-5b-mapping",
+  "max_threads": 1,
+  "source_sha256": {
+    "rtl/common/tinyllm_bram_sdp.sv": "94be05cd4f067f01386926ae183868577502aec2c44629eda3f393af0ca23283",
+    "rtl/common/tinyllm_pipe.sv": "372cf6522f975adfce343525c589ede904663178743c28c7407f9c4ab671c9d1",
+    "rtl/common/tinyllm_uram_tdp.sv": "c6cc0bf943253a41183ae113131160b7e961ff5ff54b0b1594d9c056154a2b14",
+    "tb/tests/foundation_mapping/synth.tcl": "5f49bfae7832dd6db3fea61cff6336205c42b8555a8e7fe5ac42156edf61b366",
+    "tb/tests/foundation_mapping/check.py": "a19cdf7de9f92bf2403df01f1df4ab58e896639a42be4914256742c823c09552",
+    "rtl/matmul/tinyllm_pe.sv": "49510224a30387b5f3a61b26f80b3747df3447fb724cf1d37f08a1fb205dfd7d",
+    "rtl/common/tinyllm_bram_rope_bits.sv": "6371ccf45183380ecfaf2f5ec9ecfa8d1c34b3538008a96abe544230b5ba4ebd",
+    "rtl/common/tinyllm_bram_tdp.sv": "93713e70891fb3dcf4f4fcb8604c97c82c17227711f82df51e0d918cb0443068"
+  },
+  "synthesis": {
+    "cwd": "/mnt/c/Users/Public/tinyllm-5b-parameters.wMYvm9",
+    "command": [
+      "timeout",
+      "420s",
+      "cmd.exe",
+      "/d",
+      "/c",
+      "C:\\Xilinx\\Vivado\\2023.2\\bin\\vivado.bat -mode batch -source synth.tcl -log synthesis.log -journal synthesis.jou -tclargs . xcu200-fsgd2104-2-e tinyllm_bram_sdp tinyllm_uram_tdp"
+    ],
+    "mode": "synth_design -mode out_of_context",
+    "timeout_s": 420,
+    "exit": 0,
+    "log": "synthesis.log",
+    "top_checksums": {
+      "tinyllm_bram_sdp": "5ae7793c",
+      "tinyllm_uram_tdp": "5d623ad4"
+    }
+  },
+  "reused_evidence": {
+    "record": "20261217T055901Z-5b-mapping.json",
+    "tops": [
+      "tinyllm_pe",
+      "tinyllm_bram_rope_bits",
+      "tinyllm_bram_tdp"
+    ],
+    "basis": "These tops do not instantiate the modified modules. Source and artifact hashes match the prior run."
+  },
+  "netlist_check": {
+    "cwd": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm",
+    "command": [
+      ".venv/bin/python",
+      "-m",
+      "tb.tests.foundation_mapping.check",
+      "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/20261217T061142Z-5b-mapping"
+    ],
+    "exit": 0,
+    "part": "xcu200-fsgd2104-2-e",
+    "status": "PASS",
+    "tops": {
+      "tinyllm_uram_tdp": {
+        "status": "PASS",
+        "primitive": "URAM288_BASE",
+        "cell": "mem",
+        "parameters": {
+          "BWE_MODE_A": "\"PARITY_INDEPENDENT\"",
+          "BWE_MODE_B": "\"PARITY_INDEPENDENT\"",
+          "EN_ECC_RD_A": "\"FALSE\"",
+          "EN_ECC_WR_A": "\"FALSE\"",
+          "IREG_PRE_A": "\"FALSE\"",
+          "OREG_A": "\"FALSE\"",
+          "EN_ECC_RD_B": "\"FALSE\"",
+          "EN_ECC_WR_B": "\"FALSE\"",
+          "IREG_PRE_B": "\"FALSE\"",
+          "OREG_B": "\"FALSE\""
+        },
+        "pins": {
+          "BWE_A": "{1'b0,\\wr_mask[0] }",
+          "BWE_B": "{1'b0,\\wr_mask[1] }",
+          "RDB_WR_A": "wr[0]",
+          "RDB_WR_B": "wr[1]",
+          "EN_A": "en[0]",
+          "EN_B": "en[1]",
+          "ADDR_A": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,\\addr[0] }",
+          "ADDR_B": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,\\addr[1] }",
+          "DIN_A": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,\\wr_data[0] }",
+          "DIN_B": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,\\wr_data[1] }",
+          "DOUT_A": "{NLW_mem_DOUT_A_UNCONNECTED[71:64],\\out_data[0] }",
+          "DOUT_B": "{NLW_mem_DOUT_B_UNCONNECTED[71:64],\\out_data[1] }"
+        },
+        "outputs_sha256": {
+          "tinyllm_uram_tdp.netlist.v": "6bab32747fb967c205a048d3031ddf5e4ee7571155aa6875747363702bfd4231",
+          "tinyllm_uram_tdp.utilization.rpt": "f986a8f42f6c73e5cf7d20ad6fdca8db5d33d7dcd76502d5c65ff19280d932c0",
+          "tinyllm_uram_tdp.ram.rpt": "7070694cc0daced9d783b1ca471677e75b4e7d98660c63fc2b7dfe40980a1592"
+        }
+      },
+      "tinyllm_pe": {
+        "status": "PASS",
+        "primitive": "DSP48E2",
+        "cell": "dsp",
+        "parameters": {
+          "AREG": 1,
+          "ACASCREG": 1,
+          "BREG": 1,
+          "BCASCREG": 1,
+          "MREG": 1,
+          "PREG": 1,
+          "OPMODEREG": 1,
+          "ADREG": 0,
+          "CREG": 0,
+          "DREG": 0,
+          "INMODEREG": 0,
+          "ALUMODEREG": 0,
+          "CARRYINREG": 0,
+          "CARRYINSELREG": 0,
+          "A_INPUT": "\"DIRECT\"",
+          "B_INPUT": "\"DIRECT\"",
+          "USE_MULT": "\"MULTIPLY\"",
+          "USE_SIMD": "\"ONE48\""
+        },
+        "pins": {
+          "CEA2": "advance",
+          "CEB2": "advance",
+          "CEM": "advance",
+          "CECTRL": "advance",
+          "CEP": "update_p",
+          "A": "{weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight}",
+          "B": "{activation[11],activation[11],activation[11],activation[11],activation[11],activation[11],activation}",
+          "OPMODE": "{1'b0,1'b0,1'b0,dsp_i_3_n_0,1'b0,1'b0,acc_a__0,1'b0,acc_a__0}",
+          "P": "{NLW_dsp_P_UNCONNECTED[47:30],p}",
+          "ACIN": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0}",
+          "BCIN": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0}",
+          "PCIN": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0}",
+          "C": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0}",
+          "D": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0}",
+          "ALUMODE": "{1'b0,1'b0,1'b0,1'b0}",
+          "INMODE": "{1'b0,1'b0,1'b0,1'b0,1'b0}",
+          "CARRYIN": "1'b0",
+          "CARRYINSEL": "{1'b0,1'b0,1'b0}",
+          "CARRYCASCIN": "1'b0",
+          "MULTSIGNIN": "1'b0",
+          "CEA1": "1'b0",
+          "CEB1": "1'b0",
+          "CEAD": "1'b0",
+          "CEC": "1'b0",
+          "CED": "1'b0",
+          "CEALUMODE": "1'b0",
+          "CECARRYIN": "1'b0",
+          "CEINMODE": "1'b0",
+          "RSTA": "1'b0",
+          "RSTALLCARRYIN": "1'b0",
+          "RSTALUMODE": "1'b0",
+          "RSTB": "1'b0",
+          "RSTC": "1'b0",
+          "RSTCTRL": "1'b0",
+          "RSTD": "1'b0",
+          "RSTINMODE": "1'b0",
+          "RSTM": "1'b0",
+          "RSTP": "1'b0"
+        },
+        "outputs_sha256": {
+          "tinyllm_pe.netlist.v": "9680c179104daac8b13892c61b671887fc8f1707f9c6a39b6844c74270478a78",
+          "tinyllm_pe.utilization.rpt": "f2fb42bd59a3e89de66c624b5cce69b3c6f6869ecd04d04dad931c775ecebd18",
+          "tinyllm_pe.ram.rpt": "5deaec891e29a67c554c6e7a4b4717c9c8d09c511a1a56bfd5ee75245015192b"
+        }
+      },
+      "tinyllm_bram_sdp": {
+        "status": "PASS",
+        "primitive": "RAMB36E2",
+        "cell": "mem_reg",
+        "parameters": {
+          "READ_WIDTH_A": 72,
+          "READ_WIDTH_B": 0,
+          "WRITE_WIDTH_A": 0,
+          "WRITE_WIDTH_B": 72,
+          "DOA_REG": 0,
+          "DOB_REG": 0,
+          "EN_ECC_READ": "\"FALSE\"",
+          "EN_ECC_WRITE": "\"FALSE\""
+        },
+        "pins": {
+          "ADDRARDADDR": "{rd_addr,1'b1,1'b1,1'b1,1'b1,1'b1,1'b1}",
+          "ADDRBWRADDR": "{wr_addr,1'b1,1'b1,1'b1,1'b1,1'b1,1'b1}",
+          "ENARDEN": "rd_word0",
+          "ENBWREN": "mem_reg_i_2_n_0",
+          "WEA": "{1'b0,1'b0,1'b0,1'b0}",
+          "WEBWE": "{wr_valid,wr_valid,wr_valid,wr_valid,wr_valid,wr_valid,wr_valid,wr_valid}",
+          "DINADIN": "wr_data[31:0]",
+          "DINBDIN": "wr_data[63:32]",
+          "DINPADINP": "wr_data[67:64]",
+          "DINPBDINP": "wr_data[71:68]",
+          "DOUTADOUT": "out_data[31:0]",
+          "DOUTBDOUT": "out_data[63:32]",
+          "DOUTPADOUTP": "out_data[67:64]",
+          "DOUTPBDOUTP": "out_data[71:68]"
+        },
+        "outputs_sha256": {
+          "tinyllm_bram_sdp.netlist.v": "b6862870b87840fbfa735e0035d6fc0a7b337a1dea47d23db1cb6b5b1fbf8a60",
+          "tinyllm_bram_sdp.utilization.rpt": "57bc81031fd28831e6215ee1c555f081b23dc12040151b43f3a93e6652e63e41",
+          "tinyllm_bram_sdp.ram.rpt": "0b646c131de47af6c47728851cf1904dfc36dd778d0c590c2446daac508dc103"
+        }
+      },
+      "tinyllm_bram_tdp": {
+        "status": "PASS",
+        "primitive": "RAMB36E2",
+        "cell": "\\g_port[1].mem_reg_bram_0",
+        "parameters": {
+          "READ_WIDTH_A": 36,
+          "READ_WIDTH_B": 36,
+          "WRITE_WIDTH_A": 36,
+          "WRITE_WIDTH_B": 36,
+          "DOA_REG": 0,
+          "DOB_REG": 0,
+          "EN_ECC_READ": "\"FALSE\"",
+          "EN_ECC_WRITE": "\"FALSE\""
+        },
+        "pins": {
+          "ADDRARDADDR": "{\\addr[0] ,1'b1,1'b1,1'b1,1'b1,1'b1}",
+          "ADDRBWRADDR": "{\\addr[1] ,1'b1,1'b1,1'b1,1'b1,1'b1}",
+          "ENARDEN": "\\g_port[0].pending_reg16_out ",
+          "ENBWREN": "\\g_port[1].pending_reg14_out ",
+          "WEA": "{wr[0],wr[0],wr[0],wr[0]}",
+          "WEBWE": "{1'b0,1'b0,1'b0,1'b0,wr[1],wr[1],wr[1],wr[1]}",
+          "DINADIN": "\\wr_data[0] [31:0]",
+          "DINBDIN": "\\wr_data[1] [31:0]",
+          "DINPADINP": "\\wr_data[0] [35:32]",
+          "DINPBDINP": "\\wr_data[1] [35:32]",
+          "DOUTADOUT": "\\out_data[0] [31:0]",
+          "DOUTBDOUT": "\\out_data[1] [31:0]",
+          "DOUTPADOUTP": "\\out_data[0] [35:32]",
+          "DOUTPBDOUTP": "\\out_data[1] [35:32]"
+        },
+        "outputs_sha256": {
+          "tinyllm_bram_tdp.netlist.v": "dc49f7b99c5e6a8c7b62fec66a515c61d5e1e899e5e08f72855ffa4b34f322a8",
+          "tinyllm_bram_tdp.utilization.rpt": "d3360012f5d5ec92de004e7e30be887af522ab24e2f4cd883c75a3b885cedfc9",
+          "tinyllm_bram_tdp.ram.rpt": "7a97818d7835c8a3f5cf431afcc4097422230aeac47344d88e72c838e07e4134"
+        }
+      },
+      "tinyllm_bram_rope_bits": {
+        "status": "PASS",
+        "primitive": "RAMB36E2",
+        "cell": "mem_reg_bram_0",
+        "parameters": {
+          "READ_WIDTH_A": 36,
+          "READ_WIDTH_B": 2,
+          "WRITE_WIDTH_A": 36,
+          "WRITE_WIDTH_B": 2,
+          "DOA_REG": 0,
+          "DOB_REG": 0,
+          "EN_ECC_READ": "\"FALSE\"",
+          "EN_ECC_WRITE": "\"FALSE\""
+        },
+        "pins": {
+          "ADDRARDADDR": "{wr_addr,1'b0,1'b0,1'b0,1'b0,1'b0}",
+          "ADDRBWRADDR": "{rd_addr,1'b0}",
+          "ENARDEN": "wr_valid",
+          "ENBWREN": "mem_reg_bram_0_i_1_n_0",
+          "WEA": "{mem_reg_bram_0_i_2_n_0,mem_reg_bram_0_i_2_n_0,mem_reg_bram_0_i_2_n_0,mem_reg_bram_0_i_2_n_0}",
+          "WEBWE": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0}",
+          "DINADIN": "wr_data",
+          "DINBDIN": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b1,1'b1}",
+          "DINPADINP": "{1'b0,1'b0,1'b0,1'b0}",
+          "DINPBDINP": "{1'b0,1'b0,1'b0,1'b0}",
+          "DOUTADOUT": "NLW_mem_reg_bram_0_DOUTADOUT_UNCONNECTED[31:0]",
+          "DOUTBDOUT": "{NLW_mem_reg_bram_0_DOUTBDOUT_UNCONNECTED[31:2],out_data}",
+          "DOUTPADOUTP": "NLW_mem_reg_bram_0_DOUTPADOUTP_UNCONNECTED[3:0]",
+          "DOUTPBDOUTP": "NLW_mem_reg_bram_0_DOUTPBDOUTP_UNCONNECTED[3:0]"
+        },
+        "outputs_sha256": {
+          "tinyllm_bram_rope_bits.netlist.v": "6590df47503b4521777b08ddb531a62175f5afd1c2371a4711e39447a6b302b1",
+          "tinyllm_bram_rope_bits.utilization.rpt": "fd8265509ac02802ecb7705905477137cddb5484edcc7b7fe44121d6893ac9cd",
+          "tinyllm_bram_rope_bits.ram.rpt": "263fd158338104cc10ed8969a23c09725c064b527a3bdbfbb948eb235a58bcb6"
+        }
+      }
+    }
+  },
+  "status": "PASS"
+}

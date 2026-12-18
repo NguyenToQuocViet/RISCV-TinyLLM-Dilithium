@@ -1,0 +1,281 @@
+{
+  "case": "5D-10",
+  "started_utc": "2026-12-17T08:42:23Z",
+  "git_head": "8ab76cd63f6a7b2b8b8a1e41840440505a629c53",
+  "backend": "Vivado synthesis out of context",
+  "tool": "v2023.2 (64-bit), SW Build 4029153",
+  "part": "xcu200-fsgd2104-2-e",
+  "max_threads": 1,
+  "source_sha256": {
+    "rtl/tinyllm_pkg.sv": "847248d8bf43ab11c9eee6ca4a8dc368fd814d08a0a41035054154d51ff05289",
+    "rtl/common/tinyllm_bram_rope_bits.sv": "6371ccf45183380ecfaf2f5ec9ecfa8d1c34b3538008a96abe544230b5ba4ebd",
+    "rtl/common/tinyllm_bram_sdp.sv": "94be05cd4f067f01386926ae183868577502aec2c44629eda3f393af0ca23283",
+    "rtl/common/tinyllm_bram_tdp.sv": "93713e70891fb3dcf4f4fcb8604c97c82c17227711f82df51e0d918cb0443068",
+    "rtl/common/tinyllm_pipe.sv": "372cf6522f975adfce343525c589ede904663178743c28c7407f9c4ab671c9d1",
+    "rtl/common/tinyllm_requant.sv": "3dc654e006604fbb9b864525ce9c7a88319b0065e6bd13b8268e3bdd956e4215",
+    "rtl/common/tinyllm_requant_datapath.sv": "386628e4d3506271def388fcf9262e749c8849e6f7c62e70e675671b17046d6a",
+    "rtl/common/tinyllm_requant_fixed.sv": "5b8ca81fd9fa094850df971c0a37e563e5b975edffc352cff9b19c758fc11edd",
+    "rtl/common/tinyllm_reserved_fifo.sv": "65a8cd2b68ea933afaefe60d2eb9a7f480e4a474be302ed017000a0f5958e61b",
+    "rtl/common/tinyllm_rshift_rne.sv": "10778e8f6251064c0922c95e76a36a86a75e8b8f25135e147a71e1c0e4802873",
+    "rtl/common/tinyllm_sat.sv": "d8c7da8ed2fa80a1fffe413fe265fc4793d1835f3996287d2e4f89b04f693a83",
+    "rtl/common/tinyllm_uram_tdp.sv": "c6cc0bf943253a41183ae113131160b7e961ff5ff54b0b1594d9c056154a2b14",
+    "rtl/matmul/tinyllm_drain_fifo.sv": "99eaba5a79784b278d97b9d0cd34803b83c34e788cacacfd349d83813dc092c7",
+    "rtl/matmul/tinyllm_matmul.sv": "9ea69d4d62b87764fa02a7b68832132abc3d5bd6f7bfab33b04b89ec43e4ba27",
+    "rtl/matmul/tinyllm_pe.sv": "49510224a30387b5f3a61b26f80b3747df3447fb724cf1d37f08a1fb205dfd7d",
+    "rtl/postprocess/tinyllm_postprocess.sv": "82b38bb7eb61d076176e3cd722392ee5e3f2de537aa83b4555774e95d5d83454",
+    "rtl/postprocess/tinyllm_pp_lane.sv": "65f4758fee7c7e55755ba950cf2954e3bb9de8f7009acaf3195b6b58712cdbe7"
+  },
+  "verification_sha256": {
+    "tb/tests/matmul_mapping/synth.tcl": "c1c21d70681dfb865961bd3f092f9c6df8f3398f2044578125d666307d310c42",
+    "tb/tests/matmul_mapping/check.py": "49f72c102f99ceca4b3c02575abbdf8742cb9daf58122226751b9aa119056a5e"
+  },
+  "synthesis": {
+    "cwd": "/mnt/c/Users/Public/tinyllm-5d-final.P77P1E",
+    "timeout_s": 1500,
+    "exit": 0,
+    "command": [
+      "timeout",
+      "1500s",
+      "/mnt/c/Windows/System32/cmd.exe",
+      "/d",
+      "/c",
+      "C:\\Xilinx\\Vivado\\2023.2\\bin\\vivado.bat -mode batch -source synth.tcl -log synthesis.log -journal synthesis.jou -tclargs . xcu200-fsgd2104-2-e tinyllm_matmul tinyllm_postprocess"
+    ],
+    "top_checksums": [
+      "d6db465a",
+      "5709145d"
+    ]
+  },
+  "mapping_check": {
+    "cwd": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm",
+    "exit": 0,
+    "command": [
+      "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/.venv/bin/python",
+      "-m",
+      "tb.tests.matmul_mapping.check",
+      "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-mapping-final",
+      "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-mapping-final"
+    ],
+    "acceptance": "PASS"
+  },
+  "reports": {
+    "synthesis.log": {
+      "path": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-mapping-final/synthesis.log",
+      "sha256": "e3e97be63cb5b47d85b8aa54a786906650d9563e2856e087700cf22a27e2c147"
+    },
+    "tinyllm_matmul.mapping.txt": {
+      "path": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-mapping-final/tinyllm_matmul.mapping.txt",
+      "sha256": "551631f6519268f5c7e5a4fb36a24bad9061413b345ebf7a9507828879ad8a92"
+    },
+    "tinyllm_matmul.ram.rpt": {
+      "path": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-mapping-final/tinyllm_matmul.ram.rpt",
+      "sha256": "ad111873535787460fbae0154a5e9111f4c3735e27f033f9afc08897fb984bce"
+    },
+    "tinyllm_matmul.timing.rpt": {
+      "path": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-mapping-final/tinyllm_matmul.timing.rpt",
+      "sha256": "013872bd428e6770947134d10e2877d6dad18ea5fd4a40a75ea9be34604a6292"
+    },
+    "tinyllm_matmul.utilization.rpt": {
+      "path": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-mapping-final/tinyllm_matmul.utilization.rpt",
+      "sha256": "65f3e825fbea3e1a2f65c69bf6e1cf37dbac3012d1f79e6095cc08f9a1c1199c"
+    },
+    "tinyllm_postprocess.mapping.txt": {
+      "path": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-mapping-final/tinyllm_postprocess.mapping.txt",
+      "sha256": "3648af780d4552bc8d9e44824a85d25ea92ea619728b6499d196142ec7cb2ca5"
+    },
+    "tinyllm_postprocess.ram.rpt": {
+      "path": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-mapping-final/tinyllm_postprocess.ram.rpt",
+      "sha256": "e9dd1353fdc1bdb5098a5ba7e3244d2ce6c4cff1eedc34504ca8bc73f85f4c5a"
+    },
+    "tinyllm_postprocess.timing.rpt": {
+      "path": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-mapping-final/tinyllm_postprocess.timing.rpt",
+      "sha256": "ec3f2d30a7c7255b66392166f13df1bec8e33e2917aac6a9f400cfb09f44fc34"
+    },
+    "tinyllm_postprocess.utilization.rpt": {
+      "path": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-mapping-final/tinyllm_postprocess.utilization.rpt",
+      "sha256": "6bb0b1199959073a4a5a2268b6263fbe216c67cf8c2e2e3c3ade38d3caf7fac8"
+    }
+  },
+  "configuration": {
+    "A_LAT": 1,
+    "W_LAT": 1,
+    "KV_LAT": 1,
+    "H": 1,
+    "A_TREE_LAT": 1,
+    "D": 4,
+    "DRN_FIFO_DEPTH": 128,
+    "COEF_RD_LAT": 1,
+    "COEF_LAT": 2,
+    "PP_LANE_LAT": 4,
+    "PP_OUT_DEPTH": 32
+  },
+  "array": {
+    "cells": {
+      "DSP48E2": 576,
+      "RAMB36E2": 4,
+      "RAMB18E2": 0,
+      "RAM32M16": 3,
+      "RAM32M": 0,
+      "RAM32X1D": 1,
+      "RAM32X1S": 0,
+      "RAMD32": 44,
+      "RAMS32": 6
+    },
+    "clock_period_ns": 3.333,
+    "wns_ns": 0.993,
+    "tns_ns": 0.0,
+    "setup_failing_endpoints": 0,
+    "setup_endpoints": 156751,
+    "whs_ns": 0.045
+  },
+  "postprocess": {
+    "cells": {
+      "DSP48E2": 18,
+      "RAMB36E2": 0,
+      "RAMB18E2": 0,
+      "RAM32M16": 13,
+      "RAM32M": 1,
+      "RAM32X1D": 0,
+      "RAM32X1S": 0,
+      "RAMD32": 188,
+      "RAMS32": 28
+    },
+    "clock_period_ns": 3.333,
+    "wns_ns": -1.568,
+    "tns_ns": -239.73,
+    "setup_failing_endpoints": 175,
+    "setup_endpoints": 9819,
+    "whs_ns": 0.077,
+    "output_fifo_lutrams": 108,
+    "dsp_by_lane": {
+      "0": 2,
+      "1": 2,
+      "2": 2,
+      "3": 2,
+      "4": 2,
+      "5": 2,
+      "6": 2,
+      "7": 2,
+      "8": 2
+    },
+    "dsp_registers": {
+      "g_coef[0].lane/mul_a": {
+        "AREG": 0,
+        "BREG": 0,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[0].lane/mul_b": {
+        "AREG": 0,
+        "BREG": 2,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[1].lane/mul_a": {
+        "AREG": 0,
+        "BREG": 0,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[1].lane/mul_b": {
+        "AREG": 0,
+        "BREG": 2,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[2].lane/mul_a": {
+        "AREG": 0,
+        "BREG": 0,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[2].lane/mul_b": {
+        "AREG": 0,
+        "BREG": 2,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[3].lane/mul_a": {
+        "AREG": 0,
+        "BREG": 0,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[3].lane/mul_b": {
+        "AREG": 0,
+        "BREG": 2,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[4].lane/mul_a": {
+        "AREG": 0,
+        "BREG": 0,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[4].lane/mul_b": {
+        "AREG": 0,
+        "BREG": 2,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[5].lane/mul_a": {
+        "AREG": 0,
+        "BREG": 0,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[5].lane/mul_b": {
+        "AREG": 0,
+        "BREG": 2,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[6].lane/mul_a": {
+        "AREG": 0,
+        "BREG": 0,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[6].lane/mul_b": {
+        "AREG": 0,
+        "BREG": 2,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[7].lane/mul_a": {
+        "AREG": 0,
+        "BREG": 0,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[7].lane/mul_b": {
+        "AREG": 0,
+        "BREG": 2,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[8].lane/mul_a": {
+        "AREG": 0,
+        "BREG": 0,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[8].lane/mul_b": {
+        "AREG": 0,
+        "BREG": 2,
+        "MREG": 0,
+        "PREG": 1
+      }
+    },
+    "expected_dsp": 18
+  },
+  "timing_limitation": {
+    "mode": "Post-synthesis estimates, without OOC clock source location",
+    "postprocess_worst_setup": {
+      "source": "g_coef[1].lane/mul_b/DSP_OUTPUT_INST/CLK",
+      "destination": "g_coef[1].lane/sat_register/g_pipe.g_stage[0].data_reg[0][0]/R",
+      "data_path_delay_ns": 4.752
+    }
+  }
+}

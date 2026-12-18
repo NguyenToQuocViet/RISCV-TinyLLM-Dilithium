@@ -41,7 +41,7 @@ Load both routes only when both deliverables are requested. Ordinary status resp
 
 ## Verification and Evidence
 
-- Before adding or changing tests or shared verification tooling, read [the testbench guide](tb/README.md). Follow its layout and reuse rules, and update the guide when shared verification infrastructure changes.
+- Before adding or changing tests or shared verification tooling, follow the [testbench layout, assertion placement and reuse rules](tb/README.md#tổ-chức-và-mở-rộng). Update the guide when shared verification infrastructure changes.
 - Match checks to the change. Documentation changes need diff, structure, link, and format checks, plus any task or deliverable checks. After the final relevant source, test, fixture, configuration, or selector change, rerun affected required checks.
 - Record actual commands, tool versions, backend/configuration, selectors, exit status, and outcomes; include seeds/timeouts when relevant. Map campaigns to every required testcase/subcase; names alone do not prove backend or coverage.
 - Keep test oracles/reference computations independent. Never weaken accepted assertions, numerical tolerances, interfaces, timeout requirements, or coverage to obtain a pass. For RTL decisions, consider timing, area, power, numerical accuracy, and testability when relevant.
@@ -49,9 +49,11 @@ Load both routes only when both deliverables are requested. Ordinary status resp
 
 ### Compute-core progress in Stages 5–6
 
-- When starting or resuming a compute-core milestone, read the [Stages 5–6 roadmap](docs/plans/compute_core_rtl.md#lộ-trình-hoàn-thiện-lõi) for the integration order and handoff criteria. Check the milestone row and any evidence linked from it.
+- When starting or resuming a compute-core milestone, read its row in the [Stages 5–6 roadmap](docs/plans/compute_core_rtl.md#lộ-trình-hoàn-thiện-lõi), its [verification plan](docs/plans/compute_core_verification.md), and the applicable [verification evidence](docs/verification/compute_core_evidence.md).
+- Before writing compute-core RTL, read the [implementation rules](docs/plans/compute_core_rtl.md#quy-ước-hiện-thực) for static parameters and the [FPGA resource inference decision](docs/DECISIONS.md#d09-hiện-thực-rtl-và-ánh-xạ-tài-nguyên-fpga).
 - Use the [specification reading list](docs/plans/compute_core_rtl.md#đặc-tả-cần-đọc-theo-mốc) to help the owner understand the data path, control flow and block interfaces for a milestone. Review the applicable DRs, checks and evidence yourself. Summarize verification and link to the evidence when asked or when a finding affects an owner decision. The owner decides when implementation starts and approves changes to design and acceptance criteria.
-- Before handing off work, update the affected rows in the RTL plan with the outcome, open items and links to available evidence. Mark a milestone accepted only when its applicable checks and handoff criteria have current evidence.
+- Before implementation, use the [verification plan format](docs/plans/compute_core_verification.md#cách-bổ-sung-theo-mốc) for handoff criteria, stable case IDs, stimuli, expected results, and DR coverage. Apply approved changes to these criteria in the plan.
+- After verification, update the [evidence and handoff record](docs/verification/compute_core_evidence.md#cách-cập-nhật-theo-mốc) using the same case IDs. Link current runs, verified configurations, any gaps, and deliverables. Keep run history in the run records. Update the affected RTL roadmap rows with the milestone status and links to the evidence. Mark a milestone accepted only when its applicable checks and handoff criteria have current evidence.
 - Keep every subcase result in the run evidence at its actual integration level, configuration, and verified revision. Reuse a run record when it supports several requirements. Use the applicable DRs and current evidence to identify gaps that affect acceptance.
 - Run tests and builds sequentially within the resource limits assigned to the account by the server.
-- When a change invalidates evidence, flag the affected results as invalid, update affected milestone rows, and rerun the required checks. Keep prior executions for traceability.
+- When a change invalidates evidence, flag the affected results in the evidence document, update the affected RTL roadmap rows, and rerun the required checks. Keep prior executions for traceability.

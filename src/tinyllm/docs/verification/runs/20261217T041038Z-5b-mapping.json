@@ -1,0 +1,329 @@
+{
+  "case": "5B-06",
+  "recorded_utc": "2026-12-17T04:11:15+00:00",
+  "git_head": "8ab76cd63f6a7b2b8b8a1e41840440505a629c53",
+  "backend": "Vivado synthesis out of context",
+  "tool": "Vivado v2023.2 (64-bit), SW Build 4029153",
+  "mode": "synth_design -mode out_of_context",
+  "part": "xcu200-fsgd2104-2-e",
+  "max_threads": 1,
+  "output_directory": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/20261217T0409Z-5b-mapping",
+  "source_sha256": {
+    "rtl/matmul/tinyllm_pe.sv": "dfc0dfd13be41d5b8355af9d01be1e3f9cfe5e33bc7d3ce053f7a05d9e0777cd",
+    "rtl/common/tinyllm_bram_sdp.sv": "e24e95697240706c10f4afca7b9d8dd7cd53536e34cf6c255bb1d6fb70011b1e",
+    "rtl/common/tinyllm_bram_tdp.sv": "27c79972ece88cb6c7f650b4493135501767d07de2224469c0d22d479e896a41",
+    "rtl/common/tinyllm_bram_rope_bits.sv": "1af52315b2ca98c15b5ebacba760f599bc825fd66f25af3449d340522718fbc7",
+    "rtl/common/tinyllm_pipe.sv": "dce00b41e4d6c19ed89a2eeb2dd289a3cefc86bb392a9eca586fa02f0f2dc490",
+    "tb/tests/foundation_mapping/synth.tcl": "5f49bfae7832dd6db3fea61cff6336205c42b8555a8e7fe5ac42156edf61b366",
+    "rtl/common/tinyllm_uram_tdp.sv": "bb05be4bde592889226546540897c1c9fa5bc7d3cb161a4c71da34c736a5091c",
+    "tb/tests/foundation_mapping/check.py": "a19cdf7de9f92bf2403df01f1df4ab58e896639a42be4914256742c823c09552"
+  },
+  "vcu118": {
+    "part": "xcvu9p-flga2104-2L-e",
+    "result": "BLOCKED",
+    "diagnostic": "[Common 17-345] A valid license was not found for feature 'Synthesis' and/or device 'xcvu9p'.",
+    "attempts": {
+      "tinyllm_uram_tdp": {
+        "exit": 1,
+        "log": "original-vcu118/tinyllm_uram_tdp.console.log"
+      },
+      "tinyllm_pe": {
+        "exit": 1,
+        "log": "original-vcu118/tinyllm_pe.console.log"
+      },
+      "tinyllm_bram_sdp": {
+        "exit": 1,
+        "log": "original-vcu118/tinyllm_bram_sdp.console.log"
+      },
+      "tinyllm_bram_tdp": {
+        "exit": 1,
+        "log": "original-vcu118/tinyllm_bram_tdp.console.log"
+      },
+      "tinyllm_bram_rope_bits": {
+        "exit": 1,
+        "log": "original-vcu118/tinyllm_bram_rope_bits.console.log"
+      }
+    }
+  },
+  "synthesis": [
+    {
+      "cwd": "/mnt/c/Users/Public/tinyllm-5b-u200.haLTct",
+      "command": [
+        "cmd.exe",
+        "/d",
+        "/c",
+        "C:\\Xilinx\\Vivado\\2023.2\\bin\\vivado.bat -mode batch -source synth.tcl -log synthesis.log -journal synthesis.jou -tclargs . xcu200-fsgd2104-2-e tinyllm_uram_tdp tinyllm_pe tinyllm_bram_sdp tinyllm_bram_tdp tinyllm_bram_rope_bits"
+      ],
+      "exit": 0,
+      "timeout_s": null,
+      "log": "initial-u200/synthesis.log",
+      "accepted_tops": [
+        "tinyllm_pe",
+        "tinyllm_bram_sdp",
+        "tinyllm_bram_tdp",
+        "tinyllm_bram_rope_bits"
+      ],
+      "superseded_top": {
+        "top": "tinyllm_uram_tdp",
+        "diagnostic": "[Synth 8-5792] ignored ram_style ultra because invalid write mode; mapped to 8 RAMB36E2.",
+        "files": [
+          "initial-u200/tinyllm_uram_tdp.netlist.v",
+          "initial-u200/tinyllm_uram_tdp.ram.rpt",
+          "initial-u200/tinyllm_uram_tdp.utilization.rpt"
+        ]
+      }
+    },
+    {
+      "cwd": "/mnt/c/Users/Public/tinyllm-5b-uram.EDxfP4",
+      "command": [
+        "timeout",
+        "600s",
+        "cmd.exe",
+        "/d",
+        "/c",
+        "C:\\Xilinx\\Vivado\\2023.2\\bin\\vivado.bat -mode batch -source synth.tcl -log synthesis.log -journal synthesis.jou -tclargs . xcu200-fsgd2104-2-e tinyllm_uram_tdp"
+      ],
+      "exit": 0,
+      "timeout_s": 600,
+      "log": "synthesis.log",
+      "accepted_tops": [
+        "tinyllm_uram_tdp"
+      ]
+    }
+  ],
+  "prior_pe_inference": {
+    "part": "xcku5p-ffvb676-2-e",
+    "result": "mapped to two DSP48E2, splitting product and accumulation",
+    "log": "ku5p-diagnostic/tinyllm_pe.diagnostic.log",
+    "netlist": "ku5p-diagnostic/tinyllm_pe.netlist.v"
+  },
+  "netlist_check": {
+    "cwd": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm",
+    "command": [
+      ".venv/bin/python",
+      "-m",
+      "tb.tests.foundation_mapping.check",
+      "tb/out/20261217T0409Z-5b-mapping"
+    ],
+    "exit": 0,
+    "part": "xcu200-fsgd2104-2-e",
+    "status": "PASS",
+    "tops": {
+      "tinyllm_uram_tdp": {
+        "status": "PASS",
+        "primitive": "URAM288_BASE",
+        "cell": "\\g_ram.mem",
+        "parameters": {
+          "BWE_MODE_A": "\"PARITY_INDEPENDENT\"",
+          "BWE_MODE_B": "\"PARITY_INDEPENDENT\"",
+          "EN_ECC_RD_A": "\"FALSE\"",
+          "EN_ECC_WR_A": "\"FALSE\"",
+          "IREG_PRE_A": "\"FALSE\"",
+          "OREG_A": "\"FALSE\"",
+          "EN_ECC_RD_B": "\"FALSE\"",
+          "EN_ECC_WR_B": "\"FALSE\"",
+          "IREG_PRE_B": "\"FALSE\"",
+          "OREG_B": "\"FALSE\""
+        },
+        "pins": {
+          "BWE_A": "{1'b0,\\wr_mask[0] }",
+          "BWE_B": "{1'b0,\\wr_mask[1] }",
+          "RDB_WR_A": "wr[0]",
+          "RDB_WR_B": "wr[1]",
+          "EN_A": "\\g_ram.en [0]",
+          "EN_B": "\\g_ram.en [1]",
+          "ADDR_A": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,\\addr[0] }",
+          "ADDR_B": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,\\addr[1] }",
+          "DIN_A": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,\\wr_data[0] }",
+          "DIN_B": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,\\wr_data[1] }",
+          "DOUT_A": "{\\NLW_g_ram.mem_DOUT_A_UNCONNECTED [71:64],\\out_data[0] }",
+          "DOUT_B": "{\\NLW_g_ram.mem_DOUT_B_UNCONNECTED [71:64],\\out_data[1] }"
+        },
+        "outputs_sha256": {
+          "tinyllm_uram_tdp.netlist.v": "dd4825d6dab25d65811ebc07afbd7658271a085e7ca4282f0c6ab94cb0994187",
+          "tinyllm_uram_tdp.utilization.rpt": "8979df1777c00a46fde52f92ad558c7e9e39cbeefba59e909ac344f4d61d047f",
+          "tinyllm_uram_tdp.ram.rpt": "2fa7171c66546de0eef1895f3bdd7fd4868d080c92ed09757b53e44c3e2008b4"
+        }
+      },
+      "tinyllm_pe": {
+        "status": "PASS",
+        "primitive": "DSP48E2",
+        "cell": "dsp",
+        "parameters": {
+          "AREG": 1,
+          "ACASCREG": 1,
+          "BREG": 1,
+          "BCASCREG": 1,
+          "MREG": 1,
+          "PREG": 1,
+          "OPMODEREG": 1,
+          "ADREG": 0,
+          "CREG": 0,
+          "DREG": 0,
+          "INMODEREG": 0,
+          "ALUMODEREG": 0,
+          "CARRYINREG": 0,
+          "CARRYINSELREG": 0,
+          "A_INPUT": "\"DIRECT\"",
+          "B_INPUT": "\"DIRECT\"",
+          "USE_MULT": "\"MULTIPLY\"",
+          "USE_SIMD": "\"ONE48\""
+        },
+        "pins": {
+          "CEA2": "advance",
+          "CEB2": "advance",
+          "CEM": "advance",
+          "CECTRL": "advance",
+          "CEP": "update_p",
+          "A": "{weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight[7],weight}",
+          "B": "{activation[11],activation[11],activation[11],activation[11],activation[11],activation[11],activation}",
+          "OPMODE": "{1'b0,1'b0,1'b0,dsp_i_3_n_0,1'b0,1'b0,acc_a__0,1'b0,acc_a__0}",
+          "P": "{NLW_dsp_P_UNCONNECTED[47:30],p}",
+          "ACIN": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0}",
+          "BCIN": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0}",
+          "PCIN": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0}",
+          "C": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0}",
+          "D": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0}",
+          "ALUMODE": "{1'b0,1'b0,1'b0,1'b0}",
+          "INMODE": "{1'b0,1'b0,1'b0,1'b0,1'b0}",
+          "CARRYIN": "1'b0",
+          "CARRYINSEL": "{1'b0,1'b0,1'b0}",
+          "CARRYCASCIN": "1'b0",
+          "MULTSIGNIN": "1'b0",
+          "CEA1": "1'b0",
+          "CEB1": "1'b0",
+          "CEAD": "1'b0",
+          "CEC": "1'b0",
+          "CED": "1'b0",
+          "CEALUMODE": "1'b0",
+          "CECARRYIN": "1'b0",
+          "CEINMODE": "1'b0",
+          "RSTA": "1'b0",
+          "RSTALLCARRYIN": "1'b0",
+          "RSTALUMODE": "1'b0",
+          "RSTB": "1'b0",
+          "RSTC": "1'b0",
+          "RSTCTRL": "1'b0",
+          "RSTD": "1'b0",
+          "RSTINMODE": "1'b0",
+          "RSTM": "1'b0",
+          "RSTP": "1'b0"
+        },
+        "outputs_sha256": {
+          "tinyllm_pe.netlist.v": "5add7de754f8e8ef871b95112b2621f84622437372f181d2ad168b4d0a8263c5",
+          "tinyllm_pe.utilization.rpt": "25b46321f28337f3d64484bfe7a2cbaaf547c8d1043071871d4d4acf1a981ca5",
+          "tinyllm_pe.ram.rpt": "2240303a9107207cc3eb937fd27879be85c6699b87a97a01738b44d4819fdb6e"
+        }
+      },
+      "tinyllm_bram_sdp": {
+        "status": "PASS",
+        "primitive": "RAMB36E2",
+        "cell": "mem_reg",
+        "parameters": {
+          "READ_WIDTH_A": 72,
+          "READ_WIDTH_B": 0,
+          "WRITE_WIDTH_A": 0,
+          "WRITE_WIDTH_B": 72,
+          "DOA_REG": 0,
+          "DOB_REG": 0,
+          "EN_ECC_READ": "\"FALSE\"",
+          "EN_ECC_WRITE": "\"FALSE\""
+        },
+        "pins": {
+          "ADDRARDADDR": "{rd_addr,1'b1,1'b1,1'b1,1'b1,1'b1,1'b1}",
+          "ADDRBWRADDR": "{wr_addr,1'b1,1'b1,1'b1,1'b1,1'b1,1'b1}",
+          "ENARDEN": "rd_word0",
+          "ENBWREN": "mem_reg_i_2_n_0",
+          "WEA": "{1'b0,1'b0,1'b0,1'b0}",
+          "WEBWE": "{wr_valid,wr_valid,wr_valid,wr_valid,wr_valid,wr_valid,wr_valid,wr_valid}",
+          "DINADIN": "wr_data[31:0]",
+          "DINBDIN": "wr_data[63:32]",
+          "DINPADINP": "wr_data[67:64]",
+          "DINPBDINP": "wr_data[71:68]",
+          "DOUTADOUT": "out_data[31:0]",
+          "DOUTBDOUT": "out_data[63:32]",
+          "DOUTPADOUTP": "out_data[67:64]",
+          "DOUTPBDOUTP": "out_data[71:68]"
+        },
+        "outputs_sha256": {
+          "tinyllm_bram_sdp.netlist.v": "d156f0646806a05620b942f70d5801dafc79a9dedc9ce39fc76d87e0984b3f8f",
+          "tinyllm_bram_sdp.utilization.rpt": "e61573f749e797173a62cb1eb78a5942afa2eaf4465fa82a9f9d7dc3d70fd19c",
+          "tinyllm_bram_sdp.ram.rpt": "5b0c3e5a8273eef8caf6d8028db063832ae750b412eeaaf50845bab0af9c4ecb"
+        }
+      },
+      "tinyllm_bram_tdp": {
+        "status": "PASS",
+        "primitive": "RAMB36E2",
+        "cell": "\\g_port[1].mem_reg_bram_0",
+        "parameters": {
+          "READ_WIDTH_A": 36,
+          "READ_WIDTH_B": 36,
+          "WRITE_WIDTH_A": 36,
+          "WRITE_WIDTH_B": 36,
+          "DOA_REG": 0,
+          "DOB_REG": 0,
+          "EN_ECC_READ": "\"FALSE\"",
+          "EN_ECC_WRITE": "\"FALSE\""
+        },
+        "pins": {
+          "ADDRARDADDR": "{\\addr[0] ,1'b1,1'b1,1'b1,1'b1,1'b1}",
+          "ADDRBWRADDR": "{\\addr[1] ,1'b1,1'b1,1'b1,1'b1,1'b1}",
+          "ENARDEN": "\\g_port[0].pending_reg16_out ",
+          "ENBWREN": "\\g_port[1].pending_reg14_out ",
+          "WEA": "{wr[0],wr[0],wr[0],wr[0]}",
+          "WEBWE": "{1'b0,1'b0,1'b0,1'b0,wr[1],wr[1],wr[1],wr[1]}",
+          "DINADIN": "\\wr_data[0] [31:0]",
+          "DINBDIN": "\\wr_data[1] [31:0]",
+          "DINPADINP": "\\wr_data[0] [35:32]",
+          "DINPBDINP": "\\wr_data[1] [35:32]",
+          "DOUTADOUT": "\\out_data[0] [31:0]",
+          "DOUTBDOUT": "\\out_data[1] [31:0]",
+          "DOUTPADOUTP": "\\out_data[0] [35:32]",
+          "DOUTPBDOUTP": "\\out_data[1] [35:32]"
+        },
+        "outputs_sha256": {
+          "tinyllm_bram_tdp.netlist.v": "ef7f7fe2f5fb269cfbe69a5ddc965c984274ebe320a058a03d3f5202c5a946b6",
+          "tinyllm_bram_tdp.utilization.rpt": "67c4f932a7f9cdf3d12fe059bb7691d568d19618538b226512e720fdede9a85b",
+          "tinyllm_bram_tdp.ram.rpt": "9e8cf1edbf9fc876ab9b184b307eb30bedf20e68c4d37ddc719c1f44009995a5"
+        }
+      },
+      "tinyllm_bram_rope_bits": {
+        "status": "PASS",
+        "primitive": "RAMB36E2",
+        "cell": "mem_reg_bram_0",
+        "parameters": {
+          "READ_WIDTH_A": 36,
+          "READ_WIDTH_B": 2,
+          "WRITE_WIDTH_A": 36,
+          "WRITE_WIDTH_B": 2,
+          "DOA_REG": 0,
+          "DOB_REG": 0,
+          "EN_ECC_READ": "\"FALSE\"",
+          "EN_ECC_WRITE": "\"FALSE\""
+        },
+        "pins": {
+          "ADDRARDADDR": "{wr_addr,1'b0,1'b0,1'b0,1'b0,1'b0}",
+          "ADDRBWRADDR": "{rd_addr,1'b0}",
+          "ENARDEN": "wr_valid",
+          "ENBWREN": "mem_reg_bram_0_i_1_n_0",
+          "WEA": "{mem_reg_bram_0_i_2_n_0,mem_reg_bram_0_i_2_n_0,mem_reg_bram_0_i_2_n_0,mem_reg_bram_0_i_2_n_0}",
+          "WEBWE": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0}",
+          "DINADIN": "wr_data",
+          "DINBDIN": "{1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b1,1'b1}",
+          "DINPADINP": "{1'b0,1'b0,1'b0,1'b0}",
+          "DINPBDINP": "{1'b0,1'b0,1'b0,1'b0}",
+          "DOUTADOUT": "NLW_mem_reg_bram_0_DOUTADOUT_UNCONNECTED[31:0]",
+          "DOUTBDOUT": "{NLW_mem_reg_bram_0_DOUTBDOUT_UNCONNECTED[31:2],out_data}",
+          "DOUTPADOUTP": "NLW_mem_reg_bram_0_DOUTPADOUTP_UNCONNECTED[3:0]",
+          "DOUTPBDOUTP": "NLW_mem_reg_bram_0_DOUTPBDOUTP_UNCONNECTED[3:0]"
+        },
+        "outputs_sha256": {
+          "tinyllm_bram_rope_bits.netlist.v": "9513ff2f0ba06bf24f76b352b100d2831d1f306fe314426a677d16baf0407e8b",
+          "tinyllm_bram_rope_bits.utilization.rpt": "34daf779986584afe11f2595a97d1ba95020666969311cc524c1881592ae7bad",
+          "tinyllm_bram_rope_bits.ram.rpt": "bcb58fb4d910846121db098d645525b9afa6f9f16fe93aa74be48f0aacbea0e8"
+        }
+      }
+    }
+  },
+  "status": "PASS"
+}

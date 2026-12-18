@@ -11,10 +11,12 @@
   Xem các nhóm [tự kiểm khung](tests/sim_runner/), [kiểm ảnh DDR](tests/ddr_image/)
   và [kiểm cổng DDR](tests/ddr_port/) để thêm ca theo cùng cấu trúc. Đăng ký
   ca trong [`run.py`](run.py) để chạy và ghi kết quả qua khung chung.
-- Dùng mã mốc để liên kết ca với tiêu chí trong
-  [kế hoạch kiểm thử](../docs/plans/compute_core_verification.md) và bằng
-  chứng. Khi bổ sung hoặc đổi hạ tầng dùng chung, cập nhật README này với
-  thành phần, cách dùng và điều kiện cần thiết.
+- Dùng cùng mã ca trong [kế hoạch kiểm thử](../docs/plans/compute_core_verification.md)
+  và [hồ sơ kiểm chứng](../docs/verification/compute_core_evidence.md) để
+  đối chiếu tiêu chí với kết quả. Khi bổ sung hoặc đổi hạ tầng dùng chung,
+  cập nhật README này với thành phần, cách dùng và điều kiện cần thiết.
+- Đặt assertion dùng trong mô phỏng trong testbench hoặc tệp gắn bộ kiểm
+  bằng `bind` dưới `tb/`.
 
 ## Môi trường
 
@@ -76,3 +78,196 @@ hoặc trì hoãn phản hồi, và `Ddr::Error` để chọn phản hồi báo 
 
 Xem [testbench cổng DDR](tests/ddr_port/ddr.cpp) để biết cách nối mô hình
 với tín hiệu của đỉnh mô phỏng.
+
+## Kiểm nền RTL của lõi
+
+```bash
+.venv/bin/python -m tb.run --case core-interface --case arithmetic \
+  --case pe --case ram --case fifo --out tb/out/5b-verilator
+```
+
+Ca `pe` và `ram` dùng mô hình chức năng DSP48E2 và URAM288_BASE của Vivado
+trong Verilator. Đặt `XILINX_VIVADO` tới thư mục cài Vivado nếu lệnh
+`vivado` chưa có trong `PATH`. [unisim.py](sim/unisim.py) chuẩn bị bản sao
+mô hình trong thư mục kết quả. Với các đầu vào luôn được lái như trong RTL,
+bản sao bỏ xử lý dành cho tín hiệu trở kháng cao để Verilator 5.022 dựng
+được mô hình. Hồ sơ ghi SHA-256 của cả hai bản.
+
+## Kiểm ánh xạ sau tổng hợp
+
+Chọn linh kiện theo [D09](../docs/DECISIONS.md#d09-hiện-thực-rtl-và-ánh-xạ-tài-nguyên-fpga).
+Ví dụ chạy ngoài ngữ cảnh trên U200 từ `src/tinyllm`:
+
+```bash
+tinyllm_dir=$PWD
+mkdir -p tb/out/5b-mapping
+(
+  cd tb/out/5b-mapping
+  vivado -mode batch -source "$tinyllm_dir/tb/tests/foundation_mapping/synth.tcl" \
+    -tclargs "$tinyllm_dir" xcu200-fsgd2104-2-e tinyllm_pe tinyllm_bram_sdp \
+    tinyllm_bram_tdp tinyllm_bram_rope_bits tinyllm_uram_tdp
+)
+.venv/bin/python -m tb.tests.foundation_mapping.check tb/out/5b-mapping
+```
+
+Công cụ tạo báo cáo tài nguyên, báo cáo RAM và netlist riêng cho mỗi đỉnh.
+Bộ kiểm đối chiếu loại và số lượng primitive, độ rộng cổng, cấu hình và
+các dây nối điều khiển ghi. Tham số `--part` của bộ kiểm phải khớp linh kiện
+đã tổng hợp.
+
+## Kiểm đường lệnh, DMA và bộ nhớ
+
+```bash
+.venv/bin/python -m tb.run --case core-interface --case dma-bus \
+  --case performance --case ram --case ram-functional --case transport \
+  --out tb/out/5c-verilator
+```
+
+`dma-bus` chạy đường đọc và ghi tại ba độ rộng cổng. `performance` kiểm số
+đếm theo cạnh. `transport` dùng ảnh DDR v2.0 và cùng đường vận chuyển được
+nối trong `tinyllm_core`. Testbench cấp tín hiệu của các khối tính sẽ ghép ở
+5D–5F. Hồ sơ ghi riêng kết quả kiểm điều khiển, bộ nhớ, decode và các lượt
+prefill `T=3,4,10`. Cấu hình testbench prefill đặt các đầu kích thích
+activation và KV bằng 0 để chạy đối chiếu chuỗi DMA. Các ca bộ nhớ và decode
+kiểm cổng activation và KV trong cấu hình có kích thích.
+
+`transport` và `core-interface` cần thêm mô hình `RAMB36E2` của Vivado cho
+khối cuối mỗi làn W. Mô phỏng vận chuyển dùng bước nửa chu kỳ 2 ns và xử lý
+sự kiện trễ của mô hình bộ nhớ giữa hai cạnh. Bản sao mô hình BRAM dùng phép
+gán tức thời trong vòng ghi mảng để Verilator 5.022 cập nhật đủ các bit. Hai
+cổng của khối này truy cập địa chỉ khác nhau khi ghi. Với activation và KV,
+`transport` nối các cổng UltraRAM của RTL vào
+[mô hình chức năng theo chu kỳ](sim/uram_functional.sv). Hai ca `ram` và
+`ram-functional` chạy cùng bộ đối chiếu byte trên mô hình Vivado và mô hình
+chức năng. Kiểm ánh xạ Vivado xác nhận số khối và chân ghi từng byte trên
+netlist.
+
+### Tổng hợp bộ nhớ 5C
+
+Dùng Vivado trên U200 theo D09. Từ `src/tinyllm`, chạy trong thư mục kết quả
+mới để tạo báo cáo và netlist ngoài ngữ cảnh.
+
+```bash
+tinyllm_dir=$PWD
+mkdir -p tb/out/5c-mapping
+(
+  cd tb/out/5c-mapping
+  vivado -mode batch -source "$tinyllm_dir/tb/tests/compute_memory_mapping/synth.tcl" \
+    -tclargs "$tinyllm_dir" xcu200-fsgd2104-2-e tinyllm_weight_buffer \
+    tinyllm_activation tinyllm_kv_cache tinyllm_coefficients tinyllm_global_tables \
+    tinyllm_token_buffers tinyllm_model_table tinyllm_perf tinyllm_dma_read
+)
+.venv/bin/python -m tb.tests.compute_memory_mapping.check tb/out/5c-mapping
+```
+
+## Kiểm mảng OS-G và đường ghi
+
+Chạy nhóm ca 5D sau khi vào `src/tinyllm`.
+
+```bash
+.venv/bin/python -m tb.run --case matmul --case postprocess --case linear-kv \
+  --out tb/out/5d-verilator
+```
+
+`matmul` kiểm lịch dành bước, cấp toán hạng và xả của mảng 576 PE, gồm hai
+cấu hình độ trễ và độ sâu xả. `postprocess` kiểm chép và chọn hệ số, hai lần
+làm tròn của PV, đường xả theo phép và giữ chỗ trong FIFO ra. `linear-kv`
+tạo ảnh DDR và dữ liệu đối chiếu từ bộ tham số v2.0, sau đó ghép RTL DMA
+và bộ nhớ thật, mảng và hậu xử lý qua giao diện nội bộ.
+
+Ca mảng và ca ghép dùng [mô hình chức năng MAC](sim/dsp_mac_functional.sv)
+cho cấu hình DSP48E2 của PE. Ca `pe` chạy cùng bộ đối chiếu với mô hình
+này và mô hình chức năng của Vivado. Ca ghép dùng RAMB36E2 từ Vivado và
+[mô hình chức năng UltraRAM](sim/uram_functional.sv). Đặt `XILINX_VIVADO`
+như ở mục kiểm nền RTL. Ca ghép dùng `-Wno-UNOPTFLAT` vì Verilator 5.022
+phân tích phụ thuộc của các trường yêu cầu và phản hồi ở mức cả cấu trúc
+đóng gói. Bộ kiểm lấy mẫu bắt tay trên từng kênh.
+
+Các lệnh sau tổng hợp ngoài ngữ cảnh trên U200 rồi đối chiếu tài nguyên và thời gian.
+
+```bash
+tinyllm_dir=$PWD
+mkdir -p tb/out/5d-mapping
+(
+  cd tb/out/5d-mapping
+  vivado -mode batch -source "$tinyllm_dir/tb/tests/matmul_mapping/synth.tcl" \
+    -tclargs "$tinyllm_dir" xcu200-fsgd2104-2-e tinyllm_matmul tinyllm_postprocess
+)
+.venv/bin/python -m tb.tests.matmul_mapping.check tb/out/5d-mapping tb/out/5d-mapping
+```
+
+Bộ kiểm đọc báo cáo ánh xạ DSP và RAM, kiểm số DSP của từng làn và trích
+kết quả thời gian trên xung 3,333 ns. Lưu thông tin lần chạy và kết quả
+theo [điều kiện bàn giao 5D](../docs/plans/compute_core_verification.md#điều-kiện-bàn-giao-5d).
+
+## Kiểm các nhánh tính toán 5E
+
+Chạy các ca ghép và ca riêng từ `src/tinyllm`. Ảnh DDR và dữ liệu chuẩn
+được tạo từ bộ tham số v2.0 đã đóng băng.
+
+```bash
+.venv/bin/python -m tb.run --case execution --case attention --case rope \
+  --case rmsnorm --case residual-ffn --case argmax --out tb/out/5e-verilator
+```
+
+`execution` dùng `tinyllm_execution` với `tinyllm_transport`, mô hình
+DDR và các mô hình bộ nhớ/mảng đã dùng ở 5D. Testbench phát mô tả
+`norm`, `copy` và `mm`, lấy mẫu tại các cạnh bắt tay rồi đọc lại dữ
+liệu. Ca lỗi ghi logits xóa lỗi rồi chạy lại với ID mới tới hết
+LM head, giữ nguyên DUT và DDR. Ca append chuẩn bị tiền tố trong RAM KV
+thông qua bộ gom thật.
+Ca LM head dùng 256 vòng W từ ảnh qua cổng ghi của một bộ đệm W thật
+trong testbench. Hệ số LM head và đường ghi logits dùng DMA của
+`tinyllm_transport`. Các ca riêng kiểm toàn bộ bảng C/S, miền số chia
+của PV, RMSNorm layer cuối với độ trễ đọc khác và các trường hợp hòa
+điểm của argmax.
+
+Tổng hợp mới dùng cùng Tcl của 5D và báo cáo riêng từng đỉnh theo D09.
+
+```bash
+tinyllm_dir=$PWD
+mkdir -p tb/out/5e-mapping
+(
+  cd tb/out/5e-mapping
+  vivado -mode batch -source "$tinyllm_dir/tb/tests/matmul_mapping/synth.tcl" \
+    -tclargs "$tinyllm_dir" xcu200-fsgd2104-2-e tinyllm_embedding \
+    tinyllm_square_sum tinyllm_rmsnorm tinyllm_rope tinyllm_attention \
+    tinyllm_pv_divide tinyllm_residual tinyllm_ffn tinyllm_argmax
+)
+```
+
+## Kiểm máy phát phép và lõi 30 layer 5F
+
+```bash
+.venv/bin/python -m tb.run --out tb/out/5f --case scheduler --case core-interface --case core-segments --case core-run
+```
+
+- `scheduler` dùng đích giả để đặt cạnh nhận và cạnh xác nhận độc lập. Bộ
+  kiểm cửa sổ xác nhận cũng được gắn vào mô phỏng lõi bằng `bind`. Ba ca sai
+  chủ ý kiểm xung ngoài cửa sổ, xung trùng và mở lại cửa sổ đang dùng.
+- `core-interface` elaboration ba độ rộng DDR và kiểm tham số tới tận mảng.
+  Ca 128 bit dùng `A_TREE_LAT=2`, `DRN_FIFO_DEPTH=256` để kiểm truyền tham số.
+- `core-segments` và `core-run` dùng chung bản mô phỏng cấu hình mặc định
+  từ `core-build` và chạy các ca theo
+  [kế hoạch 5F](../docs/plans/compute_core_verification.md#ca-kiểm-tra-5f).
+  Các lượt toàn lõi dùng cổng lệnh, ID, token và DDR. Bộ kiểm đọc tín hiệu
+  bên trong để theo dõi mô tả, dữ liệu ghi đích, truy cập KV và bộ đếm.
+  [Bộ kiểm tọa độ](tests/core_run/coverage.hpp) lập tập cần ghi từ lệnh, gồm
+  cả Q/K trước RoPE, điểm theo mặt nạ causal và từng byte ghi vào RAM KV.
+  Ca đo đoạn nạp trước tiền tố vào RAM và cấp W ở biên đã căn nhóm. Ca
+  chặn có chủ ý giữ đường ghi context để theo dõi DMA khi đầy khe W. Đo riêng
+  down của layer cuối tới LM head trong lượt decode cơ sở qua DMA.
+- `core-segments` còn chạy phần ghép của `5E-11`. Bộ kiểm đổi dữ liệu
+  trong bản sao ảnh DDR rồi so vết điều khiển và yêu cầu bộ nhớ theo
+  từng cạnh với lượt layer 0 dùng ảnh chuẩn. Ca `attention` kiểm riêng
+  toàn miền U17 của bộ chia. Chạy cả hai để kiểm đủ `5E-11`.
+- Các ca sai chủ ý `wrong-q`, `wrong-k`, `missing`, `duplicate` và
+  `overwrite` chỉ đạt khi trả mã 1 kèm đúng thông báo dự kiến. Hai ca
+  đầu sửa dữ liệu đối chiếu trong bộ nhớ khi mô phỏng layer 0. Ba ca
+  sau đưa tọa độ trực tiếp vào bộ kiểm để thử thiếu, lặp và ghi đè
+  tiền tố.
+- Bộ kiểm dùng chung [ảnh DDR v2.0](#tạo-và-kiểm-ảnh-ddr),
+  [điều khiển cạnh xung](sim/clock.hpp) và
+  [mô hình DDR](sim/ddr.hpp). Dữ liệu đối chiếu được sinh từ
+  [golden số học](golden/model.py). `results.json` ghi mã ca, lệnh, mã
+  thoát, cấu hình, hàm băm đầu vào và đường dẫn log cho từng lượt.

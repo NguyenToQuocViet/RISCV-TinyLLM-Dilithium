@@ -1,0 +1,259 @@
+{
+  "case": "5C-13",
+  "recorded_utc": "2026-12-17T07:44:36+00:00",
+  "git_head": "8ab76cd63f6a7b2b8b8a1e41840440505a629c53",
+  "backend": "Vivado synthesis out of context",
+  "tool": "Vivado v2023.2 (64-bit), SW Build 4029153",
+  "part": "xcu200-fsgd2104-2-e",
+  "max_threads": 1,
+  "source_sha256": {
+    "rtl/common/tinyllm_bram_rope_bits.sv": "6371ccf45183380ecfaf2f5ec9ecfa8d1c34b3538008a96abe544230b5ba4ebd",
+    "rtl/common/tinyllm_bram_sdp.sv": "94be05cd4f067f01386926ae183868577502aec2c44629eda3f393af0ca23283",
+    "rtl/common/tinyllm_bram_tdp.sv": "93713e70891fb3dcf4f4fcb8604c97c82c17227711f82df51e0d918cb0443068",
+    "rtl/common/tinyllm_pipe.sv": "372cf6522f975adfce343525c589ede904663178743c28c7407f9c4ab671c9d1",
+    "rtl/common/tinyllm_requant.sv": "3dc654e006604fbb9b864525ce9c7a88319b0065e6bd13b8268e3bdd956e4215",
+    "rtl/common/tinyllm_requant_datapath.sv": "386628e4d3506271def388fcf9262e749c8849e6f7c62e70e675671b17046d6a",
+    "rtl/common/tinyllm_requant_fixed.sv": "5b8ca81fd9fa094850df971c0a37e563e5b975edffc352cff9b19c758fc11edd",
+    "rtl/common/tinyllm_reserved_fifo.sv": "c02a62a93c59ad2e0891477c4c0438f2dbcebd79399fe224765d8d7f3f81e4f6",
+    "rtl/common/tinyllm_rshift_rne.sv": "10778e8f6251064c0922c95e76a36a86a75e8b8f25135e147a71e1c0e4802873",
+    "rtl/common/tinyllm_sat.sv": "d8c7da8ed2fa80a1fffe413fe265fc4793d1835f3996287d2e4f89b04f693a83",
+    "rtl/common/tinyllm_uram_tdp.sv": "c6cc0bf943253a41183ae113131160b7e961ff5ff54b0b1594d9c056154a2b14",
+    "rtl/control/tinyllm_command.sv": "6d662ead468f939ebd1bd086b90387b1dd67373a30329b6ac2e6cb725787f0b5",
+    "rtl/control/tinyllm_model_table.sv": "a3b582b1547d6da36ad3c03c64060245380ea157093f2eaf1ddd64425fb861fd",
+    "rtl/control/tinyllm_perf.sv": "935474fb1b122df4fc9cb17cc570cdefe769a804d75281549e7091d2e389679e",
+    "rtl/dma/tinyllm_dma.sv": "9785778ef50ddc8172a8b30f9d3fd9eaaec8a395380a3f3e624079535337db10",
+    "rtl/dma/tinyllm_dma_read.sv": "e97b03754333317993340b18822f0673545848760763b0e812b135b86fef51f0",
+    "rtl/dma/tinyllm_dma_weights.sv": "9eab71d8d5c9ad514f21f69cd558816d4b9700c8fdd38c16e774aa8b8a2ee60f",
+    "rtl/dma/tinyllm_dma_write.sv": "ab4be08cc020fec75e0c7a9491052e4161596a5b2c4df206ec36d41e9a0e1db3",
+    "rtl/memory/tinyllm_activation.sv": "064666836ba613b24049c53492809471a56d2c8e99af1d7963e57fe80c322084",
+    "rtl/memory/tinyllm_coefficients.sv": "e382a20a5aa2ce95ac59fc91426b8e01c69eac39e6480031acda2f619c004366",
+    "rtl/memory/tinyllm_global_tables.sv": "ef1def8d02c21a5c1691cec9af61ad447c4f62f92aba8f3f7d252f1b464c810b",
+    "rtl/memory/tinyllm_kv.sv": "11cd7e2a8a2b51eeccb648afaca8d92b8d6ea846d48057fd2b9ba91f9403841f",
+    "rtl/memory/tinyllm_kv_cache.sv": "64013d61f727406975433521c995a8e620bb6d591da1e456c1fe7f13140479a1",
+    "rtl/memory/tinyllm_token_buffers.sv": "b1ac67434373a374d66c013df86e8d88e8b32969e93b142b6293c52892a05312",
+    "rtl/memory/tinyllm_uram_bank.sv": "455992ddce4f7006c204dc4688a81a03a18ff2cd6f0d3871fdc1fabd377910b0",
+    "rtl/memory/tinyllm_weight_buffer.sv": "b6fe0f62dde31939fd975b12540c130bc3f525d25dc10ab6e7bb9b9ed9d6a7d5",
+    "rtl/memory/tinyllm_weight_tail.sv": "287e9293ec9465fb6849336b6d586b4000110961a1e980b2c519cf96f1f9c127",
+    "rtl/tinyllm_pkg.sv": "a897bc5e1cbbccd1feab817385cc99e448d73b0ede694de864c4362feb9bc6c1"
+  },
+  "verification_sha256": {
+    "tb/tests/compute_memory_mapping/synth.tcl": "5f1074a70e0ab89d6cd182311676cde7ff6a2326909e4130b48e4501ff5ae521",
+    "tb/tests/compute_memory_mapping/check.py": "154fe4c5c9cd4c27931803ee8b85c184b2015e48015e0039a41f48b33b8381f2",
+    "tb/tests/foundation_mapping/check.py": "a19cdf7de9f92bf2403df01f1df4ab58e896639a42be4914256742c823c09552"
+  },
+  "output_directory": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5c-mapping-t5590s",
+  "synthesis": {
+    "cwd": "/mnt/c/Users/Public/tinyllm-5c-final.t5590s",
+    "exit": 0,
+    "command": [
+      "timeout",
+      "1500s",
+      "cmd.exe",
+      "/d",
+      "/c",
+      "C:\\Xilinx\\Vivado\\2023.2\\bin\\vivado.bat -mode batch -source synth.tcl -log synthesis.log -journal synthesis.jou -tclargs . xcu200-fsgd2104-2-e tinyllm_weight_buffer tinyllm_kv_cache tinyllm_coefficients tinyllm_global_tables tinyllm_token_buffers tinyllm_model_table tinyllm_perf tinyllm_dma_read"
+    ],
+    "timeout_s": 1500,
+    "top_checksums": [
+      "92791199",
+      "b74ce98a",
+      "1e1e87",
+      "815b514",
+      "401cacad",
+      "80aff18f",
+      "f757aff7",
+      "35bf9a2e"
+    ]
+  },
+  "activation_evidence": {
+    "cwd": "/mnt/c/Users/Public/tinyllm-5c-mapping.xDyypm",
+    "source_sha256": {
+      "rtl/common/tinyllm_pipe.sv": "372cf6522f975adfce343525c589ede904663178743c28c7407f9c4ab671c9d1",
+      "rtl/common/tinyllm_uram_tdp.sv": "c6cc0bf943253a41183ae113131160b7e961ff5ff54b0b1594d9c056154a2b14",
+      "rtl/memory/tinyllm_uram_bank.sv": "455992ddce4f7006c204dc4688a81a03a18ff2cd6f0d3871fdc1fabd377910b0",
+      "rtl/memory/tinyllm_activation.sv": "064666836ba613b24049c53492809471a56d2c8e99af1d7963e57fe80c322084"
+    },
+    "mode": "synth_design -top tinyllm_activation -part xcu200-fsgd2104-2-e -mode out_of_context",
+    "top_synth_exit": 0,
+    "log": "activation-synthesis.log",
+    "run_outcome": "Stopped at the superseded KV gather implementation after activation output completed.",
+    "initial_w_counts": {
+      "RAMB36E2": 42,
+      "RAMB18E2": 3
+    }
+  },
+  "record_ram_retry": {
+    "cwd": "/mnt/c/Users/Public/tinyllm-5c-record-ram.KBYSL8",
+    "command": [
+      "timeout",
+      "360s",
+      "cmd.exe",
+      "/d",
+      "/c",
+      "C:\\Xilinx\\Vivado\\2023.2\\bin\\vivado.bat -mode batch -source synth.tcl -log synthesis.log -journal synthesis.jou -tclargs . xcu200-fsgd2104-2-e tinyllm_token_buffers"
+    ],
+    "exit": 0,
+    "timeout_s": 360,
+    "source_sha256": {
+      "rtl/memory/tinyllm_token_buffers.sv": "3ef3dcd2d72a4b616f1266c675dbfb1fce8c35524ddae54f058491aed0126883"
+    },
+    "log": "record-ram-synthesis.log",
+    "initial_netlist": "initial-record-ram/tinyllm_token_buffers.netlist.v"
+  },
+  "netlist_check": {
+    "cwd": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm",
+    "command": [
+      "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/.venv/bin/python",
+      "-m",
+      "tb.tests.compute_memory_mapping.check",
+      "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5c-mapping-t5590s"
+    ],
+    "exit": 0,
+    "part": "xcu200-fsgd2104-2-e",
+    "status": "PASS",
+    "tops": {
+      "tinyllm_weight_buffer": {
+        "status": "PASS",
+        "resources": {
+          "RAMB36/FIFO*": 45,
+          "RAMB18": 0,
+          "URAM": 0
+        },
+        "netlist_primitive_definitions": {
+          "RAMB36E2": 45
+        },
+        "outputs_sha256": {
+          "tinyllm_weight_buffer.netlist.v": "d4db8addb945b1af7372b1195f32d10fa6780e22e555141cfa3eee4e81ded765",
+          "tinyllm_weight_buffer.utilization.rpt": "23165695b2caba272beaa997e36b1965d04f47603014a0d56c8c544c3c00c93a",
+          "tinyllm_weight_buffer.ram.rpt": "5434393838654db1c0babae8df9ae2170a4f37717954d3a446ad614f58259417"
+        }
+      },
+      "tinyllm_activation": {
+        "status": "PASS",
+        "resources": {
+          "RAMB36/FIFO*": 0,
+          "RAMB18": 0,
+          "URAM": 90
+        },
+        "netlist_primitive_definitions": {
+          "URAM288_BASE": 90
+        },
+        "outputs_sha256": {
+          "tinyllm_activation.netlist.v": "b3eec72dd641f78bb72d8e70563180ca5eb3fbf453db778b8057b48530726d9d",
+          "tinyllm_activation.utilization.rpt": "f73d1e4e0215dec4c210ada6794446cf36565cea49d44f7129dc451190c154c0",
+          "tinyllm_activation.ram.rpt": "14fb83ce6be8a178d6ee66b41cbab28d6227df0437d33d93382d221425329788"
+        }
+      },
+      "tinyllm_kv_cache": {
+        "status": "PASS",
+        "resources": {
+          "RAMB36/FIFO*": 0,
+          "RAMB18": 0,
+          "URAM": 192
+        },
+        "netlist_primitive_definitions": {
+          "URAM288_BASE": 192
+        },
+        "outputs_sha256": {
+          "tinyllm_kv_cache.netlist.v": "04df5820b2f6a0a3656c3ca45f7406f56f551dc7024dff923cae9921744069fc",
+          "tinyllm_kv_cache.utilization.rpt": "e33a19558d653ca70e8243b2430ef33f2b50f7a54df0333c1ba09b62d1e275b4",
+          "tinyllm_kv_cache.ram.rpt": "cbce8602441166b4dd50df64c7a010d28d4494b3611c037b6793c41c6c8a7396"
+        }
+      },
+      "tinyllm_coefficients": {
+        "status": "PASS",
+        "resources": {
+          "RAMB36/FIFO*": 23,
+          "RAMB18": 2,
+          "URAM": 0
+        },
+        "netlist_primitive_definitions": {
+          "RAMB36E2": 23,
+          "RAMB18E2": 2
+        },
+        "outputs_sha256": {
+          "tinyllm_coefficients.netlist.v": "053f2256cb1fe1bf0952ce40d461b60afc9718debdbb2771a2db3189d3125d2a",
+          "tinyllm_coefficients.utilization.rpt": "120516dd4d1193e366fb5311c8689e77d2d49240fba6aa295ae9818e8ee74920",
+          "tinyllm_coefficients.ram.rpt": "ad1aed5b2c60d3b01bdb15e9801f350366d51dccf6467dff6dc78d9d4c5bd591"
+        }
+      },
+      "tinyllm_global_tables": {
+        "status": "PASS",
+        "resources": {
+          "RAMB36/FIFO*": 2,
+          "RAMB18": 1,
+          "URAM": 0
+        },
+        "netlist_primitive_definitions": {
+          "RAMB36E2": 2,
+          "RAMB18E2": 1
+        },
+        "outputs_sha256": {
+          "tinyllm_global_tables.netlist.v": "d0cf904d4718aeddacc09ad1f01ae84bfc5647319767158ecbba59b6bcbb363c",
+          "tinyllm_global_tables.utilization.rpt": "97d5d1356f9d13fca41748d361e6eb0c4fc1b5b8fddf29849ddb305127b64a0c",
+          "tinyllm_global_tables.ram.rpt": "bed1c1a575c84b66292f035e6dc1a989b83ab0635f2dc95ca540bdba5abc3a82"
+        }
+      },
+      "tinyllm_token_buffers": {
+        "status": "PASS",
+        "resources": {
+          "RAMB36/FIFO*": 0,
+          "RAMB18": 0,
+          "URAM": 0
+        },
+        "netlist_primitive_definitions": {},
+        "outputs_sha256": {
+          "tinyllm_token_buffers.netlist.v": "e7bb28f9aa5304b27c087604c9fb35edf18a4816212d8adac1b0239531f435be",
+          "tinyllm_token_buffers.utilization.rpt": "abe025860b5ac1560a0778c6f106da9f32ee6e8174f8f54a8ffbf70860eec970",
+          "tinyllm_token_buffers.ram.rpt": "e77b9949c9e47e9fdd11571e07721983c1dffffcbf91c63c3a90494ff6c9313b"
+        }
+      },
+      "tinyllm_model_table": {
+        "status": "PASS",
+        "resources": {
+          "RAMB36/FIFO*": 0,
+          "RAMB18": 1,
+          "URAM": 0
+        },
+        "netlist_primitive_definitions": {
+          "RAMB18E2": 1
+        },
+        "outputs_sha256": {
+          "tinyllm_model_table.netlist.v": "8eaaf12c4d48ae648bb39552c9274cb83248460644f94cc5a4a7921020c245cd",
+          "tinyllm_model_table.utilization.rpt": "2574f4fad943b578816ba11f9236bf8f6dff78a135658d2ec0d31ff893799e85",
+          "tinyllm_model_table.ram.rpt": "f1a66dde50cfbd23c827be0cb166635f566d3d577dee63dbc2f9c3121f40f884"
+        }
+      },
+      "tinyllm_perf": {
+        "status": "PASS",
+        "resources": {
+          "RAMB36/FIFO*": 1,
+          "RAMB18": 0,
+          "URAM": 0
+        },
+        "netlist_primitive_definitions": {
+          "RAMB36E2": 1
+        },
+        "outputs_sha256": {
+          "tinyllm_perf.netlist.v": "9806fc404eff3c1315ef3d56f230215b707932aa6b18ccc5a91e4c894360346e",
+          "tinyllm_perf.utilization.rpt": "478b6bb92aea580251d6228caaf7e8a58d39dac8be78956ecb1814ed8414077c",
+          "tinyllm_perf.ram.rpt": "5d063af12d89c244cb0a6b8256c2de12531f7e0ce204d96047d5eb6cf2841a7b"
+        }
+      },
+      "tinyllm_dma_read": {
+        "status": "PASS",
+        "resources": {
+          "RAMB36/FIFO*": 0,
+          "RAMB18": 0,
+          "URAM": 0
+        },
+        "netlist_primitive_definitions": {},
+        "outputs_sha256": {
+          "tinyllm_dma_read.netlist.v": "4306c76cc898929f874f7658ebc312b131ae00515c33eebc181f1d93eb9acbbf",
+          "tinyllm_dma_read.utilization.rpt": "b471e4d33739e6dd94267065a00279733a188b3ebf9075f2ed00e0eb52045c30",
+          "tinyllm_dma_read.ram.rpt": "501567c5d39b80230ce7047162fb9772fdd17cca9a4afcd16c3717fdd6cbf328"
+        }
+      }
+    }
+  }
+}

@@ -497,8 +497,8 @@ Ví dụ, với PV và $P=30$: mục lấy ở cạnh 0 vào FIFO ở cạnh 30,
 dừng lấy theo tổng hai bộ đếm, còn pipeline không dừng. Nếu $e=f=1$ và $a=0$ ở
 cùng cạnh, $n_{giu}$ phải giảm 2 trong cùng một lần cập nhật.
 
-**DR-09-48** **Điều kiện cấu hình.** Các điều kiện dưới đây phải được kiểm tra lúc sinh RTL
-(elaboration).
+**DR-09-48** **Điều kiện cấu hình.** Cấu hình dùng khi tổng hợp phải thỏa các
+điều kiện dưới đây.
 
 - Mọi độ trễ là số cạnh nguyên, cố định. Tầng tổ hợp được phép có độ trễ 0 nếu
   bảng không nêu cận dưới khác. Độ trễ của một khối bao gồm mọi tầng căn hàng và

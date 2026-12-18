@@ -1,0 +1,269 @@
+{
+  "case": "5D-10",
+  "started_utc": "2026-12-17T09:27:13Z",
+  "git_head": "8ab76cd63f6a7b2b8b8a1e41840440505a629c53",
+  "backend": "Vivado synthesis out of context",
+  "tool": "v2023.2 (64-bit), SW Build 4029153",
+  "top": "tinyllm_postprocess",
+  "part": "xcu200-fsgd2104-2-e",
+  "max_threads": 1,
+  "baseline": "20261217T084223Z-5d-mapping.json",
+  "array_evidence": "20261217T084223Z-5d-mapping.json",
+  "source_sha256": {
+    "rtl/tinyllm_pkg.sv": "847248d8bf43ab11c9eee6ca4a8dc368fd814d08a0a41035054154d51ff05289",
+    "rtl/common/tinyllm_bram_rope_bits.sv": "6371ccf45183380ecfaf2f5ec9ecfa8d1c34b3538008a96abe544230b5ba4ebd",
+    "rtl/common/tinyllm_bram_sdp.sv": "94be05cd4f067f01386926ae183868577502aec2c44629eda3f393af0ca23283",
+    "rtl/common/tinyllm_bram_tdp.sv": "93713e70891fb3dcf4f4fcb8604c97c82c17227711f82df51e0d918cb0443068",
+    "rtl/common/tinyllm_pipe.sv": "372cf6522f975adfce343525c589ede904663178743c28c7407f9c4ab671c9d1",
+    "rtl/common/tinyllm_requant.sv": "3dc654e006604fbb9b864525ce9c7a88319b0065e6bd13b8268e3bdd956e4215",
+    "rtl/common/tinyllm_requant_datapath.sv": "386628e4d3506271def388fcf9262e749c8849e6f7c62e70e675671b17046d6a",
+    "rtl/common/tinyllm_requant_fixed.sv": "5b8ca81fd9fa094850df971c0a37e563e5b975edffc352cff9b19c758fc11edd",
+    "rtl/common/tinyllm_reserved_fifo.sv": "65a8cd2b68ea933afaefe60d2eb9a7f480e4a474be302ed017000a0f5958e61b",
+    "rtl/common/tinyllm_rshift_rne.sv": "10778e8f6251064c0922c95e76a36a86a75e8b8f25135e147a71e1c0e4802873",
+    "rtl/common/tinyllm_sat.sv": "d8c7da8ed2fa80a1fffe413fe265fc4793d1835f3996287d2e4f89b04f693a83",
+    "rtl/common/tinyllm_uram_tdp.sv": "c6cc0bf943253a41183ae113131160b7e961ff5ff54b0b1594d9c056154a2b14",
+    "rtl/matmul/tinyllm_drain_fifo.sv": "99eaba5a79784b278d97b9d0cd34803b83c34e788cacacfd349d83813dc092c7",
+    "rtl/matmul/tinyllm_matmul.sv": "9ea69d4d62b87764fa02a7b68832132abc3d5bd6f7bfab33b04b89ec43e4ba27",
+    "rtl/matmul/tinyllm_pe.sv": "49510224a30387b5f3a61b26f80b3747df3447fb724cf1d37f08a1fb205dfd7d",
+    "rtl/postprocess/tinyllm_postprocess.sv": "a74ecfce2adde8705d47aee246cc035701be959d5b3aa292647d3bb8c9dacb84",
+    "rtl/postprocess/tinyllm_pp_lane.sv": "245a957463195aed1f2965f159004f86a0b9bfa48429717c8802ea9ec52b3134"
+  },
+  "verification_sha256": {
+    "tb/tests/matmul_mapping/synth.tcl": "c1c21d70681dfb865961bd3f092f9c6df8f3398f2044578125d666307d310c42",
+    "tb/tests/matmul_mapping/check.py": "49f72c102f99ceca4b3c02575abbdf8742cb9daf58122226751b9aa119056a5e"
+  },
+  "synthesis": {
+    "cwd": "/mnt/c/Users/Public/tinyllm-5d-timing6.JjG9ua",
+    "timeout_s": 900,
+    "exit": 0,
+    "command": [
+      "timeout",
+      "900s",
+      "/mnt/c/Windows/System32/cmd.exe",
+      "/d",
+      "/c",
+      "C:\\Xilinx\\Vivado\\2023.2\\bin\\vivado.bat -mode batch -source synth.tcl -log synthesis.log -journal synthesis.jou -tclargs . xcu200-fsgd2104-2-e tinyllm_postprocess"
+    ],
+    "top_checksum": "a05673df"
+  },
+  "mapping_check": {
+    "cwd": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm",
+    "exit": 0,
+    "command": [
+      "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/.venv/bin/python",
+      "-m",
+      "tb.tests.matmul_mapping.check",
+      "tb/out/5d-mapping-final",
+      "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-timing-pipeline-6"
+    ],
+    "acceptance": "PASS"
+  },
+  "configuration": {
+    "COEF_RD_LAT": 1,
+    "COEF_LAT": 2,
+    "PP_LANE_LAT": 6,
+    "PP_OUT_DEPTH": 32
+  },
+  "reports": {
+    "synthesis.log": {
+      "path": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-timing-pipeline-6/synthesis.log",
+      "sha256": "8f59e444c39e27b6c281c788ca4fcf57f0ccc3beb1f29564e8735e08ff1f8bea"
+    },
+    "tinyllm_postprocess.mapping.txt": {
+      "path": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-timing-pipeline-6/tinyllm_postprocess.mapping.txt",
+      "sha256": "3648af780d4552bc8d9e44824a85d25ea92ea619728b6499d196142ec7cb2ca5"
+    },
+    "tinyllm_postprocess.ram.rpt": {
+      "path": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-timing-pipeline-6/tinyllm_postprocess.ram.rpt",
+      "sha256": "f52fd50c6602fa509735feb61d780ea63f952825d17e44d1f9e30513c5876024"
+    },
+    "tinyllm_postprocess.timing.rpt": {
+      "path": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-timing-pipeline-6/tinyllm_postprocess.timing.rpt",
+      "sha256": "81af2d12c3b92cd8ce62ebad381346da17c039d871eba97cf93f160d0253c564"
+    },
+    "tinyllm_postprocess.utilization.rpt": {
+      "path": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-timing-pipeline-6/tinyllm_postprocess.utilization.rpt",
+      "sha256": "6ea928c4b6c6d4b3ba22eeda31f2253bb9de9dfaedbb0d82cb9cc0223deeb92d"
+    }
+  },
+  "postprocess": {
+    "cells": {
+      "DSP48E2": 18,
+      "RAMB36E2": 0,
+      "RAMB18E2": 0,
+      "RAM32M16": 13,
+      "RAM32M": 1,
+      "RAM32X1D": 0,
+      "RAM32X1S": 0,
+      "RAMD32": 188,
+      "RAMS32": 28
+    },
+    "clock_period_ns": 3.333,
+    "wns_ns": 0.621,
+    "tns_ns": 0.0,
+    "setup_failing_endpoints": 0,
+    "setup_endpoints": 11769,
+    "whs_ns": 0.077,
+    "output_fifo_lutrams": 108,
+    "dsp_by_lane": {
+      "0": 2,
+      "1": 2,
+      "2": 2,
+      "3": 2,
+      "4": 2,
+      "5": 2,
+      "6": 2,
+      "7": 2,
+      "8": 2
+    },
+    "dsp_registers": {
+      "g_coef[0].lane/mul_a": {
+        "AREG": 0,
+        "BREG": 0,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[0].lane/mul_b": {
+        "AREG": 0,
+        "BREG": 2,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[1].lane/mul_a": {
+        "AREG": 0,
+        "BREG": 0,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[1].lane/mul_b": {
+        "AREG": 0,
+        "BREG": 2,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[2].lane/mul_a": {
+        "AREG": 0,
+        "BREG": 0,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[2].lane/mul_b": {
+        "AREG": 0,
+        "BREG": 2,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[3].lane/mul_a": {
+        "AREG": 0,
+        "BREG": 0,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[3].lane/mul_b": {
+        "AREG": 0,
+        "BREG": 2,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[4].lane/mul_a": {
+        "AREG": 0,
+        "BREG": 0,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[4].lane/mul_b": {
+        "AREG": 0,
+        "BREG": 2,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[5].lane/mul_a": {
+        "AREG": 0,
+        "BREG": 0,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[5].lane/mul_b": {
+        "AREG": 0,
+        "BREG": 2,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[6].lane/mul_a": {
+        "AREG": 0,
+        "BREG": 0,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[6].lane/mul_b": {
+        "AREG": 0,
+        "BREG": 2,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[7].lane/mul_a": {
+        "AREG": 0,
+        "BREG": 0,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[7].lane/mul_b": {
+        "AREG": 0,
+        "BREG": 2,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[8].lane/mul_a": {
+        "AREG": 0,
+        "BREG": 0,
+        "MREG": 0,
+        "PREG": 1
+      },
+      "g_coef[8].lane/mul_b": {
+        "AREG": 0,
+        "BREG": 2,
+        "MREG": 0,
+        "PREG": 1
+      }
+    },
+    "expected_dsp": 18,
+    "total_lut": 6126,
+    "flip_flop": 4834,
+    "wns_change_ns": 2.189
+  },
+  "worst_setup_path": {
+    "source": "g_coef[0].lane/mul_a/DSP_OUTPUT_INST/CLK",
+    "destination": "g_coef[0].lane/align_products/g_pipe.g_stage[0].data_reg[0][16]/D",
+    "data_path_delay_ns": 2.662
+  },
+  "timing_context": "Post-synthesis estimates without OOC clock source location.",
+  "implementation_vcu118": {
+    "started_utc": "2026-12-17T09:33:37Z",
+    "part": "xcvu9p-flga2104-2L-e",
+    "top": "tinyllm_postprocess",
+    "cwd": "/mnt/c/Users/Public/tinyllm-5d-vcu118.wBRaH0",
+    "timeout_s": 900,
+    "exit": 1,
+    "status": "BLOCKED",
+    "command": [
+      "timeout",
+      "900s",
+      "/mnt/c/Windows/System32/cmd.exe",
+      "/d",
+      "/c",
+      "C:\\Xilinx\\Vivado\\2023.2\\bin\\vivado.bat -mode batch -source route.tcl -log implementation.log -journal implementation.jou -tclargs . xcvu9p-flga2104-2L-e"
+    ],
+    "diagnostic": "ERROR: [Common 17-345] A valid license was not found for feature 'Synthesis' and/or device 'xcvu9p'. Please run the Vivado License Manager for assistance in determining",
+    "failed_step": "synth_design",
+    "reports": {
+      "route.tcl": {
+        "path": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-timing-vcu118/route.tcl",
+        "sha256": "d2151d2d305f04345c08c35915c54d910efed51535cca8b526c6d508f756e465"
+      },
+      "implementation.log": {
+        "path": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5d-timing-vcu118/implementation.log",
+        "sha256": "b1424dba40ca9dbf9e5dfaae18fb8f073f2806c01644aeedca657aed4d5be86e"
+      }
+    }
+  }
+}

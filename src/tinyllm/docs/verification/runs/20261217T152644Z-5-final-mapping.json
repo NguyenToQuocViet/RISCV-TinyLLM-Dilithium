@@ -1,0 +1,360 @@
+{
+  "run_utc": "2026-12-17T15:26:44+00:00",
+  "part": "xcu200-fsgd2104-2-e",
+  "backend": "Vivado OOC",
+  "command": [
+    "/mnt/c/WINDOWS/system32/cmd.exe",
+    "/d",
+    "/c",
+    "C:\\Xilinx\\Vivado\\2023.2\\bin\\vivado.bat -mode batch -source synth.tcl -log synthesis.log -journal synthesis.jou -tclargs . xcu200-fsgd2104-2-e tinyllm_embedding tinyllm_residual tinyllm_rope tinyllm_rmsnorm tinyllm_pv_divide tinyllm_attention tinyllm_postprocess"
+  ],
+  "cwd": "/mnt/c/Users/Public/tinyllm-synth-qfv47eqs",
+  "timeout_s": 1800,
+  "git_head": "8ab76cd63f6a7b2b8b8a1e41840440505a629c53",
+  "source_sha256": {
+    "rtl/tinyllm_pkg.sv": "b2cb51737af8253518a4ecee0b98e5f4ed661261643c3d0de2ef4b3af44b8c0d",
+    "rtl/postprocess/tinyllm_argmax.sv": "26ec5579caecb54db6294c1071ecc5c184f18bb38268b9c35770a26b1bc1efef",
+    "rtl/postprocess/tinyllm_attention.sv": "e3f46cee0d70d20cf1c1bf36d870f01115b82291915dba426fc06206465e06b2",
+    "rtl/postprocess/tinyllm_embedding.sv": "58abc337bea184e25c1c65a720c2cb19f76f6de015c16f93b304cb2bfd581bf6",
+    "rtl/postprocess/tinyllm_ffn.sv": "9b658fa10234853eaf8a58177978a06c52ea42926a652e63e276a1638edec71f",
+    "rtl/postprocess/tinyllm_postprocess.sv": "6e7731f4451339c452c930bc9e9324c694de4d9025e07545523598bd4e1d94a1",
+    "rtl/postprocess/tinyllm_pp_lane.sv": "245a957463195aed1f2965f159004f86a0b9bfa48429717c8802ea9ec52b3134",
+    "rtl/postprocess/tinyllm_pv_divide.sv": "2c97846a88588e7ec3bba61d6f8f3fbb5d2aee44f6ebaf48594387233b6d599a",
+    "rtl/postprocess/tinyllm_residual.sv": "e58e2b6d8dd808d3912a3e294fbf0c63dba57dc1d58948ac45ad5904b4fcd0fc",
+    "rtl/postprocess/tinyllm_rmsnorm.sv": "8dc87524444df096fa45a4a3456b8b80a5e04d1f1836a99bf330b604611de469",
+    "rtl/postprocess/tinyllm_rope.sv": "812b7774a966ce93745fd1b57a42af58bda95fdc29de8fe452cc4702d890a2bb",
+    "rtl/postprocess/tinyllm_square_sum.sv": "fdf768049748a938f18b4fa83689204d80aa2b70a513faf431a505355d766461",
+    "rtl/common/tinyllm_bram_rope_bits.sv": "6371ccf45183380ecfaf2f5ec9ecfa8d1c34b3538008a96abe544230b5ba4ebd",
+    "rtl/common/tinyllm_bram_sdp.sv": "94be05cd4f067f01386926ae183868577502aec2c44629eda3f393af0ca23283",
+    "rtl/common/tinyllm_bram_tdp.sv": "93713e70891fb3dcf4f4fcb8604c97c82c17227711f82df51e0d918cb0443068",
+    "rtl/common/tinyllm_pipe.sv": "372cf6522f975adfce343525c589ede904663178743c28c7407f9c4ab671c9d1",
+    "rtl/common/tinyllm_requant.sv": "3dc654e006604fbb9b864525ce9c7a88319b0065e6bd13b8268e3bdd956e4215",
+    "rtl/common/tinyllm_requant_datapath.sv": "386628e4d3506271def388fcf9262e749c8849e6f7c62e70e675671b17046d6a",
+    "rtl/common/tinyllm_requant_fixed.sv": "5b8ca81fd9fa094850df971c0a37e563e5b975edffc352cff9b19c758fc11edd",
+    "rtl/common/tinyllm_reserved_fifo.sv": "65a8cd2b68ea933afaefe60d2eb9a7f480e4a474be302ed017000a0f5958e61b",
+    "rtl/common/tinyllm_rshift_rne.sv": "10778e8f6251064c0922c95e76a36a86a75e8b8f25135e147a71e1c0e4802873",
+    "rtl/common/tinyllm_sat.sv": "d8c7da8ed2fa80a1fffe413fe265fc4793d1835f3996287d2e4f89b04f693a83",
+    "rtl/common/tinyllm_uram_tdp.sv": "c6cc0bf943253a41183ae113131160b7e961ff5ff54b0b1594d9c056154a2b14",
+    "rtl/matmul/tinyllm_drain_fifo.sv": "99eaba5a79784b278d97b9d0cd34803b83c34e788cacacfd349d83813dc092c7",
+    "rtl/matmul/tinyllm_matmul.sv": "9ea69d4d62b87764fa02a7b68832132abc3d5bd6f7bfab33b04b89ec43e4ba27",
+    "rtl/matmul/tinyllm_pe.sv": "49510224a30387b5f3a61b26f80b3747df3447fb724cf1d37f08a1fb205dfd7d",
+    "tb/tests/matmul_mapping/synth.tcl": "c1c21d70681dfb865961bd3f092f9c6df8f3398f2044578125d666307d310c42"
+  },
+  "output_directory": "/home/hoang_hung/RISCV-TinyLLM-Dilithium/src/tinyllm/tb/out/5-final-mapping",
+  "exit": 0,
+  "superseded_targets": [
+    "tinyllm_attention",
+    "tinyllm_rmsnorm"
+  ],
+  "clock_period_ns": 3.333,
+  "cases": [
+    "5D-10",
+    "5E-10",
+    "5E-11"
+  ],
+  "tool": "Vivado 2023.2",
+  "targets": {
+    "tinyllm_embedding": {
+      "total_luts": 243,
+      "logic_luts": 227,
+      "lutrams": 16,
+      "srls": 0,
+      "flip_flops": 163,
+      "ramb36": 0,
+      "ramb18": 0,
+      "urams": 0,
+      "dsp48e2": 1,
+      "wns_ns": 0.224,
+      "tns_ns": 0.0,
+      "setup_failing_endpoints": 0,
+      "setup_endpoints": 481,
+      "whs_ns": 0.067,
+      "report_sha256": {
+        "tinyllm_embedding.mapping.txt": "e11d14134f1559a21a509dc9757b801949dbccb46c56a38f483bdd831d493e7d",
+        "tinyllm_embedding.ram.rpt": "047749af7a90cc28fe28e69e3b408c6bd3054888abc402b02a314cea517ac3ab",
+        "tinyllm_embedding.timing.rpt": "9afa613ed1285d15020df1a1d91fd0e19de25d5224c1d58563f5d22f9b13a58e",
+        "tinyllm_embedding.utilization.rpt": "0718da3565fa42b8672de96a40972e39a2d49a5b7b296797abc85aad909bcb00"
+      }
+    },
+    "tinyllm_residual": {
+      "total_luts": 3417,
+      "logic_luts": 3417,
+      "lutrams": 0,
+      "srls": 0,
+      "flip_flops": 1657,
+      "ramb36": 0,
+      "ramb18": 0,
+      "urams": 0,
+      "dsp48e2": 27,
+      "wns_ns": 0.997,
+      "tns_ns": 0.0,
+      "setup_failing_endpoints": 0,
+      "setup_endpoints": 4260,
+      "whs_ns": 0.076,
+      "report_sha256": {
+        "tinyllm_residual.mapping.txt": "baefe0bb28f79b4c59db3f5c32fb13bc4502dae7caf7ce2585908daa2fe4dcfe",
+        "tinyllm_residual.ram.rpt": "b84dea4d728c7abc068ac57ac279a9a7b37ed44a41099337cd10c7919eb91cdf",
+        "tinyllm_residual.timing.rpt": "6a041c7212cd62877fee89ee710dfac1118f6f827ac7d4b3b9f9921836ebe4db",
+        "tinyllm_residual.utilization.rpt": "3c962b1d2dee500da086c43130aef0408cda7443f6933f85e0e019b08bf6380d"
+      }
+    },
+    "tinyllm_rope": {
+      "total_luts": 777,
+      "logic_luts": 777,
+      "lutrams": 0,
+      "srls": 0,
+      "flip_flops": 1936,
+      "ramb36": 0,
+      "ramb18": 0,
+      "urams": 0,
+      "dsp48e2": 4,
+      "wns_ns": -1.675,
+      "tns_ns": -76.875,
+      "setup_failing_endpoints": 48,
+      "setup_endpoints": 3615,
+      "whs_ns": 0.077,
+      "report_sha256": {
+        "tinyllm_rope.mapping.txt": "d27a656ee92d63028936dfd6317acdfdecbcbf4c8ca1f81425057def7c75e337",
+        "tinyllm_rope.ram.rpt": "3e73237ea6cb99b7ee5e1b145142acbb0d901143892a62b3dcb66ed8fe6e932d",
+        "tinyllm_rope.timing.rpt": "bc69ce04d91b930c8afeb22fe12d8e7203294a4793406db71887d99ef2487967",
+        "tinyllm_rope.utilization.rpt": "6097a665d4d450371d954dc62c90db2a81914ad3b4958228a86d13fa08ee12c6"
+      }
+    },
+    "tinyllm_rmsnorm": {
+      "total_luts": 5085,
+      "logic_luts": 4769,
+      "lutrams": 316,
+      "srls": 0,
+      "flip_flops": 1030,
+      "ramb36": 0,
+      "ramb18": 0,
+      "urams": 0,
+      "dsp48e2": 31,
+      "wns_ns": -1.616,
+      "tns_ns": -53.818,
+      "setup_failing_endpoints": 80,
+      "setup_endpoints": 6326,
+      "whs_ns": 0.081,
+      "report_sha256": {
+        "tinyllm_rmsnorm.mapping.txt": "22d80c49fa5d794dc8557731b8fb609ec8a2ebc8e57b6f628c212a088320ee63",
+        "tinyllm_rmsnorm.ram.rpt": "2ea83cdb6a34779c85201179561feeaebc254b52d013a03a3c5069f4774df2b1",
+        "tinyllm_rmsnorm.timing.rpt": "3b7b86369156796efc784ff30777e9b529e61af208f35ac0e61de4dce693145f",
+        "tinyllm_rmsnorm.utilization.rpt": "d84b2cb184c17d593d146b0d1b79aa3c9b53d00549667c48d3b38ded8bf6f139"
+      }
+    },
+    "tinyllm_pv_divide": {
+      "total_luts": 531,
+      "logic_luts": 531,
+      "lutrams": 0,
+      "srls": 0,
+      "flip_flops": 903,
+      "ramb36": 0,
+      "ramb18": 0,
+      "urams": 0,
+      "dsp48e2": 0,
+      "wns_ns": 1.876,
+      "tns_ns": 0.0,
+      "setup_failing_endpoints": 0,
+      "setup_endpoints": 1712,
+      "whs_ns": 0.065,
+      "report_sha256": {
+        "tinyllm_pv_divide.mapping.txt": "0d29c13e3489773e4b204cb44babf2f3871e4c338f049ed36c12aeeb80d3cabe",
+        "tinyllm_pv_divide.ram.rpt": "9a4d3deea9ba85250556a03b0f5951a3425781e3c8d51ed77c4bb19e689c08a4",
+        "tinyllm_pv_divide.timing.rpt": "f4cc6931ef950df5c29e7486b82cbdbdd227d48938857c63122c58e044fc0965",
+        "tinyllm_pv_divide.utilization.rpt": "bfb1b015d7ad2186119b8666cf45bd9eef61b488865b1fd0506561ee52f1ddd2"
+      }
+    },
+    "tinyllm_attention": {
+      "total_luts": 1253,
+      "logic_luts": 1029,
+      "lutrams": 224,
+      "srls": 0,
+      "flip_flops": 1991,
+      "ramb36": 1,
+      "ramb18": 0,
+      "urams": 0,
+      "dsp48e2": 0,
+      "wns_ns": 1.206,
+      "tns_ns": 0.0,
+      "setup_failing_endpoints": 0,
+      "setup_endpoints": 4666,
+      "whs_ns": 0.038,
+      "report_sha256": {
+        "tinyllm_attention.mapping.txt": "660ed249bef4b471d0c8664b0d2b80b2ed82cd532952ba15432b2972e47c8bf7",
+        "tinyllm_attention.ram.rpt": "a01509f3874a3aadfc4291351382e9a61ed990bda122530eb5a163c8edf9921b",
+        "tinyllm_attention.timing.rpt": "fe3d18b6682ed817f5900c503551d5416d8865984daf54c28ea7f00d43ab5c5e",
+        "tinyllm_attention.utilization.rpt": "f0727666d086ed11518e179a6b50c7eca52a32e3b5501a9d5d0c9aebc4883fe2"
+      }
+    },
+    "tinyllm_postprocess": {
+      "total_luts": 6139,
+      "logic_luts": 6031,
+      "lutrams": 108,
+      "srls": 0,
+      "flip_flops": 4834,
+      "ramb36": 0,
+      "ramb18": 0,
+      "urams": 0,
+      "dsp48e2": 18,
+      "wns_ns": 0.326,
+      "tns_ns": 0.0,
+      "setup_failing_endpoints": 0,
+      "setup_endpoints": 11775,
+      "whs_ns": 0.077,
+      "report_sha256": {
+        "tinyllm_postprocess.mapping.txt": "3648af780d4552bc8d9e44824a85d25ea92ea619728b6499d196142ec7cb2ca5",
+        "tinyllm_postprocess.ram.rpt": "6b30c3724efdf2bea658670d1c63ff8485a54cb21700a66a6a4fee3cbb3ee78a",
+        "tinyllm_postprocess.timing.rpt": "74c17b0fa6b2a6cf1a998698b3f2b178b4a9917e5b2e7f5b6149efbeaf4aa50a",
+        "tinyllm_postprocess.utilization.rpt": "a48366dce00ddb2aaf03805c6f1356f56d84f5039433f190b57ad0393e840d94"
+      }
+    }
+  },
+  "checks": {
+    "postprocess": {
+      "cells": {
+        "DSP48E2": 18,
+        "RAMB36E2": 0,
+        "RAMB18E2": 0,
+        "RAM32M16": 13,
+        "RAM32M": 1,
+        "RAM32X1D": 0,
+        "RAM32X1S": 0,
+        "RAMD32": 188,
+        "RAMS32": 28
+      },
+      "clock_period_ns": 3.333,
+      "wns_ns": 0.326,
+      "tns_ns": 0.0,
+      "setup_failing_endpoints": 0,
+      "setup_endpoints": 11775,
+      "whs_ns": 0.077,
+      "output_fifo_lutrams": 108,
+      "dsp_by_lane": {
+        "0": 2,
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 2,
+        "5": 2,
+        "6": 2,
+        "7": 2,
+        "8": 2
+      },
+      "dsp_registers": {
+        "g_coef[0].lane/mul_a": {
+          "AREG": 0,
+          "BREG": 0,
+          "MREG": 0,
+          "PREG": 1
+        },
+        "g_coef[0].lane/mul_b": {
+          "AREG": 0,
+          "BREG": 2,
+          "MREG": 0,
+          "PREG": 1
+        },
+        "g_coef[1].lane/mul_a": {
+          "AREG": 0,
+          "BREG": 0,
+          "MREG": 0,
+          "PREG": 1
+        },
+        "g_coef[1].lane/mul_b": {
+          "AREG": 0,
+          "BREG": 2,
+          "MREG": 0,
+          "PREG": 1
+        },
+        "g_coef[2].lane/mul_a": {
+          "AREG": 0,
+          "BREG": 0,
+          "MREG": 0,
+          "PREG": 1
+        },
+        "g_coef[2].lane/mul_b": {
+          "AREG": 0,
+          "BREG": 2,
+          "MREG": 0,
+          "PREG": 1
+        },
+        "g_coef[3].lane/mul_a": {
+          "AREG": 0,
+          "BREG": 0,
+          "MREG": 0,
+          "PREG": 1
+        },
+        "g_coef[3].lane/mul_b": {
+          "AREG": 0,
+          "BREG": 2,
+          "MREG": 0,
+          "PREG": 1
+        },
+        "g_coef[4].lane/mul_a": {
+          "AREG": 0,
+          "BREG": 0,
+          "MREG": 0,
+          "PREG": 1
+        },
+        "g_coef[4].lane/mul_b": {
+          "AREG": 0,
+          "BREG": 2,
+          "MREG": 0,
+          "PREG": 1
+        },
+        "g_coef[5].lane/mul_a": {
+          "AREG": 0,
+          "BREG": 0,
+          "MREG": 0,
+          "PREG": 1
+        },
+        "g_coef[5].lane/mul_b": {
+          "AREG": 0,
+          "BREG": 2,
+          "MREG": 0,
+          "PREG": 1
+        },
+        "g_coef[6].lane/mul_a": {
+          "AREG": 0,
+          "BREG": 0,
+          "MREG": 0,
+          "PREG": 1
+        },
+        "g_coef[6].lane/mul_b": {
+          "AREG": 0,
+          "BREG": 2,
+          "MREG": 0,
+          "PREG": 1
+        },
+        "g_coef[7].lane/mul_a": {
+          "AREG": 0,
+          "BREG": 0,
+          "MREG": 0,
+          "PREG": 1
+        },
+        "g_coef[7].lane/mul_b": {
+          "AREG": 0,
+          "BREG": 2,
+          "MREG": 0,
+          "PREG": 1
+        },
+        "g_coef[8].lane/mul_a": {
+          "AREG": 0,
+          "BREG": 0,
+          "MREG": 0,
+          "PREG": 1
+        },
+        "g_coef[8].lane/mul_b": {
+          "AREG": 0,
+          "BREG": 2,
+          "MREG": 0,
+          "PREG": 1
+        }
+      },
+      "expected_dsp": 18
+    },
+    "rope_dsp48e2": 4,
+    "residual_dsp48e2": 27,
+    "score_ramb36_only": true
+  },
+  "status": "PASS"
+}

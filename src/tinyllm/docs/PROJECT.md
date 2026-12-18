@@ -79,6 +79,6 @@ python3.12 -m venv .venv
 
 Môi trường dùng bản PyTorch CPU đã cố định trong [requirements.txt](../requirements.txt).
 Chạy từ `src/tinyllm` bằng `.venv/bin/python`, hoặc từ `src/tinyllm/quantize`
-bằng `../.venv/bin/python`. Xem [kế hoạch kiểm thử](plans/compute_core_verification.md)
+bằng `../.venv/bin/python`. Xem [hướng dẫn kiểm thử](../tb/README.md)
 để biết cách gọi Verilator và [hướng dẫn lượng tử hóa](../quantize/README.md)
 để chạy các lệnh PTQ.

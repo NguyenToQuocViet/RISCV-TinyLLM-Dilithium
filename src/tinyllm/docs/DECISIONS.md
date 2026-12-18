@@ -140,6 +140,12 @@ không đáp ứng yêu cầu ánh xạ.
 
 Verilator là trình mô phỏng RTL duy nhất dùng trong Chặng 5–6.
 
+Khi giấy phép Vivado chưa cho phép tổng hợp trên VCU118, mặc định dùng
+AMD Alveo U200 (`xcu200-fsgd2104-2-e`) để tổng hợp ngoài ngữ cảnh và kiểm
+ánh xạ tài nguyên. Mỗi lượt ghi rõ linh kiện đã dùng. VCU118 vẫn là đích
+triển khai, đặt và định tuyến, kiểm thời gian trên thiết kế triển khai và
+chạy trên bo mạch. [Mã linh kiện U200 trong Vivado (AMD UG1289)](https://docs.amd.com/r/en-US/ug1289-u200-u250-reconfig-accel/UltraScale-Device)
+
 - **DSP48E2.** Trong mỗi PE của mảng OS-G, phép nhân và cộng dồn phải nằm
   trong cùng một DSP48E2. Đối chiếu cấu hình phần cứng đích theo
   [đặc tả PE](design/compute_core/04-matmul-os-g.md#431-cấu-hình-dsp48e2).
