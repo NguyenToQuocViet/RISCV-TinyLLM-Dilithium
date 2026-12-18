@@ -65,6 +65,8 @@ Owner decisions recorded here (the Briefs state them; no accepted record carries
 - 2026-11-12, harness: existing tests stay; new tests use a small helper module in `tb/common/`; the core harness comes first (the order of work is superseded, see section 11).
 - 2026-11-12, file format and location of the plan: this sheet and this document, in `docs/verification/`.
 - 2026-11-12, structural rows (OI-7): T-04 (extension logic absent), T-06 (connectivity) and T-07 (lint and synthesis) need RTL elaboration or the hierarchy script, which the verification tab is denied. They go to the design tab, and their evidence is a design-tab Report. T-03 (profile elaboration) stays with the verification worker.
+- 2026-11-20, ISA suite (recorded here on 2026-12-18): `riscv-tests` `rv32ui`, pinned at `3df703c`, replaces riscv-arch-test and Sail of 2026-11-12. Expected values are the literals in the suite sources. Rows A-01 and A-02 are rewritten to it, see section 8.
+- 2026-12-18, SW rows: the 106 `Planned` rows of `GROUP=SW` are reduced to 3. Reason: most of them repeat behavior that passing tests already check, and no further verification is written in this phase. The 3 remaining rows are open gaps, not passes. The replaced rows and their evidence are in section 3.1.
 
 ## 3. The sheet
 
@@ -84,11 +86,41 @@ One sheet, `TESTS`, header row frozen, no other sheet, no dropdown, no colour. R
 | `TEST` | The test function name (`D-` and `I-` rows: `<file stem>::<function>`, for example `alu_cocotb::test_add`). Split rows of one parent share the parent's test function, and the variant is a parameter of that function. T-04, T-06 and T-07 read `design tab: <check>`: the design tab runs them (OI-7) |
 | `OWNER` | Who owns the test. `Việt` for every test made under his direction, whoever typed the code. `Claude` only for exploratory rows Claude plans and runs without his review. Existing tests whose header names `OpenAI Codex` keep `OpenAI Codex`. Blank on a row until Việt assigns it |
 | `DEADLINE` | The date the Owner sets for the item to be done, format `yyyy-mm-dd`. Blank on every migrated row: Việt sets it |
-| `STATUS` | `Planned`, `Blocked`, `Pass` or `Fail`. `Blocked` is used only for G6-S1 to G6-S3 (`reset_synchronizer` not delivered) and A-01, A-02 (Sail not installed). Every other migrated row is `Planned` |
+| `STATUS` | `Planned`, `Blocked`, `Pass` or `Fail`. `Blocked` is used only for G6-S1 to G6-S3 (`reset_synchronizer` not delivered). Every other migrated row is `Planned` |
 
 Hierarchy columns follow the ICTC style: `GROUP`, `ITEM` and `SUB ITEM 1` are blank when they repeat the row above, counted after the sort by `GROUP`. Filter or sort on a copy, because a re-sorted sheet loses the blanks' meaning.
 
 The Brief 005 "Existing" column (which `tb/testcases` test already covers a row) is not in the sheet. A leaf test covers the leaf under supplied inputs only; a core row adds integration.
+
+### 3.1 SW rows replaced by existing evidence (Owner decision, 2026-12-18)
+
+106 rows became 3: 95 rows are removed because a passing test checks the same behavior, and 11 rows without such a test are merged into `G3-05`, `G7-01` and `G7-04`, still `Planned`. The text of every old row is in the sheet at commit `85318c1`. Basis: `AG2` asks that every mandatory scenario traces to at least one passing self-checking test, not that each has its own program.
+
+| Removed rows | Count | Evidence |
+| --- | --- | --- |
+| G1-01 to G1-05 | 27 | `rv32ui` tests of each operation; I-EX-01 to I-EX-03 |
+| G1-06 to G1-09 | 15 | `rv32ui` branch, `jal` and `jalr` tests; I-EX-05, I-EX-06; D-RU-03; D-IMM-01 to D-IMM-05 |
+| G1-10 | 3 | `rv32ui` zero-register cases; I-ID-06; D-FU-05 |
+| G1-11, G1-12 | 6 | `rv32ui` load and store tests; leaf rows `D-LF` and `D-RQF` |
+| G2-01 to G2-03 | 20 | `rv32ui` bypass cases with 0, 1 and 2 instructions between; I-EX-07, I-EX-08; I-ID-05 |
+| G2-04 | 2 | D-FU-04; `rv32ui` `lw` write-after-write cases |
+| G2-05a, G2-05b, G2-05d | 3 | D-FU-05 to D-FU-07 |
+| G2-06 to G2-09 | 11 | G3-02; D-HCU-04, D-HCU-10; I-ID-02; `rv32ui` load bypass cases |
+| G2-10 | 1 | G3-04; I-EX-14 |
+| G4-06, G4-07 | 2 | I-IF-10; D-FCU-04; G3-02, G3-03 |
+| G4-08a to G4-08d | 4 | I-IF-04, I-IF-05, I-IF-06, I-IF-09 |
+| G6-02 | 1 | G6-12; D-HCU-01 |
+
+| Remaining row | Merged from | Gap |
+| --- | --- | --- |
+| `G3-05` | G3-05a to G3-05c, G4-08h | no test shows that a wrong-path load or store raises no request, or that a target already prefetched is fetched again |
+| `G7-01` | G7-01, G7-02 | no test uses a peripheral whose read value changes on every access |
+| `G7-04` | G7-04a, G7-04b, G7-05, G7-06, G2-05c | only the plain `fence` runs; its variants and ignored fields are not tested at any level |
+
+Limits of this evidence:
+
+- It is indirect. Many removed rows now rest on block or stage tests, and `rv32ui` checks final results, not stall cycles or nets.
+- `rv32ui` is row A-01. It passes 40 of 40 on 2026-11-20 (`tb/exploratory/RESULTS.md`), again after IF-A4 on 2026-11-23, and again on 2026-12-18 on the current RTL (`1040903`).
 
 ## 4. Folders, tiers and the exploratory workflow
 
@@ -206,9 +238,15 @@ An SVA version of any rule is an alternative implementation, not an extra requir
 - Every test declares a grant-delay limit, a response-latency limit and a total-cycle limit. The memory models honor the configured policies; the watchdogs fail the test when a bound is exceeded and name which one. These are test-environment limits, not core hardware.
 - The per-test configuration goes into the evidence (section 10).
 
-## 8. riscv-arch-test adaptation (Owner decision 2026-11-12)
+## 8. ISA suite
 
-Facts are those the Brief copied from the GitHub README (ACT 4.0; Sail reference; `sail_riscv_sim` prebuilt release; RISCOF deprecated; Spike and Sail not installed). This agent had no web access and did not check them. Rows: A-01, A-02.
+In use since the Owner decision of 2026-11-20: `riscv-tests` `rv32ui`, pinned at `3df703c`. Rows: A-01, A-02. Flow: `tb/exploratory/xp_isa.py` and `isa_rv32ui_cocotb.py`, with a BASE environment in `isa/env/riscv_test.h` (no CSR, no `ecall`). 40 tests run; `fence_i` and `ma_data` are skipped, with reasons in `xp_isa.py`. A pass does not establish full RV32I compliance: `rv32ui` is a unit-test suite with fixed expected values, not the official architectural suite checked against Sail.
+
+### 8.1 riscv-arch-test adaptation (superseded, 2026-11-12)
+
+Not executed. Kept for a later phase that needs the official suite.
+
+Facts are those the Brief copied from the GitHub README (ACT 4.0; Sail reference; `sail_riscv_sim` prebuilt release; RISCOF deprecated; Spike and Sail not installed). This agent had no web access and did not check them.
 
 - Source and pin: a riscv-arch-test checkout pinned by commit in the `riscv_arch` manifest. Reference signatures come from `sail_riscv_sim`, version recorded in the manifest. Sail is not installed (OI-1).
 - Test selection: the RV32I base tests, restricted to the 37 operations plus `FENCE`. A test is applicable when it uses only those operations and no trap behavior.
@@ -267,8 +305,8 @@ Owner decision, 2026-11-12: a block's internal logic must be right before its su
    - Without a test: `fetch_stage`, `decode_stage`, with placeholder rows `I-IF-00` and `I-ID-00`. No owner is assigned, and their detailed rows are added when each stage's plan is made.
 4. Core harness and its Harness self-tests. Build `tb/common/`: `helpers.py`, `obi_memory.py`, `image.py`, `core_harness.py`, then `link.ld`, `start.S`, `check_ops.py`; smoke program: padding plus `SW` PASS only. Then X-06 to X-08 (with G6-14, which is stimulus validation of the models), so the harness cannot pass vacuously, then monitors `M1` to `M7` with X-01 to X-05, X-09, X-10.
 5. Core: rows of `GROUP=Core`. Group 3 and group 5 rows; group 4 rows with scripted latency; group 6 in direct-drive mode, including G6-13; T-01 to T-03 and T-05 (T-04, T-06 and T-07 are run by the design tab, OI-7); PQ-1 to PQ-5 once OI-6 is settled; G6-S1 to G6-S3 when design delivers `reset_synchronizer`.
-6. SW: rows of `GROUP=SW`. Group 1 and 2 programs first, then group 7 with the peripheral fixture, then the program rows of groups 3, 4 and 6.
-7. ISA: `riscv_arch` after OI-1 and OI-2.
+6. SW: the 3 remaining rows of `GROUP=SW` (section 3.1): G3-05, then G7-01 and G7-04 with the peripheral fixture.
+7. ISA: A-01 and A-02 with `rv32ui` (section 8).
 8. Manifests, evidence record, acceptance run.
 9. After the directed regression passes: Owner decides the deferred golden model and random (OI-5).
 
@@ -276,8 +314,8 @@ Owner decision, 2026-11-12: a block's internal logic must be right before its su
 
 Each item names its consequence, options and a recommendation. Responsible is the Owner (Việt) unless stated.
 
-- OI-1 Sail install. Consequence: no reference signatures, so A-01 cannot run. Options: (a) install the prebuilt `sail_riscv_sim` release, version pinned in the manifest; (b) build it from source; (c) drop the ISA layer and rely on directed programs. Recommendation: (a). New tool, Owner-only.
-- OI-2 Test macros and Zicsr or trap handler. Consequence: unverified; if the macros need either, no test builds for BASE. Options: (a) inspect the pinned ACT macros, then (b) write a BASE macro set (halt, signature, no trap code); (c) skip the affected tests and map each skip. Recommendation: (a) then (b). The inspection needs a download, which this plan does not do.
+- OI-1 (not needed for `rv32ui`, section 8) Sail install. Consequence: no reference signatures, so A-01 cannot run. Options: (a) install the prebuilt `sail_riscv_sim` release, version pinned in the manifest; (b) build it from source; (c) drop the ISA layer and rely on directed programs. Recommendation: (a). New tool, Owner-only.
+- OI-2 (not needed for `rv32ui`, section 8) Test macros and Zicsr or trap handler. Consequence: unverified; if the macros need either, no test builds for BASE. Options: (a) inspect the pinned ACT macros, then (b) write a BASE macro set (halt, signature, no trap code); (c) skip the affected tests and map each skip. Recommendation: (a) then (b). The inspection needs a download, which this plan does not do.
 - OI-3 Program toolchain. Consequence: build flow depends on a vendor install path. Options: (a) the Vitis gcc as checked, version pinned in the manifest; (b) a hand encoder in Python; (c) install a standalone riscv-gnu-toolchain. Recommendation: (a). A hand encoder shares the premise of the tests it feeds.
 - OI-4 Manifest format. Consequence: a persistent file category. Options: (a) plain text lists; (b) JSON; (c) a Python module. Recommendation: (a), stdlib only.
 - OI-5 Golden model and constrained random (Owner, 2026-11-12). Consequence: closure flow steps 2 to 6 of `AG` stay open. Options: (a) an independent semantic model for architectural random, built after the directed regression passes; (b) directed only. Recommendation: decide after the directed regression passes. No random row is mandatory now except PQ-1 to PQ-5.
@@ -293,7 +331,7 @@ Contract and record gaps (no change made here):
 - `pipeline-register.md` still shows the random-payload check as "not adopted" and OPEN; `execute-stage.md` still shows the EX asynchronous-reset item as OPEN. The Owner decisions are recorded only here and in the Briefs. Responsible: design to update the records.
 - `BASE` calls invalid-entry payload "unspecified" (`RA`), and `PR-E7` shows it unchanged on reset. G6-12 relies on `PR-E7`.
 - No record gives the `reset_synchronizer` release latency (OI-8).
-- The `FETCH_DEPTH=3` capacity check in G4-07 relies on in-order allocation of entries, stated in `IFC`.
+- The `FETCH_DEPTH=3` capacity check in G4-07 (replaced, section 3.1) relies on in-order allocation of entries, stated in `IFC`.
 
 ## 13. Choices made without the Owner
 
