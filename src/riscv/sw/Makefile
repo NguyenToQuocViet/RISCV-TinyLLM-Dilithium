@@ -22,7 +22,7 @@ $(BUILD)/start.o: start.S
 	$(PREFIX)as $(ARCH) start.S -o $(BUILD)/start.o
 
 $(BUILD)/prog.elf: $(BUILD)/start.o $(BUILD)/prog.o link.ld
-	$(PREFIX)gcc $(ARCH) -nostdlib -Wl,--build-id=none -T link.ld $(BUILD)/start.o $(BUILD)/prog.o -lgcc -o $(BUILD)/prog.elf
+	$(PREFIX)gcc $(ARCH) -nostdlib -Wl,--build-id=none -T link.ld $(BUILD)/start.o $(BUILD)/prog.o -lc -lgcc -o $(BUILD)/prog.elf
 
 $(BUILD)/prog.hex: $(BUILD)/prog.elf
 	$(PREFIX)objcopy -O verilog $(BUILD)/prog.elf $(BUILD)/prog.hex
