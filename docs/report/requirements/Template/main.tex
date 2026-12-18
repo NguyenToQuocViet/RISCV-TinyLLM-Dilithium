@@ -1,0 +1,245 @@
+\documentclass[12pt]{article}
+
+% --- Thông tin Môn học & Bài tập ---
+\newcommand{\subjectName}{Tên môn học} 
+\newcommand{\courseCode}{COXXXX}
+\newcommand{\reportTitle}{BÁO CÁO BÀI TẬP LỚN / LAB}
+\newcommand{\labName}{LAB X: Tên bài thực hành}
+
+% --- Thông tin Giảng viên & Học kỳ ---
+\newcommand{\instructorName}{Tên giảng viên}
+\newcommand{\semester}{HK X - Năm học 20XX - 20XX}
+\newcommand{\className}{Lớp TN01} % Tên lớp
+
+% --- Thông tin Sinh viên (Tên - MSSV) ---
+\newcommand{\studentA}{Họ và tên SV 1 -- MSSV 1}
+\newcommand{\studentB}{Họ và tên SV 2 -- MSSV 2}
+\newcommand{\studentC}{Họ và tên SV 3 -- MSSV 3}
+\newcommand{\studentD}{Họ và tên SV 4 -- MSSV 4}
+% ===================================================
+
+\usepackage[a4paper, top=2.5cm, bottom=2.5cm, left=2cm, right=2cm]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english,vietnamese]{babel}
+\usepackage{vntex} 
+
+% --- Toán học & Thuật toán ---
+\usepackage{amsmath, amssymb, latexsym, mathtools}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[lined,boxed,commentsnumbered]{algorithm2e}
+\usepackage{systeme}
+\usepackage[overload]{empheq}
+
+% --- Đồ họa & Màu sắc ---
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{shapes, arrows, positioning, calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{float}
+\usepackage{wrapfig}
+
+% --- Định dạng văn bản ---
+\usepackage{indentfirst}
+\usepackage{setspace}
+\usepackage{enumitem}
+\usepackage{multicol, multirow}
+\usepackage{array, booktabs}
+\usepackage{titlesec}
+\usepackage{mdframed}
+\usepackage{fancyhdr} 
+\usepackage{lastpage} 
+\usepackage{subfiles}
+
+% --- Code Listing ---
+\usepackage{listings}
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+\lstset{
+  backgroundcolor=\color{backcolour},
+  commentstyle=\color{codegreen},
+  keywordstyle=\color{magenta},
+  numberstyle=\tiny\color{codegray},
+  stringstyle=\color{codepurple},
+  basicstyle=\ttfamily\small,
+  breaklines=true,                 
+  captionpos=b,                    
+  keepspaces=true,                 
+  numbers=left,                    
+  numbersep=5pt,                  
+  tabsize=2,
+  language=C,
+}
+
+% --- Hyperlinks ---
+\usepackage{hyperref}
+\hypersetup{urlcolor=blue,linkcolor=black,citecolor=black,colorlinks=true} 
+
+% --- Cấu hình Header/Footer ---
+\setlength{\headheight}{40pt}
+\pagestyle{fancy}
+\fancyhead{} 
+\fancyhead[L]{
+ \begin{tabular}{rl}
+    \begin{picture}(25,15)(0,0)
+    \put(4,-8){\includegraphics[width=8mm, height=8mm]{hcmut.png}}
+    \end{picture}&
+    \begin{tabular}{l}
+        \ttfamily \bfseries TRƯỜNG ĐẠI HỌC BÁCH KHOA - ĐHQG-HCM\\
+        \ttfamily \bfseries KHOA KHOA HỌC VÀ KỸ THUẬT MÁY TÍNH\\
+    \end{tabular}   
+ \end{tabular}
+}
+\fancyhead[R]{} 
+
+\fancyfoot{} 
+\fancyfoot[L]{\scriptsize \ttfamily Môn: \subjectName \ (\courseCode) - \semester}
+\fancyfoot[R]{\scriptsize \ttfamily Trang {\thepage}/\pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\footrulewidth}{0.3pt}
+
+% Định dạng tiêu đề đoạn văn
+\titleformat{\paragraph}
+{\normalfont\normalsize\bfseries}{\theparagraph}{1em}{}
+\titlespacing*{\paragraph}
+{0pt}{3.25ex plus 1ex minus .2ex}{1.5ex plus .2ex}
+
+
+% ===================================================
+% 3. NỘI DUNG CHÍNH
+% ===================================================
+\begin{document}
+
+% --- TRANG BÌA (COVER PAGE) ---
+\begin{titlepage}
+% Khung viền - Dẹt ngang, dài dọc
+\begin{tikzpicture}[remember picture,overlay,inner sep=0,outer sep=0]
+     % Khung ngoài (màu xanh dương đậm, dày 3pt)
+     \draw[blue!70!black,line width=3pt] 
+     ([xshift=-1.5cm,yshift=-1.8cm]current page.north east) coordinate (A)--
+     ([xshift=1.5cm,yshift=-1.8cm]current page.north west) coordinate(B)--
+     ([xshift=1.5cm,yshift=1.8cm]current page.south west) coordinate (C)--
+     ([xshift=-1.5cm,yshift=1.8cm]current page.south east) coordinate(D)--cycle;
+
+     % Khung trang trí trong (các đường mảnh)
+     \draw ([yshift=0.4cm,xshift=-0.4cm]A)-- ([yshift=0.4cm,xshift=0.4cm]B)--
+     ([yshift=-0.4cm,xshift=0.4cm]B) --([yshift=-0.4cm,xshift=-0.4cm]B)--
+     ([yshift=0.4cm,xshift=-0.4cm]C)--([yshift=0.4cm,xshift=0.4cm]C)--
+     ([yshift=-0.4cm,xshift=0.4cm]C)-- ([yshift=-0.4cm,xshift=-0.4cm]D)--
+     ([yshift=0.4cm,xshift=-0.4cm]D)--([yshift=0.4cm,xshift=0.4cm]D)--
+     ([yshift=-0.4cm,xshift=0.4cm]A)--([yshift=-0.4cm,xshift=-0.4cm]A)--
+     ([yshift=0.4cm,xshift=-0.4cm]A);
+
+     \draw ([yshift=-0.25cm,xshift=0.25cm]A)-- ([yshift=-0.25cm,xshift=-0.25cm]B)--
+     ([yshift=0.25cm,xshift=-0.25cm]B) --([yshift=0.25cm,xshift=0.25cm]B)--
+     ([yshift=-0.25cm,xshift=0.25cm]C)--([yshift=-0.25cm,xshift=-0.25cm]C)--
+     ([yshift=0.25cm,xshift=-0.25cm]C)-- ([yshift=0.25cm,xshift=0.25cm]D)--
+     ([yshift=-0.25cm,xshift=0.25cm]D)--([yshift=-0.25cm,xshift=-0.25cm]D)--
+     ([yshift=0.25cm,xshift=-0.25cm]A)--([yshift=0.25cm,xshift=0.25cm]A)--
+     ([yshift=-0.25cm,xshift=0.25cm]A);
+\end{tikzpicture}
+
+\vspace*{-1.2cm}
+\begin{center}
+ {\small ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH}\\
+ {\small TRƯỜNG ĐẠI HỌC BÁCH KHOA} \\
+ {\small KHOA KHOA HỌC VÀ KỸ THUẬT MÁY TÍNH}
+\end{center}
+
+\vspace{0.8cm}
+\begin{figure}[h!]
+    \begin{center}
+     \includegraphics[width=3cm]{hcmut.png}
+    \end{center}
+\end{figure}
+
+\vspace{0.3cm}
+\begin{center}
+\begin{tabular}{c}
+\\
+\hline
+\\
+\textbf{\large Môn: \subjectName \ (\courseCode)}\\
+\\
+\textbf{\large \color{blue}{\labName}} \\
+\\
+\hline
+\end{tabular}
+\end{center}
+
+\vspace{1cm}
+\begin{center}
+    \textbf{GVHD:} \instructorName \\
+    \vspace{8pt}
+    \className \\
+    \vspace{1cm}   
+    \begin{center}
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{r c l}
+            \studentA \\
+            \studentB \\
+            \studentC \\
+            \studentD \\
+            % Nếu có thêm sinh viên, thêm dòng: \studentE \\
+        \end{tabular}
+    \end{center}
+\end{center}
+
+\vfill
+\vspace{0.5cm}
+\begin{center}
+    TP. Hồ Chí Minh, \today
+\end{center}
+\vspace{0.3cm}
+\end{titlepage}
+
+% --- MỤC LỤC ---
+\newpage
+\renewcommand{\contentsname}{Mục lục}
+\tableofcontents
+\pagebreak
+
+% ===================================================
+% PHẦN NỘI DUNG - BẮT ĐẦU VIẾT BÀI TẠI ĐÂY
+% ===================================================
+
+\section{Giới thiệu}
+Viết phần giới thiệu tại đây.
+
+\section{Nội dung thực hiện}
+Viết nội dung thực hiện tại đây.
+
+% Có thể sử dụng subfile nếu chia nhỏ các phần:
+% \subfile{Contents/Exercise1.tex}
+% \subfile{Contents/Exercise2.tex}
+
+\subsection{Phần 1}
+Nội dung phần 1...
+
+\subsection{Phần 2}
+Nội dung phần 2...
+
+\section{Kết quả và Đánh giá}
+Trình bày kết quả và đánh giá tại đây.
+
+\section{Kết luận}
+Viết kết luận tại đây.
+
+% --- TÀI LIỆU THAM KHẢO (Nếu có) ---
+% \newpage
+% \renewcommand{\refname}{Tài liệu tham khảo}
+% \begin{thebibliography}{99}
+% \bibitem{ref1} Tác giả, Tiêu đề, Năm xuất bản...
+% \end{thebibliography}
+
+\begin{center}
+    \vspace{2cm}
+    \large\bfseries ———————HẾT———————
+\end{center}
+ 
+\end{document}

@@ -1,0 +1,44 @@
+% Cover: faculty form GD1&2_2. Text is size 15, title is size 16-25.
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+  \coordinate (NW) at ([xshift=3cm,yshift=-2cm]current page.north west);
+  \coordinate (SE) at ([xshift=-2cm,yshift=2cm]current page.south east);
+  \draw[line width=0.75pt] (NW) rectangle (SE);
+  \draw[line width=3pt] ([xshift=3pt,yshift=-3pt]NW) rectangle ([xshift=-3pt,yshift=3pt]SE);
+\end{tikzpicture}%
+\fontsize{15}{20}\selectfont
+\begin{center}
+  \vspace*{0.3cm}
+  {\bfseries
+   ĐẠI HỌC QUỐC GIA TP.HCM\\
+   TRƯỜNG ĐẠI HỌC BÁCH KHOA\\
+   KHOA KHOA HỌC VÀ KỸ THUẬT MÁY TÍNH\par}
+  \vspace{0.8cm}
+  \includegraphics[width=3cm]{hcmut.png}\par
+  \vspace{0.8cm}
+  {\bfseries BÁO CÁO\\ \MakeUppercase{\subjectName}\par}
+  \vspace{\stretch{1}}
+  \begin{minipage}{14cm}\centering
+    \fontsize{22}{29}\selectfont\bfseries \reportTitle\par
+  \end{minipage}\par
+  \vspace{0.8cm}
+  Ngành: \majorName\par
+\end{center}
+\vspace{\stretch{1}}
+\begin{center}
+  \bfseries
+  \begin{tabular}{@{}l@{}}
+    HỘI ĐỒNG: \councilName\\[3pt]
+    GVHD: \instructorName\\[3pt]
+    \multicolumn{1}{c}{{-}{-}{-}o0o{-}{-}{-}}\\[3pt]
+    SVTH 1: \studentA\\[3pt]
+    SVTH 2: \studentB\\[3pt]
+    SVTH 3: \studentC
+  \end{tabular}
+\end{center}
+\vspace{\stretch{1}}
+\begin{center}
+  TP. HỒ CHÍ MINH, \defenseDate
+  \vspace*{0.3cm}
+\end{center}
+\end{titlepage}

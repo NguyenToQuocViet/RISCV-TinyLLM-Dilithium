@@ -1,0 +1,108 @@
+% Based on requirements/Template/main.tex.
+% Font and margins follow the faculty guide (docx) instead of the template.
+
+% --- Page: left 3, right 2, top 2, bottom 2 cm ---
+\usepackage[a4paper, left=3cm, right=2cm, top=2cm, bottom=2cm,
+            headheight=30pt, headsep=7pt, footskip=24pt]{geometry}
+
+% --- Font: Liberation Serif has the same metrics as Times New Roman ---
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}
+  {\setmainfont{Times New Roman}}
+  {\setmainfont{Liberation Serif}}
+\usepackage[english,vietnamese]{babel}
+\usepackage[style=english]{csquotes}
+
+% --- Math and algorithms (algorithm2e removed: it clashes with algorithm) ---
+\usepackage{amsmath, amssymb, latexsym, mathtools}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{systeme}
+\usepackage[overload]{empheq}
+
+% --- Graphics and colors ---
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{shapes, arrows, positioning, calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{float}
+\usepackage{wrapfig}
+
+% --- Text layout ---
+\usepackage{indentfirst}
+\usepackage{setspace}
+\usepackage{enumitem}
+\usepackage{multicol, multirow}
+\usepackage{array, booktabs}
+\usepackage{titlesec}
+\usepackage{mdframed}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{subfiles}
+
+% --- Code listing ---
+\usepackage{listings}
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+\lstset{
+  backgroundcolor=\color{backcolour},
+  commentstyle=\color{codegreen},
+  keywordstyle=\color{magenta},
+  numberstyle=\tiny\color{codegray},
+  stringstyle=\color{codepurple},
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  captionpos=b,
+  keepspaces=true,
+  numbers=left,
+  numbersep=5pt,
+  tabsize=2,
+  language=C,
+}
+
+% --- References ---
+\usepackage[backend=biber,style=numeric,sorting=none,language=english]{biblatex}
+\addbibresource{references.bib}
+
+% --- Hyperlinks ---
+\usepackage{hyperref}
+\hypersetup{urlcolor=blue,linkcolor=black,citecolor=black,colorlinks=true}
+
+% --- Header and footer ---
+\pagestyle{fancy}
+\fancyhead{}
+\fancyhead[L]{
+ \begin{tabular}{rl}
+    \begin{picture}(25,15)(0,0)
+    \put(4,-8){\includegraphics[width=8mm, height=8mm]{hcmut.png}}
+    \end{picture}&
+    \begin{tabular}{l}
+        \ttfamily \bfseries TRƯỜNG ĐẠI HỌC BÁCH KHOA - ĐHQG-HCM\\
+        \ttfamily \bfseries KHOA KHOA HỌC VÀ KỸ THUẬT MÁY TÍNH\\
+    \end{tabular}
+ \end{tabular}
+}
+\fancyhead[R]{}
+\fancyfoot{}
+\fancyfoot[L]{\scriptsize \ttfamily \subjectName{} - \semester}
+\fancyfoot[R]{\scriptsize \ttfamily Trang {\thepage}/\pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\footrulewidth}{0.3pt}
+
+\titleformat{\paragraph}
+{\normalfont\normalsize\bfseries}{\theparagraph}{1em}{}
+\titlespacing*{\paragraph}
+{0pt}{3.25ex plus 1ex minus .2ex}{1.5ex plus .2ex}
+
+% --- Vietnamese names ---
+\addto\captionsvietnamese{%
+  \renewcommand{\contentsname}{Mục lục}%
+  \renewcommand{\listfigurename}{Danh mục hình ảnh}%
+  \renewcommand{\listtablename}{Danh mục bảng biểu}%
+}
+\DefineBibliographyStrings{english}{bibliography={Tài liệu tham khảo}}
