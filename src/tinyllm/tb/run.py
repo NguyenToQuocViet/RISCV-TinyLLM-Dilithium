@@ -14,9 +14,28 @@ import safetensors
 
 from tools.ddr_image.source import ARTIFACT
 from .sim.case import ROOT
+from .tests.arithmetic import cases as arithmetic
+from .tests.argmax import cases as argmax
+from .tests.attention import cases as attention
+from .tests.core_interface import cases as core_interface
+from .tests.core_run import cases as core_run
 from .tests.ddr_image import cases as ddr_image
 from .tests.ddr_port import cases as ddr_port
+from .tests.execution import cases as execution
+from .tests.dma_bus import cases as dma_bus
+from .tests.fifo import cases as fifo
+from .tests.linear_kv import cases as linear_kv
+from .tests.matmul import cases as matmul
+from .tests.pe import cases as pe
+from .tests.performance import cases as performance
+from .tests.postprocess import cases as postprocess
+from .tests.ram import cases as ram
+from .tests.residual_ffn import cases as residual_ffn
+from .tests.rmsnorm import cases as rmsnorm
+from .tests.rope import cases as rope
+from .tests.scheduler import cases as scheduler
 from .tests.sim_runner import cases as sim_runner
+from .tests.transport import cases as transport
 
 # A case entry names the test and, when needed, the case that prepares its input.
 CASES = {
@@ -25,17 +44,39 @@ CASES = {
     "ddr-image-rejection": (ddr_image.rejection, "ddr-image-roundtrip"),
     "ddr-read-write": (ddr_port.read_write, "ddr-image-roundtrip"),
     "ddr-stalls-error": (ddr_port.stalls_error, "ddr-image-roundtrip"),
+    "core-interface": (core_interface.interface, None),
+    "arithmetic": (arithmetic.arithmetic, None),
+    "pe": (pe.pe, None),
+    "matmul": (matmul.matmul, None),
+    "postprocess": (postprocess.postprocess, None),
+    "linear-kv": (linear_kv.linear_kv, "ddr-image-roundtrip"),
+    "execution": (execution.execution, "ddr-image-roundtrip"),
+    "scheduler": (scheduler.scheduler, None),
+    "core-build": (core_run.core_build, "ddr-image-roundtrip"),
+    "core-segments": (core_run.core_segments, "core-build"),
+    "core-run": (core_run.core_run, "core-build"),
+    "attention": (attention.attention, None),
+    "argmax": (argmax.argmax, None),
+    "rope": (rope.rope, "ddr-image-roundtrip"),
+    "rmsnorm": (rmsnorm.rmsnorm, "ddr-image-roundtrip"),
+    "residual-ffn": (residual_ffn.residual_ffn, "ddr-image-roundtrip"),
+    "ram": (ram.ram, None),
+    "ram-functional": (ram.ram_functional, None),
+    "fifo": (fifo.fifo, None),
+    "dma-bus": (dma_bus.bus, None),
+    "performance": (performance.performance, None),
+    "transport": (transport.transport, "ddr-image-roundtrip"),
 }
 
 
 def fingerprints():
-    return {
-        str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
-        for folder in ("tb", "tb/sim", "tb/tests", "tools/ddr_image")
-        for path in sorted((ROOT / folder).iterdir() if folder == "tb"
-                           else (ROOT / folder).rglob("*"))
-        if path.suffix in (".py", ".cpp", ".hpp", ".sv")
-    }
+    root_files = sorted((ROOT / "tb").glob("*.py"))
+    rtl_files = sorted((ROOT / "rtl").rglob("*.sv"))
+    support_files = [path for folder in ("tb/sim", "tb/tests", "tb/golden", "tools/ddr_image")
+                     for path in sorted((ROOT / folder).rglob("*"))
+                     if path.suffix in (".py", ".cpp", ".hpp", ".sv", ".tcl", ".vlt")]
+    return {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in root_files + rtl_files + support_files}
 
 
 def run_case(name, results, out, artifact):
@@ -77,7 +118,7 @@ def main():
         "output_directory": str(out),
         "selected_cases": cases,
         "environment": {name: os.environ[name] for name in
-                        ("VERILATOR", "VERILATOR_ROOT", "VERILATOR_BIN", "MAKEFLAGS")
+                        ("VERILATOR", "VERILATOR_ROOT", "VERILATOR_BIN", "MAKEFLAGS", "XILINX_VIVADO")
                         if name in os.environ},
         "source_sha256": fingerprints(),
         "cases": results,

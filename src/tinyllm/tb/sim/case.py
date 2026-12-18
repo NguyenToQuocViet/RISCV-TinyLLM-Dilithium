@@ -25,12 +25,18 @@ def execute(name, command, out, expected=0, match=None, timeout=360):
     return {"command": command, "exit": result.returncode, "timeout_s": timeout, "log": str(log)}
 
 
-def simulate(name, sv, cpp, args, out, expected_run=0, match=None):
+def simulate(name, sv, cpp, args, out, expected_run=0, match=None, *, sources=(),
+             verilator_args=(), build_timeout=180, run_timeout=120):
     directory = out / name
-    command = [PYTHON, "tb/sim/run.py", "--top", Path(sv).stem, "--sv", sv, "--cpp", cpp,
-               "--out", str(directory)]
+    command = [PYTHON, "tb/sim/run.py", "--top", Path(sv).stem, "--cpp", cpp,
+               "--out", str(directory), "--build-timeout", str(build_timeout),
+               "--run-timeout", str(run_timeout)]
+    for source in (*sources, sv):
+        command.extend(("--sv", source))
+    command.extend(f"--verilator-arg={arg}" for arg in verilator_args)
     command.extend(f"--arg={arg}" for arg in args)
-    result = execute(name, command, out, expected=expected_run)
+    result = execute(name, command, out, expected=expected_run % 256,
+                     timeout=build_timeout+run_timeout+20)
     status = json.loads((directory / "result.json").read_text())
     log = (directory / "run.log").read_text()
     require(status["build_exit"] == 0 and status["run_exit"] == expected_run

@@ -13,7 +13,7 @@ inline void check(bool condition, const std::string& explanation) {
 }
 
 // Drive inputs with clk low, settle, and sample them before rising().
-template <class Top>
+template <class Top, uint64_t half_period = 1>
 class Clock {
     VerilatedContext context;
 
@@ -29,10 +29,24 @@ public:
     void rising() {
         dut.clk = 1;
         dut.eval();
-        context.timeInc(1);
+        advance();
         ++edge;
         dut.clk = 0;
         dut.eval();
-        context.timeInc(1);
+        advance();
+    }
+
+private:
+    void advance() {
+        if constexpr (half_period == 1) {
+            context.timeInc(1);
+        } else {
+            const auto target = context.time() + half_period;
+            while (dut.eventsPending() && dut.nextTimeSlot() <= target) {
+                context.time(dut.nextTimeSlot());
+                dut.eval();
+            }
+            context.time(target);
+        }
     }
 };

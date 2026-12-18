@@ -47,6 +47,11 @@ public:
         check(bool(stream.read(reinterpret_cast<char*>(image.data()), size)), "short DDR image");
     }
 
+    Word readback(uint32_t address) const {
+        check(address % word_bytes == 0, "unaligned DDR readback");
+        return load(address);
+    }
+
     bool idle() const {
         return reads.empty() && writes.empty() && write_data.empty() && replies.empty();
     }
