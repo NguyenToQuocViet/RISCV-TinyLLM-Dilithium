@@ -7,23 +7,29 @@
  * Date        : 2026-12-18
  *---------------------------------------------------------------------------*/
 
-ENTRY(_start)
+ENTRY(_start)                   /*ELF note + gc root, core itself starts at PC = 0*/
+
+/*harvard: CODE = instr port, DATA = data port*/
+MEMORY {
+    CODE (rx) : ORIGIN = 0x00000000, LENGTH = 0x00010000
+    DATA (rw) : ORIGIN = 0x00010000, LENGTH = 0x0000FFF0   /*end = STACK_TOP (start.S)*/
+}
 
 SECTIONS {
-    . = 0x0;
     .text : {
-        *(.boot)
+        KEEP(*(.boot))          /*must be first (address 0), never gc*/
         *(.text*)
-    }
+    } > CODE
 
-    . = 0x00010000;
+    /*rodata is read by lw -> must be in DATA*/
     .data : {
         *(.rodata*)
         *(.srodata*)
         *(.data*)
         *(.sdata*)
-    }
+    } > DATA
 
+    /*no bytes in hex, start.S clears [start, end) by sw -> align 4*/
     .bss : {
         . = ALIGN(4);
         __bss_start = .;
@@ -31,5 +37,5 @@ SECTIONS {
         *(.bss*)
         . = ALIGN(4);
         __bss_end = .;
-    }
+    } > DATA
 }
