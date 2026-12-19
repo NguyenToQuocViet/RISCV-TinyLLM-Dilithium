@@ -74,6 +74,8 @@
 % --- References ---
 \usepackage[backend=biber,style=numeric,sorting=none,language=english]{biblatex}
 \addbibresource{references.bib}
+% biblatex has no Vietnamese strings: use the English ones (urlseen, andothers, edition)
+\DeclareLanguageMapping{vietnamese}{english}
 
 % --- Hyperlinks ---
 \usepackage{hyperref}
