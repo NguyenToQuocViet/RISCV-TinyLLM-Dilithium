@@ -2,6 +2,12 @@
 \section{Bộ tăng tốc Dilithium}
 \label{sec:dilithium}
 
+Chữ ký số là cơ chế nền tảng để xác thực nguồn gốc và bảo đảm tính toàn vẹn của firmware, bản cập nhật và dữ liệu trên các hệ thống nhúng. Các sơ đồ đang được dùng rộng rãi như RSA và ECDSA dựa trên độ khó của bài toán phân tích số nguyên và bài toán logarit rời rạc. Thuật toán của Shor \cite{shor1994} giải được cả hai bài toán này trong thời gian polynomial trên máy tính lượng tử đủ lớn. Rủi ro không chỉ nằm ở tương lai: dữ liệu được thu thập hôm nay có thể bị khai thác khi máy tính lượng tử xuất hiện, và nguy cơ này được gọi là \emph{harvest now, decrypt later} \cite{mascelli2025}. Các khung đánh giá rủi ro lượng tử cũng chỉ ra sự cần thiết của một lộ trình chuyển đổi sang mật mã an toàn lượng tử \cite{baseri2025}.
+
+Để đáp ứng yêu cầu đó, NIST đã công bố các tiêu chuẩn mật mã hậu lượng tử đầu tiên vào năm 2024, gồm FIPS 203 cho cơ chế đóng gói khóa \cite{fips203} và FIPS 204 cho chữ ký số \cite{fips204}, kèm hướng dẫn chuyển đổi \cite{moody2024}. FIPS 204 chuẩn hóa sơ đồ ML-DSA, được phát triển từ CRYSTALS-Dilithium \cite{dilithium2018}. Độ an toàn của sơ đồ này dựa trên độ khó của bài toán học có nhiễu trên lưới module (Module-LWE) và bài toán tìm nghiệm ngắn trên lưới module (Module-SIS), vốn có cơ sở lý thuyết là các kết quả quy dẫn từ bài toán trên lưới trường hợp xấu nhất \cite{regev2009,brakerski2013,langlois2015,peikert2016}.
+
+Việc triển khai ML-DSA trên thiết bị biên đặt ra bài toán hiệu năng và tài nguyên \cite{jin2022}. Theo mô tả trong FIPS 204, một lần ký hoặc xác minh gồm nhiều phép nhân polynomial bậc 255 trên vành $R_q = \mathbb{Z}_q[X]/(X^{256}+1)$ với $q = 8380417$, thực hiện bằng biến đổi NTT (Number-Theoretic Transform), cùng nhiều lần gọi hàm hash mở rộng SHAKE dựa trên permutation Keccak-f[1600] \cite{fips202} để sinh ma trận công khai, vector bí mật và mặt nạ. NTT và Keccak là hai khối tính toán được các công trình gia tốc phần cứng tập trung tối ưu \cite{beckwith2021,zhou2021,wang2022}.
+
 
 \subsection{Cơ sở lý thuyết và các công trình liên quan}
 \label{sec:dilithium-background}
@@ -387,6 +393,55 @@ Song song, nhiều nghiên cứu tập trung vào khối NTT, vì đây là phé
 % Chapter 4 - Custom instruction interface
 \subsection{Giao diện Custom Instruction}
 \label{sec:ci}
+
+\figref{fig:overview} minh họa kiến trúc tổng quan của hệ thống được nghiên cứu: core RISC-V gửi lệnh CUSTOM-1 qua cổng \sig{dil_*} và truy cập dữ liệu qua cổng MMIO, còn coprocessor chứa các khối tính toán và bộ nhớ.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=0.6cm,blk/.append style={minimum height=1.35cm,execute at begin node={\hyphenpenalty=10000 \exhyphenpenalty=10000 }}]
+    % ---- RISC-V core ----
+    \node[blkw,text width=3.6cm] (ci) at (1.9,3.9)
+      {CUSTOM-1 instruction\\{\footnotesize MEM stage, target\_router}};
+    \node[blkw,text width=3.6cm] (ls) at (1.9,-4.5)
+      {Load / Store\\{\footnotesize data OBI port}};
+    \begin{scope}[on background layer]
+      \node[draw,thick,rounded corners=3pt,fit=(ci)(ls),inner sep=10pt,
+            label={[font=\small\bfseries]above:RISC-V Core}] (core) {};
+    \end{scope}
+
+    % ---- Dilithium coprocessor ----
+    \node[blkg,text width=4.8cm] (dec) at (8.6,3.9)
+      {CI Decoder and Control FSM};
+    \node[blkg,text width=4.8cm] (ram) at (13.8,3.9)
+      {Polynomial RAM\\{\footnotesize 2 banks}};
+    \node[blkg,text width=4.8cm] (poly) at (8.6,1.8)
+      {Polynomial Engine\\{\footnotesize NTT, INTT, PWM,\\PWMACC, ADD, SUB}};
+    \node[blkg,text width=4.8cm] (shake) at (13.8,1.8)
+      {Keccak / SHAKE Engine\\{\footnotesize with context RAM}};
+    \node[blkg,text width=4.8cm] (samp) at (8.6,-0.3)
+      {Sampling Logic\\{\footnotesize ExpandA, ExpandS,\\ExpandMask, SampleInBall}};
+    \node[blkg,text width=4.8cm] (buf) at (13.8,-0.3)
+      {Byte Buffer\\{\footnotesize with descriptor table}};
+    \node[blkg,text width=4.8cm] (hint) at (8.6,-2.4)
+      {Rounding, Hint, Norm Check\\{\footnotesize Power2Round, Decompose,\\MakeHint, UseHint}};
+    \node[blkg,text width=4.8cm] (pack) at (13.8,-2.4)
+      {Encoder / Decoder\\{\footnotesize Pack, Unpack}};
+    \node[blkg,text width=10.0cm] (mmio) at (11.2,-4.5)
+      {MMIO Port: polynomial, NTT and SHAKE windows};
+
+    \begin{scope}[on background layer]
+      \node[scope,fit=(dec)(ram)(poly)(shake)(samp)(buf)(hint)(pack)(mmio),
+            label={[font=\small\bfseries,align=center]above:Dilithium Coprocessor (\sig{mldsa_ci_wrapper})}] (wrap) {};
+    \end{scope}
+
+    % ---- connections ----
+    \draw[darr] (ci.east) -- node[lbl,above,pos=0.75,xshift=-0.5cm] {CI port} node[lbl,below,pos=0.75,xshift=-0.5cm] {\sig{dil_*}} (dec.west);
+    \draw[darr] (ls.east) -- node[lbl,above,pos=0.75,xshift=-0.5cm] {MMIO} node[lbl,below,pos=0.75,xshift=-0.5cm] {\sig{mmio_*}} (mmio.west);
+  \end{tikzpicture}}
+  \caption{Kiến trúc tổng quan của coprocessor Dilithium tích hợp với core RISC-V qua custom instruction.}
+  \label{fig:overview}
+\end{figure}
 
 Chương này định nghĩa giao diện giữa lõi RISC-V và coprocessor: cách một custom instruction được mã hóa, cách các trường lệnh được chuyển thành tín hiệu trên cổng \sig{dil_*}, tập lệnh, định dạng toán hạng, mã trạng thái trả về và giao diện MMIO dùng để truyền dữ liệu. Nội dung dựa trên các hằng số trong \sig{mldsa_ci_pkg}, quá trình giải mã trong \sig{mldsa_ci_wrapper} và phần giải mã lệnh phía lõi.
 
