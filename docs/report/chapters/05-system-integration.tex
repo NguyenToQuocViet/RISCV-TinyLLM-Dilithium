@@ -1,15 +1,248 @@
 % Owner: All
+\clearpage
 \section{Tích hợp hệ thống}
 \label{sec:integration}
 
-\subsection{Kết nối các khối}
-\label{sec:integration-interface}
-Viết nội dung tại đây.
+% Layout settings for this chapter only (closed by \endgroup at the end).
+\begingroup
+\microtypesetup{protrusion=false}
+\hyphenpenalty=10000 \emergencystretch=3em
+\clubpenalty=10000 \widowpenalty=10000
+\makeatletter\@clubpenalty=10000 \makeatother
+\setlength{\parskip}{3pt plus 1pt}
+\setlist[itemize]{topsep=3pt,itemsep=2pt,parsep=0pt,beginpenalty=10000}
+\setlist[enumerate]{topsep=3pt,itemsep=2pt,parsep=0pt,beginpenalty=10000}
 
-\subsection{Kiểm thử hệ thống}
-\label{sec:integration-verification}
-Viết nội dung tại đây.
+Chương này trình bày cách RISC-V core, Dilithium Accelerator và TinyLLM Accelerator ghép thành 1 heterogeneous SoC. Điểm chính là 2 Accelerator ghép với core theo 2 kiểu khác nhau, và mỗi kiểu được chọn theo đặc điểm của Accelerator đó. \secref{sec:integration-status} tổng kết phần nào đã có RTL và phần nào mới là thiết kế.
 
-\subsection{Kết quả}
-\label{sec:integration-results}
-Viết nội dung tại đây.
+\subsection{Kiến trúc hệ thống}
+\label{sec:integration-architecture}
+SoC gồm 1 RISC-V core và 2 Accelerator (\figref{fig:integration-soc}). Core chạy firmware. Firmware chuẩn bị data, gọi Accelerator và quyết định bước tiếp theo. 2 Accelerator làm phần tính toán nặng.
+
+Core có 3 port. Port Custom Instruction nối thẳng với Dilithium Accelerator. Instruction port nối với memory. Data port đi qua Address Decoder tới memory, UART và port MMIO của 2 Accelerator. TinyLLM Accelerator còn có 1 đường riêng tới DDR4 để đọc trọng số.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm,ttl/.style={font=\small\bfseries,align=center}]
+    % core
+    \node[blkw,minimum width=3.0cm,minimum height=7.6cm] (core) at (0,0) {};
+    \node[ttl] at (0,0.3) {RISC-V core};
+    \node[lbl] at (0,-0.3) {chạy firmware};
+    % decoder
+    \node[blkd,minimum width=2.2cm,minimum height=5.4cm] (dec) at (5.2,-1.1) {Address\\Decoder};
+    % Dilithium
+    \node[blkw,minimum width=8.0cm,minimum height=2.2cm] (dil) at (13.5,2.9) {};
+    \node[ttl] at (13.5,2.9) {Dilithium Accelerator};
+    % protocol converter on the Dilithium MMIO path
+    \node[blkd,minimum width=1.7cm,minimum height=0.9cm,font=\footnotesize] (pc) at (8.0,1.15) {Protocol\\Converter};
+    % TinyLLM: the wrapper is the outer frame, the compute core sits inside it
+    \begin{scope}[on background layer]
+      \node[draw,thick,dashed,rounded corners=3pt,minimum width=8.0cm,minimum height=4.5cm] (tl) at (13.5,-1.75) {};
+    \end{scope}
+    \node[ttl] at (13.5,0.1) {TinyLLM Accelerator};
+    \node[lbl] at (13.5,-0.35) {wrapper \sig{tinyllm_top}};
+    \node[blkd,minimum width=2.9cm,minimum height=1.3cm] (reg) at (11.55,-1.6) {Register\\{\footnotesize command, status, token}};
+    \node[blkw,minimum width=2.9cm,minimum height=1.3cm] (cc) at (15.75,-1.6) {Compute core\\{\footnotesize\sig{tinyllm_core}}};
+    \node[blkd,minimum width=2.9cm,minimum height=0.9cm] (axi) at (15.75,-3.3) {AXI4 master};
+    \draw[darrd] (reg) -- (cc);
+    \draw[darrd] (cc) -- (axi);
+    % bottom row
+    \node[blkd,minimum width=3.6cm,minimum height=1.2cm] (mem) at (0,-6.4) {Memory\\{\footnotesize instruction và data}};
+    \node[blkd,minimum width=2.0cm,minimum height=1.2cm] (uart) at (6.0,-6.4) {UART};
+    \node[blkd,minimum width=3.4cm,minimum height=1.2cm] (ddr) at (15.75,-6.4) {DDR4\\{\footnotesize trọng số}};
+    % links
+    \draw[darr] (core.east |- 0,3.4) -- node[lbl,above] {port Custom Instruction \sig{dil_*}} (dil.west |- 0,3.4);
+    \draw[darrd] (core.east |- 0,-1.1) -- node[lbl,above] {data port} node[lbl,below] {OBI} (dec.west);
+    \draw[darrd] (core.south) -- node[lbl,left] {instruction\\port} node[lbl,right] {OBI} (mem.north);
+    \draw[darrd] (dec.south -| 4.5,0) -- (4.5,-6.4) -- (mem.east);
+    \draw[darrd] (dec.south -| 6.0,0) -- (uart.north);
+    \draw[darrd] (dec.east |- 0,1.15) -- (pc.west);
+    \draw[darrd] (pc.north) -- (8.0,2.4) -- node[lbl,above,pos=0.5] {MMIO} (dil.west |- 0,2.4);
+    \draw[darrd] (dec.east |- 0,-1.6) -- node[lbl,above,pos=0.5] {MMIO} (reg.west);
+    \draw[darrd] (axi.south) -- node[lbl,right,pos=0.6] {AXI4} (ddr.north);
+    % legend
+    \draw[darr] (0.2,-7.9) -- (1.4,-7.9) node[lbl,right] {đã có RTL và đã nối};
+    \draw[darrd] (6.2,-7.9) -- (7.4,-7.9) node[lbl,right] {thiết kế: chưa có RTL hoặc chưa nối};
+  \end{tikzpicture}}
+  \caption{Block diagram của SoC. Nét liền là phần đã có RTL và đã nối. Nét đứt là phần mới là thiết kế, chưa có RTL hoặc chưa nối.}
+  \label{fig:integration-soc}
+\end{figure}
+
+Phần lớn logic của SoC nằm ở 2 Accelerator. Core dùng 1157 LUT, Dilithium Accelerator dùng 60.187 LUT, compute core của TinyLLM Accelerator dùng 122.413 LUT. Core chiếm chưa tới 1\% tổng số LUT của 3 khối. 3 con số này lấy trên 2 chip khác nhau, điều kiện đo nằm ở \tabref{tab:integration-resources}.
+
+% Keep the heading and the 2 definitions on the same page.
+\par\vskip 0pt plus 9\baselineskip\penalty-200\vskip 0pt plus -9\baselineskip
+\subsection{Kiểu ghép Accelerator}
+\label{sec:integration-coupling}
+Cota và cộng sự \cite{cota2015} chia cách ghép Accelerator với core thành 2 kiểu:
+\begin{itemize}
+  \item \textbf{Tightly-coupled:} Accelerator nằm trong hoặc sát core và được gọi bằng instruction riêng. Core chờ tới khi Accelerator xong.
+  \item \textbf{Loosely-coupled:} Accelerator nằm ngoài core và được điều khiển qua register. Nó có memory riêng và tự đọc data từ memory ngoài. Trong lúc Accelerator chạy, core làm việc khác.
+\end{itemize}
+
+TinyLLM Accelerator thuộc kiểu loosely-coupled. Dilithium Accelerator giống kiểu tightly-coupled ở cách gọi: core gọi bằng Custom Instruction rồi chờ. Khác với định nghĩa trên, nó có memory riêng cho polynomial. \tabref{tab:integration-coupling} so sánh 2 Accelerator.
+
+\begin{table}[H]
+  \centering
+  \caption{Cách ghép của 2 Accelerator.}
+  \label{tab:integration-coupling}
+  \small\renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\linewidth}{@{}L{3.6cm} Y Y@{}}
+    \toprule
+     & Dilithium Accelerator & TinyLLM Accelerator \\
+    \midrule
+    Cách gọi & Custom Instruction & Command, ghi qua MMIO \\
+    Việc của 1 lần gọi & 1 phép tính: polynomial, hash, sampling hoặc encode & Chạy mô hình trên $T$ token, trả về 1 token \\
+    Thời gian 1 lần gọi & 75 đến 306 cycle (ADD, SUB, PWM, INTT, NTT) & 2.500.766 cycle ($T = 1$) \\
+    Trong lúc Accelerator chạy & Core chờ & Core làm việc khác và polling \\
+    Bên chọn bước tiếp theo & Firmware, theo status trả về & Firmware, theo token trả về \\
+    Data đi qua core & Polynomial và byte, qua MMIO & Token ID 16 bit, qua MMIO \\
+    Data không qua core & Không có & Trọng số, hệ số và bảng tra trong DDR4, 167.501.824 byte \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Lý do chọn}
+Kiểu ghép được chọn theo thời gian chạy của 1 lần gọi so với chi phí gọi. Gọi bằng Custom Instruction gần như không tốn chi phí, vì 1 lần gọi là 1 instruction. Gọi qua MMIO tốn thêm cycle để ghi register và polling. Giả sử chi phí này là 100 cycle. 100 cycle bằng 33\% thời gian của 1 Custom Instruction NTT, nhưng chỉ bằng 0,004\% thời gian của 1 command decode.
+
+Custom Instruction của Dilithium ngắn và được gọi liên tục, nên chi phí gọi phải nhỏ. Khi gọi bằng Custom Instruction, status về thẳng \sig{rd} và branch ngay sau đó dùng được luôn. Vòng ký của ML-DSA là 1 ví dụ: khi Custom Instruction CHECK trả \sig{REJECT}, firmware quay lại đầu vòng (\secref{sec:mldsa}). Đổi lại, core phải chờ. Với NTT, mỗi lần chờ là 306 cycle. Firmware cũng không cần polling hay interrupt (\secref{sec:riscv-ci}).
+
+1 command decode của TinyLLM dài hơn 1 Custom Instruction NTT khoảng 8.000 lần. Ở mức này, chi phí gọi qua MMIO không còn đáng kể \cite{cota2015}, nên Custom Instruction không nhanh hơn. Với TinyLLM, Custom Instruction còn có 2 điểm bất lợi. Thứ nhất, core phải chờ suốt 2.500.766 cycle và không làm được việc khác, ví dụ nhận ký tự từ UART. Thứ hai, 1 command cần 84 bit, trong khi \sig{rs1} và \sig{rs2} chỉ mang được 64 bit. Vì vậy core điều khiển TinyLLM Accelerator qua MMIO, và firmware polling để biết khi nào command xong. \figref{fig:integration-timeline} so sánh việc của core ở 2 kiểu ghép.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm]
+    % \cel{x0}{x1}{y}{style}{text}
+    \def\cel#1#2#3#4#5{\draw[thick,#4] (#1,#3-0.4) rectangle (#2,#3+0.4); \node[font=\footnotesize,align=center] at (0.5*#1+0.5*#2,#3) {#5};}
+    \def\lab#1#2{\node[anchor=east,font=\small] at (-0.2,#1) {#2};}
+    % Dilithium
+    \node[anchor=west,font=\small\bfseries] at (-2.6,1.0) {Dilithium Accelerator: core gọi bằng Custom Instruction rồi chờ};
+    \lab{0}{RISC-V core}
+    \cel{0}{0.9}{0}{}{gọi}\cel{0.9}{4.6}{0}{fill=black!12}{chờ}
+    \cel{4.6}{5.5}{0}{}{gọi}\cel{5.5}{8.1}{0}{fill=black!12}{chờ}
+    \cel{8.1}{9.0}{0}{}{gọi}\cel{9.0}{12.7}{0}{fill=black!12}{chờ}\cel{12.7}{14}{0}{}{\ldots}
+    \lab{-1.1}{Accelerator}
+    \cel{0.9}{4.6}{-1.1}{}{NTT, 306 cycle}\cel{5.5}{8.1}{-1.1}{}{PWM, 75 cycle}\cel{9.0}{12.7}{-1.1}{}{INTT, 298 cycle}
+    \draw[arr] (0,-1.8) -- (14.3,-1.8);
+    % TinyLLM
+    \node[anchor=west,font=\small\bfseries] at (-2.6,-2.8) {TinyLLM Accelerator: core điều khiển qua MMIO và polling};
+    \lab{-3.8}{RISC-V core}
+    \cel{0}{2.2}{-3.8}{}{ghi command}
+    \cel{2.2}{4.4}{-3.8}{}{việc khác}\cel{4.4}{5.7}{-3.8}{}{polling}
+    \cel{5.7}{7.9}{-3.8}{}{việc khác}\cel{7.9}{9.2}{-3.8}{}{polling}
+    \cel{9.2}{10.9}{-3.8}{}{việc khác}\cel{10.9}{12.2}{-3.8}{}{polling}
+    \cel{12.2}{14}{-3.8}{}{đọc token}
+    \lab{-4.9}{Accelerator}
+    \cel{2.2}{11.7}{-4.9}{}{1 command decode, 2.500.766 cycle}
+    \draw[arr] (0,-5.6) -- (14.3,-5.6) node[lbl,below left] {thời gian (không theo tỉ lệ)};
+  \end{tikzpicture}}
+  \caption{Việc của core trong lúc 2 Accelerator chạy. Ô xám là lúc core chờ.}
+  \label{fig:integration-timeline}
+\end{figure}
+
+\subsection{Dilithium Accelerator}
+\label{sec:integration-dilithium}
+Dilithium Accelerator có 2 port (\secref{sec:ci}). Port Custom Instruction \sig{dil_*} nhận Custom Instruction từ core. Port MMIO cho firmware đọc và ghi data, gồm polynomial và byte.
+
+\paragraph{Port Custom Instruction}
+Port này đã được nối. Core decode Custom Instruction như 1 instruction load word. Khi instruction tới MEM, Target Router đưa request sang port \sig{dil_*} thay vì data port. Status trả về đi theo đường của load data rồi được ghi vào \sig{rd}. Chi tiết phía core nằm ở \secref{sec:riscv-ci}, phía Accelerator nằm ở \secref{sec:mahoa} và \secref{sec:giaothuc}.
+
+SoC top \sig{riscv_tinyllm_dilithium_soc} nối core với Dilithium Accelerator. Core ở profile BASE\_CI, còn top module của Accelerator là \sig{mldsa_ci_wrapper}. 2 bên khớp nhau ở 4 điểm:
+\begin{itemize}
+  \item Field: \sig{funct7}, \sig{funct3}, giá trị \sig{rs1}, giá trị \sig{rs2} và status được nối thẳng theo \tabref{tab:truong}.
+  \item Handshake: 2 bên cùng dùng \sig{dil_req}, \sig{dil_gnt}, \sig{dil_rvalid}, và mỗi lúc chỉ có 1 Custom Instruction đang chạy.
+  \item Clock: 2 bên dùng chung 1 clock.
+  \item Reset: core dùng reset active-low, Accelerator dùng reset active-high, nên SoC top đảo reset trước khi đưa vào Accelerator.
+\end{itemize}
+
+SoC top chưa được chạy simulation. Lý do nằm ở \secref{sec:riscv-future}.
+
+\paragraph{Port MMIO}
+Port này chưa được nối, hiện còn để ở port của SoC top. Theo thiết kế, nó nối vào data port của core qua Address Decoder, để firmware đọc và ghi polynomial bằng load và store. Data port dùng OBI, còn port MMIO dùng handshake valid/ready (\secref{sec:mmio}), nên giữa 2 port cần thêm 1 Protocol Converter. Memory map chưa chốt.
+
+Accelerator chỉ nhận truy cập MMIO khi không có Custom Instruction nào đang chạy. Core tự bảo đảm điều kiện này: load và store đứng sau 1 Custom Instruction chỉ vào được MEM khi Custom Instruction đó đã xong.
+
+\subsection{TinyLLM Accelerator}
+\label{sec:integration-tinyllm}
+TinyLLM Accelerator gồm compute core \sig{tinyllm_core} và wrapper \sig{tinyllm_top} bọc ngoài nó (\figref{fig:tinyllm-boundary}). Compute core làm toàn bộ phần tính toán của mô hình. Nó đã có RTL và đã được test bằng simulation (\secref{sec:tinyllm-core-tests}). Wrapper nối compute core với RISC-V core và với DDR4. Wrapper chưa có RTL.
+
+\paragraph{Điều khiển qua MMIO}
+\secref{sec:tinyllm-boundary} nêu 2 cách để RISC-V core điều khiển wrapper: MMIO hoặc Custom Instruction. Nhóm chọn MMIO, theo lý do ở \secref{sec:integration-coupling}. Wrapper đưa command, status và token buffer của compute core ra thành các register. Firmware đọc và ghi các register này bằng load và store. Danh sách register chưa chốt.
+
+\paragraph{Firmware}
+Tokenizer và vòng lặp sinh token chạy trong firmware. Để sinh văn bản từ 1 prompt, firmware làm 5 bước:
+\begin{enumerate}
+  \item Tokenize prompt thành $T$ token ID và ghi vào token buffer.
+  \item Ghi command prefill cho $T$ token này.
+  \item Polling status tới khi command xong, rồi đọc token ID trả về.
+  \item Dừng nếu đó là token kết thúc, nếu đã sinh đủ số token, hoặc nếu context đã đầy. Nếu không thì detokenize token ID và gửi ra UART.
+  \item Ghi token ID vừa nhận vào token buffer, ghi command decode, rồi quay lại bước 3.
+\end{enumerate}
+
+\paragraph{DDR4}
+Trọng số của mô hình nằm trong DDR4. Compute core tự đọc trọng số qua 1 kênh DDR4 dành riêng (\tabref{tab:tinyllm-assumptions}), và wrapper đổi request memory của nó thành AXI4. RISC-V core không nằm trên đường này.
+
+\subsection{Trạng thái tích hợp}
+\label{sec:integration-status}
+\tabref{tab:integration-status} tổng kết từng hạng mục ở mức SoC.
+
+\begin{table}[H]
+  \centering
+  \caption{Trạng thái tích hợp.}
+  \label{tab:integration-status}
+  \small\renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\linewidth}{@{}L{5.4cm} L{2.2cm} L{2.6cm} Y@{}}
+    \toprule
+    Hạng mục & Thiết kế & RTL & Test \\
+    \midrule
+    Port Custom Instruction của Dilithium & Xong & Đã nối ở SoC top & Mỗi bên đã test riêng. SoC top chưa chạy simulation \\
+    Port MMIO của Dilithium & Đã có hướng & Chưa có & Chưa có \\
+    Wrapper của TinyLLM & Đã có hướng & Chưa có & Chưa có \\
+    Firmware cho 2 Accelerator & Đã phân vai & - & Chưa viết \\
+    Clock và reset của cả SoC & Chưa chốt & Chưa có & Chưa có \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\tabref{tab:integration-resources} gom tài nguyên của 3 khối từ \secref{sec:riscv-synthesis}, \secref{sec:ketqua_synth} và \secref{sec:tinyllm-synthesis}. Chưa có số synthesis của cả SoC.
+
+\begin{table}[H]
+  \centering
+  \caption{Tài nguyên của 3 khối.}
+  \label{tab:integration-resources}
+  \small\renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\linewidth}{@{}L{3.0cm} Y Y Y@{}}
+    \toprule
+     & RISC-V core & Dilithium Accelerator & Compute core của TinyLLM \\
+    \midrule
+    Chip & xczu7ev & xczu7ev & xcu200 \\
+    LUT & 1157 & 60.187 & 122.413 \\
+    FF & 427 & 19.866 & 73.883 \\
+    DSP48E2 & 0 & 8 & 661 \\
+    BRAM36 & 0 & 22 & 78 \\
+    URAM288 & 0 & 0 & 282 \\
+    Bước lấy số & Sau route & Sau synthesis & Sau synthesis \\
+    Clock period & 3,5 ns, đạt timing & 10 ns, đạt timing & 3,33 ns, chưa đạt timing \\
+    \bottomrule
+  \end{tabularx}
+
+  \smallskip
+  {\footnotesize Số của core là của Version 3, profile BASE, chưa gồm Target Router. Timing ở đây là setup timing.}
+\end{table}
+
+\paragraph{Board và clock}
+Board mục tiêu của SoC là VCU118 với FPGA XCVU9P. Cả 3 khối đang được synthesis trên chip khác, vì license Vivado của nhóm chưa có XCVU9P. Clock của SoC chưa chốt: compute core của TinyLLM Accelerator nhắm 300 MHz, còn Dilithium Accelerator mới được synthesis ở 100 MHz. Kiểu loosely-coupled cho phép TinyLLM Accelerator chạy ở clock riêng \cite{cota2015}. Nhóm chưa chốt lựa chọn này.
+
+\paragraph{Bước tiếp theo}
+Các việc tiếp theo, theo thứ tự:
+\begin{enumerate}
+  \item Nối port MMIO của Dilithium Accelerator, rồi chạy simulation SoC top với bản Accelerator đã sửa memory (\secref{sec:riscv-future}).
+  \item Viết firmware Dilithium và đo số cycle của từng Custom Instruction.
+  \item Viết RTL cho wrapper của TinyLLM Accelerator.
+  \item Synthesis, implementation và chạy SoC trên VCU118.
+\end{enumerate}
+
+\clearpage
+\endgroup
