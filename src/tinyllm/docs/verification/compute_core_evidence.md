@@ -417,3 +417,208 @@ chuyển từ down của layer 0 sang Q của layer 1.
 | 511 | 1.314 | 995 | 407 | 995 | 3.728 |
 | 512 | 1.315 | 995 | 407 | 995 | 3.729 |
 | Cận | 1.728 | 1.280 | 576 | 1.280 | 4.881 |
+
+## 6A–6C. Kiểm chức năng toàn lõi
+
+[Điều kiện bàn giao và ca kiểm](../plans/compute_core_verification.md#6a6c-kiểm-chức-năng-toàn-lõi)
+đều **Đạt** với SmolLM2-135M và golden v2.0, 30 layer, cổng DDR 512 bit, địa chỉ
+31 bit và tối đa 8 yêu cầu đọc, 2 yêu cầu ghi đang chờ.
+[Bộ kiểm toàn lõi](../../tb/tests/core_run/) mở rộng các phép so 5F để đọc
+lại toàn bộ KV cache hợp lệ sau mỗi lệnh, kiểm giao dịch DDR và kiểm phục
+hồi qua các lệnh. [Lệnh chạy và cách chia sẻ bản dựng](../../tb/README.md#kiểm-toàn-lõi-6a6c).
+
+### Kết quả 6A
+
+| Ca | Kết quả | Bằng chứng |
+|---|---|---|
+| `6A-01` | Cả ba lượt trả token 28 và khớp từng bit. Lượt dùng lại giữ hệ số layer 0, đọc 136.028.800 byte. Hai lượt nạp đọc 136.090.240 byte. Bản sao bảng ở `0x11000fc0` chia 1 + 63 nhịp, bản ghi ID 6 chia 4 + 6 nhịp và hai đoạn logits đầu chia 1 + 2 nhịp. Lượt tắt ghi giữ nguyên vùng đích. Hai lượt bật ghi khớp đủ 49.152 byte và giữ nguyên hai đầu vùng. | [Log tb.run được khôi phục](runs/20261218T124356Z-6a-recovered.json) |
+| `6A-03` | Prefill 65 và 62 + 3 cùng trả token 17, khớp 748.800 byte KV và 49.152 logit. Lệnh nối dùng 63, 64, 65 key, trì hoãn token giữa 87 cạnh. Trace có 8.663 cạnh chặn địa chỉ đọc, 1 cạnh chặn địa chỉ ghi, 1 cạnh chặn dữ liệu ghi và 285 cạnh trì hoãn phản hồi ghi. Quan sát đủ hai thứ tự bắt tay địa chỉ và dữ liệu ghi. | [Log tb.run được khôi phục](runs/20261218T124356Z-6a-recovered.json) |
+| `6A-04` | Prefill 512 và prefill 511 nối decode đều trả ID 19, khớp 5.898.240 byte KV và 49.152 logit. Decode ghi K/V mới ở index 511. Prefill 512 dùng lại model và hệ số layer 0, nhận đủ 512 token và phát một xung hoàn tất. JSON lưu `prefill512_input` của lượt đã kiểm. | [Kết quả tb.run](runs/20261218T165014Z-6abc-context-depth.json) |
+
+Lượt `tb.run` đầu dừng sau hai ca trên. Hồ sơ khôi phục chỉ ghi các ca
+có thông báo đạt và mã thoát 0. Đã đối chiếu 47 tệp RTL với bảng phụ
+thuộc bản dựng Verilator, đối chiếu SHA-256 ảnh DDR với kết quả kiểm ảnh
+và sinh lại bốn tệp golden để xác nhận chúng trùng từng byte. Trường
+`source_sha256` của hồ sơ khôi phục bao gồm phạm vi RTL đã xác minh.
+
+Lượt context đầu dừng ở phép đọc lại residual tại token 252, kênh 256
+của layer 0. Địa chỉ từ 4.096 bị cắt còn 12 bit trong bộ kiểm 5F.
+Bộ kiểm đã dùng đủ địa chỉ để chọn đúng bank độ sâu và địa chỉ trong bank.
+[Lượt phát hiện lỗi bộ kiểm](runs/20261218T162921Z-6abc-context.json).
+
+### Kết quả 6B
+
+| Ca | Kết quả | Bằng chứng |
+|---|---|---|
+| `6B-01` | Ba lệnh trả `[30, 824, 31]`, cache dài 3, 4 và 5. Dừng theo giới hạn 3 token. EOS của model là ID 0. | [Kết quả tb.run](runs/20261218T162921Z-6abc-generation.json) |
+| `6B-02` | Hai lệnh trả `[30, 824]`, cache dài 3 và 4. Dừng theo EOS 824 do testbench đặt. | [Kết quả tb.run](runs/20261218T162921Z-6abc-generation.json) |
+| `6B-03` | Prefill 511 trả ID 198. Decode nhận ID 198 và trả ID 19, cache đạt 512. Dừng theo độ dài context sau hai lệnh với EOS 0 và giới hạn 3 token. | [Kết quả tb.run](runs/20261218T165014Z-6abc-context-depth.json) |
+
+### Kết quả 6C
+
+Cả sáu ca đạt. Mỗi lỗi đang chạy được kiểm từ cạnh phát hiện đến khi vào
+`ERROR`. Lượt phục hồi khớp từng bit với golden và giữ phần KV còn hợp lệ.
+JSON ghi chu kỳ phát hiện, danh sách giao dịch phải hoàn tất, bốn trường
+lỗi và các lệnh phục hồi. [Kết quả tb.run](runs/20261218T162921Z-6abc-recovery.json).
+
+| Ca | Kết quả |
+|---|---|
+| `6C-01` | Bảy lệnh sai báo đúng mã 1/2 và thứ tự ưu tiên. DMA không phát yêu cầu. Cache giữ 3 token và lượt decode dùng lại hệ số layer 0. |
+| `6C-02` | Padding sai báo mã 3, layer 31, bước 1. Lỗi đọc hệ số báo mã 5, layer 31, bước 2, địa chỉ 167.555.072. Model mất hiệu lực ở cả hai ca và lệnh dùng lại bị từ chối. Hai lượt nạp đúng sau lỗi đều trả ID 198. |
+| `6C-03` | ID 49.152 báo mã 4, layer 31, bước 3. Token thứ ba không được nhận. Cache giữ 2 token, model còn hiệu lực và lượt decode nạp lại hệ số layer 0. |
+| `6C-04` | Lỗi đọc tại cạnh 2.197.942, mã 5, layer 1, bước K, địa chỉ 3.674.112. Bảy yêu cầu đã nhận và một địa chỉ còn chờ đều hoàn tất. Xóa lỗi sớm bị bỏ qua. Lượt decode nạp lại hệ số layer 0, giữ ba token trước và trả ID 48. |
+| `6C-05` | Lỗi ghi tại cạnh 3.822.862, mã 6, layer 31, bước 15, địa chỉ 268.439.488. Tám yêu cầu đọc và hai phản hồi ghi được xử lý hết. Đoạn ghi thứ hai giữ đúng dữ liệu và độ dài. Lượt chạy lại ghi đủ 49.152 byte logit vào cùng vùng, khớp golden và giữ nguyên hai đầu vùng. |
+| `6C-06` | Reset đồng bộ tại cạnh 3.822.862 với hai giao dịch ghi còn chờ. Cache logic và bộ đếm về 0, hàng đợi DDR rỗng. Lệnh dùng lại bị từ chối. Nạp lại rồi chạy từ `L_prev=0` khớp golden. |
+
+### Hồi quy liên quan
+
+Các ca DDR đọc/ghi, chặn và lỗi DDR, DMA ở 128/256/512 bit, bộ đếm và
+đường vận chuyển 5C đều đạt. [Kết quả tb.run](runs/20261218T162921Z-6abc-5c.json).
+
+Máy phát phép, dựng ba độ rộng cổng và các ca toàn lõi 5F đều đạt.
+[Kết quả tb.run](runs/20261218T162921Z-6abc-5f.json).
+
+Đường Linear/KV, thực thi 5E và residual/FFN đều đạt sau khi cập nhật bộ
+đọc trường bit dùng chung. [Kết quả tb.run](runs/20261218T170309Z-6abc-shared-regression.json).
+
+`core-run` và `core-segments` đạt khi chạy lại với phép đọc bank độ sâu
+đã sửa. [Kết quả tb.run](runs/20261218T165014Z-6abc-5f-depth.json).
+
+## 6D–6E. Hiệu năng và tổng hợp toàn lõi
+
+Cấu hình mặc định của `tinyllm_core` gồm 30 layer, cổng DDR 512 bit, địa
+chỉ 31 bit, tối đa 8 yêu cầu đọc và 2 yêu cầu ghi đang chờ. Đã đối chiếu
+SHA-256 của đủ 47 tệp RTL trong checkout và bản sao đưa vào Vivado với
+[hồ sơ bàn giao 6A–6C](runs/20261218T165014Z-6abc-context-depth.json).
+[Kế hoạch kiểm thử](../plans/compute_core_verification.md#6d6e-đo-hiệu-năng-và-tổng-hợp-toàn-lõi)
+
+### Kết quả 6D
+
+[Bộ đo và hiệu chuẩn DDR](../../tb/tests/core_run/ddr_timing.hpp) dùng
+[tập ca toàn lõi](../../tb/README.md#đo-hiệu-năng-6d). Chỉ đổi cấu hình DDR
+khi hàng đợi đã rỗng. Kênh ghi dùng phản hồi mặc định và mở liên tục các
+cổng địa chỉ, dữ liệu và phản hồi ghi. Số chu kỳ đổi sang thời gian ở
+300 MHz theo B0.
+
+**6D-01 · Đạt.** Nguồn liên tục phát yêu cầu 4 KiB, đích luôn nhận.
+Cửa sổ đếm gồm 10.000 cạnh sau 1.000 cạnh khởi động. Đã kiểm dữ liệu,
+thứ tự, `last` và độ trễ nhịp đầu của mọi yêu cầu, kể cả khi xả hàng đợi.
+[Lượt hiệu chuẩn Verilator 5.022](runs/20261219T012402Z-6d-calibrate.json)
+
+| Tỷ lệ đọc | Độ trễ (chu kỳ) | Nhịp trong cửa sổ | Yêu cầu hoàn tất | Cạnh chờ `ready` | Yêu cầu chờ lớn nhất |
+|---:|---:|---:|---:|---:|---:|
+| 70% | 300 | 7.000 | 121 | 10.879 | 5 |
+| 85% | 150 | 8.500 | 147 | 10.853 | 3 |
+| 90% | 30 | 9.000 | 155 | 10.845 | 2 |
+| 90% | 300 | 9.000 | 155 | 10.845 | 6 |
+
+Hồi quy mô hình DDR mặc định đạt cả đọc/ghi và chặn/trả lỗi trên
+Verilator. [Hồ sơ hồi quy](runs/20261219T012737Z-6d-ddr-regression.json)
+
+**6D-02 · Đạt.** Cả 12 lượt đo đọc 512 chỉ số qua `perf_*` sau khi lệnh
+kết thúc và so với trace theo cạnh xung. `perf_overflow=0`, tổng các pha
+bằng `busy`, tổng chỉ số 1–7 không vượt `busy` và `out=out_wait+1`.
+Các hồ sơ bên dưới giữ số đếm theo pha cho từng lệnh.
+
+**6D-03 · Đạt với `L_prev=3` và `L_prev=511`.** Prefill qua cổng lõi trả ID 30 và tạo KV tiền tố.
+Bốn lượt decode dùng ID 30, đều trả ID 824, khớp golden, đọc
+136.028.800 byte, ghi 0 byte và có `out_wait=0`. Mỗi lượt kiểm độ trễ
+nhịp đầu của 33.210 yêu cầu dài và một yêu cầu ngắn.
+[Hồ sơ decode với tiền tố 3 token](runs/20261219T013316Z-6d-decode-l3.json)
+
+| DDR / độ trễ (chu kỳ) | `busy` | ms/token | token/s | `wait_w` | `rd_gap` | `w_full` | Đỉnh khe W | So với B0 |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| 70% / 300 | 3.036.743 | 10,122 | 98,79 | 2.250.726 | 911.205 | 0 | 6 | Trong khoảng |
+| 85% / 150 | 2.500.766 | 8,336 | 119,96 | 1.714.917 | 375.228 | 0 | 7 | Trong khoảng |
+| 90% / 30 | 2.361.728 | 7,872 | 127,03 | 1.576.004 | 236.190 | 0 | 6 | Nhanh hơn |
+| 90% / 300 | 2.361.998 | 7,873 | 127,01 | 1.576.004 | 236.460 | 0 | 8 | Nhanh hơn |
+
+Ở `L_prev=511`, prefill 511 token qua cổng lõi trả ID 198. Bốn lượt decode
+dùng ID này, đều trả ID 19, khớp golden và giữ nguyên 511 token tiền tố
+trong KV. Mỗi lượt đọc 136.028.800 byte, ghi 0 byte, có `out_wait=0` và
+kiểm độ trễ nhịp đầu của 33.210 yêu cầu dài cùng hai yêu cầu ngắn.
+[Hồ sơ decode với tiền tố 511 token](runs/20261219T014053Z-6d-decode-l511.json)
+
+| DDR / độ trễ (chu kỳ) | `busy` | ms/token | token/s | `wait_w` | `rd_gap` | `w_full` | Đỉnh khe W | So với B0 |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| 70% / 300 | 3.036.743 | 10,122 | 98,79 | 2.223.336 | 911.205 | 0 | 7 | Trong khoảng |
+| 85% / 150 | 2.500.766 | 8,336 | 119,96 | 1.687.527 | 375.228 | 0 | 7 | Trong khoảng |
+| 90% / 30 | 2.361.728 | 7,872 | 127,03 | 1.548.614 | 236.190 | 0 | 7 | Nhanh hơn |
+| 90% / 300 | 2.361.998 | 7,873 | 127,01 | 1.548.614 | 236.460 | 0 | 8 | Nhanh hơn |
+
+Hai cấu hình 90% nhanh hơn cận dưới của B0. Hai cấu hình còn lại nằm
+trong khoảng B0. Cả tám lượt đạt mục tiêu `w_full=0`.
+
+**6D-04 · Đạt.** Cả ba lượt danh định trả ID 198 và khớp golden.
+Cả ba lượt đã đối chiếu bộ đếm với trace theo 6D-02, gồm 512 chỉ số,
+`perf_overflow=0` và `out=out_wait+1`. Lượt ghi logits khớp đủ
+49.152 byte. [Hồ sơ Verilator](runs/20261219T015514Z-6d-options.json)
+
+| Lệnh tại `T=1, L_prev=0` | `busy` (chu kỳ) | Chênh so với dùng lại, tắt logits | Byte đọc | Byte ghi |
+|---|---:|---:|---:|---:|
+| Dùng lại, tắt logits | 2.500.766 | 0 | 136.028.800 | 0 |
+| Dùng lại, bật logits | 2.500.771 | +5 | 136.028.800 | 49.152 |
+| Nạp lại, tắt logits | 2.516.654 | +15.888 | 136.090.240 | 0 |
+
+**6D-05 · Đạt.** Prefill danh định dùng lại model và hệ số layer 0, tắt
+logits và nhận đủ 512 ID từ tệp đối chiếu đã xác minh SHA-256 với 6A-04.
+Lõi trả ID 19, khớp golden và đọc lại đủ 5.898.240 byte KV. Lõi đọc DDR
+136.355.840 byte và ghi 0 byte. `busy` là 104.167.824 chu kỳ, tương ứng
+347,226 ms ở 300 MHz. Bộ đếm từng pha có trong hồ sơ, cùng kết quả đối
+chiếu 512 chỉ số với trace và kiểm `perf_overflow=0` của 6D-02.
+[Hồ sơ prefill 512 token](runs/20261219T014051Z-6d-prefill.json)
+
+### Kết quả 6E
+
+[Script tổng hợp](../../tb/tests/core_mapping/synth.tcl),
+[XDC](../../tb/tests/core_mapping/core.xdc) và
+[lệnh tái chạy](../../tb/README.md#tổng-hợp-toàn-lõi-6e) dùng cùng thứ tự
+nguồn với mô phỏng. Lượt tổng hợp chạy Vivado 2023.2 trên Windows, OOC
+cho `xcu200-fsgd2104-2-e`. Nhật ký ghi nhận Vivado làm tròn chu kỳ
+3,333333333 ns thành 3,333 ns theo độ phân giải 1 ps.
+
+**6E-01 · Đạt.** Vivado tổng hợp toàn lõi và không còn hộp đen. Kiểm
+netlist xác nhận 576 PE, mỗi PE có đúng một DSP48E2 dùng bộ nhân và hồi
+tiếp cộng dồn qua `OPMODE`, bật thanh ghi M/P. Đệm W dùng 45 RAMB36E2 với
+42 mảnh 1.024 × 36 bit và ba mảnh đuôi 1.024 × 8 bit, cổng A ghi và cổng B
+đọc. Activation dùng 9 × 10 URAM, KV dùng 3 × 8 × 8 URAM. Mỗi primitive
+dùng 4.096 × 64 bit. Cổng A đọc và cổng B có tám bit cho phép ghi byte.
+Cổng B của activation đọc hoặc ghi, còn cổng B của KV ghi.
+
+Báo cáo RAM xác nhận 23 BRAM36 và 2 BRAM18 cho hệ số layer, LM head và
+SiLU cộng lại. Bảng toàn cục dùng 2 BRAM36 và 1 BRAM18, gồm RAM RoPE
+1.024 × 32 bit khi ghi và 16.384 × 2 bit khi đọc. Bảng địa chỉ dùng một
+BRAM18. Bộ đệm điểm, thống kê và FIFO drain dùng lần lượt 1, 1 và 4
+BRAM36. FIFO drain dùng 128 địa chỉ. Các phần đệm nhỏ của DMA và token
+dùng LUTRAM.
+
+**6E-02 · Đạt.** Tổng 661 DSP48E2, 282 URAM288, 76 RAMB36E2, 4 RAMB18E2,
+122.413 LUT và 73.883 FF. Quy đổi được 78 BRAM36. Số DSP, URAM và BRAM
+lần lượt chiếm 29,0%, 88,1% và 10,8% ngân sách một SLR theo S4.
+BRAM và URAM khớp tổng dự tính §3.6. DSP giảm hai so với ước tính do
+RMSNorm dùng 31 và embedding dùng một DSP.
+
+| Phân cấp | DSP48E2 | URAM | RAMB36E2 | RAMB18E2 | LUT | FF |
+|---|---:|---:|---:|---:|---:|---:|
+| `tinyllm_core` | 661 | 282 | 76 | 4 | 122.413 | 73.883 |
+| `execution` | 661 | 0 | 5 | 0 | 58.475 | 38.645 |
+| `transport` | 0 | 282 | 71 | 4 | 63.681 | 35.192 |
+| `scheduler` | 0 | 0 | 0 | 0 | 266 | 46 |
+
+Setup WNS −9,435 ns, TNS −298.615,625 ns với 159.261/328.393 endpoint vi
+phạm. Đường xấu nhất đi từ chỉ số serializer DMA qua logic kiểm mô tả
+model tới cổng dữ liệu ghi của activation, có 48 tầng logic và trễ
+12,471 ns, gồm 8,857 ns trễ nối dây ước tính. Hold WHS +0,045 ns,
+THS 0,000 ns và 0/328.393 endpoint vi phạm. Đường hold thấp nhất đi từ
+thanh ghi căn lệch mảng tới đầu ghi BRAM của FIFO drain.
+
+Có 0 endpoint nội bộ thiếu constraint. 637 bit vào và 699 bit ra thiếu
+I/O delay theo phạm vi OOC đã duyệt. `HD.CLK_SRC` chưa gán vì vị trí bộ
+đệm xung do thiết kế SoC xác định. Theo D07, slack OOC dùng để chẩn
+đoán. Kiểm timing 300 MHz sau đặt và định tuyến thực hiện trên VCU118.
+
+[Hồ sơ Vivado và bộ kiểm ánh xạ](runs/20261219T013853Z-6e-u200.json) ·
+[Báo cáo tài nguyên](../../tb/out/6e-u200-serial/hierarchy.rpt) ·
+[Báo cáo RAM](../../tb/out/6e-u200-serial/ram.rpt) ·
+[Báo cáo timing](../../tb/out/6e-u200-serial/timing.rpt) ·
+[Kiểm ràng buộc](../../tb/out/6e-u200-serial/check_timing.rpt)

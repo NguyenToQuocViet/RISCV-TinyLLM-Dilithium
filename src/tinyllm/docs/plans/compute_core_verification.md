@@ -89,8 +89,8 @@ chỗ, độ sâu FIFO và nhịp phát theo mục 9.6.2.
 
 | DR hoặc nhóm DR | Mã testcase | Phạm vi xác nhận ở 5B |
 |---|---|---|
-| [DR-00-04, DR-00-27 và các bảng cổng ở mục 0.2](../design/compute_core/00-ranh-gioi.md#02-giao-diện-của-lõi), [DR-01-08](../design/compute_core/01-tong-quan.md#131-tham-số-lúc-tổng-hợp), [DR-02-14 đến DR-02-16](../design/compute_core/02-so-hoc.md#233-nhândịch), [DR-04-20](../design/compute_core/04-matmul-os-g.md#443-thời-điểm), [DR-09-01](../design/compute_core/09-giao-dien-noi-bo.md#91-quy-ước-cổng-và-thời-gian) và [DR-09-10](../design/compute_core/09-giao-dien-noi-bo.md#921-cấu-hình) | `5B-01`, `5B-02` | Khai báo giao diện, kiểu, tham số tĩnh và biểu diễn số dịch ở các khối bàn giao. |
-| [DR-02-05 đến DR-02-10 và DR-02-13 đến DR-02-19](../design/compute_core/02-so-hoc.md#23-phép-tính-nền), [DR-02-24](../design/compute_core/02-so-hoc.md#25-cận-và-tràn-số) | `5B-02` | Mã và độ trễ của các phép tính nền được hiện thực ở 5B, gồm cận trung gian và quy tắc hiệu lực. |
+| [DR-00-04, DR-00-27 và các bảng cổng ở mục 0.2](../design/compute_core/00-ranh-gioi.md#02-giao-diện-của-lõi), [DR-01-08](../design/compute_core/01-tong-quan.md#131-tham-số-lúc-tổng-hợp), [DR-02-14 đến DR-02-16](../design/compute_core/02-so-hoc.md#233-requant), [DR-04-20](../design/compute_core/04-matmul-os-g.md#443-thời-điểm), [DR-09-01](../design/compute_core/09-giao-dien-noi-bo.md#91-quy-ước-cổng-và-thời-gian) và [DR-09-10](../design/compute_core/09-giao-dien-noi-bo.md#921-cấu-hình) | `5B-01`, `5B-02` | Khai báo giao diện, kiểu, tham số tĩnh và biểu diễn số dịch ở các khối bàn giao. |
+| [DR-02-05 đến DR-02-10 và DR-02-13 đến DR-02-19](../design/compute_core/02-so-hoc.md#23-phép-tính-cơ-bản), [DR-02-24](../design/compute_core/02-so-hoc.md#25-cận-và-tràn-số) | `5B-02` | Mã và độ trễ của các phép tính nền được hiện thực ở 5B, gồm cận trung gian và quy tắc hiệu lực. |
 | [DR-02-20, DR-02-21 và DR-02-23](../design/compute_core/02-so-hoc.md#24-cộng-dồn), [DR-04-09 đến DR-04-16](../design/compute_core/04-matmul-os-g.md#43-pe) | `5B-03`, `5B-06` | Hành vi, độ trễ, thu hẹp và ánh xạ của một PE. |
 | [DR-03-21 và DR-03-22](../design/compute_core/03-du-lieu-bo-nho.md#321-danh-sách), [DR-09-04 và DR-09-06](../design/compute_core/09-giao-dien-noi-bo.md#91-quy-ước-cổng-và-thời-gian) | `5B-04`, `5B-06` | Cổng, độ trễ, hiệu lực và mặt nạ ghi của RAM cơ sở. |
 | [DR-04-30](../design/compute_core/04-matmul-os-g.md#474-điều-kiện-bắt-đầu-tile), [DR-09-35 đến DR-09-38](../design/compute_core/09-giao-dien-noi-bo.md#952-lưu-và-trả-chỗ), [DR-09-44](../design/compute_core/09-giao-dien-noi-bo.md#962-thời-điểm-trả-chỗ) | `5B-05` | Giữ/trả chỗ và đọc trước ở cấp FIFO. Dùng nguồn/đích giả để kiểm chặn luồng và mục còn trên đường về. |
@@ -162,9 +162,9 @@ DDR và số liệu hiệu năng của cả lượt được đối chiếu khi 
 | DR hoặc nhóm DR | Mã testcase | Phạm vi xác nhận ở 5C |
 |---|---|---|
 | [DR-01-10](../design/compute_core/01-tong-quan.md#132-tham-số-model), [DR-08-27](../design/compute_core/08-bo-dieu-phoi.md#841-mô-tả-công-việc) | `5C-03`, `5C-05`, `5C-07` | Cận DMA theo tham số đã xác nhận và địa chỉ từng yêu cầu. |
-| [DR-00-27 đến DR-00-36](../design/compute_core/00-ranh-gioi.md#024-cổng-bộ-nhớ), [DR-03-51 đến DR-03-54](../design/compute_core/03-du-lieu-bo-nho.md#331-đọc-và-ghi-ddr), [DR-05-01 đến DR-05-13](../design/compute_core/05-dma.md#51-cấu-trúc), [DR-05-26 đến DR-05-28](../design/compute_core/05-dma.md#56-bộ-đệm-chuyển-độ-rộng) | `5C-01`, `5C-04`, `5C-07`, `5C-10`, `5C-12` | Giao dịch cổng ngoài, ưu tiên, giữ chỗ và định tuyến, đổi độ rộng và cắt biên trang. |
+| [DR-00-27 đến DR-00-36](../design/compute_core/00-ranh-gioi.md#024-cổng-bộ-nhớ), [DR-03-51 đến DR-03-54](../design/compute_core/03-du-lieu-bo-nho.md#331-đọc-và-ghi-ddr), [DR-05-01 đến DR-05-13](../design/compute_core/05-dma.md#51-cấu-trúc), [DR-05-26 đến DR-05-28](../design/compute_core/05-dma.md#56-fifo-chuyển-độ-rộng) | `5C-01`, `5C-04`, `5C-07`, `5C-10`, `5C-12` | Giao dịch cổng ngoài, ưu tiên, giữ chỗ và định tuyến, đổi độ rộng và cắt biên trang. |
 | [DR-00-11 đến DR-00-25](../design/compute_core/00-ranh-gioi.md#022-cổng-lệnh), [DR-08-05 đến DR-08-24](../design/compute_core/08-bo-dieu-phoi.md#822-kiểm-tra-và-giữ-bảng), [DR-05-30](../design/compute_core/05-dma.md#57-bảng-mô-tả-và-khối-hệ-số-toàn-cục), [DR-09-21 và DR-09-22](../design/compute_core/09-giao-dien-noi-bo.md#93-dma-và-các-bộ-đệm) | `5C-02`, `5C-03`, `5C-04`, `5C-05`, `5C-10`, `5C-12` | Điều kiện nhận lệnh, token, đọc và kiểm bảng, lưu/tra địa chỉ và xác nhận nạp toàn cục. |
-| [DR-03-24 đến DR-03-26](../design/compute_core/03-du-lieu-bo-nho.md#322-bộ-đệm-nạp-trước), [DR-04-35 và DR-04-39 đến DR-04-42](../design/compute_core/04-matmul-os-g.md#481-linear), [DR-05-14 đến DR-05-21](../design/compute_core/05-dma.md#54-luồng-w-và-bộ-đệm-nạp-trước), [DR-09-26 và DR-09-29](../design/compute_core/09-giao-dien-noi-bo.md#94-ghép-hai-toán-hạng) | `5C-05`, `5C-11`, `5C-12`, `5C-13` | Thứ tự đọc DDR, chế độ, căn thời điểm đọc từng làn và trả chỗ của đệm W. Trường hợp đầy kiểm chức năng và sự kiện `w_full`. Mục tiêu số chu kỳ bị chặn theo lịch decode thuộc 6D. |
+| [DR-03-24 đến DR-03-26](../design/compute_core/03-du-lieu-bo-nho.md#322-bộ-đệm-trọng-số), [DR-04-35 và DR-04-39 đến DR-04-42](../design/compute_core/04-matmul-os-g.md#481-linear), [DR-05-14 đến DR-05-21](../design/compute_core/05-dma.md#54-luồng-w-và-bộ-đệm-trọng-số), [DR-09-26 và DR-09-29](../design/compute_core/09-giao-dien-noi-bo.md#94-ghép-hai-toán-hạng) | `5C-05`, `5C-11`, `5C-12`, `5C-13` | Thứ tự đọc DDR, chế độ, căn thời điểm đọc từng làn và trả chỗ của đệm W. Trường hợp đầy kiểm chức năng và sự kiện `w_full`. Mục tiêu số chu kỳ bị chặn theo lịch decode thuộc 6D. |
 | [DR-03-11, DR-03-12](../design/compute_core/03-du-lieu-bo-nho.md#315-hệ-số), [DR-03-46 đến DR-03-49](../design/compute_core/03-du-lieu-bo-nho.md#325-bộ-đệm-hệ-số), [DR-05-22 đến DR-05-25 và DR-05-29](../design/compute_core/05-dma.md#55-hệ-số-layer-và-nạp-sẵn-layer-0), [DR-06-88 và DR-06-89](../design/compute_core/06-hau-xu-ly.md#6133-bảng-silu) | `5C-04`, `5C-06`, `5C-10`, `5C-12`, `5C-13` | Đường nạp và đọc lại hệ số, SiLU và bảng toàn cục, quyền dùng nửa/ngăn và giữ layer 0. Việc chọn hệ số theo phép và chép sang bảng của khối tính được kiểm khi ghép đường tính. |
 | [DR-06-91](../design/compute_core/06-hau-xu-ly.md#6142-bộ-đệm-bản-ghi), [DR-06-99 đến DR-06-101](../design/compute_core/06-hau-xu-ly.md#6152-ghi-logits), [DR-05-31 đến DR-05-34](../design/compute_core/05-dma.md#58-ghi-logits), [DR-09-18 đến DR-09-20](../design/compute_core/09-giao-dien-noi-bo.md#93-dma-và-các-bộ-đệm) | `5C-04`, `5C-07`, `5C-10`, `5C-12` | Vận chuyển bản ghi embedding, phát ghi logits và vòng đời ngăn khi làm việc cùng các đầu kích thích. |
 | [DR-03-27 đến DR-03-45](../design/compute_core/03-du-lieu-bo-nho.md#323-bộ-đệm-activation), [DR-09-23, DR-09-24 và phần độ trễ đọc của DR-09-27](../design/compute_core/09-giao-dien-noi-bo.md#94-ghép-hai-toán-hạng), [DR-09-65 đến DR-09-69](../design/compute_core/09-giao-dien-noi-bo.md#972-ghi-và-đọc-lại), [DR-10-02](../design/compute_core/10-quan-sat.md#102-hành-vi-kv-cache-qua-các-lượt) | `5C-08`, `5C-09`, `5C-13` | Ánh xạ activation và KV, hiệu lực cổng, ghi theo byte, phần tiền tố và hoàn thành ghi KV. Các rào chờ giữa phép tính được kiểm khi ghép bên dùng thật. |
@@ -244,9 +244,9 @@ timing để chẩn đoán. Thời gian của cả lượt được đo ở 6D t
 |---|---|---|
 | [DR-02-20 đến DR-02-24](../design/compute_core/02-so-hoc.md#24-cộng-dồn), [DR-04-05 đến DR-04-08](../design/compute_core/04-matmul-os-g.md#42-cấu-trúc-mảng), [DR-04-32 đến DR-04-42](../design/compute_core/04-matmul-os-g.md#48-ánh-xạ-phép), [DR-09-10 và DR-09-13](../design/compute_core/09-giao-dien-noi-bo.md#921-cấu-hình) | `5D-01` đến `5D-04`, `5D-07` | Cộng dồn, ánh xạ và vòng lặp bên trong một mô tả phép. Testbench cấp mô tả và thứ tự ở biên điều phối. |
 | [DR-04-17 đến DR-04-25](../design/compute_core/04-matmul-os-g.md#44-truyền-dữ-liệu-và-cách-dừng), [DR-09-23 đến DR-09-31](../design/compute_core/09-giao-dien-noi-bo.md#94-ghép-hai-toán-hạng) | `5D-01` đến `5D-04`, `5D-07`, `5D-08` | Nguồn toán hạng, dành bước, căn đường, chèn trống, đổi cấu hình và xóa hiệu lực. |
-| [DR-04-26 đến DR-04-31](../design/compute_core/04-matmul-os-g.md#47-xả-kết-quả), [DR-09-32 đến DR-09-39](../design/compute_core/09-giao-dien-noi-bo.md#95-nhãn-và-fifo-xả) | `5D-02` đến `5D-04`, `5D-07`, `5D-08` | Xả liên tục, nắn lệch, truyền nhãn cũ cùng tổng cũ, giữ và trả ngăn FIFO khi ghép mảng. |
-| [DR-06-01 đến DR-06-04 và DR-06-06 đến DR-06-10](../design/compute_core/06-hau-xu-ly.md#62-nhândịch-khi-xả), [DR-06-11 đến DR-06-17](../design/compute_core/06-hau-xu-ly.md#63-cấp-hệ-số), [DR-09-57 đến DR-09-64](../design/compute_core/09-giao-dien-noi-bo.md#971-hệ-số-và-các-làn) | `5D-03`, `5D-04`, `5D-05`, `5D-06`, `5D-07`, `5D-08`, `5D-10` | Chép và cấp hệ số, làm tròn, bão hòa, làm trễ nhãn và truyền mã qua chín làn. Phần tính ra $(R,k)$ và các khối dùng mã `sat` được kiểm ở 5E. |
-| [DR-06-18 đến DR-06-25](../design/compute_core/06-hau-xu-ly.md#64-lấy-mục-và-giữ-chỗ), [DR-09-40 đến DR-09-50](../design/compute_core/09-giao-dien-noi-bo.md#96-lấy-mục-và-điều-khiển-hậu-xử-lý), [DR-09-65 đến DR-09-69](../design/compute_core/09-giao-dien-noi-bo.md#972-ghi-và-đọc-lại) | `5D-04`, `5D-06` đến `5D-08` | Giữ chỗ, thứ tự đầu ra, cận độ trễ của đường ghép và ghi vật lý V/context. Cận và nhịp của các khối theo phép được kiểm lại ở 5E với RTL thật. |
+| [DR-04-26 đến DR-04-31](../design/compute_core/04-matmul-os-g.md#47-drain-kết-quả), [DR-09-32 đến DR-09-39](../design/compute_core/09-giao-dien-noi-bo.md#95-tag-và-fifo-drain) | `5D-02` đến `5D-04`, `5D-07`, `5D-08` | Xả liên tục, nắn lệch, truyền nhãn cũ cùng tổng cũ, giữ và trả ngăn FIFO khi ghép mảng. |
+| [DR-06-01 đến DR-06-04 và DR-06-06 đến DR-06-10](../design/compute_core/06-hau-xu-ly.md#62-requant-khi-drain), [DR-06-11 đến DR-06-17](../design/compute_core/06-hau-xu-ly.md#63-cấp-hệ-số), [DR-09-57 đến DR-09-64](../design/compute_core/09-giao-dien-noi-bo.md#971-hệ-số-và-các-làn) | `5D-03`, `5D-04`, `5D-05`, `5D-06`, `5D-07`, `5D-08`, `5D-10` | Chép và cấp hệ số, làm tròn, bão hòa, làm trễ nhãn và truyền mã qua chín làn. Phần tính ra $(R,k)$ và các khối dùng mã `sat` được kiểm ở 5E. |
+| [DR-06-18 đến DR-06-25](../design/compute_core/06-hau-xu-ly.md#64-lấy-entry-và-giữ-chỗ), [DR-09-40 đến DR-09-50](../design/compute_core/09-giao-dien-noi-bo.md#96-lấy-entry-và-điều-khiển-hậu-xử-lý), [DR-09-65 đến DR-09-69](../design/compute_core/09-giao-dien-noi-bo.md#972-ghi-và-đọc-lại) | `5D-04`, `5D-06` đến `5D-08` | Giữ chỗ, thứ tự đầu ra, cận độ trễ của đường ghép và ghi vật lý V/context. Cận và nhịp của các khối theo phép được kiểm lại ở 5E với RTL thật. |
 | [DR-09-76 đến DR-09-78](../design/compute_core/09-giao-dien-noi-bo.md#98-tín-hiệu-đo), [DR-10-09, DR-10-13 và DR-10-18 đến DR-10-20](../design/compute_core/10-quan-sat.md#1032-chỉ-số-toàn-lượt) | `5D-08`, `5D-09` | Nguồn sự kiện thật của mảng và FIFO xả, ưu tiên chọn nguyên nhân và thời điểm hủy. |
 | [DR-03-21](../design/compute_core/03-du-lieu-bo-nho.md#321-danh-sách), [DR-03-64 và DR-03-65](../design/compute_core/03-du-lieu-bo-nho.md#36-tổng-tài-nguyên), [DR-04-09](../design/compute_core/04-matmul-os-g.md#431-cấu-hình-dsp48e2), [D09](../DECISIONS.md#d09-hiện-thực-rtl-và-ánh-xạ-tài-nguyên-fpga) | `5D-10` | Ánh xạ và báo cáo thời gian cấp khối, cùng hồi quy các đường 5B/5C đã ghép. |
 
@@ -326,7 +326,7 @@ kiểm. Đối chiếu khoảng dừng của toàn đường theo mục 7.1.3 kh
 | [DR-06-58 đến DR-06-68](../design/compute_core/06-hau-xu-ly.md#611-cộng-residual), [DR-06-79 đến DR-06-89](../design/compute_core/06-hau-xu-ly.md#613-ffn), [DR-09-65 đến DR-09-69](../design/compute_core/09-giao-dien-noi-bo.md#972-ghi-và-đọc-lại) | `5E-06`, `5E-07`, `5E-09` | Residual, bình phương, tra SiLU và ghi đè đúng phần tử khi gate/up dùng chung vùng product. |
 | [DR-06-96 đến DR-06-101](../design/compute_core/06-hau-xu-ly.md#615-argmax-và-logits), [DR-03-14](../design/compute_core/03-du-lieu-bo-nho.md#316-vùng-ghi-logits), [DR-05-31 đến DR-05-39](../design/compute_core/05-dma.md#58-ghi-logits), [DR-09-20](../design/compute_core/09-giao-dien-noi-bo.md#93-dma-và-các-bộ-đệm) | `5E-08`, `5E-09` | So token và logits, quyền dùng ngăn, ghi DDR và thu hồi phần ghi đã cam kết. |
 | [DR-09-06](../design/compute_core/09-giao-dien-noi-bo.md#91-quy-ước-cổng-và-thời-gian), [DR-09-14 và DR-09-15](../design/compute_core/09-giao-dien-noi-bo.md#922-xác-nhận), [DR-08-36 và DR-08-37](../design/compute_core/08-bo-dieu-phoi.md#843-xác-nhận-kết-quả) | `5E-01` đến `5E-09` | Xác nhận tại cạnh ghi đích và vô hiệu khi hủy. Máy giữ cờ và phát việc tự động được kiểm ở 5F. |
-| [DR-06-18 đến DR-06-25](../design/compute_core/06-hau-xu-ly.md#64-lấy-mục-và-giữ-chỗ), [DR-09-40 đến DR-09-56](../design/compute_core/09-giao-dien-noi-bo.md#96-lấy-mục-và-điều-khiển-hậu-xử-lý), [DR-03-64](../design/compute_core/03-du-lieu-bo-nho.md#361-bộ-nhớ) | `5E-03` đến `5E-10` | Giữ chỗ trước, cạnh trả chỗ, độ trễ, nhịp nhận và ánh xạ phần cứng của khối đã ghép. |
+| [DR-06-18 đến DR-06-25](../design/compute_core/06-hau-xu-ly.md#64-lấy-entry-và-giữ-chỗ), [DR-09-40 đến DR-09-56](../design/compute_core/09-giao-dien-noi-bo.md#96-lấy-entry-và-điều-khiển-hậu-xử-lý), [DR-03-64](../design/compute_core/03-du-lieu-bo-nho.md#361-bộ-nhớ) | `5E-03` đến `5E-10` | Giữ chỗ trước, cạnh trả chỗ, độ trễ, nhịp nhận và ánh xạ phần cứng của khối đã ghép. |
 
 ## 5F. Ghép máy phát phép và chạy 30 layer
 
@@ -409,10 +409,171 @@ lượt với mô hình DDR hiệu chỉnh theo S2 ở 6D.
 | DR hoặc nhóm DR | Mã ca | Phạm vi xác nhận ở 5F |
 |---|---|---|
 | [DR-02-32](../design/compute_core/02-so-hoc.md#261-module-tạo-và-module-nhận) | `5F-02`, `5F-05` | Đối chiếu mã và tập tọa độ tại các biên số học, gồm cả Q/K trước RoPE. |
-| [DR-08-25 đến DR-08-37](../design/compute_core/08-bo-dieu-phoi.md#84-máy-phát-phép), [DR-09-09 đến DR-09-15](../design/compute_core/09-giao-dien-noi-bo.md#92-phát-công-việc-và-nhận-kết-quả) | `5F-01`, `5F-02`, `5F-03`, `5F-04`, `5F-06` | Mô tả, thứ tự, cửa sổ cờ, điểm chờ và cạnh nhận ở máy phát RTL. |
+| [DR-08-25 đến DR-08-37](../design/compute_core/08-bo-dieu-phoi.md#84-scheduler), [DR-09-09 đến DR-09-15](../design/compute_core/09-giao-dien-noi-bo.md#92-phát-công-việc-và-nhận-kết-quả) | `5F-01`, `5F-02`, `5F-03`, `5F-04`, `5F-06` | Mô tả, thứ tự, cửa sổ cờ, điểm chờ và cạnh nhận ở máy phát RTL. |
 | [DR-04-35 đến DR-04-42](../design/compute_core/04-matmul-os-g.md#48-ánh-xạ-phép), [DR-07-01 đến DR-07-06](../design/compute_core/07-lich-thuc-thi.md#71-thứ-tự-và-phụ-thuộc) | `5F-02` đến `5F-05` | Tập token, cặp gate/up, mặt nạ causal và lịch layer cuối. |
 | [DR-05-22 đến DR-05-25](../design/compute_core/05-dma.md#55-hệ-số-layer-và-nạp-sẵn-layer-0), [DR-05-42](../design/compute_core/05-dma.md#510-reset-bắt-đầu-và-kết-thúc-lượt), [DR-10-02 và DR-10-03](../design/compute_core/10-quan-sat.md#102-hành-vi-kv-cache-qua-các-lượt) | `5F-04`, `5F-05`, `5F-06` | Nửa hệ số, DMA xong, append KV và đối chiếu một lượt dùng lại cache. |
 | [DR-08-19 đến DR-08-21](../design/compute_core/08-bo-dieu-phoi.md#832-chuyển-trạng-thái), [DR-08-38 đến DR-08-48](../design/compute_core/08-bo-dieu-phoi.md#85-hoàn-tất-và-báo-lỗi), [DR-09-16 và DR-09-17](../design/compute_core/09-giao-dien-noi-bo.md#922-xác-nhận) | `5F-05`, `5F-06`, `5F-07` | Cổng lõi, cạnh thành công, thu hồi đại diện và vị trí lỗi theo lịch. |
 | [DR-10-04 đến DR-10-08](../design/compute_core/10-quan-sat.md#1031-cửa-sổ-đo), [DR-10-21 đến DR-10-33](../design/compute_core/10-quan-sat.md#1033-phân-thời-gian-theo-phép-và-layer) | `5F-06`, `5F-07` | Vết pha, đếm byte, đóng layer và điều kiện đọc bộ đếm. |
 | [DR-05-21](../design/compute_core/05-dma.md#545-điều-kiện-để-ddr-không-phải-chờ), [DR-07-07 đến DR-07-14](../design/compute_core/07-lich-thuc-thi.md#713-khoảng-dừng-nhận-w-khi-decode) | `5F-08` | Ngân sách dừng nội bộ, nguồn đủ và bộ đệm W trong ca có chặn. |
 | [DR-00-06](../design/compute_core/00-ranh-gioi.md#021-quy-tắc-chung), [DR-05-09](../design/compute_core/05-dma.md#52-các-luồng) | `5F-09` | Dựng đỉnh lõi đủ ba độ rộng cổng bộ nhớ và hồi quy đường ghép chịu ảnh hưởng. |
+
+## 6A–6C. Kiểm chức năng toàn lõi
+
+**Đã duyệt.** Xem [kết quả kiểm chứng](../verification/compute_core_evidence.md#6a6c-kiểm-chức-năng-toàn-lõi). Dùng testbench 5F để chạy `tinyllm_core` đủ 30 layer với ảnh DDR của SmolLM2-135M và golden số học v2.0. Cấu hình đích là `MEM_DW=512`, `MEM_AW=31`, `MEM_LEN_W=6`, tối đa 8 request đọc và 2 request ghi outstanding, cùng tham số mặc định của mảng. Testbench gửi lệnh, token và phản hồi DDR qua cổng lõi. Với lệnh có `L_prev` khác 0, KV cache phải do RTL tạo ở các lệnh trước trong cùng lần mô phỏng. Testbench quan sát tín hiệu nội bộ để kiểm kết quả và chọn thời điểm tạo backpressure hoặc trả lỗi. Dùng lại các ca 5C và 5F để kiểm hồi quy DMA, lượt ngắn và các tình huống lỗi đã kiểm. [Hồ sơ Chặng 5](../verification/compute_core_evidence.md#kết-quả-bàn-giao-chặng-5)
+
+### Điều kiện bàn giao 6A–6C
+
+| Mốc | Điều kiện bàn giao |
+|---|---|
+| 6A | Với mỗi lệnh thành công, so từng bit với golden tại các điểm kiểm của 5F trong từng layer. So cả K/V, đầu ra RMSNorm cuối và đủ 49.152 logit S8 trước argmax. Kiểm số lần, vị trí và chu kỳ ghi từng phần tử K/V vào RAM. So dữ liệu đọc từ RAM và KV cache hợp lệ cuối lệnh. Khi chạy cùng chuỗi token theo hai cách chia lệnh, so toàn bộ KV cache hợp lệ và so logits cùng token ID tại vị trí cuối. |
+| 6B | Với mỗi lệnh, so ID vừa nhận với ID do golden tự sinh. Kiểm `st_cache_len` sau handshake token ra bằng `L_prev + T`, rồi so K/V theo tiêu chí 6A. Ghi số lệnh lõi đã nhận và điều kiện khiến testbench dừng vòng sinh. |
+| 6C | So trạng thái và bốn trường `st_err_code`, `st_err_layer`, `st_err_op`, `st_err_addr` với kỳ vọng từ lệnh, thời điểm tiêm lỗi và trace DDR. Ghi chu kỳ phát hiện lỗi, các request còn phải hoàn tất, trạng thái model và KV cache, cùng kết quả chạy lại. Áp dụng các phép so 6A cho mỗi lệnh chạy lại thành công. |
+
+Trong mỗi lượt thành công, kiểm đủ `T` handshake token vào, một handshake token ra và một xung `st_done`. Ở cổng DDR, kiểm địa chỉ, độ dài, `last`, giới hạn outstanding và tổng số byte đọc/ghi theo lệnh và ảnh DDR. Khi bật ghi logits, đọc lại vùng đích để so với golden và kiểm dữ liệu ngay trước và sau vùng đó. Khi tắt ghi, số request ghi phải bằng 0 và vùng đích phải giữ nguyên. Ghi rõ hệ số layer 0 đã có sẵn trong bộ đệm hay phải nạp lại để đối chiếu số byte đọc theo §3.5. Nếu chia dữ liệu golden theo layer cho ca dài, vẫn so đủ các phần tử đã quy định.
+
+Chạy `6A-01` trước rồi dùng chung testbench cho các ca còn lại. Với ca dài,
+đặt timeout theo kích thước lệnh và ghi giá trị thực dùng trong hồ sơ chạy.
+Đăng ký các ca trong `tb.run`, cập nhật [hướng dẫn testbench](../../tb/README.md)
+và lưu kết quả từng ca con. Chạy lại các test hồi quy Chặng 5 liên quan đến
+RTL hoặc testbench đã sửa. Bàn giao phiên bản RTL đã kiểm và hồ sơ chạy để
+6D và 6E dùng cùng phiên bản.
+
+### Ca kiểm tra 6A
+
+| Mã | Cấu hình và kích thích | Kết quả mong đợi |
+|---|---|---|
+| `6A-01` | Sau reset, chạy `T=1, L_prev=0` với ID 6, nạp model và tắt ghi logits. Chạy lại cùng token, dùng lại model và bật ghi logits. Lặp lượt bật ghi nhưng nạp lại model từ bản sao bảng mô tả ở địa chỉ khác. Đặt địa chỉ đầu của bản sao bảng và vùng logits cách biên 4 KiB kế tiếp đúng 64 byte. Chọn hai trang riêng để hai vùng có đủ chỗ và tránh chồng lấp với nhau hoặc với dữ liệu model. | Ba lượt khớp golden và trả cùng token ID. Trace DDR cho thấy lượt nào đọc bảng mô tả, đọc ở địa chỉ nào và lượt nào dùng lại model. Kiểm việc dùng lại hoặc nạp lại hệ số layer 0. Với bản sao bảng, vùng logits và bản ghi embedding ID 6, kiểm cách DMA chia request tại biên 4 KiB, gồm địa chỉ, độ dài và `last` của từng request. |
+| `6A-03` | Dùng 65 token ID đầu khi lặp danh sách `IDS` của 5F. Chạy prefill `T=65`, sau đó dùng lại model để chạy prefill `T=62, L_prev=0` rồi nối bằng lệnh `T=3, L_prev=62`. Bật ghi logits ở hai lệnh kết thúc tại token thứ 65. Trong lệnh nối, trì hoãn một token vào giữa lệnh. Tạo backpressure có thời hạn trên kênh địa chỉ đọc, địa chỉ ghi, dữ liệu ghi và phản hồi ghi. Chặn kênh địa chỉ ghi và kênh dữ liệu ghi ở hai request khác nhau. Khi `tok_out_valid` lên, giữ `tok_out_ready=0` rồi cho nhận token. | Attention của ba token mới lần lượt dùng 63, 64 và 65 key. Kênh đã bật `valid` phải giữ `valid` và payload ổn định đến handshake. Trace có một request mà dữ liệu ghi handshake trước địa chỉ và một request mà địa chỉ handshake trước dữ liệu. Lõi chạy tiếp khi bỏ backpressure, chỉ đưa token ra sau phản hồi ghi cuối. Hai cách chạy cho cùng kết quả ở token thứ 65. |
+| `6A-04` | Chạy `6B-03` để có một prefill 511 token và một decode. Sau đó dùng lại model để chạy một lệnh `T=512, L_prev=0` với cùng 511 token đầu và token nối do golden của `6B-03` tính. Kiểm token nối đó trùng với ID testbench nhận từ RTL sau prefill 511 token. Bật ghi logits cho lệnh cuối ở cả hai cách chạy. | Cả hai cách đều đạt `st_cache_len=512`, có cùng KV cache hợp lệ, logits và token ID ở vị trí cuối. Decode chỉ ghi K/V mới tại index 511. Lưu input của prefill 512 token để dùng lại khi đo 6D. |
+
+### Ca kiểm tra 6B
+
+Tính token prefill trả về là token sinh đầu tiên. Sau mỗi handshake token
+ra, testbench ghi ID vừa nhận và kiểm điều kiện dừng. Nếu tiếp tục, gửi đúng
+một lệnh decode `T=1` dùng lại model. Gán `L_prev` bằng `st_cache_len` sau
+handshake và dùng ID vừa nhận làm token vào. Kiểm nguồn ID bằng trace
+handshake. Golden chạy riêng với cùng prompt và điều kiện dừng. Thiết lập
+từng ca để chỉ điều kiện cần kiểm xảy ra ở lượt cuối.
+
+| Mã | Kích thích | Kết quả mong đợi |
+|---|---|---|
+| `6B-01` | Prefill `[0, 49151, 6]`, nạp model và tắt ghi logits. Đặt giới hạn 3 token và EOS ID 0 theo cấu hình SmolLM2-135M. | Một prefill rồi hai decode. Chuỗi golden là `[30, 824, 31]`, độ dài cache lần lượt là 3, 4, 5. Dừng sau token sinh thứ ba. |
+| `6B-02` | Dùng lại prompt của `6B-01`, đặt giới hạn 4 token và dùng ID 824 làm EOS riêng trong testbench cho ca này. | Prefill trả 30. Decode nhận 30 và trả 824. Testbench dừng theo EOS sau hai lệnh, khi cache dài 4. |
+| `6B-03` | Prefill 511 token đầu khi lặp danh sách `IDS` của 5F. Nạp model, đặt giới hạn 3 token và dùng EOS ID 0. Tắt ghi logits khi prefill, bật khi decode. | Prefill trả 198. Decode nhận 198 tại `L_prev=511` và trả 19. Testbench nhận token 19 rồi dừng khi `st_cache_len=512`, sau đúng hai lệnh. Dùng lại kết quả ở `6A-04`. |
+
+Trong `6B-02`, RTL tính token 824 và testbench dùng token đó để kiểm nhánh
+dừng theo EOS. Ghi rõ ID EOS dùng trong từng ca và nguồn EOS ID 0 của model.
+
+### Ca kiểm tra 6C
+
+Dùng cổng 512 bit và tham số mặc định. Mỗi ca bắt đầu từ reset hoặc từ KV
+cache do một lệnh thành công tạo ra theo bảng dưới đây. Kiểm các trường
+lỗi từ lúc lõi vào `ERROR` cho đến khi xử lý `err_clr`. Ngoài `ERROR`, các
+trường lỗi phải bằng 0. Lấy địa chỉ đầu request lỗi từ trace DDR. Khi một
+lệnh đang chạy bị lỗi, kiểm lõi dừng ghi nội bộ và DMA hoàn tất các request
+còn lại theo §5.9 trước khi lõi vào `ERROR`. Lệnh lỗi không được trả token
+hay phát `st_done`. Khi chạy lại, so phần KV cache còn hợp lệ. Nếu lệnh chạy
+lại dùng model đã nạp xong trước lỗi, kiểm DMA nạp lại hệ số layer 0.
+
+| Mã | Kích thích | Kết quả mong đợi |
+|---|---|---|
+| `6C-01` | Sau prefill `T=3` thành công, thử riêng `T=0`, `L_prev=4, T=1`, `L_prev=3, T=510`, nạp bảng với `L_prev=3`, địa chỉ không đúng alignment và địa chỉ làm vùng DDR vượt giới hạn. Thử thêm `T=0` cùng một địa chỉ sai. Xóa lỗi giữa các lần thử, sau đó decode với `L_prev=3`. | Lỗi điều kiện lệnh báo mã 1. Lỗi địa chỉ báo mã 2. Khi cả hai cùng xảy ra, mã 1 được ưu tiên. Các trường còn lại là layer 31, op 0, địa chỉ lỗi 0. Lõi không khởi động DMA và không sửa model hay KV cache. Lệnh decode cuối khớp golden và dùng lại hệ số layer 0 có sẵn. |
+| `6C-02` | Mỗi lần bắt đầu với model đã nạp thành công. Một lần yêu cầu nạp lại từ bản sao bảng mô tả có từ padding cuối khác 0. Một lần dùng bảng đúng nhưng trả lỗi cho request đọc hệ số toàn cục. Sau mỗi lần, xóa lỗi, thử một lệnh dùng lại model, rồi xóa lỗi và nạp bảng đúng để chạy lại. | Bảng sai báo mã 3, layer 31, op 1 và địa chỉ lỗi 0 sau khi kiểm hết bảng. Lỗi đọc hệ số toàn cục báo mã 5, layer 31, op 2 và địa chỉ đầu request lỗi. Sau cả hai lỗi, model mất hiệu lực. Lệnh dùng lại bị từ chối với mã 1. Lượt nạp lại khớp golden. |
+| `6C-03` | Tạo cache dài 3 rồi gửi lệnh `L_prev=2, T=3` với một ID hợp lệ, tiếp theo là ID 49152. Testbench giữ token thứ ba đang chờ ở cổng vào. Tại cạnh clock đầu tiên thấy `st_err`, hủy token đó và gửi `err_clr`. Decode lại với `L_prev=2` và một ID khác. | Lõi báo mã 4, layer 31, op 3 và địa chỉ lỗi 0. DMA không dùng ID 49152. Token thứ ba không được đi vào lệnh kế. `st_cache_len` giữ 2. K/V của hai token đầu phải giữ nguyên và vị trí kế tiếp phải chứa K/V mới khớp golden. |
+| `6C-04` | Tạo cache dài 3 rồi gửi `T=1, L_prev=3` dùng lại model. Sau khi layer 0 đã ghi K/V của token mới, trả lỗi trên một nhịp đọc DDR chưa phải nhịp cuối trong lúc layer 1 đang tính Q/K/V. Tại thời điểm lỗi, giữ một request địa chỉ đọc đã phát nhưng chưa handshake, sau đó cho request tiếp tục. Gửi `err_clr` một lần khi DMA còn xử lý giao dịch và một lần sau khi thấy `st_err`. Decode lại với `L_prev=3` và một ID khác. | Lõi báo mã 5, layer 1 và địa chỉ đầu request đọc lỗi. Đối chiếu op với descriptor đã nhận và thứ tự Q/K/V tại cạnh DDR trả lỗi. Request đang chờ handshake vẫn phải hoàn tất. `err_clr` khi DMA còn xử lý giao dịch phải bị bỏ qua. Lượt sau giữ K/V của ba token cũ và khớp golden, kể cả khi lệnh lỗi đã ghi một phần K/V ngoài ba token đó. |
+| `6C-05` | Tạo cache dài 3 rồi decode có ghi logits. Giữ phản hồi ghi đầu tiên cho đến khi DMA đã chốt địa chỉ request ghi tiếp theo và request đó còn dữ liệu chưa gửi. Chặn kênh dữ liệu ghi của request tiếp theo, trả lỗi ở phản hồi đầu tiên, rồi bỏ chặn. Xóa lỗi và chạy lại với ID khác, ghi vào cùng vùng logits. | Lõi báo mã 6, layer 31, op 15 và địa chỉ đầu request nhận phản hồi lỗi. Request ghi tiếp theo vẫn phải hoàn tất với địa chỉ, độ dài và dữ liệu đã chốt. Testbench bỏ toàn bộ logits của lệnh lỗi. Lệnh mới ghi đủ 49.152 byte khớp golden và giữ nguyên dữ liệu ngay ngoài hai đầu vùng logits. |
+| `6C-06` | Từ cache hợp lệ, reset đồng bộ lõi và DDR mô phỏng khi LM head còn giao dịch ghi chưa hoàn tất. Sau reset, thử dùng lại model, xóa lỗi rồi nạp model để chạy với `L_prev=0`. | Lõi về idle, KV cache rỗng về mặt logic, bộ đếm bằng 0 và hàng đợi DDR rỗng. Phản hồi trước reset không được xuất hiện trong lệnh mới. Lệnh dùng lại model bị từ chối với mã 1. Lượt nạp lại khớp golden. |
+
+### Ma trận DR–ca kiểm của 6A–6C
+
+| DR hoặc mục đặc tả | Mã ca | Phạm vi xác nhận |
+|---|---|---|
+| [DR-00-01 đến DR-00-02](../design/compute_core/00-ranh-gioi.md#011-trong-lõi), [DR-02-32](../design/compute_core/02-so-hoc.md#261-module-tạo-và-module-nhận), [DR-10-02 đến DR-10-03](../design/compute_core/10-quan-sat.md#102-hành-vi-kv-cache-qua-các-lượt) | `6A-01`, `6A-03`, `6A-04`, `6B-01`–`6B-03` | Model thật tại 30 layer, tập tọa độ và mã ở các biên, KV qua lệnh và kết quả tương đương khi chia lệnh. |
+| [DR-00-06 đến DR-00-08](../design/compute_core/00-ranh-gioi.md#021-quy-tắc-chung), [DR-00-27 đến DR-00-34](../design/compute_core/00-ranh-gioi.md#024-cổng-bộ-nhớ), [DR-03-61 đến DR-03-63](../design/compute_core/03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển), [DR-05-30 đến DR-05-34](../design/compute_core/05-dma.md#57-bảng-mô-tả-và-khối-hệ-số-toàn-cục) | `6A-01`, `6A-03`, `6A-04`, `6C-05` | Bố trí byte, tách đoạn, giao dịch trên cổng 512 bit, chế độ tải model và ghi logits. |
+| [§0.1.4 Vòng sinh token](../design/compute_core/00-ranh-gioi.md#014-các-trường-hợp-ở-biên), [DR-00-10, DR-00-13 đến DR-00-19](../design/compute_core/00-ranh-gioi.md#022-cổng-lệnh), [DR-00-38](../design/compute_core/00-ranh-gioi.md#025-cổng-trạng-thái), [DR-08-38 đến DR-08-39](../design/compute_core/08-bo-dieu-phoi.md#851-trả-token) | `6A-03`, `6A-04`, `6B-01`–`6B-03` | Bắt tay trả ID, độ dài cache qua các lượt và điều kiện dừng ở phía testbench. |
+| [DR-00-11 đến DR-00-15](../design/compute_core/00-ranh-gioi.md#022-cổng-lệnh), [DR-08-06 đến DR-08-12](../design/compute_core/08-bo-dieu-phoi.md#822-kiểm-tra-và-giữ-bảng), [DR-08-16 đến DR-08-18](../design/compute_core/08-bo-dieu-phoi.md#831-nhận-lệnh), [DR-00-23 đến DR-00-24](../design/compute_core/00-ranh-gioi.md#023-cổng-token) | `6C-01`–`6C-03` | Từ chối lệnh, trạng thái sau nạp lại lỗi và loại ID sai khi nhận token. |
+| [DR-00-19 đến DR-00-20](../design/compute_core/00-ranh-gioi.md#022-cổng-lệnh), [DR-00-40 đến DR-00-41](../design/compute_core/00-ranh-gioi.md#026-xung-nhịp-và-reset), [DR-05-35 đến DR-05-40](../design/compute_core/05-dma.md#59-lỗi-phản-hồi), [DR-08-40 đến DR-08-48](../design/compute_core/08-bo-dieu-phoi.md#852-dừng-và-phục-hồi) | `6C-01`–`6C-06` | Mã và vị trí lỗi, hủy/thu hồi, reset, tiền tố cache và lượt chạy lại. |
+
+## 6D–6E. Đo hiệu năng và tổng hợp toàn lõi
+
+**Đã duyệt.** [Kết quả 6D–6E](../verification/compute_core_evidence.md#6d6e-hiệu-năng-và-tổng-hợp-toàn-lõi).
+Số đo toàn lõi và báo cáo tổng hợp dùng cùng bản RTL đã đạt 6A–6C, với
+`tinyllm_core` 30 layer, cổng 512 bit và tham số mặc định. Ghi dấu vân tay nguồn và cấu
+hình trong hồ sơ từng lượt. Nếu RTL thay đổi, chạy lại các ca chức năng,
+phép đo hoặc tổng hợp bị ảnh hưởng.
+
+### Điều kiện bàn giao 6D–6E
+
+| Mốc | Điều kiện bàn giao |
+|---|---|
+| 6D | Có kết quả hiệu chuẩn DDR theo S2, đối chiếu bộ đếm với trace, và số chu kỳ cùng số byte cho từng lệnh. Kết quả decode chuẩn được đối chiếu với B0. Ghi riêng prefill 512 token, nạp lại model và ghi logits. Các lượt đo thành công khớp golden. |
+| 6E | Có script tái chạy, XDC và báo cáo tổng hợp OOC của toàn lõi. Kiểm ánh xạ DSP/BRAM/URAM, so tài nguyên với S4 và ghi các đường timing chính theo D07. |
+
+### Ca kiểm tra 6D
+
+Chạy một kênh đọc ở 300 MHz, mỗi nhịp 64 byte.
+Dùng mức danh định của S2 cho prefill và các phép so chi phí. Dùng cả bốn
+cấu hình cho decode để quan sát hai đầu dải băng thông và trường hợp DDR
+cấp dữ liệu nhanh nhưng có độ trễ yêu cầu cao.
+
+| Cấu hình | Băng thông luồng đọc dài | Từ handshake request đến handshake nhịp dữ liệu đầu |
+|---|---|---|
+| Băng thông thấp, độ trễ cao | 70% đỉnh, 13,44 GB/s | 300 chu kỳ (1 µs) |
+| Danh định | 85% đỉnh, 16,32 GB/s | 150 chu kỳ (500 ns) |
+| Băng thông cao, độ trễ thấp | 90% đỉnh, 17,28 GB/s | 30 chu kỳ (100 ns) |
+| Băng thông cao, độ trễ cao | 90% đỉnh, 17,28 GB/s | 300 chu kỳ (1 µs) |
+
+Giữ thứ tự trả dữ liệu theo giao thức cổng lõi. Giới hạn tốc độ trả các nhịp
+theo tỷ lệ của từng cấu hình. Chỉ nhận một request đọc khi mô hình có thể
+xếp đủ các nhịp của request đúng thứ tự và đặt nhịp đầu đúng độ trễ đã chọn.
+Đo thời gian request chờ `ready` riêng với độ trễ sau handshake. Giữ giới
+hạn 8 request đọc và 2 request ghi outstanding. Với các ca ghi logits,
+dùng hành vi kênh ghi mặc định của mô hình DDR, ghi lại cấu hình phản hồi
+và để lõi chờ hết phản hồi theo giao thức. Các ca backpressure và tiêm lỗi
+vẫn chạy theo kế hoạch kiểm chức năng. [Giả định S2–S3](../design/compute_core/00-ranh-gioi.md#03-giả-định-hệ-thống)
+
+| Mã | Kích thích và cách đo | Kết quả mong đợi |
+|---|---|---|
+| `6D-01` | Hiệu chuẩn bốn cấu hình DDR bằng nguồn đọc liên tục, request 4 KiB, tối đa 8 request outstanding, đích luôn nhận dữ liệu. Đếm nhịp handshake trong cửa sổ 10.000 chu kỳ liên tục sau khi luồng đọc ổn định. Ghi độ trễ nhịp đầu của từng request, số chu kỳ chờ `ready` và số request outstanding lớn nhất. | Cửa sổ ổn định có lần lượt 7.000, 8.500, 9.000 và 9.000 nhịp đọc. Mỗi request có độ trễ nhịp đầu theo cấu hình. Mọi nhịp giữ đúng thứ tự và `last`. Khi chạy toàn lõi, tiếp tục kiểm độ trễ nhịp đầu cho cả request dài và ngắn. |
+| `6D-02` | Tái dùng bộ kiểm bộ đếm 5F. Đọc các chỉ số qua `perf_*` sau mỗi lệnh đo và trước lệnh tiếp theo. So với trace ít nhất ở decode danh định và prefill 512 token. | Trace độc lập khớp `busy`, `rd_bytes`, `wr_bytes`, các bộ đếm chờ và chu kỳ từng pha. Kiểm `perf_overflow=0` và các đẳng thức ở §10.5, gồm tổng chu kỳ các pha bằng `busy` và `out=out_wait+1`. |
+| `6D-03` | Đo B0 với `T=1`, tắt ghi logits, dùng lại model và hệ số layer 0. Testbench luôn sẵn sàng gửi token vào và nhận token ra. Đo `L_prev=3` và `L_prev=511` trên bốn cấu hình DDR. Dùng token và cache do prefill tạo qua cổng như `5F-05` và `6B-03`. Có thể lặp decode với cùng `L_prev` và cùng ID sau khi lệnh trước hoàn tất, dùng lại đúng phần KV cache do prefill tạo. Đổi cấu hình DDR giữa các lệnh khi hàng đợi đã rỗng. | Mỗi lệnh đọc 136.028.800 byte, ghi 0 byte, có `out_wait=0` và trả kết quả khớp golden. Báo `busy`, ms/token, token/s, `wait_w`, `rd_gap`, `w_full` và số khe W lớn nhất. Đối chiếu từng kết quả với B0. Nếu `w_full` tăng, dùng trace xác định chu kỳ DMA chỉ bị chặn vì hết khe theo §5.4.5. |
+| `6D-04` | Ở cấu hình danh định, dùng cùng một ID và `T=1, L_prev=0`. Đo ba lượt riêng gồm dùng lại model và tắt logits, dùng lại model và bật logits, nạp lại model và tắt logits. Hai lượt dùng lại có hệ số layer 0 sẵn sàng trước khi đo. | Ba lượt trả cùng ID. Các lượt dùng lại đọc 136.028.800 byte mỗi lượt. Lượt bật logits ghi 49.152 byte khớp golden. Lượt nạp lại đọc 136.090.240 byte. Hai lượt tắt logits ghi 0 byte. Báo chênh chu kỳ với lượt dùng lại và tắt logits. |
+| `6D-05` | Đo một prefill `T=512, L_prev=0` ở cấu hình danh định, với chính chuỗi ID đã kiểm trong `6A-04`. Dùng lại model và hệ số layer 0, tắt ghi logits, cấp token và nhận kết quả ngay khi lõi sẵn sàng. | Đọc 136.355.840 byte và ghi 0 byte. So kết quả với golden. Báo `busy`, ms cho cả prefill và chu kỳ theo pha. B0 yêu cầu báo số đo prefill 512 token và để ngỏ ngưỡng thời gian. |
+
+Quy đổi `busy` ở 300 MHz thành `busy / 300000` ms cho một lệnh và
+`300000000 / busy` token/s cho decode. Khoảng B0 7,9–10,2 ms/token tương
+ứng 2.370.000–3.060.000 chu kỳ. Ghi từng kết quả nhanh hơn, trong khoảng
+hoặc vượt 10,2 ms/token. Nếu vượt mục tiêu, ghi tiêu chí chưa đạt, cấu hình
+và nguyên nhân từ trace để chủ thiết kế xem xét. Mục tiêu `w_full=0` được
+đối chiếu theo §5.4.5. Dùng §3.5 để kiểm tổng byte và §10.5 để phân tích
+chu kỳ chờ và thời gian pha.
+[Mục tiêu B0](../design/compute_core/00-ranh-gioi.md#04-quyết-định-ranh-giới-do-tinyllm-chốt)
+
+### Ca kiểm tra 6E
+
+Dùng Vivado tổng hợp OOC `tinyllm_core` trên Alveo U200
+(`xcu200-fsgd2104-2-e`) theo D09 và thứ tự nguồn RTL của bộ kiểm toàn lõi.
+XDC khai báo clock 300 MHz trên cổng `clk`, chu kỳ $1000/300$ ns. Phạm vi
+timing là các đường nội bộ lõi. Clock và ngân sách timing ở biên SoC được
+xác định khi tích hợp. [D07](../DECISIONS.md#d07-thời-điểm-chốt-đặc-tả-nội-bộ-lõi-tính-toán-tinyllm) · [D09](../DECISIONS.md#d09-hiện-thực-rtl-và-ánh-xạ-tài-nguyên-fpga)
+
+| Mã | Bước chạy | Kết quả mong đợi |
+|---|---|---|
+| `6E-01` | Tổng hợp OOC toàn `tinyllm_core` với đúng danh sách nguồn và tham số của bản đã kiểm. Ghi phiên bản Vivado, part, tham số, lệnh, XDC và log. Xuất báo cáo sử dụng tài nguyên theo hierarchy và báo cáo RAM. | Tổng hợp hoàn tất và không còn module RTL ở dạng black box. Ở mảng OS-G, có 576 DSP48E2 cho 576 PE, mỗi PE thực hiện nhân và cộng dồn trong cùng DSP theo §4.3.1. So ánh xạ BRAM/URAM với yêu cầu ở §3.2, gồm loại khối, cổng, độ sâu và byte write enable nơi áp dụng. |
+| `6E-02` | Từ cùng netlist, tổng hợp số DSP48E2, URAM288, RAMB36E2, RAMB18E2, LUT và FF. Quy đổi BRAM theo `RAMB36E2 + RAMB18E2 / 2` và đối chiếu tổng tài nguyên cần cho một SLR với S4. Xuất báo cáo clock, báo cáo timing và đường tới hạn. | Ghi tổng theo hierarchy, mức sử dụng theo S4 và nguyên nhân chênh với bảng dự tính §3.6. Ghi mọi trường hợp vượt ngân sách hoặc ánh xạ sai. Báo setup và hold slack mà công cụ cung cấp, gồm WNS/TNS, WHS/THS, số endpoint vi phạm, các đường tới hạn và đường thiếu constraint. Slack âm sau tổng hợp được dùng để chẩn đoán theo D07. Kiểm timing triển khai thực hiện sau đặt và định tuyến trên VCU118. |
+
+Bàn giao script, XDC, báo cáo sử dụng tài nguyên, báo cáo RAM và báo cáo
+timing cùng phiên bản RTL đã tổng hợp. Nếu ánh xạ sai yêu cầu hoặc vượt
+ngân sách S4, ghi tiêu chí chưa đạt để chủ thiết kế xem xét. Lưu kết quả
+6D và 6E theo mã ca trong hồ sơ kiểm chứng, kèm công cụ, lệnh, cấu hình
+và liên kết tới báo cáo.
+[Hồ sơ kiểm chứng](../verification/compute_core_evidence.md)
+
+### Ma trận DR–ca kiểm của 6D–6E
+
+| DR hoặc mục đặc tả | Mã ca | Phạm vi xác nhận |
+|---|---|---|
+| [S2–S3](../design/compute_core/00-ranh-gioi.md#03-giả-định-hệ-thống), [DR-00-27–DR-00-33](../design/compute_core/00-ranh-gioi.md#024-cổng-bộ-nhớ) | `6D-01`, `6D-03`–`6D-05` | Băng thông, độ trễ và giới hạn outstanding ở mô hình DDR dùng để đo. |
+| [DR-10-04–DR-10-33](../design/compute_core/10-quan-sat.md#103-đếm-chu-kỳ-và-lưu-lượng) | `6D-02` | Cửa sổ đo, chu kỳ, byte, đọc bộ đếm và các đẳng thức kiểm tra. |
+| [DR-00-43 · B0](../design/compute_core/00-ranh-gioi.md#04-quyết-định-ranh-giới-do-tinyllm-chốt), [DR-03-61–DR-03-63](../design/compute_core/03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển), [DR-05-21](../design/compute_core/05-dma.md#545-điều-kiện-để-ddr-không-phải-chờ) | `6D-03`–`6D-05` | Đối chiếu tốc độ decode, lưu lượng DDR, mức đầy W, prefill và hai chi phí tùy chọn. |
+| [S3–S4](../design/compute_core/00-ranh-gioi.md#03-giả-định-hệ-thống), [DR-03-64–DR-03-65](../design/compute_core/03-du-lieu-bo-nho.md#36-tổng-tài-nguyên), [DR-04-09](../design/compute_core/04-matmul-os-g.md#431-cấu-hình-dsp48e2), [D09](../DECISIONS.md#d09-hiện-thực-rtl-và-ánh-xạ-tài-nguyên-fpga) | `6E-01`, `6E-02` | Ánh xạ PE và RAM, ngân sách tài nguyên, timing và hồ sơ tái chạy OOC. |
