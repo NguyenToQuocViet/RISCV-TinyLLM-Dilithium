@@ -1,0 +1,582 @@
+% Target: about 9 pages.
+% Present one numerical contract completed step by step; no version names, no superseded choices.
+\subsection{Lượng tử hóa mô hình và quy tắc số học}
+\label{sec:tinyllm-quantization}
+
+Quy tắc số học (numerical contract) là đặc tả số nguyên của toàn bộ đường tính SmolLM2-135M: biểu
+diễn và scale của từng tensor, độ rộng bit, thứ tự làm tròn và bão hòa, thuật toán của từng hàm phi
+tuyến.
+Quy tắc phải đủ chi tiết để hai hiện thực viết độc lập, ví dụ phần mềm tham chiếu và RTL, cho cùng
+kết quả tới từng bit.
+Quy tắc được xây theo hai bước.
+Bước đầu khảo sát lượng tử hóa sau huấn luyện bằng fake-quant để chọn số bit và cách chia scale.
+Bước sau định nghĩa đường tính số nguyên, chọn dần thuật toán cho từng hàm phi tuyến cùng lúc với
+thiết kế phần cứng, và chấm chất lượng bằng một runtime chạy đúng quy tắc đó.
+Quy tắc áp dụng cho batch 1, không padding, với tổng độ dài context từ 1 tới 512 token, cả prefill
+lẫn decode.
+
+\subsubsection{Phương pháp đánh giá}
+\label{sec:tinyllm-evaluation-method}
+
+\paragraph{Mô hình tham chiếu FP32}
+
+Mốc so sánh là checkpoint SmolLM2-135M bản base ở một revision cố định, chạy bằng thư viện
+Transformers \cite{tinyllm-transformers} trên PyTorch \cite{tinyllm-pytorch}.
+Trọng số gốc lưu ở BF16 được chuyển sang FP32 để tính; việc chuyển này không làm trọng số chính xác
+hơn, nhưng làm sai số tính toán nền nhỏ hơn nhiều so với sai số do lượng tử hóa, nên mọi sai khác đo
+được chủ yếu đến từ phương án đang khảo sát.
+Mô hình chạy trên CPU với attention dạng eager, một luồng và các thuật toán tất định, để mỗi lần
+chạy cho cùng kết quả.
+Hai đường chạy của bản tham chiếu đã được đối chiếu: trên 16 lượt, logits khi decode bằng KV cache
+khớp logits khi chạy cả chuỗi trong sai số $2 \cdot 10^{-4} + 10^{-5}|x|$, và NLL do bộ chấm tính
+lệch hàm loss của Transformers dưới $4 \cdot 10^{-7}$.
+
+\paragraph{Dữ liệu calibration, selection và heldout}
+
+Dữ liệu được chia thành ba tập có vai trò tách biệt (\tabref{tab:tinyllm-datasets}).
+Tập calibration chỉ dùng để tính tham số lượng tử hóa.
+Tập selection dùng để so và chọn phương án.
+Tập heldout chỉ được chạy một lần cho quy tắc đã chốt, để xác nhận chất lượng mà không bị lệch do
+quá trình chọn; kết quả heldout không được dùng để chọn giữa các phương án.
+
+Văn bản lấy từ WikiText-2 \cite{tinyllm-wikitext}: mỗi split được tokenize liền mạch, chia thành các
+khối 512 token liên tiếp, rồi chọn 64 khối bằng một hoán vị ngẫu nhiên với seed 1234.
+Ba split train, validation và test lần lượt cấp calibration, selection và heldout.
+Câu hỏi trắc nghiệm lấy từ tập validation của PIQA \cite{tinyllm-piqa}, gồm 1.838 câu.
+Các câu được nhóm theo nội dung câu hỏi sau khi chuẩn hóa chữ hoa và khoảng trắng, rồi chia nhóm
+thành hai nửa, mỗi nửa 919 câu, để không câu hỏi nào xuất hiện ở cả selection và heldout.
+
+\begin{table}[!htb]
+  \centering
+  \caption{Ba tập dữ liệu đánh giá.}
+  \label{tab:tinyllm-datasets}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l L{4.6cm} Y@{}}
+    \toprule
+    Tập & Dữ liệu & Dùng để \\
+    \midrule
+    Calibration & WikiText-2 train: 64 cửa sổ 512 token; 8 cửa sổ chạy thêm prefill và decode & Tính scale và hệ số smoothing \\
+    Selection & WikiText-2 validation: 64 cửa sổ; PIQA: 919 câu & So sánh và chọn phương án \\
+    Heldout & WikiText-2 test: 64 cửa sổ; PIQA: 919 câu còn lại & Xác nhận một lần quy tắc đã chốt \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Thước đo chất lượng}
+
+Chất lượng được đo bằng ba thước đo trên cùng token đầu vào cho mọi phương án:
+\begin{itemize}
+  \item \textbf{PPL toàn cửa sổ.}
+    Perplexity (PPL) là $\exp$ của NLL trung bình mỗi token đích, càng thấp càng tốt.
+    Mỗi cửa sổ 512 token cho 511 token đích; NLL được cộng trên cả 64 cửa sổ, tổng 32.704 token
+    đích, trước khi lấy $\exp$.
+  \item \textbf{PIQA.}
+    Mỗi câu có một mục tiêu và hai cách làm.
+    Theo định nghĩa task PIQA của lm-evaluation-harness \cite{tinyllm-lmeval}, prompt gồm chữ
+    \texttt{Question:}, mục tiêu, một dấu xuống dòng và chữ \texttt{Answer:}; mô hình chấm tổng
+    log-likelihood của các token đáp án nối sau prompt, đáp án có tổng cao hơn được chọn và khi hòa
+    chọn đáp án đầu.
+    Thước đo là số câu đúng trên 919.
+  \item \textbf{PPL khi decode.}
+    Mỗi cửa sổ được chia thành $p$ token prompt và 64 token tiếp theo, với $p = 32$ cho prompt ngắn
+    và $p = 448$ cho context gần giới hạn 512.
+    Chỉ 64 token sau prompt được chấm, kể cả token đầu tiên ngay sau prompt, trên cả 64 cửa sổ, tức
+    4.096 token đích mỗi chế độ.
+    Logits được lấy từ lần chạy cả chuỗi.
+    Điều này hợp lệ vì đường decode bằng KV cache phải cho cùng mã logits tới từng bit; điều kiện đó
+    được kiểm riêng bằng cách chạy KV cache thật trên 8 cửa sổ ở cả hai chế độ.
+\end{itemize}
+Tỷ lệ chọn cùng token với FP32 và độ lệch phân bố KL chỉ dùng để chẩn đoán, không thay cho ba thước
+đo trên.
+
+\paragraph{Ngưỡng chất lượng}
+
+Một phương án đạt khi PPL toàn cửa sổ và PPL của từng chế độ decode không vượt quá $1{,}05$ lần PPL
+của FP32 trên cùng tập, và PIQA mất tối đa 20 câu đúng trên 919 câu selection, hoặc giảm không quá 2
+điểm phần trăm, tức 18 câu, trên heldout.
+Ngoài ra, decode bằng KV cache phải cho mã logits khớp từng bit với chạy cả chuỗi và giữ nguyên các
+mã K, V đã có trong cache.
+
+\subsubsection{Khảo sát PTQ và lựa chọn cấu hình W8A12KV8 SmoothQuant}
+\label{sec:tinyllm-ptq}
+
+\paragraph{Fake-quant và calibration}
+
+Bản khảo sát chèn fake-quant của PyTorch vào mô hình FP32 tại bốn loại điểm: trọng số và đầu vào của
+cả 211 Linear, gồm 210 Linear của decoder và LM head; key sau RoPE và value sau Linear V, ngay trước
+khi ghi vào cache.
+Mọi phép khác, gồm hàm phi tuyến, cộng residual và cộng dồn, vẫn chạy bằng FP32.
+Lượng tử hóa là đối xứng với làm tròn tới số chẵn gần nhất.
+Trọng số dùng scale tĩnh theo hàng ra; embedding và LM head dùng chung một ma trận trọng số đã lượng
+tử hóa.
+K và V dùng scale tĩnh theo từng KV head của mỗi layer.
+Activation đầu vào Linear thử nhiều cách chia scale và số bit.
+Tham số được tính một lần trên tập calibration rồi giữ cố định khi đánh giá.
+Ngoài 64 cửa sổ chạy cả chuỗi, tập calibration còn chạy 8 cửa sổ theo đúng hai chế độ prefill và
+decode, để thống kê của K, V và activation có cả trường hợp decode.
+
+\paragraph{Các cấu hình đã khảo sát}
+
+\tabref{tab:tinyllm-ptq} tóm tắt các cấu hình.
+Mỗi cấu hình được chấm PPL toàn cửa sổ trước; chỉ cấu hình qua ngưỡng PPL mới được chấm PIQA và
+decode.
+Ở giai đoạn khảo sát, decode được chấm trên 8 cửa sổ.
+
+\begin{table}[!tbp]
+  \centering
+  \caption{Kết quả khảo sát PTQ bằng fake-quant trên selection. Mốc FP32: PPL 22,575; PIQA 625/919.}
+  \label{tab:tinyllm-ptq}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l Y r c c c@{}}
+    \toprule
+    Cấu hình & Activation & PPL & PIQA & Decode $p{=}32$ / $448$ & Đạt \\
+    \midrule
+    W8A8KV8 & per-tensor, MinMax & 51,70 (+129\%) & --- & --- & không \\
+    W8A8KV8 & per-tensor, histogram & 165,7 (+634\%) & --- & --- & không \\
+    W8A8KV8 & per-tensor, percentile 99,99\% & 177,7 (+687\%) & --- & --- & không \\
+    W8A8KV8 & động theo token & 24,25 (+7,4\%) & --- & --- & không \\
+    W8A12KV8 & per-tensor & 24,18 (+7,1\%) & --- & --- & không \\
+    W8A16KV8 & per-tensor & 22,76 (+0,8\%) & 616 & +1,8\% / +0,4\% & có \\
+    W4A16KV8 & per-tensor & 51,36 (+128\%) & --- & --- & không \\
+    W8A8KV8 & theo kênh vào & 23,12 (+2,4\%) & 612 & +2,5\% / +2,6\% & có \\
+    W8A12KV8 & theo kênh vào & 22,88 (+1,3\%) & 619 & +1,0\% / +1,6\% & có \\
+    W8A8KV8 & SmoothQuant, $\alpha = 0{,}9$ & 23,96 (+6,1\%) & --- & --- & không \\
+    \textbf{W8A12KV8} & \textbf{SmoothQuant, $\boldsymbol{\alpha = 0{,}5}$} & \textbf{22,76 (+0,8\%)} & \textbf{619} & \textbf{+0,6\% / +0,8\%} & \textbf{có} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Activation 8 bit với một scale cho cả tensor làm PPL tăng hơn hai lần.
+Nguyên nhân là các kênh ngoại lai đã nêu ở \secref{sec:tinyllm-quant-background}.
+Ở đầu vào Linear down của layer 11, scale MinMax của A8 bằng 19,57, nên 99,998\% phần tử khác 0 bị
+làm tròn về 0 trên cửa sổ chẩn đoán.
+Cắt bớt miền giá trị bằng histogram hay percentile làm PPL tệ hơn, gợi ý rằng các giá trị ngoại lai
+mang thông tin cần giữ.
+Scale động theo từng token và activation 12 bit per-tensor đều trượt sát ngưỡng, khoảng 7\%.
+Trọng số 4 bit trượt xa ngưỡng ngay cả khi activation 16 bit, nên trọng số được giữ 8 bit.
+
+Ba hướng qua được ngưỡng.
+Activation 16 bit per-tensor đạt nhưng tốn nhiều bit nhất.
+Scale theo kênh vào đạt cả ở 8 bit, nhưng như \eqref{eq:tinyllm-int-dot} đã chỉ ra, scale khác nhau
+theo chiều cộng không tách được ra khỏi tích vô hướng, nên datapath số nguyên phải đổi scale từng
+kênh trước khi nhân hoặc lưu thêm hệ số riêng.
+SmoothQuant 8 bit trượt ở mọi giá trị $\alpha$ đã thử: lưới 13 giá trị từ 0,2 tới 1,0 được sàng lọc
+trên 8 cửa sổ, và ba giá trị tốt nhất được chấm đủ 64 cửa sổ, trong đó $\alpha = 0{,}9$ tốt nhất
+nhưng vẫn tăng 6,1\%.
+SmoothQuant với activation 12 bit và $\alpha = 0{,}5$ cho chất lượng ngang activation 16 bit.
+
+\paragraph{Lý do chọn W8A12KV8 SmoothQuant}
+
+Cấu hình W8A12KV8 SmoothQuant được chọn làm nền cho quy tắc số học vì ba lý do:
+\begin{itemize}
+  \item \textbf{Chất lượng.}
+    Đây là cấu hình có khoảng dư lớn nhất trong các cấu hình đạt có activation không quá 12 bit,
+    ngang với activation 16 bit mà mỗi toán hạng hẹp hơn 4 bit.
+  \item \textbf{Phù hợp với tích vô hướng số nguyên.}
+    Sau smoothing, activation dùng một scale per-tensor, đúng điều kiện của
+    \eqref{eq:tinyllm-int-dot}.
+    Hệ số smoothing theo kênh được nhân sẵn vào trọng số và gộp vào phép đứng trước, nên không thêm
+    phép tính nào trên đường dữ liệu.
+  \item \textbf{Tách hiệu chỉnh khỏi phần cứng.}
+    Giá trị $\alpha$, vector $s$ và mọi scale được tính trên máy tính.
+    Phần cứng chỉ nhận bộ mã trọng số và hệ số đã xuất, nên có thể thay bộ tham số mà không sửa RTL,
+    miễn là các giá trị nằm trong miền biểu diễn đã quy định.
+\end{itemize}
+Activation 8 bit vẫn là hướng giảm bit cho các bước sau; nếu PTQ không đủ chất lượng, có thể xét QAT
+theo đúng quy tắc số học của datapath.
+
+\subsubsection{Biểu diễn số và các phép tính nền}
+\label{sec:tinyllm-number-format}
+
+\paragraph{Mã, scale và độ rộng bit tại các biên tensor}
+
+Mỗi giá trị thực $v$ được biểu diễn bằng mã nguyên $q$ và scale $\delta > 0$ với
+$v = \delta \cdot q$; mọi zero-point đều bằng 0.
+Ký hiệu S$b$ là mã có dấu bù hai $b$ bit dùng đủ miền $[-2^{b-1}, 2^{b-1}-1]$, kể cả mã âm nhỏ nhất;
+U$b$ là mã không dấu $b$ bit.
+Quy tắc gọi \emph{biên} (boundary) là tensor mà một phép xuất ra và phép kế tiếp nhận vào.
+Mỗi biên có tên, định dạng và scale cố định, do một tệp cấu hình xuất cùng bộ tham số quy định.
+Mô hình có 453 biên, gồm 15 biên mỗi layer và ba biên chung là đầu ra embedding, đầu ra RMSNorm cuối
+và logits: 122 biên S8, 211 biên S12 và 120 biên S16.
+\tabref{tab:tinyllm-formats} liệt kê định dạng của các loại biên và dữ liệu lưu, còn
+\figref{fig:tinyllm-int-flow} cho thấy vị trí của chúng trên đường tính.
+
+\begin{figure}[!tbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm,
+      op/.style={blkw,minimum height=0.7cm,minimum width=3.0cm,font=\footnotesize},
+      mem/.style={blk,fill=black!10,minimum height=0.7cm,minimum width=1.9cm,font=\footnotesize},
+      add/.style={draw,thick,circle,inner sep=0.6pt,font=\small},
+      fmt/.style={font=\scriptsize,anchor=west},
+      ttl/.style={font=\footnotesize\bfseries}]
+    % ---------------- attention branch ----------------
+    \node[ttl] at (0,0.75) {Nhánh attention};
+    \node[lbl] (ra0) at (0,0) {residual S16};
+    \node[op] (an) at (0,-1.0) {RMSNorm (R192)};
+    \node[op] (aqkv) at (0,-2.3) {Q, K, V: W8, tổng S30};
+    \node[op] (arope) at (0,-3.6) {RoPE: $C$, $S$ 16 bit};
+    \node[op] (aqk) at (0,-4.9) {QK: tổng S22};
+    \node[op] (aexp) at (0,-6.2) {bảng mũ $T_h$};
+    \node[op,align=center] (apv) at (0,-7.6) {PV: tổng S25\\chuẩn hóa $R_h$, $k_h$};
+    \node[op] (ao) at (0,-9.0) {O: W8, tổng S30};
+    \node[add] (aadd) at (0,-10.1) {$+$};
+    \node[lbl] (ra1) at (0,-10.75) {residual S16};
+    \node[mem,align=center] (kv) at (3.8,-5.55) {KV cache\\K8, V8};
+    \draw[arr] (ra0) -- (an);
+    \draw[arr] (an) -- node[fmt] {A12} (aqkv);
+    \draw[arr] (aqkv) -- node[fmt] {Q, K S8} (arope);
+    \draw[arr] (arope) -- node[fmt] {Q S8} (aqk);
+    \draw[arr] (aqk) -- node[fmt] {điểm S8} (aexp);
+    \draw[arr] (aexp) -- node[fmt] {$E$ U8} (apv);
+    \draw[arr] (apv) -- node[fmt] {context S12} (ao);
+    \draw[arr] (ao) -- node[fmt] {S16} (aadd);
+    \draw[arr] (aadd) -- (ra1);
+    \draw[arr] (aqkv.east) -| node[font=\scriptsize,pos=0.75,right] {V8} (4.4,-5.2);
+    \draw[arr] (arope.east) -| node[font=\scriptsize,pos=0.6,left] {K8} (3.2,-5.2);
+    \draw[arr] ($(kv.west)+(0,0.18)$) -- (1.95,-5.37) |- (aqk.east);
+    \draw[arr] ($(kv.west)+(0,-0.18)$) -- (1.95,-5.73) |- (apv.east);
+    \draw[arr] (ra0.west) -- (-2.0,0) |- (aadd.west);
+    \node[font=\scriptsize,align=left,anchor=west] at (0.3,-10.15) {căn hai nhánh với 8 bit phần lẻ};
+    % ---------------- FFN branch ----------------
+    \node[ttl] at (7.3,0.75) {Nhánh FFN};
+    \node[lbl] (rb0) at (7.3,0) {residual S16};
+    \node[op] (bn) at (7.3,-1.0) {RMSNorm (R192)};
+    \node[op] (bgu) at (7.3,-2.3) {gate, up: W8, tổng S30};
+    \node[op] (bsi) at (7.3,-3.6) {bảng SiLU $Y_\ell$};
+    \node[op] (bmul) at (7.3,-4.9) {tích $\sigma\, q_u$: S24};
+    \node[op] (bdn) at (7.3,-6.2) {down: W8, tổng S30};
+    \node[add] (badd) at (7.3,-7.3) {$+$};
+    \node[lbl] (rb1) at (7.3,-7.95) {residual S16};
+    \draw[arr] (rb0) -- (bn);
+    \draw[arr] (bn) -- node[fmt] {A12} (bgu);
+    \draw[arr] (bgu) -- node[fmt] {gate S12} (bsi);
+    \draw[arr] (bsi) -- node[fmt] {SiLU S12} (bmul);
+    \draw[arr] (bmul) -- node[fmt] {product S12} (bdn);
+    \draw[arr] (bdn) -- node[fmt] {S16} (badd);
+    \draw[arr] (badd) -- (rb1);
+    \draw[arr] (bgu.east) -- (9.3,-2.3) |- node[font=\scriptsize,pos=0.25,right] {up S12} (bmul.east);
+    \draw[arr] (rb0.west) -- (5.3,0) |- (badd.west);
+    % ---------------- embedding and LM head ----------------
+    \node[ttl] at (12.9,0.75) {Embedding và LM head};
+    \node[lbl] (ct0) at (12.9,0) {token ID};
+    \node[op] (cemb) at (12.9,-1.0) {embedding: hàng W8};
+    \node[lbl] (cl0) at (12.9,-2.25) {vào layer 0};
+    \node[lbl] (cr) at (12.9,-3.6) {residual S16 của layer cuối};
+    \node[op] (cn) at (12.9,-4.6) {RMSNorm cuối (R192)};
+    \node[op] (clm) at (12.9,-5.9) {LM head: W8, tổng S30};
+    \node[op] (cam) at (12.9,-7.2) {argmax};
+    \node[lbl] (ct1) at (12.9,-8.2) {token ID};
+    \draw[arr] (ct0) -- (cemb);
+    \draw[arr] (cemb) -- node[fmt] {S8} (cl0);
+    \draw[arr] (cr) -- (cn);
+    \draw[arr] (cn) -- node[fmt] {A12} (clm);
+    \draw[arr] (clm) -- node[fmt] {logits S8} (cam);
+    \draw[arr] (cam) -- (ct1);
+  \end{tikzpicture}}
+  \caption{Đường tính số nguyên của một decoder layer, embedding và LM head. Nhãn cạnh mũi tên là
+  định dạng tại biên; mỗi khối kết thúc bằng một phép requant về định dạng đó, trừ bảng mũ và bảng
+  SiLU vốn cho mã trực tiếp.}
+  \label{fig:tinyllm-int-flow}
+\end{figure}
+
+\begin{table}[!tbp]
+  \centering
+  \caption{Định dạng của trọng số, KV cache và các biên tensor.}
+  \label{tab:tinyllm-formats}
+  \small
+  \begin{tabularx}{\linewidth}{@{}L{5.2cm} c L{3.4cm} Y@{}}
+    \toprule
+    Dữ liệu & Mã & Scale & Ghi chú \\
+    \midrule
+    Trọng số Linear của decoder & S8 & theo hàng ra & đã nhân hệ số smoothing \\
+    Trọng số embedding và LM head & S8 & theo hàng (token) & một bộ mã chung \\
+    Đầu ra embedding & S8 & per-tensor & \\
+    Residual & S16 & per-tensor & ghi đè sau mỗi nhánh \\
+    Đầu vào Linear: RMSNorm ra, context, product & S12 & per-tensor trên $x/s$ & đi thẳng vào MAC \\
+    Q, K sau Linear, trước RoPE & S8 & theo head & \\
+    Q sau RoPE; điểm QK & S8 & theo query head & điểm đã gộp $1/\sqrt{d_h}$ \\
+    KV cache: K sau RoPE, V & S8 & theo KV head, mỗi layer & lượng tử hóa một lần \\
+    Đầu ra O, down & S16 & per-tensor & \\
+    Đầu ra gate, up; mã SiLU & S12 & per-tensor & \\
+    Logits & S8 & per-tensor & cùng scale để so sánh \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Gộp smoothing vào trọng số}
+
+Trong mỗi layer, Q, K, V cùng nhận một đầu vào, gate và up cùng nhận một đầu vào.
+Mỗi nhóm Linear $G$ nhận chung một tensor dùng chung một vector smoothing
+\begin{equation}
+  s_G[i] = \frac{x_{\max}[i]^{\alpha}}{w_{\max,G}[i]^{1-\alpha}}, \qquad \alpha = 0{,}5,
+  \label{eq:tinyllm-shared-smooth}
+\end{equation}
+với $x_{\max}[i]$ là giá trị tuyệt đối lớn nhất của kênh $i$ trên tập calibration và $w_{\max,G}[i]$
+là giá trị tuyệt đối lớn nhất của cột $i$ trên mọi ma trận trong nhóm.
+O và down có vector riêng; LM head không dùng smoothing vì dùng chung trọng số với embedding.
+Dùng chung $s_G$ thì cả nhóm có cùng đầu vào $x/s_G$ và cùng scale A12, nên chỉ cần lưu một bản đầu
+vào cho cả nhóm.
+Máy tính chuẩn bị trọng số $W'[o,i] = W[o,i] \cdot s[i]$ rồi lượng tử hóa thành W8 theo hàng.
+
+Phép chia đầu vào cho $s$ không có mặt trên đường dữ liệu.
+SmoothQuant đề xuất gộp hệ số smoothing vào phép đứng trước \cite{tinyllm-smoothquant}; trong quy
+tắc số học, phép đứng trước là phép requant cuối của khối tạo ra đầu vào A12: hệ số gamma của
+RMSNorm với Q, K, V, gate, up; hệ số chuẩn hóa của PV với O; hệ số của phép nhân hai nhánh FFN với
+down.
+Mỗi khối này vốn đã có một phép nhân--dịch theo phần tử, nên gộp smoothing không thêm phép tính và
+bớt được một lần làm tròn ở mỗi đầu vào Linear.
+Mã A12 đi thẳng vào MAC.
+
+\paragraph{Phép MAC và accumulator}
+
+Linear tính $a[m,o] = \sum_i q_A[m,i]\, q_W[o,i]$ với scale $\delta_A \delta_W[o]$.
+Mỗi tích A12 $\times$ W8 nằm trong $[-262.016,\ 262.144]$ và cần 20 bit.
+Tổng dài nhất có 1.536 tích, ở Linear down, nên mọi tổng có trị tuyệt đối nhỏ hơn
+$1.536 \cdot 2^{18} < 2^{29}$ và vừa 30 bit có dấu.
+Mỗi tích được tính chính xác, phép cộng không làm tròn, không bão hòa, nên thứ tự cộng không ảnh
+hưởng kết quả và phần cứng được tự do chọn dataflow.
+Hai phép nhân ma trận của attention cũng được tính chính xác: QK cộng 64 tích S8 $\times$ S8, cần 22
+bit; PV cộng tối đa 512 tích U8 $\times$ S8, cần 25 bit.
+
+\paragraph{Requantization bằng nhân và dịch}
+
+Theo cách của suy luận chỉ dùng số nguyên \cite{tinyllm-integeronly}, mọi phép đổi scale dùng một hệ
+số thực $c$ được máy tính chuyển thành cặp số nguyên $(M, s)$ với độ chính xác $p$ bit: viết
+$c = f \cdot 2^{e}$ với $0{,}5 \le |f| < 1$, rồi đặt $M = \mathrm{RNE}(f \cdot 2^{p})$ và
+$s = p - e$.
+Ở đây RNE là làm tròn tới số nguyên gần nhất, khi đúng nửa thì chọn số chẵn, ví dụ
+$\mathrm{RNE}(0{,}5) = 0$, $\mathrm{RNE}(1{,}5) = 2$, $\mathrm{RNE}(-1{,}5) = -2$.
+Phép dịch phải có làm tròn $\mathrm{rshift\_RNE}(n, s) = \mathrm{RNE}(n / 2^{s})$ được định nghĩa
+trên trị tuyệt đối rồi gắn lại dấu, không dùng phép dịch số học của ngôn ngữ lập trình vốn làm tròn
+xuống.
+Requant của mã $a$ về định dạng đích $F$ là
+\begin{equation}
+  q = \mathrm{sat}_F\big(\mathrm{rshift\_RNE}(a \cdot M,\ s)\big),
+  \label{eq:tinyllm-requant}
+\end{equation}
+trong đó tích $a \cdot M$ được giữ đủ rộng, và $\mathrm{sat}_F$ đưa giá trị ngoài miền về mã biên
+gần nhất.
+Mỗi kết quả chỉ được làm tròn một lần và bão hòa một lần.
+Với đầu ra Linear, hệ số theo hàng là $c[o] = \delta_A \delta_W[o] / \delta_{\mathrm{out}}$.
+Các phép đổi scale thông thường dùng $p = 16$; hai hệ số của RMSNorm cần độ chính xác cao hơn và
+dùng $p = 24$.
+
+\paragraph{KV cache và cộng residual}
+
+K sau RoPE và V sau Linear được lượng tử hóa một lần về S8 với scale riêng của từng KV head ở mỗi
+layer, và cache chỉ lưu 3 KV head chứ không nhân bản theo 9 query head.
+Khi thêm token mới, các mã cũ trong cache giữ nguyên, nên sai số không tích lũy theo số lượt decode.
+Token thứ $j$ của một lượt có vị trí $p = L_{\mathrm{prev}} + j$, với
+$L_{\mathrm{prev}} + T \le 512$.
+Causal mask là một điều kiện hợp lệ riêng, key ở vị trí $l$ hợp lệ khi $l \le p$, chứ không phải một
+mã điểm đặc biệt mang nghĩa âm vô cùng; key bị che không tham gia vào giá trị lớn nhất và tổng của
+softmax.
+
+Residual dùng mã S16 với scale per-tensor $\delta_R$.
+Hai nhánh của phép cộng, residual cũ $q_L$ và đầu ra $q_R$ của O hoặc down, có scale khác nhau.
+Mỗi nhánh được requant về scale $\delta_R$ với $g = 8$ bit phần lẻ, rồi hai nhánh được cộng chính
+xác và làm tròn một lần:
+\begin{equation}
+  q_{\mathrm{new}} = \mathrm{sat}_{S16}\Big(\mathrm{rshift\_RNE}\big(\mathrm{requant}(q_L;\ c_L 2^{8}) + \mathrm{requant}(q_R;\ c_R 2^{8}),\ 8\big)\Big),
+  \label{eq:tinyllm-residual-rule}
+\end{equation}
+với $c_L = \delta_L/\delta_R$ và $c_R = \delta_{\mathrm{right}}/\delta_R$.
+Nếu làm tròn riêng từng nhánh về mã residual, sai số có thể tới 1 LSB khi đầu ra O hoặc down nhỏ hơn
+residual hàng trăm lần.
+Với 8 bit phần lẻ, sai số làm tròn của mỗi nhánh chỉ còn tối đa $2^{-9}$ LSB, nhỏ so với 0,5 LSB của
+lần làm tròn cuối.
+
+\subsubsection{Hàm phi tuyến số nguyên}
+\label{sec:tinyllm-integer-nonlinear}
+
+Thuật toán số nguyên của các hàm phi tuyến không được chọn riêng lẻ, mà được chọn trong lúc thiết kế
+matmul engine, bộ nhớ và lịch thực thi, để mỗi hàm khớp với đường dữ liệu quanh nó.
+Các hướng được xét gồm tính hàm ngay khi dữ liệu đi ra khỏi mảng, gộp hệ số vào phép requant hay
+trọng số kề bên, và lùi phép chuẩn hóa tới chỗ rẻ hơn.
+Mỗi thay đổi được chấm riêng trên selection bằng runtime số nguyên trước khi gộp với các thay đổi
+khác, vì fake-quant không mô phỏng đúng làm tròn, bão hòa và việc gộp hệ số.
+Các thuật toán dưới đây là kết quả cuối cùng.
+
+\paragraph{RMSNorm}
+
+Với vector $x$ gồm 576 mã residual S16 (hoặc mã embedding S8 ở layer đầu), RMSNorm tính chính xác
+tổng bình phương $Q_t = \sum_k x_k^2 < 2^{40}$.
+Trung bình cộng epsilon được biểu diễn bằng mã
+$t = \mathrm{RNE}(Q_t M_t / 2^{s_t}) + \epsilon_{\mathrm{code}}$ có 40 bit phần lẻ, trong đó
+$(M_t, s_t)$ gộp cả $\delta_X^2$ và phép chia cho 576.
+Nghịch căn của $t$ được tính bằng chuẩn hóa số mũ và nội suy tuyến tính trên bảng R192 gồm 193 nút:
+\begin{equation}
+  v_i = \min\!\Big(16.383,\ \mathrm{RNE}\big(2^{14}/\sqrt{1 + i/64}\big)\Big), \quad i = 0 \ldots 192 .
+  \label{eq:tinyllm-r192}
+\end{equation}
+Gọi $\ell$ là vị trí bit 1 cao nhất của $t$ trừ 40 và $e_t = \lfloor \ell/2 \rfloor$.
+Mã $m = \mathrm{RNE}(t / 2^{24 + 2e_t})$, chặn trong $[2^{16}, 2^{18})$, biểu diễn phần định trị
+trong $[1, 4)$.
+Mười bit thấp của $m - 2^{16}$ là phần lẻ $f$, các bit cao là chỉ số đoạn $h$ trong 192 đoạn bằng
+nhau, và
+\begin{equation}
+  u_t = \mathrm{RNE}\Big(\frac{(1024 - f)\, v_h + f\, v_{h+1}}{1024}\Big), \qquad
+  u_t \cdot 2^{-14 - e_t} \approx \frac{1}{\sqrt{t \cdot 2^{-40}}}.
+  \label{eq:tinyllm-rms-interp}
+\end{equation}
+Đầu ra là
+$y_k = \mathrm{sat}_{S12}\big(\mathrm{rshift\_RNE}(x_k\, u_t\, M_\gamma[k],\ s_\gamma[k] + 14 +
+e_t)\big)$, trong đó $(M_\gamma[k],
+s_\gamma[k])$ gộp gamma, smoothing của các Linear nhận và các scale.
+Thuật toán chỉ cần một phép cộng dồn chính xác, không có phép chia, không lặp Newton, và mỗi đầu ra
+chỉ làm tròn một lần.
+Cặp $(u_t, e_t)$ dùng chung cho cả 576 kênh của token, và bảng 193 nút U14 dùng chung cho cả 61
+RMSNorm của mô hình.
+Tổng bình phương có thể được cộng dồn ngay khi residual được ghi, như phần cứng làm ở
+\secref{sec:tinyllm-postprocess}.
+
+\paragraph{RoPE}
+
+Hệ số quay được lưu dưới dạng mã 16 bit $C[p,j] = \mathrm{RNE}(32.767 \cos(p\,\theta_j))$ và
+$S[p,j] = \mathrm{RNE}(32.767 \sin(p\,\theta_j))$ cho mọi vị trí $p < 512$ và cặp $j < 32$, với
+scale $1/32.767$.
+Với cặp $a = x_j$, $b = x_{j+32}$ của Q hoặc K trước khi quay,
+\begin{equation}
+  n_0 = aC - bS, \quad n_1 = bC + aS, \qquad x'_j = \mathrm{RNE}(n_0 / 32.767), \quad x'_{j+32} = \mathrm{RNE}(n_1 / 32.767),
+  \label{eq:tinyllm-rope-int}
+\end{equation}
+trong đó các tích và tổng được giữ chính xác.
+Kết quả quay sau đó được requant về Q sau RoPE (S8 theo query head) hoặc về mã K của cache.
+Bảng hệ số loại bỏ việc tính sin, cos lúc suy luận.
+Scale $1/32.767$ biểu diễn chính xác giá trị 1, nên ở vị trí 0 phép quay là phép đồng nhất.
+Phép chia cho hằng số 32.767 có quy tắc làm tròn xác định.
+Phần cứng được phép tạo $C$, $S$ theo cách khác, miễn là mọi mã trùng với bảng.
+
+\paragraph{Softmax}
+
+Điểm QK của query head $h$ là $\mathrm{sat}_{S8}(\mathrm{requant}(A_{QK},\ c_h))$, trong đó $A_{QK}$
+là tích vô hướng của mã Q và K, còn hệ số $c_h$ đã gộp cả $1/\sqrt{d_h} = 1/8$.
+Trên các key hợp lệ của một hàng, softmax tính
+\begin{equation}
+  m = \max_l x_l, \quad d_l = m - x_l, \quad
+  E_l = \begin{cases} T_h[d_l] & d_l < 128,\\ 0 & d_l \ge 128, \end{cases} \quad
+  S = \sum_l E_l,
+  \label{eq:tinyllm-softmax-int}
+\end{equation}
+với $T_h[d] = \mathrm{RNE}(255\, e^{-\delta_h d})$ là bảng mũ 128 ô U8 của từng query head, tính sẵn
+trên máy tính từ scale điểm $\delta_h$.
+Vì $T_h[0] = 255$, tổng $S$ nằm trong $[255,\ 130.560]$ và vừa U17.
+Giá trị mũ $E$ chưa chuẩn hóa đi thẳng vào PV: $A[h,d] = \sum_l E_l\, q_V[l,d]$.
+Mỗi hàng chỉ chuẩn hóa một lần, sau PV:
+\begin{equation}
+  k_h = \lfloor \log_2 S \rfloor + 5, \quad R_h = \mathrm{RNE}\big(4.095 \cdot 2^{k_h} / S\big), \quad U = \mathrm{rshift\_RNE}(A\, R_h,\ k_h) \approx 4.095\, A / S,
+  \label{eq:tinyllm-pv-norm}
+\end{equation}
+nên $U$ mang scale của xác suất 12 bit.
+Cuối cùng $U$ được requant về context S12 bằng hệ số theo head và chiều, trong đó đã gộp smoothing
+của O.
+Thuật toán không tính và không lưu xác suất.
+Giá trị mũ chỉ làm tròn một lần từ hàm mũ thực, với sai số tối đa 0,5 mã, và phép tra bảng không cần
+phép nhân để tính chỉ số.
+Số phép chuẩn hóa mỗi token giảm từ một phép cho mỗi key xuống một phép cho mỗi head và chiều, và
+phép chia $4.095 \cdot 2^{k_h}/S$ chỉ chạy một lần cho mỗi hàng.
+
+\paragraph{SiLU}
+
+Vì đầu ra gate là mã S12, mọi đầu vào có thể của SiLU nằm trong 4.096 mã.
+Mỗi layer $\ell$ có một bảng $Y_\ell$ gồm 4.096 mã S12, tính sẵn bằng FP64 từ hàm thực:
+\begin{equation}
+  Y_\ell[x + 2.048] = \mathrm{sat}_{S12}\Big(\mathrm{RNE}\big(\mathrm{SiLU}(x\, \delta_{\mathrm{gate}}) / \delta_{\mathrm{SiLU}}\big)\Big), \quad x = -2.048 \ldots 2.047 .
+  \label{eq:tinyllm-silu-lut}
+\end{equation}
+Mã SiLU $\sigma = Y_\ell[q_g + 2.048]$ nhân với mã up thành tích chính xác $P = \sigma\, q_u$ (S24),
+rồi được requant về S12 bằng hệ số theo kênh đã gộp smoothing của down.
+Bảng không có sai số xấp xỉ ngoài một lần làm tròn từ hàm thực, kể cả ở hai đuôi, và cho phép đối
+chiếu trực tiếp mọi mã.
+Mỗi layer cần một bảng riêng vì scale của gate và của SiLU khác nhau theo layer; 30 bảng chiếm
+184.320 byte khi xếp sát.
+
+\paragraph{Embedding, logits và chọn token}
+
+Embedding đọc hàng của token trong bộ mã W8 dùng chung, kèm scale riêng của hàng đó, rồi đổi về mã
+S8 của đầu ra embedding bằng hệ số $\delta_W[v]/\delta_{\mathrm{emb}}$ của hàng.
+LM head dùng chính bộ mã này với đầu vào A12 không smoothing.
+Tổng của mỗi hàng ra có scale riêng $\delta_A \delta_W[o]$, nên mọi logit được requant về một scale
+chung S8 trước khi so sánh.
+Token được chọn bằng greedy argmax trên mã logits; khi nhiều token có cùng logit lớn nhất, token có
+ID nhỏ nhất được chọn.
+
+\subsubsection{Kết quả chất lượng}
+\label{sec:tinyllm-quality}
+
+\tabref{tab:tinyllm-quality} so sánh FP32, fake-quant của cấu hình W8A12KV8 SmoothQuant và quy tắc
+số học đầy đủ, được chạy bằng runtime số nguyên.
+Trên selection, quy tắc số học đạt cả bốn ngưỡng: PPL toàn cửa sổ tăng 3,65\%, PPL decode tăng
+2,91\% với prompt 32 token và 3,69\% với prompt 448 token, PIQA đạt 606 câu.
+Phần chênh so với fake-quant đến từ những gì fake-quant không mô phỏng: lượng tử hóa tại các biên
+trung gian, thuật toán số nguyên của các hàm phi tuyến và các bước làm tròn.
+Cả 16 lượt decode bằng KV cache trên 8 cửa sổ cho mã logits khớp từng bit với chạy cả chuỗi và giữ
+nguyên các mã K, V đã có.
+
+\begin{table}[!tbp]
+  \centering
+  \caption{Chất lượng trên selection và heldout. Số trong ngoặc là tỷ lệ so với FP32 trên cùng tập.}
+  \label{tab:tinyllm-quality}
+  \small
+  \begin{tabularx}{\linewidth}{@{}Y r c r r@{}}
+    \toprule
+    Phương án & PPL & PIQA & Decode, $p = 32$ & Decode, $p = 448$ \\
+    \midrule
+    \multicolumn{5}{@{}l}{\textit{Selection}} \\
+    FP32 & 22,575 & 625 & 32,031 & 15,957 \\
+    Fake-quant W8A12KV8 SmoothQuant & 22,759 (1,008) & 619 & --- & --- \\
+    \textbf{Quy tắc số học} & \textbf{23,399 (1,037)} & \textbf{606} & \textbf{32,963 (1,029)} & \textbf{16,546 (1,037)} \\
+    Ngưỡng & $\le$ 23,703 & $\ge$ 605 & $\le$ 33,633 & $\le$ 16,755 \\
+    \midrule
+    \multicolumn{5}{@{}l}{\textit{Heldout}} \\
+    FP32 & 21,233 & 633 & 26,627 & 16,592 \\
+    \textbf{Quy tắc số học} & \textbf{22,042 (1,038)} & \textbf{622} & \textbf{27,743 (1,042)} & \textbf{17,234 (1,039)} \\
+    Ngưỡng & $\le$ 22,294 & $\ge$ 615 & $\le$ 27,958 & $\le$ 17,422 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Fake-quant được chấm decode trên 8 cửa sổ trong giai đoạn khảo sát, với mức tăng 0,6\% và 0,8\%, nên
+không có số trên 64 cửa sổ trong bảng.
+Quy tắc số học được xác nhận một lần trên heldout sau khi đã chốt.
+Kết quả đạt cả bốn ngưỡng: PPL toàn cửa sổ tăng 3,81\%, hai chế độ decode tăng 4,19\% và 3,87\%,
+PIQA giảm 1,20 điểm phần trăm.
+Kiểm tra KV cache trên 8 cửa sổ heldout cũng khớp từng bit.
+Mức tăng PPL trên heldout lớn hơn trên selection từ 0,2 tới 1,3 điểm phần trăm nhưng vẫn trong
+ngưỡng.
+
+\subsubsection{Golden model số học}
+\label{sec:tinyllm-golden}
+
+Golden model là phần mềm tham chiếu dùng để kiểm RTL.
+Nó tính đúng quy tắc số học trên mã nguyên và xuất mã của mọi biên theo tên, nhưng không mô phỏng
+tile, lịch thực thi, bộ đệm hay địa chỉ.
+Vì không biết phần cứng tổ chức dữ liệu ra sao, golden không thể sai cùng kiểu với RTL.
+Phép cộng số nguyên đủ rộng không phụ thuộc thứ tự, nên RTL được tự do chọn dataflow mà vẫn phải
+khớp golden.
+Ngược lại, mọi chỗ phần cứng làm thay đổi kết quả số, như thứ tự làm tròn hay vị trí chuẩn hóa, phải
+được ghi vào quy tắc số học trước khi hiện thực.
+
+Golden được xây theo từng khối.
+Mỗi khối số học, như Linear với requant, RMSNorm, RoPE, softmax và PV, SiLU và tích FFN, cộng
+residual, embedding và argmax, nhận mã nguyên cùng hệ số và bảng đã xuất.
+Golden dùng lại các hàm làm tròn cơ bản của thư viện quy tắc số học, còn cách ghép từng khối được
+viết riêng.
+Cả hai được kiểm bằng oracle độc lập viết bằng số nguyên Python và phân số, trên các trường hợp số
+âm, đúng nửa bước, bão hòa, triệt tiêu ở residual, hòa ở argmax, vị trí 0 và 511, attention đều và
+tập trung, độ dài tới 512.
+Bộ kiểm thử phần mềm của lượng tử hóa và golden có 288 ca, đều đạt.
+
+Golden toàn mô hình ghép các khối theo đúng cấu trúc SmolLM2-135M và được đối chiếu với runtime tham
+chiếu của quy tắc số học, một hiện thực khác của cùng quy tắc; runtime nhanh dùng để chấm chất lượng
+cũng được đối chiếu với runtime tham chiếu này.
+Bảy lượt prefill và decode dùng cùng token, vị trí và tiền tố KV: prefill 512 token; prefill 1
+token; prefill 63 token rồi decode vị trí 63 và 64; prefill 511 token rồi decode vị trí 511.
+Các lượt này bao phủ hai phía của mốc 64 và context tối đa.
+Ở mọi lượt, mã của cả 453 biên, toàn bộ KV cache và token do argmax chọn đều khớp, tổng cộng hơn 574
+triệu mã tại các biên.
+Logits và K, V ở cùng vị trí cũng khớp giữa prefill 512 token và các lượt chia ngắn hơn.
+Khi kiểm RTL, mỗi biên trở thành một điểm so sánh (\secref{sec:tinyllm-test-method}).
+Giới hạn của cách làm này là golden chỉ khoanh được lỗi tới đầu ra của một khối; lỗi địa chỉ hoặc
+lịch bên trong khối phải được tìm bằng cách so các tensor.

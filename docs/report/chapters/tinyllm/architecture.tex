@@ -1,0 +1,1709 @@
+% Target: about 20 pages, figure-heavy.
+% "Figure:" comments plan the report figures. Names in parentheses are the
+% specification figures in src/tinyllm/docs/design/compute_core/figures/ to
+% redraw, merge or simplify; the report shows less detail than the specification.
+\subsection{Kiến trúc và hiện thực lõi tính toán}
+\label{sec:tinyllm-architecture}
+
+\subsubsection{Ranh giới và giao diện của lõi}
+\label{sec:tinyllm-boundary}
+% Figure: the core, the wrapper and the external components (new; no specification figure).
+
+Lõi tính toán (gọi tắt là lõi) là khối RTL thực hiện toàn bộ phần tính toán khi suy luận
+SmolLM2-135M và được hiện thực thành module \sig{tinyllm_core}.
+\paragraph{Phạm vi của lõi}
+
+Mỗi lệnh yêu cầu lõi chạy một \emph{lượt} cho $T$ token liên tiếp.
+Một lượt gồm embedding lookup, 30 decoder layer, RMSNorm cuối, LM head và bước chọn token bằng
+greedy argmax.
+Mỗi decoder layer có nhánh attention (RMSNorm, Q/K/V, RoPE, ghi và đọc KV cache, QK, softmax, PV, O,
+cộng residual) và nhánh FFN (RMSNorm, gate và up, SiLU, nhân hai nhánh, down, cộng residual) theo
+cấu trúc ở \secref{sec:tinyllm-transformer}.
+Lượt có $T = 1$ là decode, lượt có $T > 1$ là prefill (\secref{sec:tinyllm-inference}).
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm]
+    % CPU
+    \node[blkw,minimum width=3.2cm,minimum height=2.6cm] (cpu) at (-1.4,1.4)
+      {CPU RISC-V\\[2pt]{\footnotesize firmware: tokenizer,}\\{\footnotesize vòng sinh token,}\\{\footnotesize detokenizer}};
+    % Wrapper
+    \node[blkd,minimum width=3.0cm] (wctl) at (5.0,2.3) {Giao tiếp CPU\\{\footnotesize MMIO hoặc}\\{\footnotesize custom instruction}};
+    \node[blkd,minimum width=3.0cm] (wtok) at (5.0,0.5) {Bộ đệm token};
+    \node[blkd,minimum width=3.0cm] (waxi) at (5.0,-1.5) {AXI master};
+    \begin{scope}[on background layer]
+      \node[draw,thick,dashed,rounded corners=3pt,fit=(wctl)(wtok)(waxi),inner sep=8pt,
+            label={[font=\small\bfseries]above:Wrapper \sig{tinyllm_top}}] (wrap) {};
+    \end{scope}
+    % Core
+    \node[scope,minimum width=4.4cm,minimum height=5.4cm,align=center] (core) at (12.2,0.4)
+      {\textbf{Lõi tính toán}\\\sig{tinyllm_core}\\[8pt]
+       {\footnotesize embedding $\to$ 30 decoder layer}\\
+       {\footnotesize $\to$ RMSNorm cuối $\to$ LM head}\\
+       {\footnotesize $\to$ argmax}\\[8pt]
+       {\footnotesize KV cache và activation}\\{\footnotesize nằm trên chip}};
+    % DDR
+    \node[blkd,minimum width=4.6cm] (ddr) at (5.0,-4.1)
+      {MIG và DDR4 (kênh riêng)\\{\footnotesize trọng số, hệ số, bảng tra,}\\{\footnotesize bảng mô tả mô hình, vùng logits}};
+    % CPU side
+    \draw[darr] (cpu.east |- wctl) -- node[lbl,above] {lệnh, trạng thái} (wctl.west);
+    \draw[darr] (cpu.east |- wtok) -- node[lbl,above] {token ID} (wtok.west);
+    % Core ports
+    \coordinate (c1) at ($(wctl.east)+(0,0.22)$);
+    \coordinate (c2) at ($(wctl.east)+(0,-0.22)$);
+    \draw[arr] (c1) -- node[lbl,above,pos=0.55] {cổng lệnh} (c1 -| core.west);
+    \draw[arr] (c2 -| core.west) -- node[lbl,below,pos=0.45] {cổng trạng thái} (c2);
+    \draw[darr] (wtok.east) -- node[lbl,above,pos=0.55] {cổng token} (wtok.east -| core.west);
+    \draw[darr] (waxi.east) -- node[lbl,above,pos=0.55] {cổng bộ nhớ} (waxi.east -| core.west);
+    \draw[darr] (waxi.south) -- node[lbl,right] {AXI4} (ddr.north);
+  \end{tikzpicture}}
+  \caption{Lõi tính toán, wrapper và các thành phần bên ngoài. Khối nét đứt nằm ngoài lõi.}
+  \label{fig:tinyllm-boundary}
+\end{figure}
+
+\figref{fig:tinyllm-boundary} cho thấy cách chia việc giữa lõi và các thành phần bên ngoài.
+Lõi thực hiện mọi phép tính của mô hình, và KV cache cùng activation chỉ nằm trên chip.
+Từ DDR, lõi chỉ đọc trọng số, hệ số, bảng tra và bảng mô tả mô hình; lõi chỉ ghi logits của token
+cuối ra DDR khi lệnh yêu cầu.
+Firmware trên CPU RISC-V chạy tokenizer và detokenizer, gửi lệnh cho từng lượt, đưa token vừa chọn
+vào lệnh kế tiếp và quyết định khi nào dừng sinh token.
+Wrapper \sig{tinyllm_top} nối lõi với CPU qua MMIO hoặc custom instruction, giữ bộ đệm token cho
+CPU, đổi yêu cầu bộ nhớ của lõi thành giao dịch AXI4 tới bộ điều khiển DDR do công cụ MIG (Memory
+Interface Generator) của AMD tạo ra, và đồng bộ reset.
+Wrapper thuộc phần tích hợp SoC (\secref{sec:integration}) và chưa nằm trong phần đã hiện thực; khi
+mô phỏng, testbench đóng vai wrapper và DDR (\secref{sec:tinyllm-test-method}).
+Một công cụ đóng gói chạy trên máy tính xếp trọng số, hệ số và bảng tra vào DDR theo định dạng mà
+lõi quy định (\secref{sec:tinyllm-memory}).
+
+Bốn lựa chọn sau quyết định hình dạng của ranh giới:
+\begin{itemize}
+  \item \textbf{Một lệnh chạy một lượt.}
+    Lượt decode kế tiếp cần token vừa chọn làm đầu vào, nên dù lõi có hàng đợi lệnh thì hai lượt
+    cũng không thể chạy chồng lên nhau.
+    Vì vậy điều khiển sinh token tiếp theo hay không và chính sách dừng, vốn thay đổi theo ứng dụng,
+    được để ở firmware.
+  \item \textbf{Giữ KV cache trên chip giữa các lệnh.}
+    Lệnh cho biết số vị trí $L_{\mathrm{prev}}$ đã có trong cache, nên một lượt prefill có thể nối
+    thêm token vào hội thoại mà không tính lại prompt cũ.
+    KV cache của 30 layer với context 512 chiếm 5,625~MiB, vừa với URAM trên chip, nên kênh DDR chủ
+    yếu phục vụ luồng đọc trọng số.
+    Activation của cả $T$ token cũng nằm trên chip, nhờ đó mỗi trọng số Linear chỉ được đọc từ DDR
+    một lần trong một lượt.
+  \item \textbf{Chọn token trong lõi.}
+    Lõi chọn token bằng greedy argmax và lấy ID nhỏ nhất khi nhiều token có cùng logit lớn nhất.
+    Mỗi lượt decode vì vậy chỉ trả về một token ID thay vì chuyển 49.152 logit qua DDR cho CPU so
+    sánh.
+    Khi firmware cần cách lấy mẫu khác, lệnh có thể yêu cầu lõi ghi logits ra DDR.
+    Ngoài token và logits, lõi chỉ xuất bộ đếm hiệu năng.
+  \item \textbf{Bảng mô tả mô hình.}
+    Lệnh chỉ cấp địa chỉ của bảng mô tả mô hình (model descriptor), một bảng 4~KiB do công cụ đóng
+    gói tạo ra, ghi vị trí của mọi tensor, hệ số và bảng tra trong DDR.
+    Lõi đọc, kiểm tra và giữ bảng trên chip cho các lệnh sau, nên CPU và wrapper không cần biết cách
+    xếp dữ liệu trong DDR, còn hệ số và bảng tra không bị cố định lúc tổng hợp.
+\end{itemize}
+
+\paragraph{Các cổng của lõi}
+
+Lõi có bốn cổng là lệnh, token, bộ nhớ và trạng thái.
+Mọi tín hiệu thuộc miền xung nhịp \sig{clk}, còn \sig{rst_n} là reset đồng bộ, tích cực thấp.
+Các luồng dữ liệu dùng handshake valid/ready: dữ liệu được chuyển ở cạnh lên mà tại đó cả
+\sig{valid} và \sig{ready} bằng 1.
+Bên phát đặt \sig{valid} khi có dữ liệu mà không chờ \sig{ready}, rồi giữ nguyên \sig{valid} và dữ
+liệu cho tới khi lần chuyển xảy ra.
+
+\mini{Cổng lệnh (\sig{cmd_*})}%
+Lệnh yêu cầu một lượt cho $T$ token ở các vị trí từ $L_{\mathrm{prev}}$ tới
+$L_{\mathrm{prev}} + T - 1$.
+Lõi giữ thanh ghi \sig{cache_len}, là số vị trí hợp lệ liên tiếp từ đầu KV cache.
+Lõi chỉ nhận lệnh có $T \ge 1$ và $L_{\mathrm{prev}} + T \le 512$, độ dài context lớn nhất mà quy
+tắc số học hỗ trợ (\secref{sec:tinyllm-quantization}).
+Lệnh cũng phải có $L_{\mathrm{prev}} \le$ \sig{cache_len} để lượt không đọc vị trí KV chưa được ghi.
+Ngoài ra, lõi phải đang giữ một bảng mô tả hợp lệ hoặc lệnh phải yêu cầu nạp bảng mới với
+$L_{\mathrm{prev}} = 0$, và các địa chỉ trong lệnh phải căn theo độ rộng từ, không vượt quá không
+gian địa chỉ.
+Ví dụ, khi \sig{cache_len} bằng 20, lõi nhận $(L_{\mathrm{prev}}, T) = (20, 1)$ hoặc $(0, 7)$ nhưng
+từ chối $(21, 1)$.
+Khi nhận lệnh, lõi đặt \sig{cache_len} bằng $L_{\mathrm{prev}}$ và chỉ ghi KV từ vị trí
+$L_{\mathrm{prev}}$ trở đi.
+Lượt xong không lỗi đặt \sig{cache_len} bằng $L_{\mathrm{prev}} + T$.
+Lượt dừng vì lỗi giữ nguyên $L_{\mathrm{prev}}$, nên phần KV có trước lượt vẫn dùng được mà không
+cần sao chép hay xóa.
+Lõi không có hàng đợi lệnh: \sig{cmd_ready} chỉ bằng 1 khi lõi rỗi.
+
+\mini{Cổng token (\sig{tok_in_*}, \sig{tok_out_*})}%
+Trong một lượt không lỗi, lõi nhận đúng $T$ token ID 16 bit theo thứ tự vị trí và trả một token ID,
+là kết quả argmax ở vị trí cuối của lượt.
+Token đi thẳng qua cổng này, không qua DDR.
+Token có ID từ kích thước từ vựng $n_V = 49.152$ trở lên gây lỗi.
+Khi có lỗi, lõi ngừng nhận token và bên cấp token phải bỏ các token còn lại của lượt.
+
+\mini{Cổng bộ nhớ (\sig{mem_rd_*}, \sig{mem_wr_*})}%
+Cổng bộ nhớ có một kênh đọc và một kênh ghi.
+Mỗi yêu cầu chỉ gồm địa chỉ byte 31 bit và số từ cần chuyển, mỗi từ rộng 512 bit; yêu cầu không gắn
+với giao thức bus và nằm trọn trong một khối 4~KiB căn lề.
+Dữ liệu đọc và phản hồi ghi trả về theo thứ tự yêu cầu.
+Lõi luôn ghi trọn từ nên cổng không có mặt nạ byte.
+AXI master của wrapper đổi mỗi yêu cầu thành đúng một burst AXI4 loại INCR, và mã phản hồi của cổng
+dùng cùng cách mã hóa với \sig{RRESP}, \sig{BRESP} của AXI4.
+Lõi có tối đa 8 yêu cầu đọc và 2 yêu cầu ghi đã phát mà chưa hoàn tất (outstanding).
+Hai quy tắc sau chi phối thiết kế bên trong lõi:
+\begin{itemize}
+  \item \textbf{Giữ chỗ trước khi đọc.}
+    Lõi chỉ phát yêu cầu đọc khi đã giữ chỗ (reserve) trong bộ nhớ trên chip cho toàn bộ dữ liệu của
+    yêu cầu.
+    Nhờ vậy lõi luôn nhận ngay dữ liệu trả về và không bao giờ làm nghẽn đường DDR.
+  \item \textbf{Tính đúng không phụ thuộc thời gian.}
+    Các khoảng chờ trên cổng chỉ làm thay đổi thời gian chạy, không làm thay đổi kết quả.
+    Lõi không đặt giới hạn thời gian chờ (timeout), vì timeout sẽ làm kết quả phụ thuộc độ trễ bộ
+    nhớ; nếu bộ nhớ không trả lời, lõi giữ trạng thái bận cho tới khi bị reset.
+    Việc tách giao thức AXI khỏi lõi cho phép kiểm thử lõi với mô hình bộ nhớ có độ trễ tùy ý.
+\end{itemize}
+
+\mini{Cổng trạng thái (\sig{st_*}, \sig{err_clr}, \sig{perf_*}) và xử lý lỗi}%
+Nhìn từ bên ngoài, lõi ở một trong ba trạng thái: rỗi (\sig{cmd_ready} bằng 1), bận (\sig{st_busy}
+bằng 1) hoặc lỗi (\sig{st_err} bằng 1).
+Lượt kết thúc khi bên ngoài nhận token ra, kèm một xung \sig{st_done}.
+Lõi chỉ đưa token ra sau khi DMA đã hoàn tất mọi giao dịch của lượt, vì một lỗi ghi logits đến muộn
+sẽ không còn báo được khi token đã được nhận.
+
+Lõi báo sáu loại lỗi qua \sig{st_err_code}: lệnh sai điều kiện (mã 1), địa chỉ trong lệnh sai căn lề
+hoặc vượt không gian địa chỉ (mã 2), bảng mô tả mô hình không hợp lệ (mã 3), token ngoài từ vựng (mã
+4), phản hồi đọc báo lỗi (mã 5) và phản hồi ghi báo lỗi (mã 6).
+Với mọi lỗi, lõi ngừng phát yêu cầu bộ nhớ mới và nhận hết dữ liệu, phản hồi của các yêu cầu đã
+phát.
+Sau đó lõi vào trạng thái lỗi và giữ mã của lỗi đầu tiên, cùng layer, bước đang chạy và địa chỉ bị
+lỗi, cho tới khi có xung \sig{err_clr} (\secref{sec:tinyllm-controller}).
+Cổng trạng thái còn cho phép đọc theo chỉ số các bộ đếm chu kỳ bận, chu kỳ chờ theo từng nguyên nhân
+và lưu lượng DDR.
+Các bộ đếm này chỉ phục vụ đo hiệu năng (\secref{sec:tinyllm-performance}) và không tham gia điều
+khiển lõi.
+
+\paragraph{Giả định hệ thống và mục tiêu hiệu năng}
+
+Lõi được thiết kế cho board VCU118 với FPGA XCVU9P, dựa trên các giả định về hệ thống trong
+\tabref{tab:tinyllm-assumptions} đã được thống nhất ở mức SoC.
+Các đại lượng chưa đo được trên board, như băng thông và độ trễ DDR, được ghi thành khoảng.
+Mọi lựa chọn phần cứng phải cho kết quả đúng với mọi giá trị trong khoảng; giá trị thực chỉ ảnh
+hưởng tới hiệu năng.
+
+\begin{table}[H]
+  \centering
+  \caption{Giả định hệ thống và hệ quả cho thiết kế lõi.}
+  \label{tab:tinyllm-assumptions}
+  \small
+  \begin{tabularx}{\linewidth}{@{}L{2.4cm} Y L{4.8cm}@{}}
+    \toprule
+    Nội dung & Giả định & Hệ quả cho lõi \\
+    \midrule
+    Kênh DDR & Một kênh DDR4-2400, 64 bit dữ liệu, đỉnh 19,2~GB/s, dành riêng cho lõi khi lõi bận; CPU dùng kênh còn lại & Một cổng bộ nhớ, không tranh băng thông với CPU \\
+    Băng thông, độ trễ & Duy trì 70--90\% đỉnh, tức 13,4--17,3~GB/s; độ trễ đọc 100~ns--1~$\mu$s & Tối đa 8 yêu cầu đọc đang chờ; bộ đệm trọng số 192~KiB \\
+    Xung nhịp & 300~MHz, lấy từ xung \sig{ui_clk} của MIG; khoảng hợp lệ 250--300~MHz & Từ dữ liệu 512 bit; đường bộ nhớ không cần chuyển miền xung nhịp \\
+    Tài nguyên & Khoảng một SLR (một trong ba die) của XCVU9P: $\approx$ 2.280 DSP, 320 URAM, 720 BRAM36 & Mảng MAC 576 DSP; không giữ LM head (27~MiB) trên chip \\
+    Địa chỉ & Toàn bộ kênh, 2~GiB, bắt đầu từ địa chỉ 0 & Địa chỉ byte 31 bit \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Để duy trì 17,3~GB/s khi độ trễ là 1~$\mu$s, lượng dữ liệu đang trên đường trả về phải đạt tích của
+băng thông và độ trễ, khoảng 17~KB hay 5 yêu cầu 4~KiB, nên giới hạn 8 yêu cầu đọc có dự phòng.
+Ở 300~MHz, từ 512 bit chuyển được 64 byte mỗi chu kỳ, đúng bằng 19,2~GB/s, còn DDR cấp duy trì
+44,7--57,7 byte mỗi chu kỳ.
+Dung lượng bộ đệm trọng số và kích thước mảng MAC được giải thích ở \secref{sec:tinyllm-dma} và
+\secref{sec:tinyllm-osg}.
+
+Như đã phân tích ở \secref{sec:tinyllm-inference}, tốc độ decode bị giới hạn bởi băng thông bộ nhớ.
+Mỗi lượt decode của lõi đọc từ DDR 136.028.800 byte, gồm 134.479.872 byte trọng số (128,25~MiB),
+1.548.288 byte hệ số và bảng tra của 30 layer và LM head, và 640 byte embedding của token vào.
+Nếu luồng đọc được giữ liên tục, thời gian một lượt decode xấp xỉ lượng dữ liệu này chia cho băng
+thông duy trì:
+\begin{equation}
+  t_{\text{decode}} \approx \frac{136.028.800~\text{byte}}{13{,}4\text{--}17{,}3~\text{GB/s}} \approx 7{,}9\text{--}10{,}2~\text{ms/token}.
+  \label{eq:tinyllm-decode-target}
+\end{equation}
+Khoảng này là mục tiêu hiệu năng của lõi.
+Mốc đo là một lượt decode ở 300~MHz, dùng lại bảng mô tả mô hình và hệ số của layer đầu đã nạp từ
+lượt trước, tắt ghi logits, với nguồn cấp và nơi nhận token luôn sẵn sàng; thời gian được đo bằng bộ
+đếm chu kỳ bận.
+Các trường hợp phải nạp lại mô hình, có ghi logits và prefill 512 token được báo riêng, và prefill
+chưa có ngưỡng thời gian.
+Kết quả đo nằm ở \secref{sec:tinyllm-performance}.
+
+\subsubsection{Tổng quan kiến trúc}
+\label{sec:tinyllm-overview}
+% Figure: core block diagram with data and control paths (so_do_khoi_loi).
+
+\figref{fig:tinyllm-overview} là sơ đồ khối của lõi, gồm năm khối: matmul engine OS-G, khối hậu xử
+lý, bộ nhớ trên chip, DMA và bộ điều phối.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm,mem/.style={blk,fill=black!10},
+      ctl/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]},thick,dashed}]
+    \node[blkw,minimum width=1.9cm,minimum height=1.0cm] (dma) at (1.4,0) {DMA};
+    \node[mem,minimum width=2.3cm,minimum height=1.0cm] (pf) at (4.6,1.8) {Bộ đệm\\trọng số};
+    \node[mem,minimum width=2.3cm,minimum height=1.0cm] (act) at (4.6,0) {Bộ đệm\\activation};
+    \node[mem,minimum width=2.3cm,minimum height=1.0cm] (coef) at (4.6,-2.2) {Hệ số và\\bảng tra};
+    \node[mem,minimum width=2.0cm,minimum height=1.0cm] (kv) at (10.6,1.9) {KV cache};
+    \node[blkw,minimum width=2.6cm,minimum height=1.3cm] (mm) at (8.6,0) {Matmul engine\\OS-G};
+    \node[blkw,minimum width=2.2cm,minimum height=1.3cm] (pp) at (13.4,0) {Khối\\hậu xử lý};
+    \node[blkw,minimum width=4.4cm,minimum height=0.9cm] (ctrl) at (7.2,3.5) {Bộ điều phối};
+    \coordinate (bot) at (4.6,-3.5);
+    \begin{scope}[on background layer]
+      \node[scope,fit=(dma)(pf)(coef)(kv)(mm)(pp)(ctrl)(bot),inner sep=10pt] (core) {};
+    \end{scope}
+    % ports
+    \node[lbl,font=\footnotesize\bfseries] (mport) at (-1.2,0) {Cổng\\bộ nhớ};
+    \node[lbl,font=\footnotesize\bfseries] (cmd) at (6.0,5.3) {Cổng lệnh};
+    \node[lbl,font=\footnotesize\bfseries] (stat) at (8.4,5.3) {Cổng trạng thái};
+    \node[lbl,font=\footnotesize\bfseries] (tok) at (13.4,5.3) {Cổng token};
+    % memory side
+    \draw[darr] (mport) -- (dma);
+    \draw[arr] ($(dma.north)+(0.5,0)$) |- node[lbl,pos=0.75,above] {trọng số} (pf.west);
+    \draw[arr] (dma.south) |- node[lbl,pos=0.75,above] {hệ số, bảng tra} (coef.west);
+    \draw[arr] (dma.north) |- node[lbl,pos=0.8,below] {bảng mô tả} ($(ctrl.west)+(0,-0.2)$);
+    % operands and results
+    \draw[arr] (pf.east) -| node[lbl,pos=0.25,above] {W} ($(mm.north)+(-0.9,0)$);
+    \draw[arr] (kv.west) -| node[lbl,pos=0.75,right] {K, V} ($(mm.north)+(0.7,0)$);
+    \draw[arr] (act.east) -- node[lbl,above] {activation} (mm.west);
+    \draw[arr] ($(mm.east)+(0,0.25)$) -- node[lbl,above] {kết quả} ($(pp.west)+(0,0.25)$);
+    \draw[arr] ($(pp.west)+(0,-0.3)$) -- node[lbl,below] {$E$} ($(mm.east)+(0,-0.3)$);
+    \draw[arr] ($(pp.north)+(-0.5,0)$) |- node[lbl,pos=0.3,left] {K, V mới} (kv.east);
+    \draw[darr] ($(pp.south)+(-0.5,0)$) -- ++(0,-0.75) -| node[lbl,pos=0.25,below] {activation, residual} (act.south);
+    \draw[arr] (coef.east) -| node[lbl,pos=0.25,below] {hệ số, bảng tra} ($(pp.south)+(0.5,0)$);
+    \draw[arr] ($(pp.south)+(0.9,0)$) -- ++(0,-2.7) -| node[lbl,pos=0.25,above] {logits} ($(dma.south)+(-0.45,0)$);
+    % token, command, status
+    \draw[arr] ($(tok.south)+(-0.6,0)$) |- node[lbl,pos=0.2,left] {vào} ($(ctrl.east)+(0,0.2)$);
+    \draw[arr] ($(pp.north)+(0.6,0)$) -- node[lbl,pos=0.9,right] {ra} ($(tok.south)+(0.6,0)$);
+    \draw[arr] (cmd.south) -- ($(ctrl.north)+(-1.2,0)$);
+    \draw[arr] ($(ctrl.north)+(1.2,0)$) -- (stat.south);
+    % control
+    \draw[ctl] ($(ctrl.west)+(0,0.2)$) -| ($(dma.north)+(-0.5,0)$);
+    \draw[ctl] ($(ctrl.south)+(1.2,0)$) -- ($(mm.north)+(-0.2,0)$);
+    \draw[ctl] ($(ctrl.east)+(0,-0.2)$) -| (pp.north);
+  \end{tikzpicture}}
+  \caption{Sơ đồ khối của lõi \sig{tinyllm_core}. Khối nền xám là bộ nhớ trên chip; nét liền là
+  đường dữ liệu, nét đứt là đường điều khiển.}
+  \label{fig:tinyllm-overview}
+\end{figure}
+
+\paragraph{Các khối chính}
+
+\begin{itemize}
+  \item \textbf{Matmul engine OS-G} (\sig{tinyllm_matmul}) tính mọi phép nhân ma trận: Linear, QK,
+    PV và LM head (\secref{sec:tinyllm-osg}).
+  \item \textbf{Khối hậu xử lý} (\sig{tinyllm_postprocess} và các khối theo phép) requant kết quả
+    drain, tính hàm phi tuyến, cộng residual, chạy RMSNorm, ghi embedding, chọn token và ghi kết quả
+    vào đích (\secref{sec:tinyllm-postprocess}).
+  \item \textbf{Bộ nhớ trên chip} gồm bộ đệm trọng số, bộ đệm activation, KV cache, bộ đệm hệ số
+    và bảng tra (\secref{sec:tinyllm-memory}).
+  \item \textbf{DMA} (\sig{tinyllm_dma}) sinh mọi yêu cầu đọc và ghi DDR, và giữ chỗ ở đích trước
+    khi phát yêu cầu đọc (\secref{sec:tinyllm-dma}).
+  \item \textbf{Bộ điều phối} nhận lệnh, kiểm tra bảng mô tả mô hình, phát lần lượt các phép, báo
+    trạng thái và lỗi (\secref{sec:tinyllm-controller}).
+    Các module chính là \sig{tinyllm_command}, \sig{tinyllm_model_table} và \sig{tinyllm_scheduler}.
+\end{itemize}
+Cách chia khối này tách phép nhân ma trận khỏi mọi phép còn lại.
+Matmul engine chỉ cộng dồn tích của hai toán hạng số nguyên và đưa tổng ra nguyên vẹn.
+Mọi phép requant, hàm phi tuyến và phép cộng residual nằm ở khối hậu xử lý, trên đường kết quả đi ra
+khỏi mảng.
+Nhờ vậy một mảng duy nhất phục vụ cả Linear, attention và LM head, ở cả prefill lẫn decode.
+
+\paragraph{Luồng dữ liệu và điều khiển}
+
+Matmul engine nhận toán hạng từ hai phía.
+Phía activation lấy đầu vào Linear và Q từ bộ đệm activation, hoặc giá trị mũ $E$ của softmax từ
+khối hậu xử lý.
+Phía trọng số lấy W từ bộ đệm trọng số, hoặc K, V từ KV cache.
+Mỗi kết quả của mảng đi qua khối hậu xử lý rồi mới được ghi vào đích: bộ đệm activation, KV cache,
+bộ đệm điểm của softmax hoặc khối argmax.
+Chỉ trọng số, hệ số, bảng tra và bản ghi embedding đi vào từ DDR; activation và KV cache không rời
+chip.
+
+Đường điều khiển có hai cấp.
+Bộ điều phối quyết định thứ tự các phép: nó gửi cho matmul engine một \emph{descriptor}, tức bộ cấu
+hình của một phép như Linear Q của một layer hay QK của một token, rồi nhận lại xung báo khi kết quả
+đã được ghi xong ở đích.
+Các vòng lặp bên trong một phép, như duyệt tile, kênh vào hay khối key, do chính khối thực hiện phép
+đó quản lý.
+DMA tự sinh chuỗi đọc của cả lượt và chỉ đồng bộ với các khối khác qua bộ đếm chỗ trống của từng bộ
+đệm.
+
+\paragraph{Tham số của lõi}
+
+\tabref{tab:tinyllm-params} liệt kê các tham số lúc tổng hợp.
+Kích thước mảng được chọn theo hình dạng của mô hình: số cột bằng số chiều $d_h$ của một head, số
+nhóm hàng bằng số KV head $n_{kv}$ và số hàng mỗi nhóm bằng số query head dùng chung một KV head
+(\secref{sec:tinyllm-osg}).
+Bảy tham số của mô hình, gồm $n_L$, $d$, $d_{ff}$, $n_h$, $n_{kv}$, $d_h$ và $n_V$
+(\secref{sec:tinyllm-transformer}), được đọc từ bảng mô tả lúc chạy, nhưng lõi hiện tại chỉ chấp
+nhận đúng các giá trị của SmolLM2-135M.
+
+\begin{table}[!tbp]
+  \centering
+  \caption{Tham số lúc tổng hợp của lõi.}
+  \label{tab:tinyllm-params}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l c r Y@{}}
+    \toprule
+    Tham số & Ký hiệu & Giá trị & Ý nghĩa \\
+    \midrule
+    \sig{ARR_ROWS} & $M$ & 9 & Số hàng của mảng, bằng $G \cdot R$ \\
+    \sig{ARR_COLS} & $N$ & 64 & Số cột của mảng, bằng $d_h$ \\
+    \sig{ARR_GROUPS} & $G$ & 3 & Số nhóm hàng, bằng $n_{kv}$ \\
+    \sig{ARR_GROUP_ROWS} & $R$ & 3 & Số hàng mỗi nhóm, bằng $n_h / n_{kv}$ \\
+    \sig{L_MAX} & $L_{\max}$ & 512 & Số vị trí của KV cache \\
+    \sig{PREFETCH_BYTES} & --- & 196.608 & Dung lượng bộ đệm trọng số (192~KiB) \\
+    \sig{MEM_DW}, \sig{MEM_AW} & --- & 512; 31 & Độ rộng dữ liệu và địa chỉ của cổng bộ nhớ \\
+    \sig{RD_OUTSTANDING}, \sig{WR_OUTSTANDING} & --- & 8; 2 & Số yêu cầu đọc và ghi đang chờ tối đa \\
+    \sig{A_TREE_LAT} & --- & 1 & Số tầng thanh ghi của cây broadcast \\
+    \sig{DRN_FIFO_DEPTH} & --- & 128 & Số entry của FIFO drain \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsubsection{Tổ chức dữ liệu và bộ nhớ}
+\label{sec:tinyllm-memory}
+% Figure: DDR layout merged with the weight tile transposition (mem_ddr_map, mem_w_tile).
+% Figure: activation bank mapping merged with the KV word layout (mem_act_bank, mem_kv_layout).
+
+\paragraph{Bố trí dữ liệu trong DDR}
+
+Mỗi ma trận trọng số, khối hệ số hoặc bảng trong DDR là một \emph{mục} của bảng mô tả mô hình.
+Mục bắt đầu ở địa chỉ chia hết cho 4~KiB và có độ dài là bội của 4~KiB, để DMA đọc mỗi mục bằng các
+yêu cầu trọn khối 4~KiB.
+Công cụ đóng gói quyết định thứ tự các mục; lõi chỉ tìm mục theo địa chỉ ghi trong bảng.
+\figref{fig:tinyllm-ddr}(a) là một ví dụ bố trí.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm,
+      reg/.style={draw,thick,minimum width=5.4cm,minimum height=0.55cm,font=\footnotesize,align=center,inner sep=1pt},
+      wrd/.style={draw,thick,minimum width=3.0cm,minimum height=0.45cm,font=\footnotesize,inner sep=1pt}]
+    % (a) DDR layout
+    \node[reg] (r0) at (0,0) {Bảng mô tả mô hình (4~KiB)};
+    \node[reg,below=0pt of r0] (r1) {Khối hệ số toàn cục (12~KiB)};
+    \node[reg,below=0pt of r1,minimum height=1.0cm,fill=black!10] (r2) {Layer 0: W của Q, K, V, O, gate, up, down\\(3.538.944 byte) và khối hệ số layer (44~KiB)};
+    \node[reg,below=0pt of r2] (r3) {$\cdots$ layer 1 tới layer 29 $\cdots$};
+    \node[reg,below=0pt of r3,fill=black!10] (r4) {W của LM head: 768 tile (27~MiB)};
+    \node[reg,below=0pt of r4] (r5) {Bảng hệ số LM head (192~KiB)};
+    \node[reg,below=0pt of r5,fill=black!10] (r6) {Bản embedding: 49.152 bản ghi 640 byte (30~MiB)};
+    \node[reg,below=0pt of r6,dashed] (r7) {Vùng logits (48~KiB), địa chỉ do lệnh cấp};
+    \node[lbl,above=3pt of r0] {(a) Ví dụ bố trí trong DDR};
+    % (b) tile transposition
+    \begin{scope}[xshift=5.3cm,yshift=-0.9cm]
+      \fill[black!20] (1.6,0) rectangle (1.85,-2.4);
+      \draw[thick] (0,0) rectangle (3.2,-2.4);
+      \draw[thick] (1.6,0) -- (1.6,-2.4) (1.85,0) -- (1.85,-2.4);
+      \node[lbl,above] at (1.72,0) {cột $k$};
+      \node[lbl,align=right,anchor=east] at (-0.05,-1.2) {64 hàng\\$64j \ldots 64j{+}63$};
+      \node[lbl,below] at (1.6,-2.4) {$K$ kênh vào};
+      \node[lbl] at (1.6,-3.1) {Tile $j$ của W (thứ tự gốc)};
+      \coordinate (colk) at (3.2,-1.2);
+    \end{scope}
+    \begin{scope}[xshift=12.6cm,yshift=-0.2cm]
+      \node[wrd] (w0) at (0,0) {từ $0$: cột $0$};
+      \node[wrd,below=0pt of w0] (w1) {từ $1$: cột $1$};
+      \node[wrd,below=0pt of w1] (w2) {$\vdots$};
+      \node[wrd,below=0pt of w2,fill=black!20] (wk) {từ $k$: cột $k$};
+      \node[wrd,below=0pt of wk] (w4) {$\vdots$};
+      \node[wrd,below=0pt of w4] (w5) {từ $K{-}1$: cột $K{-}1$};
+      \node[lbl,above=3pt of w0] {Tile $j$ trong DDR, mỗi từ 64 byte};
+      \node[lbl,anchor=west] at ($(wk.east)+(0.1,0)$) {byte $n$ là $W[64j{+}n,\,k]$};
+    \end{scope}
+    \draw[arr] (colk) -- node[lbl,above,pos=0.5] {đóng gói} node[lbl,below,pos=0.5] {chuyển vị} (wk.west);
+    \node[lbl] at (10.0,-4.6) {(b) Chuyển vị một tile trọng số};
+  \end{tikzpicture}}
+  \caption{Dữ liệu trong DDR: (a) các mục của một bộ tham số, mục nền xám chiếm phần lớn dung lượng;
+  (b) một tile trọng số trước và sau khi chuyển vị.}
+  \label{fig:tinyllm-ddr}
+\end{figure}
+
+Mỗi layer có bảy ma trận trọng số, tổng 3.538.944 byte, và một khối hệ số 44~KiB gồm hệ số requant
+theo kênh, gamma của hai RMSNorm, bảng mũ của softmax và bảng SiLU.
+Mỗi \emph{từ hệ số} dài 32 bit, gồm số nhân $M$ (25 bit) và số dịch $s$ (7 bit) của một phép requant
+(\secref{sec:tinyllm-number-format}).
+Hệ số smoothing của SmoothQuant đã được gộp vào các hệ số này nên không có mục riêng.
+Khối hệ số toàn cục giữ các bảng dùng chung cho mọi layer: ba bảng sinh hệ số RoPE, bảng R192 của
+RMSNorm và gamma của RMSNorm cuối.
+
+Trọng số được chuyển vị sẵn trên máy tính (\figref{fig:tinyllm-ddr}(b)).
+Tile $j$ của một ma trận gồm 64 hàng $64j \ldots 64j+63$, tức 64 kênh ra.
+Trong DDR, từ thứ $k$ của tile dài 64 byte và chứa cột $k$ của tile: byte $n$ là $W[64j+n,\,k]$.
+Một từ DDR vì vậy cấp đúng một toán hạng cho mỗi cột của mảng trong một chu kỳ, và lõi không phải
+đổi thứ tự trọng số.
+Với Q và K, công cụ đóng gói còn xếp lại hàng trong mỗi head theo hoán vị $\pi(2i)=i$,
+$\pi(2i+1)=i+32$, để hai chiều $(i, i+32)$ của một cặp RoPE ra ở hai cột liền nhau
+(\secref{sec:tinyllm-postprocess}).
+Q và K được lưu theo thứ tự đã hoán vị; tích QK không đổi vì hai bên dùng cùng hoán vị.
+
+Embedding và LM head dùng chung một bộ mã trọng số $49.152 \times 576$, nhưng hai nơi dùng cần hai
+thứ tự khác nhau: LM head đọc theo tile như mọi Linear, còn embedding cần một hàng liền nhau cho mỗi
+token.
+Công cụ đóng gói tạo hai bản từ cùng một tensor và kiểm tra hai bản giống nhau từng byte.
+Bản embedding gồm 49.152 bản ghi 640 byte; mỗi bản ghi chứa 576 mã của một hàng và từ hệ số của hàng
+đó.
+Bản này tốn thêm 30~MiB trong 2~GiB DDR, nhưng prefill 512 token chỉ phải đọc 0,33~MB thay vì
+18,9~MB nếu lấy hàng từ các tile của LM head.
+
+\paragraph{Bộ nhớ trên chip}
+
+\tabref{tab:tinyllm-onchip} liệt kê các bộ nhớ trên chip.
+Lõi dùng hai loại khối nhớ của FPGA: BRAM36 (36~Kbit, hai cổng) cho các bộ đệm
+cần nhiều cổng độc lập, và URAM288 ($4.096 \times 72$ bit, hai cổng, ghi được theo byte) cho các bộ
+nhớ lớn.
+Các bảng nhỏ dùng LUTRAM.
+
+\begin{table}[!tbp]
+  \centering
+  \caption{Các bộ nhớ trên chip theo thiết kế.}
+  \label{tab:tinyllm-onchip}
+  \small
+  \begin{tabularx}{\linewidth}{@{}L{3.6cm} Y L{3.4cm}@{}}
+    \toprule
+    Bộ nhớ & Nội dung và tổ chức & Tài nguyên \\
+    \midrule
+    Bộ đệm trọng số & W của Linear và LM head đang nạp trước; 3 làn $\times$ 1.024 từ 512 bit (192~KiB) & 45 BRAM36 \\
+    Bộ đệm activation & Residual, đầu vào Linear, Q, context và product của cả lượt; 9 bank & 90 URAM \\
+    KV cache & K, V của 30 layer và 512 vị trí; 3 bank, mỗi bank một KV head & 192 URAM \\
+    Bộ đệm hệ số layer, bảng SiLU & Hệ số của layer đang chạy và layer kế; hai nửa & 21 BRAM36 tương đương \\
+    Bộ đệm hệ số LM head & Vòng 3 slot, mỗi slot một yêu cầu đọc 4~KiB & 3 BRAM36 \\
+    Bảng toàn cục & Ba bảng RoPE, bảng R192, gamma của RMSNorm cuối & 2,5 BRAM36 và LUTRAM \\
+    FIFO drain, bộ đệm điểm & Kết quả chờ hậu xử lý; điểm QK của một token & 4 và 1 BRAM36 \\
+    Bảng địa chỉ, bảng thống kê & Số trang của các mục DDR; bộ đếm hiệu năng theo layer & 0,5 và 1 BRAM36 \\
+    Bộ nhớ nhỏ khác & Bảng mũ, FIFO E, bảng tổng bình phương, bảng $(u,e)$, bộ đệm bản ghi, bộ đệm logits, FIFO chuyển độ rộng & LUTRAM \\
+    \midrule
+    \textbf{Tổng} & & \textbf{282 URAM, 78 BRAM36} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\mini{Bộ đệm activation}%
+Bộ đệm giữ các tensor activation của cả $T$ token trong lượt: residual, đầu vào Linear (A12), Q sau
+RoPE, context sau PV và vùng product của FFN.
+Mỗi tensor là một bảng $T$ hàng (token) $\times$ $K$ cột (kênh).
+Bộ đệm có 9 bank, mỗi bank là một cột 10 URAM.
+Phần tử của token $t$, kênh $k$ nằm ở bank
+\begin{equation}
+  b(t,k) = \big(t + (k \bmod 64) + F(\lfloor k/64 \rfloor)\big) \bmod 9,
+  \label{eq:tinyllm-act-bank}
+\end{equation}
+trong đó $F$ là một hoán vị cố định của chỉ số tile.
+Cách chia lệch này làm mọi kiểu truy cập của lõi rơi vào 9 bank khác nhau
+(\figref{fig:tinyllm-act-kv}(a)): Linear và RMSNorm đọc hoặc ghi 9 token cùng một kênh; QK đọc và PV
+ghi 9 head cùng một chiều của một token; Linear ở chế độ tách ghi 3 token $\times$ 3 kênh.
+Mỗi bank vì vậy chỉ cần một truy cập mỗi chu kỳ, và phép sau đọc trực tiếp kết quả của phép trước mà
+không cần chuyển vị.
+Cổng A của mỗi URAM cấp toán hạng cho mảng; cổng B dùng để ghi kết quả và cho khối residual, khối
+FFN đọc lại.
+Vùng product của FFN dùng chung chỗ với vùng Q và vùng context, vì thời gian sử dụng của chúng không
+chồng nhau.
+Ở $T=512$, mỗi bank cần tối đa 38.304 từ, vừa với 10 URAM.
+
+\mini{KV cache}%
+KV cache có 3 bank; bank $g$ giữ KV head $g$ của cả 30 layer, mỗi layer 1.024 từ 64 byte
+(\figref{fig:tinyllm-act-kv}(b)).
+Một từ K chứa cùng một chiều $d$ của 64 key liên tiếp, nên khi tính QK, mỗi chu kỳ đọc một từ K là
+đủ cấp 64 key cho 64 cột của mảng.
+Một từ V chứa 64 chiều của một key, nên khi tính PV, mỗi chu kỳ đọc một từ V cho một key.
+Kết quả drain của Linear K và V có thứ tự khác với hai định dạng này.
+Vì vậy mỗi bank có một \emph{bộ gom KV} đệm đôi: bộ gom nhận một tile rồi ghi vào URAM, dùng ghi
+theo byte cho K.
+KV cache chiếm 5,625~MiB ở context 512.
+
+\mini{Bộ đệm hệ số}%
+Bộ đệm hệ số layer có hai nửa: trong lúc layer $\ell$ dùng một nửa, DMA nạp hệ số của layer $\ell+1$
+vào nửa kia.
+Mỗi nửa chia thành 9 bank, và đoạn 64 từ thứ $j$ của khối hệ số nằm ở bank $j \bmod 9$.
+Vì mỗi tile 64 kênh chiếm đúng một đoạn, các hệ số mà khối hậu xử lý cần trong cùng một chu kỳ luôn
+nằm ở các bank khác nhau (\secref{sec:tinyllm-postprocess}).
+
+\begin{figure}[!tbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=0.6cm,y=0.6cm]
+    % (a) activation banks: token t (rows) x channel c (columns), tile j = 0
+    \fill[black!20] (1.5,0.5) rectangle (2.5,-8.5);
+    \foreach \t in {0,...,8} {
+      \node[font=\footnotesize,anchor=east] at (-0.6,-\t) {$t{=}\t$};
+      \foreach \c in {0,...,8} {
+        \pgfmathtruncatemacro{\b}{mod(\t+\c,9)}
+        \node[draw,minimum size=0.6cm,inner sep=0pt,font=\footnotesize] at (\c,-\t) {\b};
+      }
+    }
+    \foreach \c in {0,...,8} { \node[font=\footnotesize] at (\c,1.0) {\c}; }
+    \node[lbl] at (4,1.8) {kênh $c$ của tile $j=0$};
+    \node[lbl,align=center] at (4,-10.2) {(a) Số bank $b(t,k)$ của bộ đệm activation.\\Cột tô xám: 9 token cùng kênh nằm ở 9 bank khác nhau};
+    % (b) KV words
+    \begin{scope}[xshift=7.6cm,yshift=-1.4cm,x=1cm,y=1cm]
+      \foreach \i/\txt in {0/{$K[64b,\,d]$},1/{$K[64b{+}1,\,d]$},2/{$\cdots$},3/{$K[64b{+}63,\,d]$}} {
+        \node[draw,thick,minimum width=2.0cm,minimum height=0.55cm,font=\footnotesize] at (2.0*\i,0) {\txt};
+      }
+      \node[lbl,anchor=west] at (-1.0,0.75) {Từ K $(\ell, b, d)$: chiều $d$ của 64 key liên tiếp};
+      \node[lbl,anchor=west] at (-1.0,-0.75) {QK: mỗi chu kỳ đọc một chiều $d$; cột $n$ nhận key $64b+n$};
+      \foreach \i/\txt in {0/{$V[p,\,0]$},1/{$V[p,\,1]$},2/{$\cdots$},3/{$V[p,\,63]$}} {
+        \node[draw,thick,minimum width=2.0cm,minimum height=0.55cm,font=\footnotesize] at (2.0*\i,-2.6) {\txt};
+      }
+      \node[lbl,anchor=west] at (-1.0,-1.85) {Từ V $(\ell, p)$: 64 chiều của key $p$};
+      \node[lbl,anchor=west] at (-1.0,-3.35) {PV: mỗi chu kỳ đọc một key $l$; cột $n$ nhận chiều $n$};
+      \node[lbl,align=center] at (3.0,-5.3) {(b) Hai loại từ 64 byte trong bank $g$ của KV cache};
+    \end{scope}
+  \end{tikzpicture}}
+  \caption{Tổ chức bộ đệm activation và KV cache: (a) số bank của phần tử $(t, c)$ trong tile đầu;
+  (b) định dạng từ K và từ V.}
+  \label{fig:tinyllm-act-kv}
+\end{figure}
+
+\paragraph{Dung lượng bộ nhớ}
+
+Theo thiết kế, lõi dùng 282 URAM và 78 BRAM36, so với ngân sách khoảng 320 URAM và 720 BRAM36 của
+một SLR.
+URAM là tài nguyên chật nhất, nên thiết kế giữ dung lượng bằng bốn cách.
+Các tensor activation có thời gian sống không chồng nhau dùng chung chỗ.
+Residual nằm ngay trong bộ đệm activation thay vì một bộ nhớ riêng 27 URAM.
+Hệ số và bảng SiLU được nạp theo từng layer thay vì giữ cả 30 layer, đổi lại lưu lượng DDR mỗi lượt
+decode tăng khoảng 1\%.
+LM head, 27~MiB, không được giữ trên chip.
+Kết quả ánh xạ tài nguyên sau tổng hợp nằm ở \secref{sec:tinyllm-synthesis}.
+
+\subsubsection{Matmul engine OS-G}
+\label{sec:tinyllm-osg}
+% Figure: array with row groups, feeders and drain path, merged with the PE (mm_engine, mm_pe).
+% Figure: mapping of Linear in shared and split modes and of QK/PV (mm_linear_prefill, mm_linear_decode, mm_attention_decode); mm_linear_order is described in the text.
+
+Matmul engine dùng một mảng PE hai chiều mà đề tài gọi là OS-G (output-stationary with groups).
+Theo hai trục phân loại ở \secref{sec:tinyllm-pe-array}, mảng thuộc loại output-stationary: mỗi PE
+giữ một phần tử kết quả và cộng dồn tại chỗ cho tới khi tính xong.
+Toán hạng không truyền qua từng PE như mảng systolic mà được broadcast qua cây thanh ghi, còn kết
+quả được đưa ra bằng một chuỗi thanh ghi dịch theo hàng.
+Điểm riêng của OS-G là ba nhóm hàng có thể nhận chung một luồng trọng số hoặc mỗi nhóm một luồng
+riêng.
+Ý tưởng dùng mảng output-stationary cho nhân ma trận và cho các cụm PE chạy độc lập khi nhân ma trận
+với vector đã có trong HSA \cite{tinyllm-hsa}.
+Cách chia nhóm theo GQA, ánh xạ attention và đường drain của OS-G là thiết kế của đề tài.
+
+\begin{figure}[!tbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm,
+      pe/.style={draw,thick,minimum width=0.62cm,minimum height=0.34cm,inner sep=0pt,fill=white},
+      hreg/.style={draw,thick,fill=black!20,minimum height=0.28cm,minimum width=5.3cm,inner sep=0pt,font=\scriptsize},
+      sm/.style={draw,thick,fill=white,font=\scriptsize,inner sep=1.5pt,align=center}]
+    % weight distribution lines (drawn first, covered by the PEs)
+    \foreach \gy/\yb in {0.4/-1.0, -1.55/-2.95, -3.5/-4.9} {
+      \foreach \x in {4.0,5.0,6.0,8.2} { \draw[thick,black!55] (\x,\gy) -- (\x,\yb); }
+    }
+    % rows
+    \foreach \m/\y in {0/0,1/-0.5,2/-1.0,3/-1.95,4/-2.45,5/-2.95,6/-3.9,7/-4.4,8/-4.9} {
+      \draw[thick] (3.45,\y) -- (8.6,\y);
+      \fill (3.45,\y) circle (1.6pt);
+      \foreach \x/\n in {4.0/0,5.0/1,6.0/2,8.2/63} { \node[pe] at (\x,\y) {}; }
+      \node[font=\footnotesize,fill=white,inner sep=0pt] at (7.1,\y) {$\cdots$};
+      \draw[arr] (2.15,\y) -- (3.4,\y);
+    }
+    \foreach \x/\n in {4.0/0,5.0/1,6.0/2,8.2/63} { \node[lbl] at (\x,-5.4) {cột \n}; }
+    % group head registers
+    \node[hreg] (h0) at (6.1,0.4) {thanh ghi đầu nhóm 0};
+    \node[hreg] (h1) at (6.1,-1.55) {thanh ghi đầu nhóm 1};
+    \node[hreg] (h2) at (6.1,-3.5) {thanh ghi đầu nhóm 2};
+    % feeders
+    \node[blkw,minimum width=1.6cm,minimum height=5.6cm] (af) at (1.35,-2.45) {Bộ cấp\\activation\\[3pt]{\footnotesize 9 làn cấp;}\\{\footnotesize nhóm $g$}\\{\footnotesize trễ $g$ chu kỳ}};
+    \node[blkw,minimum width=5.4cm] (wf) at (6.1,1.75) {Bộ cấp trọng số {\footnotesize (64 byte mỗi luồng)}};
+    \draw[arr] (wf.south -| h0) -- node[lbl,right] {luồng 0} (h0.north);
+    % group selectors on the right
+    \node[sm] (mx1) at (9.2,-1.55) {chọn};
+    \node[sm] (mx2) at (9.2,-3.5) {chọn};
+    \draw[arr] (h0.east) -| (mx1.north);
+    \draw[arr] (mx1.west) -- (h1.east);
+    \draw[arr] ($(h1.south east)+(-0.05,0)$) |- ($(mx2.north)+(0,0.25)$) -- (mx2.north);
+    \draw[arr] (mx2.west) -- (h2.east);
+    \draw[arr] ($(wf.east)+(0,0.12)$) -| node[lbl,pos=0.62,right] {luồng 1} ($(mx1.east)+(0.45,0)$) -- (mx1.east);
+    \draw[arr] ($(wf.east)+(0,-0.12)$) -| node[lbl,pos=0.75,right] {luồng 2} ($(mx2.east)+(0.8,0)$) -- (mx2.east);
+    % drain path
+    \draw[arr,dashed] (8.2,-5.85) -- node[lbl,below] {chuỗi drain dịch về cột 0} (4.0,-5.85);
+    \node[blkw] (dsk) at (5.2,-7.1) {Deskew};
+    \node[blkw] (dfifo) at (7.7,-7.1) {FIFO drain\\{\footnotesize 128 entry}};
+    \node[blkw] (ppb) at (10.6,-7.1) {Khối hậu xử lý};
+    \draw[arr] (3.7,-5.85) |- node[lbl,pos=0.3,left] {9 làn drain} (dsk.west);
+    \draw[arr] (dsk) -- (dfifo);
+    \draw[arr] (dfifo) -- (ppb);
+    \node[lbl] at (6.1,-8.1) {(a) Mảng $9 \times 64$ PE};
+    % (b) one PE
+    \begin{scope}[xshift=12.0cm,yshift=0.6cm]
+      \node[draw,thick,rounded corners=2pt,minimum width=4.2cm,minimum height=5.0cm] (dsp) at (2.1,-2.9) {};
+      \node[font=\footnotesize\bfseries,anchor=north] at (dsp.north) {DSP48E2};
+      \node[sm] (areg) at (1.1,-1.2) {AREG};
+      \node[sm] (breg) at (3.1,-1.2) {BREG};
+      \node[draw,thick,circle,inner sep=0.5pt] (mul) at (2.1,-2.0) {$\times$};
+      \node[sm] (mreg) at (2.1,-2.75) {MREG};
+      \node[draw,thick,circle,inner sep=0.5pt] (add) at (2.1,-3.5) {$+$};
+      \node[sm] (preg) at (2.1,-4.35) {PREG, 48 bit};
+      \draw[arr] (areg) |- (mul);
+      \draw[arr] (breg) |- (mul);
+      \draw[arr] (mul) -- (mreg);
+      \draw[arr] (mreg) -- (add);
+      \draw[arr] (add) -- (preg);
+      \draw[arr] (preg.east) -- ++(0.55,0) |- node[lbl,pos=0.25,right,align=left] {P\\hoặc 0} (add.east);
+      \draw[arr] (1.1,0.45) node[lbl,above] {W8 từ thanh ghi đầu nhóm} -- (areg.north);
+      \draw[arr] (3.1,-0.25) node[lbl,above] {toán hạng S12} -- (breg.north);
+      \node[lbl] (ctl) at (0.4,-3.5) {\sig{acc},\\\sig{first}};
+      \draw[arr,dashed] (ctl) -- (add.west);
+      \node[sm,minimum width=2.6cm] (dreg) at (2.1,-6.5) {Thanh ghi drain, 30 bit};
+      \draw[arr] (preg.south) -- node[lbl,right,pos=0.7] {$P[29{:}0]$ khi \sig{cap}} (dreg.north);
+      \draw[arr] (4.7,-6.5) -- node[lbl,below] {từ cột $n{+}1$} (dreg.east);
+      \draw[arr] (dreg.west) -- node[lbl,below] {tới cột $n{-}1$} (-0.6,-6.5);
+      \node[lbl] at (2.1,-8.7) {(b) Một PE};
+    \end{scope}
+  \end{tikzpicture}}
+  \caption{Matmul engine OS-G: (a) mảng $9 \times 64$ PE gồm ba nhóm, mỗi nhóm ba hàng, cùng hai bộ
+  cấp và đường drain, chỉ vẽ cột 0, 1, 2 và 63; (b) một PE.}
+  \label{fig:tinyllm-osg}
+\end{figure}
+
+\paragraph{Cấu trúc mảng và nhóm hàng}
+
+Mảng có $9 \times 64$ PE, mỗi PE dùng một DSP48E2, tổng 576 DSP (\figref{fig:tinyllm-osg}(a)).
+Số cột bằng $d_h = 64$, nên một tile Q hoặc K chứa trọn một head, cùng một scale và đủ các cặp chiều
+RoPE; ở PV, mỗi hàng trả đủ 64 chiều của một head.
+Chín hàng chia thành $G = 3$ nhóm, mỗi nhóm $R = 3$ hàng liền nhau.
+Khi tính QK và PV, nhóm $g$ dùng K, V của KV head $g$ cho ba query head $3g$, $3g+1$, $3g+2$, đúng
+cấu trúc GQA của mô hình (\secref{sec:tinyllm-transformer}).
+Tổng PV của mỗi query head vì vậy được cộng dồn trọn trong một nhóm, không cần mạch cộng tổng con
+giữa các nhóm.
+
+Mảng có hai chế độ, giữ nguyên trong suốt một phép:
+\begin{itemize}
+  \item \textbf{Chế độ chung:} một luồng trọng số đi qua thanh ghi đầu nhóm 0, 1, 2 và cấp cho cả
+    9 hàng.
+    Mỗi byte trọng số được dùng cho tối đa 9 token trong cùng chu kỳ.
+    Chế độ này dùng cho Linear có từ 4 token trở lên.
+  \item \textbf{Chế độ tách:} mỗi nhóm nhận một luồng trọng số riêng, nên ba nhóm tính ba tile
+    khác nhau.
+    Chế độ này dùng cho Linear có tối đa 3 token, LM head, QK và PV.
+\end{itemize}
+
+Chế độ tách là cơ chế chính để decode theo kịp DDR.
+Khi decode, mảng lấy $3 \times 64 = 192$ byte trọng số mỗi chu kỳ, trong khi DDR chỉ cấp 44,7--57,7
+byte mỗi chu kỳ ở 300~MHz, tức chậm hơn ít nhất ba lần.
+Trong lúc mảng tính attention hoặc chờ RMSNorm, DMA vẫn nạp trọng số vào bộ đệm; khi Linear chạy
+lại, mảng rút bộ đệm nhanh hơn tốc độ nạp và đuổi kịp luồng DDR.
+Thời gian decode vì vậy chủ yếu do băng thông DDR quyết định, như mục tiêu ở
+\eqref{eq:tinyllm-decode-target}.
+Các hàng không dùng, ví dụ hàng 1, 2, 4, 5, 7, 8 khi Linear chỉ có một token, bị tắt bằng clock
+enable của DSP và thanh ghi.
+
+\paragraph{PE}
+
+Mỗi PE gồm một DSP48E2 và một thanh ghi drain 30 bit nằm ngoài DSP (\figref{fig:tinyllm-osg}(b)).
+Cổng A nhận trọng số 8 bit (W, K hoặc V).
+Cổng B nhận toán hạng activation 12 bit: A12 của Linear, Q8 mở rộng dấu hoặc $E$ 8 bit không dấu của
+PV.
+Bộ nhân $27 \times 18$ tạo tích, rồi bộ cộng của DSP cộng tích vào thanh ghi P 48 bit.
+Các thanh ghi A, B, M, P và OPMODE đều được bật, nên mỗi tích đi qua ba tầng thanh ghi trong DSP.
+
+Hai bit điều khiển \sig{acc} và \sig{first} đi cùng toán hạng và chọn OPMODE:
+$P \leftarrow P + \text{tích}$ khi cộng dồn, $P \leftarrow P$ ở chu kỳ trống, và
+$P \leftarrow \text{tích}$ ở tích đầu của tile mới.
+Nhờ trường hợp cuối, PE bắt đầu tile mới mà không mất chu kỳ xóa P.
+Bit thứ ba \sig{cap} chép 30 bit thấp của tổng cũ trong P sang thanh ghi drain ở đúng cạnh P nhận
+tích đầu của tile mới, nên mảng tính tile kế trong lúc kết quả của tile trước đang được đưa ra. 30
+bit là đủ, vì mỗi phép cộng dồn của mô hình có tối đa 1.536 tích A12 $\times$ W8, cho tổng có trị
+tuyệt đối nhỏ hơn $2^{29}$.
+
+\paragraph{Bộ cấp activation và bộ cấp trọng số}
+
+Bộ cấp activation ở phía trái mảng có 9 làn cấp, mỗi làn tạo toán hạng và ba bit điều khiển cho một
+hàng.
+Mỗi hàng có một cây broadcast một tầng: thanh ghi gốc lái 8 thanh ghi lá, mỗi thanh ghi lá lái cổng
+B của 8 DSP, nên fanout của mỗi thanh ghi không quá 8.
+Bộ cấp trọng số ở phía trên có một luồng ở chế độ chung hoặc ba luồng ở chế độ tách; mỗi luồng đưa
+64 byte mỗi chu kỳ, byte $n$ tới cột $n$, qua thanh ghi đầu nhóm 512 bit lái cổng A của 3 DSP cùng
+cột.
+Ở chế độ chung, trọng số đi từ thanh ghi đầu nhóm $g-1$ sang nhóm $g$ sau một chu kỳ; ở chế độ tách,
+luồng $g$ được làm trễ $g$ chu kỳ.
+Vì vậy trọng số luôn tới nhóm $g$ muộn hơn nhóm 0 đúng $g$ chu kỳ, và activation của nhóm $g$ được
+làm trễ cùng mức.
+Phía activation lấy A12 từ vùng đầu vào Linear (context với O, product với down), Q sau RoPE với QK
+hoặc $E$ từ FIFO E với PV.
+Phía trọng số lấy W từ bộ đệm trọng số, hoặc K, V từ KV cache với attention.
+
+Ở mỗi chu kỳ, hai bộ cấp cùng phát một cặp toán hạng, hoặc cùng chèn một chu kỳ trống khi một nguồn
+chưa có dữ liệu; các tầng đang có dữ liệu vẫn tiến bình thường.
+Mảng không có tín hiệu dừng chung, vì một tín hiệu như vậy phải tới hàng chục nghìn thanh ghi trong
+cùng một chu kỳ.
+Cây thanh ghi cũng tránh độ lệch thời gian của mảng systolic: nếu activation truyền nối tiếp qua
+từng cột, trọng số của cột $n$ phải được làm trễ $n$ chu kỳ, ước tính cần 2.016 tầng trễ 8 bit cho
+mỗi luồng trọng số, và drain một tile mất 128 chu kỳ thay vì 64.
+
+\paragraph{Drain kết quả}
+
+Khi bit \sig{cap} tới tầng P, 64 PE của mỗi hàng đang bật cùng nạp tổng cũ vào chuỗi thanh ghi
+drain.
+Ở 63 chu kỳ sau, chuỗi dịch về phía cột 0, mỗi chu kỳ một cột; đầu ra ở cột 0 là \emph{làn drain}
+của hàng.
+Khâu deskew làm trễ các làn của nhóm $g$ thêm $2-g$ chu kỳ để 9 kết quả cùng cột ra cùng lúc.
+Chín kết quả này cùng mặt nạ hàng hợp lệ, chỉ số cột và một \emph{tag} tạo thành một
+\emph{entry drain}.
+Tag cho biết layer, phép, chế độ, token đầu và chỉ số tile.
+Entry được ghi vào FIFO drain 128 entry, rồi khối hậu xử lý lấy ra bằng handshake valid/ready.
+
+Chuỗi drain không bao giờ dừng nhờ giữ chỗ trước.
+FIFO drain chia thành các \emph{slot} 64 entry.
+Mảng chỉ phát bước mang \sig{cap} khi bước \sig{cap} trước đã cách ít nhất 64 chu kỳ, để chuỗi kịp
+đưa hết 64 cột, và khi FIFO còn một slot trống.
+Mỗi bước như vậy chiếm trọn một slot; slot chỉ được trả sau khi khối hậu xử lý lấy xong cột 63.
+Khi khối hậu xử lý chậm, mảng dừng ở bước \sig{cap} kế tiếp thay vì dừng chuỗi drain.
+
+\paragraph{Ánh xạ các phép nhân ma trận}
+
+\figref{fig:tinyllm-mapping} cho thấy vai trò của hàng và cột trong từng loại phép.
+\begin{itemize}
+  \item \textbf{Linear, chế độ chung.}
+    Linear tính $Y = XW^{\mathsf T}$.
+    Vòng ngoài duyệt tile đầu ra $j$, vòng giữa duyệt khối 9 token, vòng trong duyệt kênh vào $k$,
+    mỗi chu kỳ một kênh.
+    Sau $K$ chu kỳ, PE $(m,n)$ giữ $Y[9i+m,\,64j+n]$.
+    Mỗi tile trọng số được dùng lại cho mọi khối token, nên mỗi trọng số chỉ được đọc từ DDR một lần
+    trong lượt, bất kể $T$.
+    Hàng thừa của khối token cuối nhận toán hạng 0 và bị che khi ghi.
+  \item \textbf{Linear, chế độ tách.}
+    Ở vòng $p$, nhóm $g$ tính tile $3p+g$; hàng $r$ của nhóm xử lý token $t_0+r$.
+    Mọi Linear của SmolLM2-135M có số tile chia hết cho 3, nên ba nhóm luôn có việc; khi decode,
+    Linear của một layer gồm 27 vòng.
+  \item \textbf{QK.}
+    Prefill và decode tính QK theo cùng một cách, lần lượt từng token.
+    Token $t$ ở vị trí $p = L_{\mathrm{prev}}+t$ dùng $L = p+1$ key.
+    Mỗi khối 64 key là một tile dài 64 chu kỳ, mỗi chu kỳ một chiều $d$.
+    Causal mask được hiện thực bằng cách không chạy các khối key nằm sau vị trí $p$ và đưa 0 vào các
+    cột có key từ $L$ trở lên trong khối cuối.
+  \item \textbf{PV.}
+    Mỗi token dùng một tile, mỗi chu kỳ một key $l$: hàng $m$ nhận $E[m,l]$, cột $n$ của nhóm $g$
+    nhận $V_g[l,n]$.
+    Hàng $m$ cộng dồn tử số $\sum_l E[m,l]\,V_{\lfloor m/3 \rfloor}[l,n]$ chưa chuẩn hóa; phép chia
+    cho tổng các $E$ được làm khi drain.
+    Tile có $L < 64$ được kéo dài đủ 64 chu kỳ.
+  \item \textbf{LM head.}
+    LM head là một Linear 49.152 đầu ra chỉ cho token cuối, chạy ở chế độ tách: 768 tile chia thành
+    256 vòng, chỉ hàng 0, 3, 6 được bật.
+  \item \textbf{Layer cuối khi prefill.}
+    Ở layer cuối của một lượt có $T > 1$, chỉ K và V còn phải tính cho mọi token, vì các lượt sau
+    cần KV của chúng.
+    Q, O và FFN chỉ tính cho token cuối, ở chế độ tách.
+    Với $T=512$, Linear của layer cuối cần 214.272 chu kỳ phát thay vì 3.151.872 chu kỳ của một
+    layer thông thường.
+\end{itemize}
+
+\begin{figure}[!tbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm]
+    % (a) Linear, shared mode
+    \foreach \m in {0,...,8} {
+      \pgfmathsetmacro{\yy}{-\m*0.3-floor(\m/3)*0.12}
+      \draw[thick,fill=black!15] (0,\yy) rectangle ++(3.0,-0.3);
+    }
+    \node[lbl,anchor=east,align=right] at (-0.1,-1.5) {hàng $m$:\\token $9i{+}m$\\[2pt]$X[9i{+}m,\,k]$};
+    \node[lbl,align=center] at (1.5,0.75) {cột $n$: kênh ra $64j{+}n$\\$W[64j{+}n,\,k]$, một luồng};
+    \draw[arr] (1.5,0.35) -- (1.5,0.02);
+    \node[lbl] at (1.5,-3.6) {(a) Linear, chế độ chung};
+    % (b) Linear, split mode, decode
+    \begin{scope}[xshift=6.2cm]
+      \foreach \m in {0,...,8} {
+        \pgfmathsetmacro{\yy}{-\m*0.3-floor(\m/3)*0.12}
+        \pgfmathtruncatemacro{\r}{mod(\m,3)}
+        \ifnum\r=0 \draw[thick,fill=black!15] (0,\yy) rectangle ++(3.0,-0.3);
+        \else \draw[thick] (0,\yy) rectangle ++(3.0,-0.3); \fi
+      }
+      \node[lbl,anchor=east,align=right] at (-0.1,-1.5) {hàng 0, 3, 6:\\token $t_0$\\[2pt]$X[t_0,\,k]$};
+      \foreach \g/\yy in {0/-0.45,1/-1.47,2/-2.49} {
+        \draw[arr] (3.75,\yy) -- (3.05,\yy);
+        \node[lbl,anchor=west] at (3.8,\yy) {tile $3p{+}\g$};
+      }
+      \node[lbl] at (1.5,0.45) {cột $n$: kênh ra trong tile của nhóm};
+      \node[lbl] at (1.5,-3.6) {(b) Linear khi decode, chế độ tách};
+    \end{scope}
+    % (c) QK and PV
+    \begin{scope}[xshift=13.8cm]
+      \foreach \m in {0,...,8} {
+        \pgfmathsetmacro{\yy}{-\m*0.3-floor(\m/3)*0.12}
+        \draw[thick,fill=black!15] (0,\yy) rectangle ++(3.0,-0.3);
+      }
+      \node[lbl,anchor=east,align=right] at (-0.1,-1.5) {hàng $m$:\\query head $m$\\[2pt]$Q[t,m,d]$ hoặc\\$E[m,l]$};
+      \foreach \g/\yy in {0/-0.45,1/-1.47,2/-2.49} {
+        \draw[arr] (3.75,\yy) -- (3.05,\yy);
+        \node[lbl,anchor=west] at (3.8,\yy) {KV head \g};
+      }
+      \node[lbl,align=center] at (1.5,0.75) {cột $n$: key $64b{+}n$ (QK)\\hoặc chiều $n$ (PV)};
+      \node[lbl,align=center] at (1.5,-3.75) {(c) QK và PV, chế độ tách: nhóm $g$\\nhận $K_g[64b{+}n,\,d]$ hoặc $V_g[l,\,n]$};
+    \end{scope}
+  \end{tikzpicture}}
+  \caption{Ánh xạ phép lên mảng. Mỗi dải là một hàng 64 PE, ba dải liền nhau là một nhóm; dải tô xám
+  là hàng đang bật.}
+  \label{fig:tinyllm-mapping}
+\end{figure}
+
+\paragraph{Số chu kỳ}
+
+Khi dữ liệu luôn sẵn sàng, một Linear ở chế độ chung cần
+$\lceil T/9 \rceil \cdot (n_{out}/64) \cdot K$ chu kỳ phát toán hạng, với $n_{out}$ là số đầu ra; ở
+chế độ tách cần $(n_{out}/192) \cdot K$ chu kỳ.
+QK của một token có $L$ key cần $64\lceil L/64 \rceil$ chu kỳ, PV cần $\max(L, 64)$ chu kỳ và LM
+head cần $256 \cdot 576 = 147.456$ chu kỳ.
+Các số này chưa tính độ trễ pipeline, 64 chu kỳ drain của tile cuối và các khoảng chờ.
+Khi decode, các Linear của một layer cần 18.432 chu kỳ phát, trong khi đọc 3.538.944 byte trọng số
+của layer ở tốc độ đỉnh 64 byte mỗi chu kỳ cần 55.296 chu kỳ.
+Mảng vì vậy rảnh phần lớn thời gian, và thời gian decode do DDR quyết định.
+Với prefill 512 token, tổng số chu kỳ phát lý tưởng của các Linear và attention trong 30 decoder
+layer là 99.762.784, tức khoảng 332,5~ms ở 300~MHz, chưa gồm LM head, RMSNorm và các khoảng chờ.
+Số đo thực nằm ở \secref{sec:tinyllm-performance}.
+
+\subsubsection{DMA và nạp trước trọng số}
+\label{sec:tinyllm-dma}
+% Figure: DMA streams merged with the two weight-buffer modes (dma_khoi, mem_prefetch_lanes); mem_dma_order is described in the text.
+
+DMA là khối duy nhất phát yêu cầu ra cổng bộ nhớ (\figref{fig:tinyllm-dma}).
+DMA tự sinh toàn bộ chuỗi yêu cầu của lượt từ các trường lệnh và bảng mô tả mô hình, theo cùng thứ
+tự phép mà scheduler dùng; bộ điều phối không ra lệnh đọc cho từng phép.
+Nhờ vậy việc nạp trước tự đi qua attention, RMSNorm, ranh giới layer và cả LM head, và chỉ dừng khi
+bộ đệm đích hết chỗ.
+Nếu bộ điều phối ra lệnh đọc theo từng phép, muốn đọc trước qua các ranh giới này thì nó phải lặp
+lại chính chuỗi duyệt đó, còn nếu không đọc trước thì DDR rảnh trong mỗi khoảng attention.
+
+\begin{figure}[!tbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm,mem/.style={blk,fill=black!10},
+      ctl/.style={-{Stealth[length=2.2mm]},thick,dashed},
+      st/.style={blkw,minimum width=3.0cm,minimum height=0.55cm,font=\footnotesize}]
+    % stream generators
+    \node[st] (s1) at (0,0) {1. Bảng mô tả, khối toàn cục};
+    \node[st,below=0.15cm of s1] (s2) {2. Bản ghi embedding};
+    \node[st,below=0.15cm of s2] (s3) {3. Hệ số layer, bảng SiLU};
+    \node[st,below=0.15cm of s3] (s4) {4. Hệ số LM head};
+    \node[st,below=0.15cm of s4] (s5) {5. Trọng số};
+    \node[lbl,above=2pt of s1] {Bộ sinh luồng, theo thứ tự ưu tiên};
+    \node[blkw,minimum height=3.3cm,minimum width=1.6cm] (arb) at (3.3,-1.42) {Bộ phân xử};
+    \foreach \s in {s1,s2,s3,s4,s5} { \draw[arr] (\s.east) -- (\s.east -| arb.west); }
+    \node[blkw] (rq) at (5.6,-1.42) {Thanh ghi\\yêu cầu};
+    \draw[arr] (arb) -- (rq);
+    \node[lbl,font=\footnotesize\bfseries] (rport) at (8.6,-1.42) {\sig{mem_rd_req_*}};
+    \draw[arr] (rq) -- (rport);
+    % return path
+    \node[blkw] (ost) at (5.6,-3.4) {Bảng yêu cầu\\đang chờ (8)};
+    \draw[arr] (rq) -- node[lbl,right] {khi được nhận} (ost);
+    \node[blkw] (rt) at (5.6,-5.1) {Bộ định tuyến};
+    \node[lbl,font=\footnotesize\bfseries] (dport) at (8.6,-5.1) {\sig{mem_rd_*}};
+    \draw[arr] (dport) -- (rt);
+    \draw[arr] (ost) -- node[lbl,right] {đích, vị trí} (rt);
+    % destinations
+    \node[mem,minimum width=2.8cm] (wb) at (1.6,-4.3) {Bộ đệm trọng số};
+    \node[blkw,minimum width=2.8cm] (wf) at (1.6,-5.4) {FIFO chuyển độ rộng,\\bộ tách từ 32 bit};
+    \node[mem,minimum width=2.8cm] (rec) at (1.6,-6.5) {Bộ đệm bản ghi};
+    \draw[arr] (rt.west) -- ++(-0.5,0) |- (wb.east);
+    \draw[arr] (rt.west) -- ++(-0.5,0) |- (wf.east);
+    \draw[arr] (rt.west) -- ++(-0.5,0) |- (rec.east);
+    \node[lbl,align=left,anchor=west] (narrow) at (-0.6,-7.55) {Bộ tách từ ghi vào bộ đệm hệ số layer, bảng SiLU,\\bộ đệm hệ số LM head, bảng toàn cục và bộ điều phối};
+    \draw[arr] (wf.west) -- ++(-0.6,0) |- (narrow.west);
+    % write path
+    \node[mem] (lb) at (1.6,-8.6) {Bộ đệm logits};
+    \node[blkw] (wg) at (5.6,-8.6) {Bộ sinh ghi};
+    \node[lbl,font=\footnotesize\bfseries] (wport) at (8.6,-8.6) {\sig{mem_wr_*}};
+    \draw[arr] (lb) -- (wg);
+    \draw[arr] (wg) -- (wport);
+    % free-space feedback
+    \draw[ctl] (wb.west) -- ++(-2.4,0) |- node[lbl,pos=0.25,left,align=right] {bộ đếm\\chỗ trống} (s5.west);
+    \draw[thick,dashed] (rec.west) -- ++(-2.4,0) -- ++(0,2.2);
+  \end{tikzpicture}}
+  \caption{Cấu trúc DMA. Nét đứt là bộ đếm chỗ trống của đích.}
+  \label{fig:tinyllm-dma}
+\end{figure}
+
+\paragraph{Các luồng đọc và ghi}
+
+DMA có năm luồng đọc.
+Mỗi luồng có bộ sinh địa chỉ riêng và được chọn theo ưu tiên cố định: bảng mô tả và khối hệ số toàn
+cục, bản ghi embedding, hệ số layer, hệ số LM head, rồi trọng số.
+Các luồng nhỏ được ưu tiên vì chúng nằm trên đường găng ở đầu lượt và đầu layer.
+Chúng có số yêu cầu giới hạn và bị chặn bởi chỗ trống ở đích, nên không làm luồng trọng số bị đói.
+Mỗi luồng có đích riêng nên chỉ luồng thiếu chỗ phải chờ; nếu mọi dữ liệu đi chung một chuỗi yêu
+cầu, một yêu cầu hệ số đang chờ chỗ sẽ chặn luôn trọng số phía sau.
+
+Một yêu cầu chỉ được chọn khi đích đã có đủ chỗ cho toàn bộ dữ liệu của nó và số yêu cầu đang chờ
+còn dưới 8.
+Bảng yêu cầu đang chờ ghi đích và vị trí của từng yêu cầu đã được nhận, để bộ định tuyến đưa từng từ
+trả về tới đúng đích.
+Các đích hẹp, nhận một từ hệ số 32 bit mỗi chu kỳ, đi qua một FIFO chuyển độ rộng 64 từ 512 bit bằng
+LUTRAM và một bộ tách từ.
+Nhờ FIFO này, DMA vẫn đọc hệ số bằng yêu cầu 4~KiB và không phải hạ \sig{mem_rd_ready}, vốn sẽ chặn
+cả trọng số trên cùng kênh.
+
+\paragraph{Bộ đệm trọng số và nạp trước}
+
+Bộ đệm trọng số gồm ba làn BRAM, mỗi làn 1.024 từ 512 bit với một cổng ghi và một cổng đọc độc lập.
+Trong cùng một chu kỳ, bộ đệm vừa nhận một từ từ DMA vừa cấp một từ ở chế độ chung hoặc ba từ ở chế
+độ tách cho mảng.
+\begin{itemize}
+  \item \textbf{Chế độ tách:} làn $g$ là FIFO của nhóm $g$.
+    DMA đọc lần lượt mẩu 4~KiB thứ $r$ của ba tile trong một vòng và ghi vào cùng vị trí của ba làn.
+  \item \textbf{Chế độ chung:} ba làn nối thành một vòng 3.072 từ.
+    Tile đang dùng chiếm $K$ vị trí liền nhau và được mảng đọc lại $\lceil T/9 \rceil$ lần.
+    Chỗ của tile chỉ được trả sau lần đọc cuối, trong khi DMA ghi tile kế vào phần còn lại của vòng.
+\end{itemize}
+Bộ đệm chỉ đổi từ chế độ chung sang chế độ tách, nhiều nhất một lần mỗi lượt, trước Q của layer cuối
+khi $T \ge 4$; DMA chờ bộ đệm rỗng rồi mới đổi.
+
+Dung lượng 192~KiB chứa vừa hai tile của down ($2 \times 96$~KiB).
+Khi $T=512$, mảng đọc lại một tile down trong $57 \times 1.536$ chu kỳ, đủ để nạp trọn tile kế ở
+băng thông DDR giả định.
+Khi decode, bộ đệm phải hấp thụ các khoảng mảng ngừng lấy trọng số trong attention và RMSNorm.
+Điều kiện để DMA không phải ngừng đọc vì bộ đệm đầy được kiểm theo số slot đang giữ và khoảng dừng
+dài nhất của lịch (\secref{sec:tinyllm-schedule}).
+
+Hệ số được nạp trước theo cùng nguyên tắc.
+Trong lúc layer $\ell$ chạy, DMA nạp khối hệ số của layer $\ell+1$ vào nửa kia của bộ đệm hệ số
+layer và bảng SiLU.
+Nửa của layer $\ell$ được trả ngay sau lần đọc hệ số cuối của down.
+Ở cuối lượt, DMA nạp sẵn hệ số layer 0 cho lượt sau.
+Nếu lượt sau dùng lại mô hình, RMSNorm của layer 0 không phải chờ khoảng 8.000--11.000 chu kỳ nạp hệ
+số, tức 0,3--0,5\% thời gian một token decode.
+Hệ số LM head được nạp từ đầu lượt vào vòng ba slot, nên vòng LM head đầu tiên không phải chờ.
+
+\paragraph{Ghi logits và lỗi phản hồi}
+
+Khi lệnh bật ghi logits, khối argmax gom logits của mỗi vòng LM head, gồm 192 ID liên tiếp, vào một
+trong hai slot của bộ đệm logits.
+DMA ghi slot đầy ra vùng logits bằng một hoặc hai yêu cầu ghi, tách tại ranh giới 4~KiB, với tối đa
+hai yêu cầu ghi đang chờ.
+Kênh ghi chạy độc lập với kênh đọc.
+
+Khi nhận mã phản hồi lỗi, DMA ngừng chọn yêu cầu mới nhưng vẫn hoàn tất mọi giao dịch đã cam kết:
+giữ yêu cầu đang đưa ra tới khi được nhận, nhận và bỏ hết dữ liệu đọc còn lại, gửi nốt dữ liệu của
+đoạn ghi đã chọn và nhận mọi phản hồi.
+Sau đó DMA báo đã xong cho bộ điều phối.
+Hai nửa hệ số layer bị vô hiệu, còn tiền tố KV và mô hình đã nạp thành công được giữ lại.
+
+\subsubsection{Khối hậu xử lý và phi tuyến}
+\label{sec:tinyllm-postprocess}
+% Figure: common post-processing path from drain to write-back (pp_path).
+% Figure: RoPE generator and rotation datapath, merged (rope_cs, rope_datapath); rope_perm and rope_timing are described in the text.
+% Figure: attention flow from QK to normalized PV (att_flow, sm_qk_block, sm_egen); sm_pv_lane and sm_token_order are described in the text.
+% Figure: residual addition and RMSNorm (norm_flow).
+% Figure: FFN, embedding and argmax, merged (ffn_flow, emb_argmax).
+
+Mọi kết quả drain đi qua một đường hậu xử lý chung gồm 9 làn; làn $m$ xử lý tổng của hàng $m$.
+Mỗi phép có thể gắn một \emph{khối theo phép} vào đường này để tính hàm phi tuyến ngay khi kết quả
+đi ra: khối RoPE cho Q và K, khối QK của softmax, khối residual cho O và down, khối FFN cho gate và
+up, khối argmax cho LM head.
+Ba khối nằm ngoài đường drain: khối tạo E và bộ chia của softmax, khối RMSNorm và khối ghi
+embedding.
+Thuật toán số nguyên của từng hàm theo \secref{sec:tinyllm-integer-nonlinear}.
+
+\paragraph{Cấu trúc chung}
+
+Đường hậu xử lý có sáu tầng (\figref{fig:tinyllm-pp}): lấy entry từ FIFO drain, đọc hệ số, requant
+và bão hòa, khối theo phép, bộ đệm ra 32 entry và chọn đích.
+Từ tầng đọc hệ số tới hết khối theo phép, pipeline có độ trễ cố định và không bao giờ dừng; chỉ hai
+đầu của đường có thể chờ.
+Vì vậy tầng lấy entry chỉ lấy một entry drain khi chắc chắn entry đó đi hết đường mà không bị chặn:
+\begin{itemize}
+  \item bộ đệm ra còn chỗ, tính cả các entry đang đi trong pipeline;
+  \item hệ số của entry đã được nạp, kể cả cặp chuẩn hóa của PV;
+  \item khối theo phép nhận được entry vào đúng chu kỳ entry tới khối đó, theo nhịp nhận của từng
+    khối;
+  \item thanh ghi hệ số theo head đang giữ đúng layer của entry.
+\end{itemize}
+
+Cách làm này là giữ chỗ trước khi phát, như ở DMA và FIFO drain.
+Nếu truyền tín hiệu \sig{ready} ngược qua mọi tầng nhân, dịch và chọn bank thì đường điều khiển
+ngược rất dài; nếu đặt FIFO ở từng tầng thì số thanh ghi tăng nhiều lần.
+Bộ chọn đích tính địa chỉ từ tag và cột của chính entry, không từ bước hiện tại của bộ điều phối, vì
+kết quả đang drain có thể thuộc phép trước.
+Q đi vào vùng Q của bộ đệm activation; K và V đi vào bộ gom KV; điểm QK đi vào bộ đệm điểm; context
+của PV, residual mới và các mã của FFN đi vào các vùng tương ứng của bộ đệm activation; logits của
+LM head chỉ đi tới khối argmax.
+
+\begin{figure}[!tbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm,mem/.style={blk,fill=black!10},
+      ctl/.style={-{Stealth[length=2.2mm]},thick,dashed}]
+    \node[blkw] (fifo) at (0,0) {FIFO\\drain};
+    \node[blkw] (take) at (2.3,0) {Lấy entry,\\giữ chỗ};
+    \node[blkw] (crd) at (4.6,0) {Đọc\\hệ số};
+    \node[blkw] (rq) at (6.9,0) {Requant,\\bão hòa\\{\footnotesize 9 làn}};
+    \node[blkw,align=left,text width=2.6cm] (op) at (9.9,0) {Khối theo phép\\{\footnotesize RoPE: Q, K\\khối QK: QK\\residual: O, down\\FFN: gate, up\\argmax: LM head}};
+    \node[blkw] (ob) at (13.4,0) {Bộ đệm ra\\{\footnotesize 32 entry}};
+    \node[blkw] (dst) at (15.6,0) {Chọn\\đích};
+    \node[mem,minimum width=2.6cm] (d1) at (18.4,0.6) {Bộ đệm activation};
+    \node[mem,minimum width=2.6cm] (d2) at (18.4,-0.6) {Bộ gom KV};
+    \node[mem] (sb) at (9.3,-2.5) {Bộ đệm điểm};
+    \node[lbl] (tokq) at (13.4,-2.5) {token ra, bộ đệm logits};
+    \node[mem,align=center] (cs) at (5.6,2.25) {Hệ số layer, hệ số LM head,\\thanh ghi theo head, $(R,k)$};
+    \begin{scope}[on background layer]
+      \node[draw,thick,dashed,rounded corners=3pt,fit=(crd)(rq)(op),inner sep=4pt] (fix) {};
+    \end{scope}
+    \draw[arr] (fifo) -- (take);
+    \draw[arr] (take) -- (crd);
+    \draw[arr] (crd) -- (rq);
+    \draw[arr] (rq) -- node[lbl,above] {\sig{sat}} (op);
+    \draw[arr] (op) -- node[lbl,above] {\sig{result}} (ob);
+    \draw[arr] (ob) -- (dst);
+    \draw[arr] (dst.east) -- ++(0.3,0) |- (d1.west);
+    \draw[arr] (dst.east) -- ++(0.3,0) |- (d2.west);
+    \draw[arr] (cs.south -| crd.north) -- (crd.north);
+    \draw[arr] ($(op.south)+(-0.6,0)$) -- node[lbl,left] {QK} (sb.north);
+    \draw[arr] ($(op.south)+(0.9,0)$) |- node[lbl,pos=0.3,right] {LM head} (tokq.west);
+    \draw[ctl] (ob.north) -- ++(0,3.1) -| node[lbl,pos=0.25,above] {chỗ trống của bộ đệm ra, lượt nhận của khối theo phép} (take.north);
+    \node[lbl,anchor=north west] at (fix.south west) {độ trễ cố định, không dừng};
+  \end{tikzpicture}}
+  \caption{Đường hậu xử lý chung. Nét đứt dài là thông tin tầng lấy entry dùng để giữ chỗ; \sig{sat}
+  và \sig{result} là hai điểm đối chiếu với golden model.}
+  \label{fig:tinyllm-pp}
+\end{figure}
+
+\paragraph{Requant khi drain và cấp hệ số}
+
+Mỗi làn đổi tổng S30 $a_m$ về mã của tensor đầu ra bằng một phép requant
+(\secref{sec:tinyllm-number-format}):
+\begin{equation}
+  y_m = \mathrm{sat}_F\big(\mathrm{rshift\_RNE}(a_m M_m,\ s_m)\big),
+  \label{eq:tinyllm-drain-requant}
+\end{equation}
+với $M_m$ 16 bit, $s_m$ từ 18 tới 33 và $F$ là S8, S12 hoặc S16 tùy phép.
+Mỗi kết quả chỉ được làm tròn và bão hòa một lần, trừ PV.
+Mỗi làn có hai bộ nhân: một bộ cho phép requant và một bộ cho bước chuẩn hóa hàng của PV.
+Chín làn dùng 18 DSP và nhận được một entry mỗi chu kỳ, đủ cho QK drain liên tục.
+
+Hệ số theo kênh nằm trong bộ đệm hệ số layer.
+Vì đoạn 64 từ thứ $j$ nằm ở bank $j \bmod 9$ và mỗi tile chiếm đúng một đoạn, mỗi entry chỉ cần đọc
+1 từ ở chế độ chung, khi mọi làn cùng một kênh, 3 từ ở chế độ tách hoặc 9 từ với PV, khi mỗi làn một
+head.
+Các từ này luôn ở các bank khác nhau; up cần thêm hệ số tích, cũng ở bank khác.
+Các hệ số dùng thường xuyên, gồm hệ số điểm QK theo head, hệ số sau RoPE và hệ số căn nhánh
+residual, cùng bảng mũ của softmax, được chép ra thanh ghi trong 313 chu kỳ ở đầu mỗi layer, chồng
+lên 576 chu kỳ của tile Linear đầu tiên.
+LM head lấy hệ số từ bộ đệm hệ số LM head riêng.
+
+\paragraph{RoPE}
+
+Khối RoPE là khối theo phép của Q và K (\figref{fig:tinyllm-rope}).
+Nhờ hoán vị hàng trọng số ở \secref{sec:tinyllm-memory}, entry drain cột $2j$ mang $a = X[j]$ và cột
+$2j+1$ mang $b = X[j+32]$ của 9 làn.
+Khối giữ cột chẵn trong một thanh ghi chờ rồi xử lý cả cặp khi cột lẻ tới.
+
+Lõi không lưu ROM $\cos$, $\sin$ kích thước $512 \times 32$ của quy tắc số học mà tính lại đúng từng
+mã từ ba bảng nhỏ: bảng $\Omega$ gồm 32 bước pha, bảng $\tau$ gồm 257 điểm của một phần tư chu kỳ
+sin, và bảng bit sửa $16.384 \times 2$ bit.
+Pha $u = p\,\Omega_j \bmod 2^{28}$ của vị trí $p$ và cặp $j$ cho dấu, phần tư chu kỳ, chỉ số và phần
+lẻ; khối nội suy tuyến tính giữa hai điểm của $\tau$, rồi dùng bit sửa để chỉnh bit thấp nhất.
+Công cụ đóng gói kiểm tra rằng bộ tạo này tái tạo đúng cả 16.384 mã $C$ và 16.384 mã $S$ của bộ tham
+số.
+
+Phép quay dùng ba phép nhân thay cho bốn:
+\begin{equation}
+  P_0 = (a+b)\,C,\quad P_1 = b\,(C+S),\quad P_2 = a\,(S-C),\qquad n_0 = P_0 - P_1,\quad n_1 = P_0 + P_2,
+  \label{eq:tinyllm-rope-mul}
+\end{equation}
+cho đúng $n_0 = aC - bS$ và $n_1 = bC + aS$.
+Phép chia làm tròn cho 32.767 được thay bằng dịch và cộng: với $x = |n|$, đặt
+$h = \lfloor x/2^{15} \rfloor$ và $z = (x \bmod 2^{15}) + h$, thương làm tròn là
+$h + [z \ge 16.384]$.
+Cuối cùng, kết quả được requant về S8 bằng hệ số của head.
+
+Khối chỉ dùng bốn bộ nhân, chia sẻ theo thời gian cho 9 làn.
+Mỗi làn chiếm hai chu kỳ của mỗi bộ nhân, nên khối nhận một cặp cột mỗi 18 chu kỳ.
+Một tile 32 cặp mất $32 \cdot 18 = 576$ chu kỳ, bằng số chu kỳ mảng tính một tile Q hoặc K với
+$K = 576$, nên RoPE theo kịp mảng.
+
+\begin{figure}[!tbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm,mem/.style={blk,fill=black!10}]
+    % C, S generator
+    \node[lbl] (pin) at (0,0) {$p = L_{\mathrm{prev}}+t$\\cặp $j$};
+    \node[blkw] (ph) at (3.0,0) {N1: pha\\$u = p\,\Omega_j \bmod 2^{28}$};
+    \node[blkw] (sp) at (6.5,0) {Tách pha: dấu,\\phần tư, $i$, phần lẻ $f$};
+    \node[blkw] (ip) at (9.9,0) {N2: nội suy\\giữa $\tau_{i_0}$, $\tau_{i_1}$};
+    \node[blkw] (fx) at (13.0,0) {Sửa bit thấp\\bằng bit $\beta$};
+    \node[lbl] (cs) at (15.1,0) {$C$, $S$};
+    \node[mem] (om) at (3.0,1.4) {Bảng $\Omega$ (32)};
+    \node[mem] (ta) at (9.9,1.4) {Bảng $\tau$ (257, hai cổng)};
+    \node[mem] (bt) at (13.0,1.4) {Bảng bit sửa};
+    \draw[arr] (pin) -- (ph); \draw[arr] (ph) -- (sp); \draw[arr] (sp) -- (ip); \draw[arr] (ip) -- (fx); \draw[arr] (fx) -- (cs);
+    \draw[arr] (om) -- (ph); \draw[arr] (ta) -- (ip); \draw[arr] (bt) -- (fx);
+    % rotation
+    \node[lbl] (ab) at (0,-2.0) {$a = X[j]$\\$b = X[j{+}32]$};
+    \node[blkw] (r1) at (3.0,-2.0) {N1, N3:\\$P_0$, $P_1$, $P_2$};
+    \node[blkw] (r2) at (6.3,-2.0) {$n_0 = P_0 - P_1$\\$n_1 = P_0 + P_2$};
+    \node[blkw] (r3) at (9.6,-2.0) {Chia 32.767\\bằng dịch, cộng};
+    \node[blkw] (r4) at (12.9,-2.0) {N4: requant\\$(M_h, s_h)$, sat S8};
+    \node[lbl] (yo) at (15.1,-2.0) {$y_0$, $y_1$};
+    \draw[arr] (ab) -- (r1); \draw[arr] (r1) -- (r2); \draw[arr] (r2) -- (r3); \draw[arr] (r3) -- (r4); \draw[arr] (r4) -- (yo);
+    \draw[arr] (cs) -- ++(0,-0.9) -| (r1.north);
+  \end{tikzpicture}}
+  \caption{Một làn của khối RoPE: bộ tạo $C$, $S$ (hàng trên) và phép quay (hàng dưới). N1--N4 là
+  bốn bộ nhân dùng chung cho 9 làn.}
+  \label{fig:tinyllm-rope}
+\end{figure}
+
+\paragraph{Softmax}
+
+Softmax được chia thành bốn bước trên bốn khối (\figref{fig:tinyllm-attention}):
+\begin{enumerate}
+  \item \textbf{Khối QK} là khối theo phép của QK.
+    Khi drain QK của token $t$, khối bỏ các key $l \ge L$, cập nhật 9 giá trị lớn nhất $m_h$ và ghi
+    9 điểm S8 của mỗi key vào bộ đệm điểm $512 \times 72$ bit.
+  \item \textbf{Khối tạo E} đọc lại bộ đệm điểm, mỗi chu kỳ một key.
+    Khối tính $d = m_h - x_{h,l}$ và tra bảng mũ 128 ô của từng head để được $E_{h,l}$ 8 bit, bằng 0
+    khi $d \ge 128$.
+    Khối cộng dồn tổng $S_h$ và đẩy 9 giá trị $E$ vào FIFO E.
+    Bộ cấp activation lấy $E$ từ FIFO này làm toán hạng của PV, nên PV bắt đầu ngay khi có $E$ đầu
+    tiên.
+  \item \textbf{Bộ chia} tính cặp chuẩn hóa $k_h = \lfloor \log_2 S_h \rfloor + 5$ và
+    $R_h = \mathrm{RNE}(4095 \cdot 2^{k_h} / S_h)$ bằng 17 bước dịch–trừ có pipeline, nhận một tổng
+    mỗi chu kỳ.
+  \item \textbf{Làn requant} chuẩn hóa tổng PV $A$ khi drain,
+    $U = \mathrm{rshift\_RNE}(A R_h,\ k_h)$, rồi requant $U$ về context S12.
+\end{enumerate}
+
+Cách làm này không tính và không lưu xác suất. $E$ chưa chuẩn hóa đi thẳng vào PV, và phép chia chỉ
+làm một lần cho mỗi hàng.
+Số phép chuẩn hóa mỗi token giảm từ $9L$ xuống $9 \cdot 64$, tức 8 lần ở $L=512$.
+Softmax không dùng bộ nhân nào.
+
+Mỗi bộ nhớ của softmax chỉ giữ dữ liệu của một token.
+QK của token $t+1$ được phát sau PV của token $t$ và có thể chạy trong lúc bộ chia và việc ghi
+context của token $t$ chưa xong.
+Nếu QK của $t+1$ chạy trước PV của $t$, entry QK mới phải chờ bộ đệm điểm, còn bộ đệm điểm chỉ được
+trả khi PV của $t$ lấy hết $E$, nên lõi bị deadlock.
+
+\begin{figure}[!tbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm,mem/.style={blk,fill=black!10}]
+    \node[mem] (qsrc) at (0,0.7) {Vùng Q};
+    \node[mem] (ksrc) at (0,-0.7) {KV cache: K};
+    \node[blkw] (mqk) at (2.7,0) {Mảng:\\QK};
+    \node[blkw] (qkb) at (5.6,0) {Requant; khối QK:\\mặt nạ, giá trị\\lớn nhất $m_h$};
+    \node[mem] (sb) at (8.9,0) {Bộ đệm điểm\\$512 \times 72$ bit};
+    \node[blkw] (eg) at (12.3,0) {Khối tạo E:\\$d = m_h - x$, $E = T_h[d]$,\\$S_h \mathrel{+}= E$};
+    \node[mem] (fe) at (12.3,-2.3) {FIFO E};
+    \node[blkw] (mpv) at (8.9,-2.3) {Mảng:\\PV};
+    \node[mem] (vsrc) at (8.9,-3.9) {KV cache: V};
+    \node[blkw] (nr) at (5.6,-2.3) {Làn requant:\\$U = A R_h \gg k_h$,\\requant S12};
+    \node[mem] (ctx) at (2.7,-2.3) {Vùng\\context};
+    \node[blkw] (dv) at (15.4,-2.3) {Bộ chia:\\$k_h$, $R_h$};
+    \draw[arr] (qsrc) -| (mqk);
+    \draw[arr] (ksrc) -| (mqk);
+    \draw[arr] (mqk) -- (qkb);
+    \draw[arr] (qkb) -- (sb);
+    \draw[arr] (sb) -- (eg);
+    \draw[arr] (eg) -- node[lbl,right] {$E$} (fe);
+    \draw[arr] (fe) -- (mpv);
+    \draw[arr] (vsrc) -- (mpv);
+    \draw[arr] (mpv) -- node[lbl,above] {tổng $A$} (nr);
+    \draw[arr] (nr) -- (ctx);
+    \draw[arr] (eg.east) -| node[lbl,pos=0.25,above] {$S_h$} (dv.north);
+    \draw[arr] (dv.south) -- ++(0,-2.0) -| node[lbl,pos=0.25,above] {$(R_h, k_h)$} (nr.south);
+  \end{tikzpicture}}
+  \caption{Luồng softmax và PV của một token. Bảng mũ $T_h$ của từng head được nạp ở đầu layer.}
+  \label{fig:tinyllm-attention}
+\end{figure}
+
+\paragraph{Cộng residual}
+
+Khối residual là khối theo phép của O và down (\figref{fig:tinyllm-norm}, hàng trên).
+Với mỗi entry, khối đọc mã residual cũ $q_L$ của 9 phần tử qua cổng B của bộ đệm activation.
+Khối đưa hai nhánh về cùng scale có 8 bit phần lẻ bằng hai hệ số căn nhánh, cộng chính xác rồi làm
+tròn một lần:
+\begin{equation}
+  y = \mathrm{sat}_{S16}\Big(\mathrm{rshift\_RNE}\big(\mathrm{requant}(q_L; M_L, s_L) + \mathrm{requant}(q_R; M_R, s_R),\ 8\big)\Big),
+  \label{eq:tinyllm-residual}
+\end{equation}
+với $q_R$ là đầu ra O hoặc down.
+Mã mới ghi đè mã cũ tại chỗ.
+Khối nhận một entry mỗi 6 chu kỳ, nhanh hơn nhịp một entry mỗi 9 chu kỳ của O và mỗi 24 chu kỳ của
+down.
+Cùng lúc, khối tính $y^2$ và cộng vào \emph{bảng tổng bình phương} theo token, để RMSNorm kế tiếp
+không phải đọc lại vector chỉ để tính tổng bình phương.
+Khối dùng 27 DSP: 18 cho hai nhánh của 9 làn và 9 cho phép bình phương.
+
+\paragraph{RMSNorm}
+
+Khối RMSNorm chạy thành một lượt riêng, sau khi phép ghi residual trước đó và bảng tổng bình phương
+đã xong (\figref{fig:tinyllm-norm}, hàng dưới):
+\begin{enumerate}
+  \item \textbf{Bước 1} tính hệ số chuẩn hóa của từng token từ tổng bình phương $Q_t$: lấy trung
+    bình cộng epsilon, chuẩn hóa về một số mũ $e_t$ và nội suy $1/\sqrt{\cdot}$ trên bảng R192 gồm
+    193 nút, được $(u_t, e_t)$.
+    Bước này nhận một token mỗi chu kỳ.
+  \item \textbf{Bước 2} đọc lại vùng residual, 9 token cùng kênh mỗi chu kỳ, và tính
+  \begin{equation}
+    y = \mathrm{sat}_{S12}\big(\mathrm{rshift\_RNE}(q\,u_t\,M_\gamma[k],\ s_\gamma[k] + 14 + e_t)\big),
+    \label{eq:tinyllm-rmsnorm}
+  \end{equation}
+  trong đó hệ số gamma $(M_\gamma, s_\gamma)$ đã gộp smoothing của các Linear nhận.
+  Kết quả A12 được ghi vào vùng đầu vào Linear; mỗi khối 9 token mất 576 chu kỳ.
+\end{enumerate}
+
+Gộp RMSNorm vào bộ cấp activation sẽ bỏ được vùng đầu vào Linear (18 URAM), nhưng phải đưa khoảng 27
+bộ nhân trở lại bộ cấp và tính lại chuẩn hóa ở mọi tile: 15 tile của Q, K, V và 48 tile của gate, up
+cho mỗi khối token.
+Lượt riêng chỉ tốn $\lceil T/9 \rceil \cdot 576$ chu kỳ, khoảng 2\% thời gian Linear của một layer ở
+$T = 512$; khi decode, 576 chu kỳ này nằm trong lúc DMA vẫn nạp trước trọng số.
+
+\begin{figure}[!tbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm,mem/.style={blk,fill=black!10}]
+    % top row: during O / down drain
+    \node[lbl] (drn) at (0,0) {Drain O, down\\$q_R$ (S16)};
+    \node[blkw] (res) at (3.8,0) {Khối residual: căn hai nhánh,\\cộng, làm tròn 8 bit, sat S16};
+    \node[blkw] (sq) at (8.4,0) {Bình phương,\\cộng theo token};
+    \node[mem] (sqt) at (11.9,0) {Bảng tổng\\bình phương $Q_t$};
+    \node[mem] (rr) at (3.8,-1.9) {Vùng residual};
+    \draw[arr] (drn) -- (res);
+    \draw[arr] (res) -- node[lbl,above] {$y$} (sq);
+    \draw[arr] (sq) -- (sqt);
+    \draw[darr] (res) -- node[lbl,left] {đọc $q_L$, ghi $y$ (cổng B)} (rr);
+    % bottom row: RMSNorm pass
+    \node[blkw] (s1) at (11.9,-1.9) {Bước 1: trung bình,\\số mũ, nội suy R192};
+    \node[mem] (ue) at (11.9,-3.6) {Bảng $(u_t, e_t)$};
+    \node[blkw] (s2) at (7.8,-3.6) {Bước 2: $q\,u_t\,M_\gamma$, dịch\\$s_\gamma + 14 + e_t$, sat S12};
+    \node[mem] (gm) at (7.8,-5.1) {Gamma, bộ đệm hệ số};
+    \node[mem] (li) at (3.8,-3.6) {Vùng đầu vào\\Linear (A12)};
+    \draw[arr] (sqt) -- (s1);
+    \draw[arr] (s1) -- (ue);
+    \draw[arr] (ue) -- (s2);
+    \draw[arr] (gm) -- (s2);
+    \draw[arr] (rr.east) -| node[lbl,pos=0.42,below] {9 token cùng kênh (cổng A)} (s2.north);
+    \draw[arr] (s2) -- (li);
+  \end{tikzpicture}}
+  \caption{Cộng residual khi drain O, down (hàng trên) và lượt RMSNorm chạy sau khi residual đã ghi
+  xong (hai hàng dưới).}
+  \label{fig:tinyllm-norm}
+\end{figure}
+
+\paragraph{FFN và SiLU}
+
+Khối FFN là khối theo phép của gate và up (\figref{fig:tinyllm-ffn}(a)).
+Scheduler phát xen kẽ gate và up theo từng tile ở chế độ chung hoặc từng vòng ở chế độ tách.
+Khi drain gate, khối tra bảng SiLU 4.096 mã S12 của layer tại chỉ số $q_g + 2.048$, tức chỉ cần đảo
+bit 11 của $q_g$, rồi ghi mã SiLU $\sigma$ vào vùng product.
+Khi drain up, khối đọc lại $\sigma$ của cùng phần tử qua cổng B, tính $P = \sigma\,q_u$ rồi
+$y = \mathrm{sat}_{S12}\big(\mathrm{rshift\_RNE}(P M_k,\ s_k)\big)$, và ghi $y$ đè lên $\sigma$;
+down đọc vùng product làm đầu vào.
+Lưu $\sigma$ ngay tại chỗ mà tích sẽ chiếm giúp không cần thêm bộ nhớ; nếu giữ $\sigma$ trong một
+FIFO riêng thì ở $T=512$ cần khoảng 2 URAM.
+
+Phép nhân từng phần tử không phải tích vô hướng nên không chạy trên mảng.
+Khối có hai làn tính, mỗi làn hai bộ nhân nối tiếp, xử lý 9 phần tử của một entry trong 5 lượt, vừa
+với nhịp nhận một entry mỗi 6 chu kỳ.
+Bảng SiLU có hai nửa và được nạp theo layer cùng khối hệ số, chỉ thêm 0,18\% lưu lượng mỗi lượt
+decode.
+
+\paragraph{Embedding}
+
+Khối ghi embedding chạy ở đầu lượt, ngoài đường drain (\figref{fig:tinyllm-ffn}(b)).
+Với mỗi token vào, DMA đọc bản ghi 640 byte của hàng tương ứng vào một trong hai slot của bộ đệm bản
+ghi.
+Khối có một làn: mỗi chu kỳ, khối đổi một mã W8 sang mã S8 của đầu ra embedding bằng hệ số trong bản
+ghi, ghi vào vùng residual và cộng bình phương cho RMSNorm đầu tiên.
+Mỗi token mất 576 chu kỳ, tổng cộng khoảng 0,3\% thời gian prefill ở $T=512$, nên khối không cần
+nhiều làn hơn.
+
+\paragraph{Argmax và logits}
+
+Khối argmax là khối theo phép của LM head (\figref{fig:tinyllm-ffn}(c)).
+Mỗi entry drain của vòng $p$, cột $c$ mang logit S8 của ba token $192p + c$, $192p + c + 64$ và
+$192p + c + 128$ ở làn 0, 3, 6.
+Khối xét lần lượt ba ứng viên và thay cặp tốt nhất $(b, u)$ khi logit lớn hơn, hoặc bằng nhau nhưng
+ID nhỏ hơn.
+Phải so cả ID vì các entry không đến theo thứ tự ID tăng dần, còn logit S8 chỉ có 256 giá trị nên
+trường hợp bằng nhau thường gặp.
+Khi lệnh bật ghi logits, khối còn ghi ba logit của entry vào slot của bộ đệm logits, để DMA ghi mỗi
+vòng 192 byte liên tiếp ra DDR.
+
+\begin{figure}[!tbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm,mem/.style={blk,fill=black!10}]
+    % (a) FFN
+    \node[lbl] (g) at (0,0) {Drain gate\\$q_g$ (S12)};
+    \node[blkw] (silu) at (3.2,0) {Bảng SiLU $Y_\ell$\\chỉ số $q_g + 2.048$};
+    \node[lbl] (u) at (0,-1.7) {Drain up\\$q_u$ (S12)};
+    \node[blkw] (m1) at (3.2,-1.7) {$P = \sigma\,q_u$};
+    \node[blkw] (m2) at (6.4,-1.7) {$P M_k \gg s_k$,\\sat S12};
+    \node[mem,minimum height=2.2cm] (prod) at (9.6,-0.85) {Vùng\\product};
+    \node[lbl] (dn) at (12.0,-0.85) {đầu vào\\của down};
+    \draw[arr] (g) -- (silu);
+    \draw[arr] (silu) -- node[lbl,above] {ghi $\sigma$} (silu -| prod.west);
+    \draw[arr] (u) -- (m1);
+    \draw[arr] (m1) -- (m2);
+    \draw[arr] (m2) -- node[lbl,below] {ghi đè $y$} (m2 -| prod.west);
+    \draw[arr] ($(prod.west)+(0,-0.15)$) -| node[lbl,pos=0.3,above] {đọc $\sigma$ (cổng B)} (m1.north);
+    \draw[arr] (prod) -- (dn);
+    \node[lbl] at (6.0,-2.75) {(a) Khối FFN};
+    % (b) embedding
+    \begin{scope}[yshift=-4.0cm]
+      \node[lbl] (dm) at (0,0) {DMA};
+      \node[mem] (rb) at (2.7,0) {Bộ đệm bản ghi\\2 slot $\times$ 640 byte};
+      \node[blkw] (eq) at (6.6,0) {$qW \cdot M_v \gg s_v$,\\sat S8, mỗi chu kỳ một mã};
+      \node[mem] (rr) at (11.2,0.55) {Vùng residual};
+      \node[mem] (st) at (11.2,-0.65) {Bảng tổng bình phương};
+      \draw[arr] (dm) -- (rb); \draw[arr] (rb) -- (eq);
+      \draw[arr] (eq.east) -- ++(0.4,0) |- (rr.west);
+      \draw[arr] (eq.east) -- ++(0.4,0) |- node[lbl,pos=0.75,above] {$x^2$} (st.west);
+      \node[lbl] at (5.0,-1.4) {(b) Khối ghi embedding};
+    \end{scope}
+    % (c) argmax
+    \begin{scope}[yshift=-6.8cm]
+      \node[lbl] (lm) at (0,0) {Drain LM head\\làn 0, 3, 6};
+      \node[blkw] (cmp) at (3.6,0) {So 3 ứng viên: $z > b$,\\hoặc $z = b$ và $v < u$};
+      \node[blkw] (bu) at (6.9,0) {Thanh ghi\\$(b, u)$};
+      \node[lbl] (to) at (9.1,0) {token ra};
+      \node[mem] (lb) at (3.6,-1.4) {Bộ đệm logits 2 $\times$ 192 byte};
+      \node[lbl] (dd) at (7.4,-1.4) {DMA $\to$ DDR};
+      \draw[arr] (lm) -- (cmp); \draw[arr] (cmp) -- (bu); \draw[arr] (bu) -- (to);
+      \draw[arr,dashed] (lm) |- (lb); \draw[arr,dashed] (lb) -- (dd);
+      \node[lbl] at (5.0,-2.3) {(c) Khối argmax; nét đứt chỉ chạy khi lệnh yêu cầu logits};
+    \end{scope}
+  \end{tikzpicture}}
+  \caption{Khối FFN, khối ghi embedding và khối argmax.}
+  \label{fig:tinyllm-ffn}
+\end{figure}
+
+\subsubsection{Lịch thực thi}
+\label{sec:tinyllm-schedule}
+% Figure: decode layer timeline with weight-buffer level (lich_layer).
+
+\paragraph{Thứ tự các phép trong một lượt}
+
+\algrefx{alg:tinyllm-pass} là thứ tự scheduler phát các phép vào mảng.
+Đây là thứ tự phát toán hạng; trong cùng thời gian, đường drain, khối hậu xử lý và DMA có thể đang
+xử lý công việc của các phép khác.
+
+\begin{algorithm}[!tbp]
+\caption{Thứ tự phát các phép trong một lượt}
+\label{alg:tinyllm-pass}
+\begin{algorithmic}[1]
+\State Kiểm tra lệnh; nạp bảng mô tả mô hình nếu lệnh yêu cầu
+\State Ghi embedding cho mọi token $U = \{0, \ldots, T-1\}$
+\For{$\ell = 0 \ldots n_L - 1$}
+  \State RMSNorm trước attention cho $U$
+  \If{$\ell = n_L - 1$ \textbf{và} $T > 1$}
+    \State K, V cho $U$; Q cho token cuối $z = T-1$; $J \gets \{z\}$
+  \Else
+    \State Q, K, V cho $U$; $J \gets U$
+  \EndIf
+  \For{$t \in J$ theo thứ tự tăng}
+    \State $L \gets L_{\mathrm{prev}} + t + 1$; QK$(t, L)$; PV$(t, L)$
+  \EndFor
+  \State O cho $J$ và cộng residual
+  \State RMSNorm trước FFN cho $J$
+  \For{mỗi tile (chế độ chung) hoặc vòng (chế độ tách) $a$}
+    \State gate$(a)$, rồi up$(a)$ cho $J$
+  \EndFor
+  \State down cho $J$ và cộng residual
+\EndFor
+\State RMSNorm cuối, LM head và argmax cho $z$; ghi logits nếu lệnh yêu cầu
+\State Trả token
+\end{algorithmic}
+\end{algorithm}
+
+Ba lựa chọn quyết định thứ tự này:
+\begin{itemize}
+  \item \textbf{Giữ tile trọng số qua mọi khối token.}
+    Tile là vòng ngoài và khối token là vòng trong, nên lưu lượng trọng số không phụ thuộc $T$.
+    Nếu đưa khối token ra ngoài, ở $T=512$ mỗi tile phải đọc lại tới 57 lần.
+    Đổi lại, lõi phải giữ activation của cả lượt trên chip.
+  \item \textbf{Q, K rồi V ở layer thông thường.}
+    V không qua RoPE, nên trong lúc mảng tính V, khối RoPE xử lý K và bộ gom KV bắt đầu ghi K.
+    Ở layer cuối khi prefill, K và V chạy trước Q để bộ đệm trọng số chỉ đổi chế độ một lần.
+  \item \textbf{Gate và up xen kẽ theo tile.}
+    Mã SiLU của một tile gate được tile up cùng chỉ số dùng ngay, nên chỉ cần giữ chúng trong vùng
+    product.
+\end{itemize}
+
+\paragraph{Gộp phép và chạy chồng lấp}
+
+Lõi gộp các phép trên cùng đường dữ liệu để không lưu tensor trung gian.
+O và down được cộng thẳng vào residual khi drain, và tổng bình phương được tính cùng lúc.
+Q và K chỉ được lưu sau khi quay.
+Attention chỉ giữ một hàng điểm, FIFO E và cặp chuẩn hóa.
+Đầu ra gate và up chỉ tồn tại trong vùng product, còn logits chỉ được gom khi lệnh yêu cầu.
+Việc gộp giữ nguyên thứ tự requant, làm tròn và bão hòa của quy tắc số học, nên kết quả vẫn khớp
+từng bit với golden model (\secref{sec:tinyllm-golden}).
+
+Các phép chạy chồng lên nhau khi không có phụ thuộc dữ liệu.
+Q, K, V dùng chung đầu vào nên được phát liền nhau.
+QK của layer chỉ bắt đầu khi Q đã ghi đủ và KV cache đã ghi xong.
+PV được phát ngay sau QK của cùng token và lấy $E$ ngay khi có.
+Up được phát ngay sau gate; chỉ entry drain up đầu tiên phải chờ mã SiLU đã được ghi.
+Mỗi điểm chờ dựa trên xung báo ghi xong ở đích, không dựa trên số chu kỳ cố định.
+
+\figref{fig:tinyllm-schedule} minh họa một layer khi decode: mảng xen kẽ giữa các Linear tiêu thụ
+trọng số và các khoảng chờ attention, residual, RMSNorm.
+Ngân sách thiết kế cho các khoảng chờ nội bộ của một layer là 4.881 chu kỳ, trong đó đoạn từ V tới O
+ở $L = 512$ chiếm tối đa 1.728 chu kỳ.
+Cộng với 18.432 chu kỳ lấy trọng số, một layer cần khoảng 23.313 chu kỳ mảng, ít hơn 55.296 chu kỳ
+để đọc trọng số của layer ngay cả ở tốc độ đỉnh của cổng.
+DMA tiếp tục nạp trọng số trong mọi khoảng chờ, nên các khoảng này được bộ đệm trọng số hấp thụ thay
+vì cộng vào thời gian đọc DDR.
+
+\begin{figure}[!tbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm,
+      bar/.style={draw,thick,minimum height=0.55cm,inner sep=0pt,font=\scriptsize,anchor=west},
+      wt/.style={draw,thick,dashed,minimum height=0.55cm,inner sep=0pt,anchor=west,fill=white}]
+    \node[lbl,anchor=east] at (-0.2,0) {Mảng};
+    \node[lbl,anchor=east] at (-0.2,-1.0) {Hậu xử lý};
+    \node[lbl,anchor=east] at (-0.2,-2.0) {DMA};
+    \node[lbl,anchor=east,align=right] at (-0.2,-3.3) {Mức đầy\\bộ đệm W};
+    % array
+    \node[bar,fill=black!20,minimum width=1.5cm] at (0,0) {Q};
+    \node[bar,fill=black!20,minimum width=0.5cm] at (1.5,0) {K};
+    \node[bar,fill=black!20,minimum width=0.5cm] at (2.0,0) {V};
+    \node[wt,minimum width=0.5cm] at (2.5,0) {};
+    \node[bar,minimum width=0.6cm] at (3.0,0) {QK};
+    \node[wt,minimum width=0.3cm] at (3.6,0) {};
+    \node[bar,minimum width=0.6cm] at (3.9,0) {PV};
+    \node[wt,minimum width=0.4cm] at (4.5,0) {};
+    \node[bar,fill=black!20,minimum width=1.5cm] at (4.9,0) {O};
+    \node[wt,minimum width=1.0cm] at (6.4,0) {};
+    \node[bar,fill=black!20,minimum width=5.0cm] at (7.4,0) {gate, up: 8 cặp vòng};
+    \node[wt,minimum width=0.6cm] at (12.4,0) {};
+    \node[bar,fill=black!20,minimum width=1.5cm] at (13.0,0) {down};
+    \node[wt,minimum width=1.0cm] at (14.5,0) {};
+    \node[bar,fill=black!20,minimum width=0.6cm] at (15.5,0) {Q};
+    % post-processing
+    \node[bar,minimum width=2.6cm] at (0.3,-1.0) {RoPE Q, K; ghi KV};
+    \node[bar,minimum width=1.7cm] at (3.1,-1.0) {tạo $E$, chia};
+    \node[bar,minimum width=1.5cm] at (5.0,-1.0) {residual};
+    \node[bar,minimum width=0.8cm] at (6.5,-1.0) {norm};
+    \node[bar,minimum width=5.0cm] at (7.5,-1.0) {SiLU, tích};
+    \node[bar,minimum width=1.5cm] at (13.1,-1.0) {residual};
+    \node[bar,minimum width=0.8cm] at (14.6,-1.0) {norm};
+    % DMA
+    \node[bar,fill=black!10,minimum width=16.1cm] at (0,-2.0) {nạp trước W liên tục; nạp hệ số layer $\ell+1$};
+    % W level
+    \draw[thick,black!50] (0,-3.9) -- (16.1,-3.9);
+    \draw[thick] (0,-2.8) -- (2.5,-3.85) -- (4.9,-2.9) -- (6.4,-3.85) -- (7.4,-3.4) -- (8.4,-3.85) -- (12.4,-3.85) -- (13.0,-3.6) -- (14.0,-3.85) -- (14.5,-3.85) -- (15.5,-3.4) -- (16.1,-3.7);
+    \node[lbl,anchor=west] at (8.6,-3.45) {bộ đệm gần cạn: mảng chờ DDR};
+    \draw[arr] (0,-4.4) -- node[lbl,below] {thời gian, không theo tỉ lệ} (16.1,-4.4);
+  \end{tikzpicture}}
+  \caption{Lịch một layer khi decode. Ô xám là phép lấy trọng số, ô nét đứt là lúc mảng chờ; mức đầy
+  bộ đệm trọng số chỉ để minh họa.}
+  \label{fig:tinyllm-schedule}
+\end{figure}
+
+\subsubsection{Bộ điều phối}
+\label{sec:tinyllm-controller}
+% Figure: command state machine (dieu_phoi_lenh); the scheduler steps are shown by alg:tinyllm-pass.
+
+Bộ điều phối gồm ba khối: máy trạng thái của lệnh, bộ đọc bảng mô tả mô hình và scheduler (máy phát
+phép).
+Thứ tự các phép được cố định trong mạch và chỉ rẽ nhánh theo số token, layer cuối và các cờ của
+lệnh; bảng mô tả chỉ cung cấp tham số và vị trí dữ liệu.
+Lõi không dùng vi lệnh, vì chuỗi phép của mô hình đã cố định và vi lệnh sẽ cần thêm bộ nhớ chương
+trình và bộ giải mã.
+
+\paragraph{Bảng mô tả mô hình}
+
+Bảng dài 4~KiB, gồm phần đầu với phiên bản định dạng và bảy tham số mô hình, theo sau là bản ghi của
+244 mục, mỗi bản ghi nêu loại, layer, địa chỉ và độ dài, sắp theo địa chỉ tăng dần.
+Bộ đọc nhận bảng từ bộ tách từ của DMA, mỗi chu kỳ một từ 32 bit, và kiểm tra ngay khi đã nhận đủ
+các từ cần thiết: tham số mô hình, loại và layer, mục bị lặp, độ dài, căn lề 4~KiB, giới hạn địa chỉ
+và chồng lấp.
+Vì các bản ghi đã sắp theo địa chỉ, kiểm tra chồng lấp chỉ cần so đầu mục với cuối mục trước.
+Lõi chỉ giữ bảy tham số và số trang của từng mục trong một BRAM18 để DMA tra địa chỉ gốc.
+Nội dung trọng số, hệ số và bảng tra do công cụ đóng gói kiểm.
+
+\paragraph{Máy trạng thái của lệnh}
+
+\figref{fig:tinyllm-fsm} là máy trạng thái của lệnh.
+Từ \sig{IDLE}, lệnh hợp lệ có yêu cầu nạp bảng đi qua \sig{DESC} để đọc, kiểm tra bảng và
+\sig{GLOBAL} để nạp khối hệ số toàn cục; lệnh dùng mô hình đang giữ đi thẳng tới \sig{EMB}.
+Trong \sig{EMB}, lõi nhận token vào, kiểm tra ID và chạy khối ghi embedding.
+\sig{RUN} giao quyền cho scheduler tới khi mảng nhận descriptor của LM head.
+\sig{HEAD} chờ cả argmax xong và DMA xong; sau đó \sig{OUT} giữ token ra tới khi bên ngoài nhận, cập
+nhật \sig{cache_len} và phát \sig{st_done}.
+\sig{IDLE} và \sig{ERROR} tương ứng với trạng thái rỗi và lỗi ở cổng; mọi trạng thái còn lại là bận.
+
+\begin{figure}[!tbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm,
+      st/.style={draw,thick,rounded corners=3pt,minimum width=1.7cm,minimum height=0.8cm,font=\small\ttfamily},
+      sc/.style={draw,thick,minimum height=0.6cm,inner sep=2pt,font=\footnotesize,fill=white}]
+    \node[st] (idle) at (0,0) {IDLE};
+    \node[st] (desc) at (3.4,1.8) {DESC};
+    \node[st] (glob) at (6.8,1.8) {GLOBAL};
+    \node[st] (emb) at (6.8,0) {EMB};
+    \node[st] (run) at (10.2,0) {RUN};
+    \node[st] (head) at (13.6,0) {HEAD};
+    \node[st] (out) at (17.0,0) {OUT};
+    \node[st] (drain) at (10.2,-2.3) {DRAIN};
+    \node[st] (err) at (3.4,-2.3) {ERROR};
+    \draw[arr] (idle) |- node[lbl,pos=0.75,above,align=center] {lệnh đúng,\\nạp bảng} (desc);
+    \draw[arr] (desc) -- node[lbl,above] {bảng đúng} (glob);
+    \draw[arr] (glob) -- node[lbl,left] {mô hình hợp lệ} (emb);
+    \draw[arr] (idle) -- node[lbl,below] {lệnh đúng, dùng mô hình đang giữ} (emb);
+    \draw[arr] (emb) -- node[lbl,above,align=center] {embedding\\xong} (run);
+    \draw[arr] (run) -- node[lbl,above,align=center] {nhận\\LM head} (head);
+    \draw[arr] (head) -- node[lbl,above,align=center] {argmax và\\DMA xong} (out);
+    \draw[arr] (out) -- ++(0,2.9) -| node[lbl,pos=0.25,above] {token được nhận: cập nhật \sig{cache_len}, phát \sig{st_done}} (idle.north);
+    \draw[arr] ($(idle.south)+(0.4,0)$) |- node[lbl,pos=0.3,right] {lệnh sai} (err.west);
+    \draw[arr] (drain) -- node[lbl,above] {hết giao dịch đang chờ} (err);
+    \draw[arr] (err.south) -- ++(0,-0.5) -| node[lbl,pos=0.25,below] {\sig{err_clr}} ($(idle.south)+(-0.4,0)$);
+    \draw[arr,dashed] (emb) -- (drain.north west);
+    \draw[arr,dashed] (run) -- node[lbl,right] {lỗi} (drain);
+    \draw[arr,dashed] (head) -- (drain.north east);
+  \end{tikzpicture}}
+  \caption{Máy trạng thái của lệnh. Nét đứt là đường lỗi, có ở mọi trạng thái từ \sig{DESC} tới
+  \sig{HEAD}; hình bỏ qua các chu kỳ giữ trạng thái và reset.}
+  \label{fig:tinyllm-fsm}
+\end{figure}
+
+\paragraph{Máy phát phép}
+
+Scheduler giữ một descriptor kế tiếp và không có hàng đợi lệnh nội bộ.
+Descriptor của matmul engine mang loại phép, layer, chế độ, mặt nạ hàng, token đầu và số token, độ
+dài $K$ hoặc $L$, số khối key, chỉ số và số tile hoặc vòng.
+Khối đích chép lại descriptor khi nhận, nên scheduler chuẩn bị ngay descriptor sau mà không ghi đè
+cấu hình đang chạy.
+Ở bước phải chờ dữ liệu, scheduler chuẩn bị sẵn descriptor nhưng chỉ đặt \sig{valid} khi đủ điều
+kiện.
+Các khối báo hoàn tất bằng xung dài một chu kỳ khi Q đã ghi đủ, KV, context, tích FFN, residual và
+tổng bình phương đã ghi xong, hoặc argmax xong; bộ điều phối giữ mỗi xung trong một cờ cho tới khi
+dùng.
+
+\paragraph{Hoàn tất, báo lỗi và phục hồi}
+
+Khi phát hiện lỗi trong lượt, bộ điều phối chốt mã lỗi, layer, bước và địa chỉ, phát xung \sig{kill}
+một chu kỳ và chuyển sang \sig{DRAIN}.
+\sig{kill} xóa bit valid của mọi công việc nội bộ, kể cả các lần đọc RAM đã phát; nội dung bộ nhớ
+không bị xóa.
+Trong \sig{DRAIN}, DMA hoàn tất các giao dịch bộ nhớ đã cam kết như ở \secref{sec:tinyllm-dma}, rồi
+lõi vào \sig{ERROR} và giữ lỗi tới khi có \sig{err_clr}.
+Sau lỗi, \sig{cache_len} vẫn bằng $L_{\mathrm{prev}}$, mô hình vẫn hợp lệ nếu khối toàn cục đã nạp
+xong, còn hai nửa hệ số layer bị vô hiệu; lệnh kế tiếp có thể dùng lại tiền tố KV.
+Lệnh sai bị từ chối ngay ở \sig{IDLE} mà không khởi động DMA và không làm thay đổi mô hình,
+\sig{cache_len} hay KV cache.
+
+Để giảm hoạt động chuyển mạch, mỗi khối chỉ cập nhật thanh ghi khi có sự kiện của nó, và chỉ các
+cổng bộ nhớ cần đọc hoặc ghi mới được bật.
+Lõi dùng clock enable trong một miền xung nhịp, không tạo xung nhịp mới.
+
+\subsubsection{Hiện thực RTL}
+\label{sec:tinyllm-rtl}
+% Figure: RTL module hierarchy (new).
+
+Lõi được viết bằng SystemVerilog, gồm 47 tệp với khoảng 5.300 dòng không trống.
+RTL hiện thực đủ các khối ở các mục trên cho SmolLM2-135M, từ cổng lệnh tới token ra; kết quả kiểm
+thử và tổng hợp nằm ở \secref{sec:tinyllm-verification}.
+
+\paragraph{Phân cấp module}
+
+\figref{fig:tinyllm-rtl} là phân cấp module. Đỉnh \sig{tinyllm_core} chỉ ghép ba khối con:
+\begin{itemize}
+  \item \sig{tinyllm_transport} chứa phần nhận lệnh, di chuyển và lưu trữ dữ liệu: máy trạng thái
+    của lệnh, bộ đọc bảng mô tả, DMA, các bộ nhớ chính và bộ đếm hiệu năng.
+    Mọi cổng ngoài của lõi nối vào khối này.
+  \item \sig{tinyllm_execution} chứa mọi phép tính: matmul engine, đường hậu xử lý chung, các khối
+    theo phép, khối tạo E và bộ chia, khối RMSNorm và khối ghi embedding.
+  \item \sig{tinyllm_scheduler} nằm giữa hai khối trên, phát descriptor và nhận xung hoàn tất.
+\end{itemize}
+Hai khối này trao đổi qua hai cấu trúc \sig{compute_req_t} và \sig{compute_rsp_t}: cấu trúc thứ nhất
+gom các yêu cầu đọc, ghi bộ nhớ của đường tính toán, cấu trúc thứ hai gom dữ liệu đọc, trạng thái bộ
+nhớ và các trường lệnh.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm,
+      mod/.style={draw,thick,rounded corners=2pt,align=left,inner sep=4pt,fill=white}]
+    \node[mod,align=center] (core) at (8.6,0) {\textbf{\sig{tinyllm_core}}};
+    \node[mod,align=center] (sc) at (8.6,-1.3) {\textbf{\sig{tinyllm_scheduler}}};
+    \node[mod,anchor=north west] (tr) at (0,-2.6) {%
+      \textbf{\sig{tinyllm_transport}}\\[3pt]
+      {\scriptsize\begin{tabular}{@{}l@{\quad}l@{}}
+        \sig{tinyllm_command} & \sig{tinyllm_weight_buffer}\\
+        \sig{tinyllm_model_table} & \sig{tinyllm_activation}\\
+        \sig{tinyllm_dma} & \sig{tinyllm_kv}\\
+        \quad\sig{tinyllm_dma_read} & \sig{tinyllm_coefficients}\\
+        \quad\sig{tinyllm_dma_weights} & \sig{tinyllm_global_tables}\\
+        \quad\sig{tinyllm_dma_write} & \sig{tinyllm_token_buffers}\\
+        & \sig{tinyllm_perf}
+      \end{tabular}}};
+    \node[mod,anchor=north east] (ex) at (17.2,-2.6) {%
+      \textbf{\sig{tinyllm_execution}}\\[3pt]
+      {\scriptsize\begin{tabular}{@{}l@{\quad}l@{}}
+        \sig{tinyllm_compute_datapath} & \sig{tinyllm_rope}\\
+        \quad\sig{tinyllm_matmul} & \sig{tinyllm_attention}\\
+        \quad\quad\sig{tinyllm_pe} $\times$ 576 & \quad\sig{tinyllm_pv_divide}\\
+        \quad\quad\sig{tinyllm_drain_fifo} & \sig{tinyllm_residual}\\
+        \quad\sig{tinyllm_postprocess} & \sig{tinyllm_square_sum}\\
+        \quad\quad\sig{tinyllm_pp_lane} $\times$ 9 & \sig{tinyllm_ffn}\\
+        & \sig{tinyllm_rmsnorm}\\
+        & \sig{tinyllm_embedding}\\
+        & \sig{tinyllm_argmax}
+      \end{tabular}}};
+    \draw[arr] (core.south) -- (sc.north);
+    \draw[arr] (core.west) -| (tr.north);
+    \draw[arr] (core.east) -| (ex.north);
+    \coordinate (exl) at ($(ex.north west)+(0.6,0)$);
+    \coordinate (trr) at ($(tr.north east)+(-0.6,0)$);
+    \draw[darrd] (sc.east) -| node[lbl,pos=0.75,right] {descriptor, xung xong} (exl);
+    \draw[darrd] (sc.west) -| node[lbl,pos=0.75,left] {bắt đầu, hủy} (trr);
+    \coordinate (ca) at ($(tr.north east)+(0,-1.6)$);
+    \coordinate (cb) at (ca -| ex.west);
+    \draw[darrd] (ca) -- node[lbl,above] {\sig{compute_req_t}} node[lbl,below] {\sig{compute_rsp_t}} (cb);
+    \node[mod,align=center,anchor=north,text width=16.6cm,font=\footnotesize] (lib) at (8.6,-6.6) {%
+      \textbf{Thư viện dùng chung:} \sig{tinyllm_pkg}, \sig{tinyllm_pipe}, \sig{tinyllm_reserved_fifo}, \sig{tinyllm_requant}, \sig{tinyllm_rshift_rne}, \sig{tinyllm_sat}, \sig{tinyllm_bram_sdp}, \sig{tinyllm_bram_tdp}, \sig{tinyllm_uram_tdp}, \sig{tinyllm_uram_bank}};
+  \end{tikzpicture}}
+  \caption{Phân cấp module RTL của lõi. Nét đứt là giao diện giữa các khối con.}
+  \label{fig:tinyllm-rtl}
+\end{figure}
+
+\paragraph{Tham số hóa}
+
+Gói \sig{tinyllm_pkg} khai báo các tham số lúc tổng hợp và các kiểu dùng chung: kiểu mã số nguyên,
+mã phép, mã lỗi, descriptor, tag và entry drain.
+Đỉnh lõi đưa ra bảy tham số chọn được khi tổng hợp: \sig{MEM_DW} (128, 256 hoặc 512), \sig{MEM_AW},
+\sig{RD_OUTSTANDING}, \sig{WR_OUTSTANDING}, \sig{DMA_STAGE_WORDS}, \sig{A_TREE_LAT} và
+\sig{DRN_FIFO_DEPTH}.
+Người tổng hợp chọn giá trị trong miền hợp lệ của đặc tả; RTL coi cấu hình hợp lệ là điều kiện đầu
+vào và không tự kiểm tra.
+
+Kích thước mảng gắn với hình dạng của mô hình, và tham số mô hình đọc từ bảng mô tả phải đúng giá
+trị của SmolLM2-135M.
+Vì vậy mức tham số hóa hiện tại dừng ở giao diện bộ nhớ, độ sâu pipeline và FIFO.
+Mở rộng sang mô hình lớn hơn đòi hỏi kiểm lại ít nhất bốn điểm: dung lượng KV cache so với URAM;
+giới hạn 2.047 tích cho mỗi phép cộng dồn trên đường drain 30 bit; kích thước mảng so với $d_h$,
+$n_{kv}$ và $n_h$; và thời gian decode theo băng thông DDR.
+
+\paragraph{Quy ước giao tiếp giữa các khối}
+
+Các khối trao đổi theo bốn kiểu:
+\begin{itemize}
+  \item \textbf{Handshake valid/ready} cho các luồng mà bên nhận có thể chưa nhận ngay, như
+    descriptor, entry lấy ra khỏi FIFO drain, bộ đệm ra của hậu xử lý và các cổng ngoài.
+  \item \textbf{Độ trễ cố định}, chỉ có bit valid, cho các đường mà chỗ ở bên nhận đã được giữ
+    trước, như pipeline hậu xử lý, đọc RAM và dữ liệu vào khối theo phép.
+  \item \textbf{Xung} dài một chu kỳ cho sự kiện hoàn tất; bên nhận phải nhận xung ngay trong chu
+    kỳ đó.
+  \item \textbf{Mức} cho trạng thái, ví dụ một nửa hệ số đã sẵn sàng.
+\end{itemize}
+
+Quy tắc giữ chỗ trước khi phát được dùng ở mọi nơi dữ liệu đi vào một đường không dừng: DMA giữ chỗ
+ở bộ đệm đích, mảng giữ slot trong FIFO drain, tầng lấy entry giữ chỗ ở bộ đệm ra và lượt nhận của
+khối theo phép.
+Thư viện dùng chung cung cấp các khối nền cho quy tắc này: \sig{tinyllm_pipe} làm trễ dữ liệu cùng
+thông tin đi kèm qua số tầng cố định, \sig{tinyllm_reserved_fifo} là FIFO giữ chỗ lúc phát, cùng các
+khối requant, làm tròn, bão hòa và các vỏ RAM cho BRAM, URAM.
+Reset đồng bộ có ưu tiên cao nhất, rồi tới \sig{kill}, rồi tới cập nhật bình thường; nội dung RAM
+không bị reset.

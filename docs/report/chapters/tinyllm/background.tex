@@ -1,0 +1,557 @@
+% Target: about 6 pages.
+\subsection{Cơ sở lý thuyết}
+\label{sec:tinyllm-background}
+
+\subsubsection{Mô hình Transformer chỉ có decoder}
+\label{sec:tinyllm-transformer}
+
+Mô hình ngôn ngữ tự hồi quy ước lượng phân bố xác suất của token kế tiếp khi biết các token đứng
+trước.
+Tokenizer tách văn bản thành dãy token, mỗi token là một số nguyên trong từ điển có $n_V$ phần tử.
+Phần lớn mô hình ngôn ngữ hiện nay chỉ dùng phần decoder của kiến trúc Transformer
+\cite{tinyllm-transformer} và được gọi là Transformer chỉ có decoder (decoder-only).
+Mô hình tra embedding của từng token để được một vector $d$ chiều, cho vector đi qua $n_L$ decoder
+layer có cùng cấu trúc, chuẩn hóa lần cuối rồi nhân với ma trận LM head để được $n_V$ logit.
+Mỗi logit là điểm chưa chuẩn hóa của một token trong từ vựng (\figref{fig:tinyllm-decoder}).
+
+\begin{figure}[!htb]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm,
+      op/.style={blkw,minimum height=0.75cm,font=\footnotesize},
+      add/.style={draw,thick,circle,inner sep=0.6pt,font=\small}]
+    % whole model
+    \node[lbl] (tok) at (0,0) {token ID};
+    \node[op] (emb) at (2.1,0) {Embedding};
+    \node[op,minimum width=3.0cm] (lay) at (5.3,0) {Decoder layer $\times\, n_L$};
+    \node[op] (fn) at (8.7,0) {RMSNorm cuối};
+    \node[op] (lm) at (11.1,0) {LM head};
+    \node[op] (am) at (13.5,0) {argmax};
+    \node[lbl] (nt) at (15.5,0) {token\\kế tiếp};
+    \draw[arr] (tok) -- (emb);
+    \draw[arr] (emb) -- (lay);
+    \draw[arr] (lay) -- (fn);
+    \draw[arr] (fn) -- (lm);
+    \draw[arr] (lm) -- node[lbl,above] {logits} (am);
+    \draw[arr] (am) -- (nt);
+    \draw[thick,dashed] (lay.south west) -- (0.3,-0.8);
+    \draw[thick,dashed] (lay.south east) -- (15.9,-0.8);
+    % attention branch
+    \node[lbl] (xin) at (0,-1.3) {$X$};
+    \node[add] (a1) at (15.0,-1.3) {$+$};
+    \node[lbl] (hout) at (15.7,-1.3) {$H$};
+    \draw[arr] (xin) -- (a1);
+    \draw[arr] (a1) -- (hout);
+    \node[op] (n1) at (1.5,-2.25) {RMSNorm};
+    \node[op] (qkv) at (3.5,-2.25) {Q, K, V};
+    \node[op] (rope) at (5.6,-2.25) {RoPE};
+    \node[op,fill=black!10] (kv) at (7.85,-3.35) {KV cache};
+    \node[op] (qk) at (7.85,-2.25) {QK, $1/\sqrt{d_h}$,\\causal mask};
+    \node[op] (sm) at (10.1,-2.25) {softmax};
+    \node[op] (pv) at (11.9,-2.25) {PV};
+    \node[op] (o) at (13.6,-2.25) {O};
+    \draw[arr] (0.5,-1.3) |- (n1.west);
+    \draw[arr] (n1) -- (qkv);
+    \draw[arr] (qkv) -- node[lbl,above] {Q, K} (rope);
+    \draw[arr] (rope) -- node[lbl,above] {Q} (qk);
+    \draw[arr] (rope.south) |- node[lbl,pos=0.75,above] {K} ($(kv.west)+(0,0.15)$);
+    \draw[arr] (qkv.south) |- node[lbl,pos=0.8,below] {V} ($(kv.west)+(0,-0.15)$);
+    \draw[arr] (kv) -- (qk);
+    \draw[arr] (kv.east) -| (pv.south);
+    \draw[arr] (qk) -- (sm);
+    \draw[arr] (sm) -- (pv);
+    \draw[arr] (pv) -- (o);
+    \draw[arr] (o.east) -| (a1.south);
+    % FFN branch
+    \node[lbl] (hin) at (0,-4.25) {$H$};
+    \node[add] (a2) at (15.0,-4.25) {$+$};
+    \node[lbl] (xout) at (15.7,-4.25) {$X'$};
+    \draw[arr] (hin) -- (a2);
+    \draw[arr] (a2) -- (xout);
+    \node[op] (n2) at (1.5,-5.45) {RMSNorm};
+    \node[op,minimum width=1.1cm] (gate) at (4.2,-5.0) {gate};
+    \node[op,minimum width=1.1cm] (up) at (4.2,-5.9) {up};
+    \node[op] (silu) at (6.6,-5.0) {SiLU};
+    \node[add] (mul) at (8.6,-5.45) {$\odot$};
+    \node[op] (down) at (10.6,-5.45) {down};
+    \draw[arr] (0.5,-4.25) |- (n2.west);
+    \draw[arr] (n2.east) -- ++(0.4,0) |- (gate.west);
+    \draw[arr] (n2.east) -- ++(0.4,0) |- (up.west);
+    \draw[arr] (gate) -- (silu);
+    \draw[arr] (silu.east) -| (mul.north);
+    \draw[arr] (up.east) -| (mul.south);
+    \draw[arr] (mul) -- (down);
+    \draw[arr] (down.east) -| (a2.south);
+    \node[lbl,anchor=east] at (15.9,-3.35) {nhánh attention};
+    \node[lbl,anchor=east] at (15.9,-5.9) {nhánh FFN};
+  \end{tikzpicture}}
+  \caption{Transformer chỉ có decoder (hàng trên) và cấu trúc một decoder layer: nhánh attention và
+  nhánh FFN, mỗi nhánh cộng kết quả vào residual. KV cache được giữ lại giữa các lượt
+  (\secref{sec:tinyllm-inference}).}
+  \label{fig:tinyllm-decoder}
+\end{figure}
+
+\paragraph{Cấu trúc một decoder layer}
+
+Khi xử lý $T$ token, trạng thái của mô hình là ma trận $X \in \mathbb{R}^{T \times d}$, mỗi hàng ứng
+với một token và được gọi là residual.
+Mỗi decoder layer có hai nhánh; mỗi nhánh chuẩn hóa residual trước khi tính rồi cộng kết quả trở lại
+residual (pre-norm):
+\begin{equation}
+  H = X + \mathrm{Attn}\big(\mathrm{RMSNorm}(X)\big), \qquad
+  X' = H + \mathrm{FFN}\big(\mathrm{RMSNorm}(H)\big).
+  \label{eq:tinyllm-layer}
+\end{equation}
+Các phép biến đổi tuyến tính trong hai nhánh được gọi chung là Linear.
+Một Linear với ma trận trọng số $W \in \mathbb{R}^{n_{out} \times K}$ tính $Y = XW^{\mathsf T}$: mỗi
+phần tử đầu ra là tích vô hướng của một hàng đầu vào dài $K$ với một hàng của $W$.
+Mỗi layer có bảy Linear, đặt tên theo vai trò là Q, K, V, O, gate, up và down; mô hình dùng trong đề
+tài không có bias.
+
+\paragraph{Attention nhiều head và GQA}
+
+Ở nhánh attention, ba Linear Q, K, V chiếu đầu vào đã chuẩn hóa thành query, key và value.
+Query được chia thành $n_h$ head, key và value được chia thành $n_{kv}$ head, mỗi head có $d_h$
+chiều.
+Với query head $h$ của token ở vị trí $p$, attention tính điểm của mọi key ở vị trí $l \le p$, chuẩn
+hóa các điểm bằng softmax, rồi lấy tổng có trọng số của các value:
+\begin{equation}
+  s_{h,l} = \frac{q_{h,p} \cdot k_{g,l}}{\sqrt{d_h}}, \qquad
+  P_{h,l} = \operatorname*{softmax}_{l \le p}\,(s_{h,l}), \qquad
+  o_{h,p} = \sum_{l \le p} P_{h,l}\, v_{g,l},
+  \label{eq:tinyllm-attention}
+\end{equation}
+trong đó $g$ là KV head mà query head $h$ dùng.
+Điều kiện $l \le p$ là causal mask: mỗi token chỉ nhìn chính nó và các token đứng trước, nhờ đó mô
+hình sinh được văn bản lần lượt từng token.
+Đầu ra của các head được ghép thành vector $n_h d_h$ chiều rồi qua Linear O để trở về $d$ chiều.
+Hai phép nhân ma trận trong \eqref{eq:tinyllm-attention} được gọi là QK (tích query với key) và PV
+(tích trọng số softmax với value).
+
+Trong multi-head attention của Transformer gốc, mỗi query head có key và value riêng, tức
+$n_{kv} = n_h$.
+Grouped-query attention (GQA) \cite{tinyllm-gqa} cho mỗi nhóm $n_h/n_{kv}$ query head liền nhau dùng
+chung một KV head, nên query head $h$ dùng KV head $g = \lfloor h\, n_{kv}/n_h \rfloor$.
+Linear K và V chỉ còn $n_{kv} d_h$ đầu ra, và lượng key, value phải lưu cho mỗi token giảm
+$n_h/n_{kv}$ lần, trong khi chất lượng vẫn gần với multi-head attention \cite{tinyllm-gqa}.
+
+\paragraph{Mã hóa vị trí RoPE}
+
+Phép attention không tự phân biệt thứ tự token, nên vị trí phải được đưa vào query và key.
+Rotary position embedding (RoPE) \cite{tinyllm-roformer} chia $d_h$ chiều của mỗi head thành $d_h/2$
+cặp và quay cặp thứ $j$ của token ở vị trí $p$ một góc $p\,\theta_j$, với $\theta_j = b^{-2j/d_h}$
+và $b$ là cơ số RoPE của mô hình.
+Các mô hình họ Llama, trong đó có SmolLM2, ghép chiều $j$ với chiều $j + d_h/2$ (split-half):
+\begin{equation}
+  \begin{aligned}
+    x'_j &= x_j \cos(p\,\theta_j) - x_{j+d_h/2} \sin(p\,\theta_j),\\
+    x'_{j+d_h/2} &= x_{j+d_h/2} \cos(p\,\theta_j) + x_j \sin(p\,\theta_j),
+  \end{aligned}
+  \qquad 0 \le j < d_h/2 .
+  \label{eq:tinyllm-rope}
+\end{equation}
+Bài báo gốc ghép hai chiều liền nhau $(2j, 2j+1)$; hai cách tương đương nhau sau một hoán vị cố định
+các chiều trong head.
+RoPE chỉ áp dụng cho query và key.
+Tích vô hướng của hai vector đã quay chỉ phụ thuộc hiệu vị trí $p - l$, nên điểm attention mang
+thông tin vị trí tương đối, và key đã quay của các token cũ không phải tính lại khi có token mới.
+
+\paragraph{FFN dạng SwiGLU}
+
+Nhánh FFN xử lý từng token độc lập.
+Dạng SwiGLU \cite{tinyllm-swiglu} dùng ba Linear gate, up, down và hàm SiLU:
+\begin{equation}
+  \mathrm{FFN}(\bar h) = \mathrm{down}\Big(\mathrm{SiLU}\big(\mathrm{gate}(\bar h)\big) \odot \mathrm{up}(\bar h)\Big),
+  \qquad \mathrm{SiLU}(z) = \frac{z}{1+e^{-z}},
+  \label{eq:tinyllm-ffn}
+\end{equation}
+trong đó $\odot$ là phép nhân từng phần tử.
+Gate và up chiếu từ $d$ lên $d_{ff}$ chiều, còn down chiếu ngược về $d$ chiều.
+SiLU \cite{tinyllm-silu} là tích của đầu vào với hàm sigmoid của chính nó.
+Nhánh gate sau SiLU đóng vai trò cổng, điều chỉnh từng phần tử của nhánh up.
+
+\paragraph{Mô hình SmolLM2-135M}
+
+Đề tài dùng SmolLM2-135M \cite{tinyllm-smollm2}, mô hình nhỏ nhất của họ SmolLM2, ở bản base chưa
+tinh chỉnh cho hội thoại.
+Mô hình có kiến trúc Llama với RMSNorm, GQA, RoPE và FFN dạng SwiGLU như trên;
+\tabref{tab:tinyllm-smollm2} liệt kê các tham số.
+Embedding và LM head dùng chung một ma trận $W_E \in \mathbb{R}^{n_V \times d}$, gọi là weight tying
+\cite{tinyllm-weighttying}: embedding của token $v$ là hàng $v$ của $W_E$, còn logits của vector
+$\bar x$ sau RMSNorm cuối là $\bar x W_E^{\mathsf T}$.
+Ma trận này có 28.311.552 tham số, khoảng 21\% mô hình, nên khi lượng tử hóa, một bộ mã duy nhất
+phải phục vụ cả hai cách dùng.
+
+\begin{table}[!tbp]
+  \centering
+  \caption{Tham số của SmolLM2-135M.}
+  \label{tab:tinyllm-smollm2}
+  \small
+  \begin{tabularx}{\linewidth}{@{}Y r @{\hspace{1.5em}} Y r@{}}
+    \toprule
+    Tham số & Giá trị & Tham số & Giá trị \\
+    \midrule
+    Số decoder layer $n_L$ & 30 & Số chiều mỗi head $d_h$ & 64 \\
+    Số chiều của residual $d$ & 576 & Kích thước từ vựng $n_V$ & 49.152 \\
+    Số chiều trung gian của FFN $d_{ff}$ & 1.536 & Cơ số RoPE $b$ & 100.000 \\
+    Số query head $n_h$ & 9 & Hằng số $\epsilon$ của RMSNorm & $10^{-5}$ \\
+    Số KV head $n_{kv}$ & 3 & Tổng số tham số & 134.515.008 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsubsection{Suy luận tự hồi quy}
+\label{sec:tinyllm-inference}
+
+Khi sinh văn bản, mô hình nhận prompt, tính logits ở vị trí cuối, chọn token kế tiếp, nối token đó
+vào dãy rồi lặp lại cho tới khi gặp token kết thúc (EOS) hoặc đủ số token yêu cầu.
+Cách chọn đơn giản nhất là greedy: lấy token có logit lớn nhất (argmax).
+Mỗi lần mô hình chạy qua cả $n_L$ layer cho một nhóm token liên tiếp được gọi là một \emph{lượt}.
+
+\paragraph{Prefill và decode}
+
+Lượt đầu tiên xử lý cùng lúc $T$ token của prompt và được gọi là prefill; mỗi Linear khi đó là phép
+nhân hai ma trận.
+Chỉ logits ở vị trí cuối được dùng để chọn token, nhưng key và value của mọi vị trí đều phải được
+tính và giữ lại.
+Mỗi lượt sau chỉ xử lý token vừa sinh và được gọi là decode; mỗi Linear khi đó là phép nhân một
+vector với ma trận.
+Prefill cũng dùng được để nối thêm một đoạn văn bản vào sau các vị trí đã xử lý.
+
+\paragraph{KV cache}
+
+Vì causal mask không cho token cũ nhìn token mới, key và value của một vị trí không đổi sau khi đã
+tính.
+KV cache lưu key sau RoPE và value của mọi vị trí đã xử lý ở mọi layer, để mỗi lượt chỉ phải tính
+key, value của các token mới.
+Với context dài $L$ và mỗi phần tử $b_{KV}$ bit, KV cache có dung lượng
+\begin{equation}
+  2\, n_L\, n_{kv}\, d_h\, L \cdot \frac{b_{KV}}{8}~\text{byte}.
+  \label{eq:tinyllm-kv-size}
+\end{equation}
+Với SmolLM2-135M, mỗi vị trí cần $2 \cdot 30 \cdot 3 \cdot 64 = 11.520$ phần tử; ở $L = 512$ và
+$b_{KV} = 8$, KV cache chiếm 5,625~MiB.
+Nếu không có GQA, con số này lớn gấp ba.
+Mỗi lượt decode phải đọc lại toàn bộ KV cache đã có để tính attention.
+
+\paragraph{Giới hạn băng thông bộ nhớ khi decode}
+
+Thời gian của một lượt bị chặn dưới bởi hai đại lượng: số phép nhân--cộng dồn (MAC) chia cho tốc độ
+tính, và số byte đọc từ bộ nhớ ngoài chia cho băng thông.
+Tỷ số giữa số MAC và số byte đọc là cường độ tính toán (arithmetic intensity).
+Mỗi trọng số Linear được đọc một lần trong lượt và dùng cho mọi token của lượt, nên với trọng số 8
+bit, cường độ tính toán của các Linear xấp xỉ $T$ MAC mỗi byte: prefill với $T$ lớn dùng lại mỗi
+byte nhiều lần, còn decode chỉ dùng mỗi byte cho đúng một MAC.
+
+Một lượt decode của SmolLM2-135M với trọng số 8 bit đọc khoảng 134,5~MB trọng số của 30 layer và LM
+head để thực hiện khoảng 134,5 triệu MAC.
+Attention thêm $2\, n_h d_h L$ MAC mỗi layer, chỉ bằng khoảng 13\% số MAC của các Linear ở
+$L = 512$.
+Khi mỗi byte chỉ dùng cho một MAC, khối tính có $P$ bộ MAC ở tần số $f$ cần băng thông $P f$ byte
+mỗi giây; chẳng hạn 576 bộ MAC ở 300~MHz cần 172,8~GB/s, trong khi một kênh DDR4-2400 64 bit chỉ có
+đỉnh 19,2~GB/s.
+Thời gian decode vì vậy do băng thông bộ nhớ quyết định: ở 19,2~GB/s, mỗi token cần ít nhất khoảng
+7~ms dù khối tính mạnh tới đâu.
+Ngược lại, prefill với $T$ đủ lớn bị giới hạn bởi tốc độ tính.
+
+Từ đó, phần cứng suy luận cần giảm số bit của trọng số, vì số bit quyết định trực tiếp tốc độ
+decode; giữ luồng đọc trọng số liên tục, kể cả khi đang tính attention hay hàm phi tuyến; và giữ KV
+cache, activation trên chip khi dung lượng cho phép, để băng thông bộ nhớ ngoài chỉ dành cho trọng
+số.
+
+\subsubsection{Các hàm phi tuyến}
+\label{sec:tinyllm-nonlinear}
+
+Ngoài các phép nhân ma trận, mỗi decoder layer có hai RMSNorm, một softmax trong attention, SiLU
+trong FFN và phép quay RoPE dùng hàm lượng giác.
+Các phép này chiếm rất ít số phép tính nhưng khó hiện thực bằng số nguyên hơn nhiều so với MAC.
+
+\paragraph{RMSNorm}
+
+RMSNorm \cite{tinyllm-rmsnorm} chia mỗi vector cho căn của trung bình bình phương các phần tử, rồi
+nhân với hệ số $\gamma$ học được theo từng kênh:
+\begin{equation}
+  \mathrm{RMSNorm}(x)_i = \frac{x_i}{\sqrt{\frac{1}{d}\sum_{j=1}^{d} x_j^2 + \epsilon}}\;\gamma_i .
+  \label{eq:tinyllm-rmsnorm-def}
+\end{equation}
+So với LayerNorm, RMSNorm bỏ bước trừ giá trị trung bình, nên chỉ cần một phép cộng dồn trên vector.
+
+\paragraph{Softmax}
+
+Softmax biến một hàng điểm thành phân bố xác suất.
+Để hàm mũ không tràn số, điểm lớn nhất $m$ của hàng được trừ trước khi tính mũ; phép trừ này không
+làm đổi kết quả:
+\begin{equation}
+  \mathrm{softmax}(s)_l = \frac{e^{s_l - m}}{\sum_{l'} e^{s_{l'} - m}}, \qquad m = \max_{l} s_l .
+  \label{eq:tinyllm-softmax}
+\end{equation}
+Các key bị causal mask che không tham gia vào $m$ và vào tổng ở mẫu số.
+
+\paragraph{SiLU}
+
+SiLU trong \eqref{eq:tinyllm-ffn} áp dụng cho từng phần tử; hàm gần bằng 0 khi $z$ âm lớn và gần
+bằng $z$ khi $z$ dương lớn.
+
+\paragraph{Khó khăn khi hiện thực trên phần cứng}
+
+Các phép phi tuyến gây khó cho một datapath số nguyên vì bốn lý do:
+\begin{itemize}
+  \item \textbf{Hàm siêu việt.}
+    Hàm mũ, sigmoid, nghịch căn và sin, cos không có mạch số nguyên trực tiếp.
+    Phần cứng phải dùng bảng tra, nội suy hoặc xấp xỉ từng đoạn, và sai số xấp xỉ ảnh hưởng trực
+    tiếp tới chất lượng mô hình.
+  \item \textbf{Phép chia.}
+    Softmax chia cho tổng các giá trị mũ, RMSNorm chia cho căn của trung bình bình phương.
+    Một bộ chia tổng quát tốn nhiều tài nguyên hoặc nhiều chu kỳ hơn hẳn một bộ nhân.
+  \item \textbf{Phép rút gọn trên cả hàng.}
+    Mỗi đầu ra của softmax phụ thuộc vào giá trị lớn nhất và tổng của cả hàng, mỗi đầu ra của
+    RMSNorm phụ thuộc vào tổng bình phương của cả vector.
+    Phép này tạo một điểm chắn (barrier) giữa hai phép nhân ma trận: dữ liệu phải được giữ lại hoặc
+    đọc lại, và khối nhân ma trận có thể phải chờ.
+  \item \textbf{Miền giá trị rộng.}
+    Giá trị mũ, nghịch căn và các tổng trên hàng biến thiên qua nhiều bậc độ lớn, trong khi số
+    nguyên có độ phân giải cố định, nên phải chuẩn hóa về một số mũ chung hoặc chọn scale cẩn thận.
+\end{itemize}
+Chi phí của một hàm phi tuyến vì vậy không chỉ là mạch tính hàm mà còn gồm số lần đọc, ghi bộ nhớ và
+thời gian chờ mà nó gây ra cho khối nhân ma trận.
+
+\subsubsection{Lượng tử hóa}
+\label{sec:tinyllm-quant-background}
+
+Lượng tử hóa biểu diễn mỗi giá trị thực bằng một số nguyên ít bit, gọi là mã, cùng một hệ số tỷ lệ
+gọi là scale, nhờ đó giảm dung lượng, băng thông cần cho trọng số và cho phép dùng phép nhân số
+nguyên hẹp.
+
+\paragraph{Lượng tử hóa đều và mức chia scale}
+
+Lượng tử hóa đều $b$ bit ánh xạ giá trị thực $x$ thành mã
+\begin{equation}
+  q = \mathrm{clamp}\big(\mathrm{round}(x/\Delta) + z,\ q_{\min},\ q_{\max}\big), \qquad \hat x = \Delta\,(q - z),
+  \label{eq:tinyllm-uniform-quant}
+\end{equation}
+với scale $\Delta > 0$, zero-point $z$ và giá trị tái dựng $\hat x$.
+Lượng tử hóa đối xứng dùng $z = 0$ và miền mã bù hai $[-2^{b-1}, 2^{b-1}-1]$.
+Scale quyết định sự đánh đổi giữa hai loại sai số: giá trị nằm trong miền có sai số làm tròn tối đa
+$\Delta/2$, còn giá trị ngoài miền bị cắt về mã biên.
+Báo cáo ký hiệu một cấu hình theo số bit, ví dụ W8A12KV8 là trọng số 8 bit, activation đầu vào
+Linear 12 bit và KV cache 8 bit.
+
+Mức chia scale (granularity) cho biết bao nhiêu phần tử dùng chung một scale: cả tensor
+(per-tensor), mỗi kênh (per-channel), hoặc mỗi token, mỗi head.
+Scale càng mịn thì sai số càng nhỏ nhưng phải lưu và áp dụng nhiều scale hơn.
+Với Linear, mức chia còn bị ràng buộc bởi phép tích vô hướng.
+Khi $x_k = \Delta_X\, q_{X,k}$ và $W_{n,k} = \Delta_{W,n}\, q_{W,n,k}$,
+\begin{equation}
+  y_n = \sum_{k} x_k W_{n,k} = \Delta_X\, \Delta_{W,n} \sum_{k} q_{X,k}\, q_{W,n,k},
+  \label{eq:tinyllm-int-dot}
+\end{equation}
+nên tổng chỉ gồm các tích số nguyên khi scale không đổi dọc theo chiều cộng $k$.
+Trọng số vì vậy dùng được scale theo kênh ra $n$, còn activation phải dùng chung một scale cho mọi
+kênh vào $k$ của một token.
+
+\paragraph{PTQ và QAT}
+
+Lượng tử hóa sau huấn luyện (post-training quantization, PTQ) giữ nguyên trọng số đã huấn luyện và
+chỉ chọn scale.
+Scale của trọng số được tính từ chính trọng số, còn scale của activation được tính từ thống kê, ví
+dụ giá trị tuyệt đối lớn nhất, khi chạy mô hình trên một tập dữ liệu nhỏ gọi là tập calibration.
+Lượng tử hóa trong lúc huấn luyện (quantization-aware training, QAT) huấn luyện tiếp mô hình với
+phép lượng tử hóa nằm trong đường tính thuận, để trọng số thích nghi với sai số lượng tử hóa
+\cite{tinyllm-integeronly}.
+QAT thường cho chất lượng tốt hơn ở số bit thấp, nhưng cần dữ liệu và chi phí huấn luyện.
+Cả hai cách thường dùng fake-quant: lượng tử hóa rồi tái dựng ngay giá trị theo
+\eqref{eq:tinyllm-uniform-quant}, còn phép tính vẫn chạy bằng số thực, nên đo được sai số lượng tử
+hóa mà chưa cần đường tính số nguyên.
+
+\paragraph{Giá trị ngoại lai trong activation và SmoothQuant}
+
+Trong các mô hình ngôn ngữ lớn, activation đầu vào Linear thường có một số ít kênh với biên độ lớn
+hơn các kênh khác nhiều lần, và các kênh này lặp lại ở hầu hết token \cite{tinyllm-smoothquant}.
+Khi activation dùng chung một scale cho mọi kênh như \eqref{eq:tinyllm-int-dot} yêu cầu, scale bị
+các kênh ngoại lai chi phối, còn các kênh bình thường chỉ dùng vài mã gần 0.
+Trọng số thì phân bố đều hơn và dễ lượng tử hóa.
+
+SmoothQuant \cite{tinyllm-smoothquant} chuyển một phần độ khó từ activation sang trọng số bằng một
+phép biến đổi tương đương.
+Với vector hệ số dương $s$ theo kênh vào,
+\begin{equation}
+  Y = XW^{\mathsf T} = \big(X\,\mathrm{diag}(s)^{-1}\big)\big(W\,\mathrm{diag}(s)\big)^{\mathsf T}, \qquad
+  s_k = \frac{\max|X_{:,k}|^{\alpha}}{\max|W_{:,k}|^{1-\alpha}},
+  \label{eq:tinyllm-smoothquant}
+\end{equation}
+trong đó $\max|X_{:,k}|$ được đo trên tập calibration và $\alpha \in [0, 1]$ quyết định mức chuyển
+độ khó.
+Trọng số $W\,\mathrm{diag}(s)$ được tính sẵn trước khi suy luận.
+Phép chia activation cho $s$ không tốn thêm phép tính khi được gộp vào phép đứng trước, ví dụ vào hệ
+số $\gamma$ của RMSNorm.
+Sau biến đổi, activation phẳng hơn theo kênh và dùng được scale per-tensor, đúng điều kiện của
+\eqref{eq:tinyllm-int-dot}.
+
+\paragraph{Suy luận chỉ dùng số nguyên}
+
+Jacob và cộng sự \cite{tinyllm-integeronly} chỉ ra cách chạy cả mạng nơ-ron bằng số nguyên.
+Tổng trong \eqref{eq:tinyllm-int-dot} được cộng dồn trong một accumulator số nguyên đủ rộng, khoảng
+$b_X + b_W + \lceil \log_2 K \rceil$ bit, nên phép cộng không làm tròn, không tràn số và thứ tự cộng
+không ảnh hưởng kết quả.
+Để đưa tổng $a$ về mã của tensor đầu ra có scale $\Delta_Y$, cần nhân $a$ với hệ số thực
+$c = \Delta_X \Delta_W / \Delta_Y$.
+Hệ số này được tính trước dưới dạng $c \approx M \cdot 2^{-s}$, với $M$ là số nguyên có số bit cố
+định, nên phép đổi scale chỉ gồm một phép nhân số nguyên, một phép dịch phải $s$ bit có làm tròn và
+một bước bão hòa về miền mã đích:
+\begin{equation}
+  q_Y = \mathrm{sat}\big(\mathrm{round}(a\, M\, 2^{-s})\big).
+  \label{eq:tinyllm-requant-def}
+\end{equation}
+Phép này được gọi là requantization, viết tắt là requant.
+Cách làm tròn và vị trí của mỗi bước bão hòa phải được quy định chính xác, vì hai hiện thực chỉ cho
+cùng kết quả tới từng bit khi chúng làm tròn giống nhau.
+
+\subsubsection{Mảng PE hai chiều cho nhân ma trận}
+\label{sec:tinyllm-pe-array}
+
+Bộ tăng tốc thường tính $Y = XW^{\mathsf T}$, với $X$ có $T$ hàng và $W$ có $N$ hàng cùng độ dài
+$K$, trên một mảng hai chiều gồm các phần tử xử lý (processing element, PE), mỗi PE có một bộ MAC.
+Mỗi toán hạng đọc từ bộ nhớ được nhiều PE dùng lại, nên mảng thực hiện nhiều phép tính cho mỗi lần
+truy cập bộ nhớ \cite{tinyllm-kung}.
+Một mảng được mô tả theo hai trục độc lập: dữ liệu nào đứng yên trong PE, và toán hạng được đưa tới
+PE bằng cách nào.
+
+\paragraph{Dữ liệu đứng yên trong PE}
+
+Theo cách phân loại dataflow của Chen và cộng sự \cite{tinyllm-eyeriss}, mỗi dataflow giữ cố định
+một loại dữ liệu trong PE để dùng lại nhiều lần, còn các loại khác di chuyển:
+\begin{itemize}
+  \item \textbf{Weight-stationary (WS).}
+    Mỗi PE giữ một phần tử trọng số; activation đi qua mảng, còn tổng riêng phần chuyển từ PE này
+    sang PE kế để cộng dần theo $k$.
+    Trọng số được dùng lại cho mọi token đi qua, nhưng phải nạp lại mỗi khi đổi sang khối trọng số
+    khác.
+  \item \textbf{Output-stationary (OS).}
+    Mỗi PE cộng dồn một phần tử kết quả $Y[m,n]$ tại chỗ trong $K$ chu kỳ, mỗi chu kỳ nhận một cặp
+    toán hạng $X[m,k]$ và $W[n,k]$.
+    Chỉ các toán hạng hẹp di chuyển; tổng rộng ở yên tới khi cộng xong rồi mới được đưa ra khỏi
+    mảng, bước gọi là drain.
+  \item \textbf{Input-stationary (IS).}
+    Mỗi PE giữ một phần tử activation; trọng số đi qua mảng và tổng riêng phần di chuyển như ở WS.
+\end{itemize}
+Với Linear khi decode, mỗi trọng số chỉ dùng cho một token, nên WS mất ưu điểm giữ trọng số mà vẫn
+phải nạp trọng số vào mảng.
+Ở OS, mỗi toán hạng đi vào được dùng cho cả một hàng hoặc một cột PE, và chiều $K$ dài bao nhiêu
+cũng chỉ kéo dài thời gian cộng dồn tại chỗ; tuy vậy, nếu mọi hàng nhận cùng một luồng trọng số thì
+khi decode chỉ một hàng có việc.
+
+\paragraph{Cách đưa toán hạng tới PE}
+
+\begin{figure}[!htb]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm,
+      pe/.style={draw,thick,minimum size=0.62cm,inner sep=0pt,fill=white,font=\scriptsize},
+      rg/.style={draw,thick,fill=black!20,minimum width=0.32cm,minimum height=0.32cm,inner sep=0pt},
+      dr/.style={draw,thick,fill=black!20,minimum width=0.46cm,minimum height=0.2cm,inner sep=0pt}]
+    % ---------- (a) systolic, output-stationary ----------
+    \foreach \m in {0,1,2} {
+      \foreach \n in {0,1,2} {
+        \node[pe] (a\m\n) at (1.4*\n,-1.2*\m) {PE};
+      }
+    }
+    \foreach \m in {0,1,2} {
+      \draw[arr] (a\m0) -- (a\m1);
+      \draw[arr] (a\m1) -- (a\m2);
+      \draw[arr] (a\m2.east) -- ++(0.45,0);
+    }
+    \foreach \n in {0,1,2} {
+      \draw[arr] (a0\n) -- (a1\n);
+      \draw[arr] (a1\n) -- (a2\n);
+      \draw[arr] (a2\n.south) -- ++(0,-0.4);
+    }
+    % left skew: row m has m delay registers
+    \node[lbl,anchor=east] (xl0) at (-1.6,0) {$X[0,k]$};
+    \node[lbl,anchor=east] (xl1) at (-1.6,-1.2) {$X[1,k]$};
+    \node[lbl,anchor=east] (xl2) at (-1.6,-2.4) {$X[2,k]$};
+    \draw[arr] (xl0.east) -- (a00.west);
+    \node[rg] (s10) at (-0.8,-1.2) {};
+    \draw[arr] (xl1.east) -- (s10.west); \draw[arr] (s10.east) -- (a10.west);
+    \node[rg] (s20) at (-1.2,-2.4) {}; \node[rg] (s21) at (-0.65,-2.4) {};
+    \draw[arr] (xl2.east) -- (s20.west); \draw (s20.east) -- (s21.west); \draw[arr] (s21.east) -- (a20.west);
+    % top skew: column n has n delay registers
+    \node[lbl] (wt0) at (0,1.75) {$W[0,k]$};
+    \node[lbl] (wt1) at (1.4,1.75) {$W[1,k]$};
+    \node[lbl] (wt2) at (2.8,1.75) {$W[2,k]$};
+    \draw[arr] (wt0.south) -- (a00.north);
+    \node[rg] (t10) at (1.4,0.8) {};
+    \draw[arr] (wt1.south) -- (t10.north); \draw[arr] (t10.south) -- (a01.north);
+    \node[rg] (t20) at (2.8,1.15) {}; \node[rg] (t21) at (2.8,0.65) {};
+    \draw[arr] (wt2.south) -- (t20.north); \draw (t20.south) -- (t21.north); \draw[arr] (t21.south) -- (a02.north);
+    \node[lbl] at (-1.0,0.75) {skew};
+    \node[lbl,align=center] at (0.9,-3.75) {(a) Systolic: toán hạng truyền qua PE kề bên;\\đầu vào hàng $m$, cột $n$ bị làm lệch $m$, $n$ chu kỳ};
+    % ---------- (b) broadcast with register trees and drain chains ----------
+    \begin{scope}[xshift=7.4cm]
+      % column operand registers and vertical broadcast lines (behind the PEs)
+      \foreach \n in {0,1,2,3} {
+        \node[rg] (cw\n) at (1.6+1.3*\n,0.95) {};
+        \draw[thick,black!45] (cw\n.south) -- (1.6+1.3*\n,-2.6);
+        \node[lbl] at (1.6+1.3*\n,1.45) {$W[\n,k]$};
+      }
+      \foreach \m in {0,1,2} {
+        \pgfmathsetmacro{\y}{-1.3*\m}
+        % row broadcast: root register -> two leaf registers -> two PEs each
+        \node[rg] (r\m) at (-0.3,\y) {};
+        \node[rg] (la\m) at (0.75,\y) {};
+        \node[rg] (lb\m) at (3.55,\y) {};
+        \draw[thick] (la\m.east) -- (2.9,\y);
+        \draw[thick] (lb\m.east) -- (5.5,\y);
+        \draw[arr] (r\m) -- (la\m);
+        \draw[arr] (r\m.north) |- (2.25,\y+0.5) -| (lb\m.north);
+        \node[lbl,anchor=east] at (-0.5,\y) {$X[\m,k]$};
+        \foreach \n in {0,1,2,3} {
+          \node[pe] (b\m\n) at (1.6+1.3*\n,\y) {PE};
+          \node[dr] (d\m\n) at (1.6+1.3*\n+0.42,\y-0.5) {};
+        }
+        % drain chain towards column 0
+        \draw[arr,black!70] (d\m3) -- (d\m2);
+        \draw[arr,black!70] (d\m2) -- (d\m1);
+        \draw[arr,black!70] (d\m1) -- (d\m0);
+        \draw[arr,black!70] (d\m0.west) -- ++(-0.65,0);
+      }
+      \node[lbl,anchor=west] at (6.15,-3.1) {thanh ghi drain};
+      \draw[thin] (6.15,-3.1) -- (d23.south east);
+      \node[lbl,align=center] at (2.6,-3.75) {(b) Broadcast qua cây thanh ghi, drain bằng chuỗi dịch:\\mọi PE của hàng $m$ nhận $X[m,k]$ trong cùng chu kỳ};
+    \end{scope}
+  \end{tikzpicture}}
+  \caption{Hai cách đưa toán hạng tới một mảng output-stationary. Ô xám nhỏ là thanh ghi; mỗi PE
+  cộng dồn $Y[m,n]$ tại chỗ.}
+  \label{fig:tinyllm-dataflow}
+\end{figure}
+
+Ở mảng systolic \cite{tinyllm-kung}, mỗi PE chỉ nối với các PE kề bên.
+Toán hạng đi vào từ mép mảng và được chuyển sang PE kế sau mỗi chu kỳ
+(\figref{fig:tinyllm-dataflow}(a)).
+Mọi dây đều ngắn và mỗi thanh ghi chỉ lái một PE, nên tần số xung nhịp không phụ thuộc kích thước
+mảng.
+Đổi lại, toán hạng tới PE $(m, n)$ muộn hơn tới PE $(0, 0)$ đúng $m + n$ chu kỳ, nên để hai toán
+hạng của cùng bước $k$ gặp nhau, dữ liệu vào hàng $m$ và cột $n$ phải được làm lệch trước (skew) $m$
+và $n$ chu kỳ bằng các chuỗi thanh ghi trễ hình tam giác ở mép mảng.
+Mỗi tile cần thêm khoảng $M + N$ chu kỳ để lấp đầy mảng và đưa kết quả cuối ra; kết quả của các
+hàng, các cột cũng ra lệch nhau và phải được làm trễ bù (deskew) trước khi ghép lại.
+
+Ở cách broadcast, một toán hạng được đưa tới mọi PE của một hàng, hoặc của một cột, trong cùng một
+chu kỳ (\figref{fig:tinyllm-dataflow}(b)).
+Mọi PE bắt đầu cùng lúc, nên không cần skew và không mất thời gian lấp đầy.
+Đổi lại, một tín hiệu phải lái hàng chục tải (fanout lớn) trên dây dài bằng cả mảng, làm chậm đường
+tín hiệu và giới hạn tần số.
+Cây thanh ghi (register tree) chia broadcast thành vài tầng: thanh ghi gốc lái vài thanh ghi lá, mỗi
+thanh ghi lá lái một nhóm PE gần nhau.
+Fanout của mỗi thanh ghi vì vậy được giới hạn, và vì mọi PE nhận toán hạng qua cùng số tầng, cây chỉ
+thêm một độ trễ cố định mà không tạo độ lệch giữa các PE.
+
+Mảng OS còn cần một đường đưa kết quả ra.
+Một cách là thêm cho mỗi PE một thanh ghi drain và nối các thanh ghi drain của một hàng thành chuỗi
+thanh ghi dịch.
+Khi xong một tile, các PE chép tổng vào thanh ghi drain, rồi chuỗi dịch kết quả về mép mảng, mỗi chu
+kỳ một cột.
+Dây của chuỗi ngắn như ở mảng systolic, và PE bắt đầu tile mới ngay trong lúc kết quả cũ đang được
+dịch ra.
+Matmul engine của đề tài (\secref{sec:tinyllm-osg}) là mảng output-stationary, đưa toán hạng bằng
+broadcast qua cây thanh ghi và drain bằng chuỗi thanh ghi dịch theo hàng; nó không phải mảng
+systolic thuần.

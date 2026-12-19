@@ -74,8 +74,11 @@
 % --- References ---
 \usepackage[backend=biber,style=numeric,sorting=none,language=english]{biblatex}
 \addbibresource{references.bib}
+\DeclareLanguageMapping{vietnamese}{english}
+\AtBeginBibliography{\raggedright}
 
 % --- Hyperlinks ---
+\usepackage{xurl}
 \usepackage{hyperref}
 \hypersetup{urlcolor=blue,linkcolor=black,citecolor=black,colorlinks=true}
 
