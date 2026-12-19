@@ -24,42 +24,48 @@ Core có 3 port. Port Custom Instruction nối thẳng với Dilithium Accelerat
 \begin{figure}[H]
   \centering
   \resizebox{\linewidth}{!}{%
-  \begin{tikzpicture}[x=1cm,y=1cm,arrd/.style={arr,dashed},ttl/.style={font=\small\bfseries,align=center}]
+  \begin{tikzpicture}[x=1cm,y=1cm,ttl/.style={font=\small\bfseries,align=center}]
     % core
     \node[blkw,minimum width=3.0cm,minimum height=7.6cm] (core) at (0,0) {};
     \node[ttl] at (0,0.3) {RISC-V core};
     \node[lbl] at (0,-0.3) {chạy firmware};
     % decoder
-    \node[blkd,minimum width=2.2cm,minimum height=5.4cm] (dec) at (5.6,-1.1) {Address\\Decoder};
+    \node[blkd,minimum width=2.2cm,minimum height=5.4cm] (dec) at (5.2,-1.1) {Address\\Decoder};
     % Dilithium
-    \node[blkw,minimum width=7.4cm,minimum height=2.4cm] (dil) at (13.0,2.6) {};
-    \node[ttl] at (13.0,2.6) {Dilithium Accelerator};
-    % TinyLLM
-    \node[blkd,minimum width=2.6cm,minimum height=2.0cm] (wrap) at (11.1,-1.9) {Wrapper};
-    \node[blkw,minimum width=2.6cm,minimum height=2.0cm] (cc) at (14.9,-1.9) {Compute\\core};
+    \node[blkw,minimum width=8.0cm,minimum height=2.2cm] (dil) at (13.5,2.9) {};
+    \node[ttl] at (13.5,2.9) {Dilithium Accelerator};
+    % protocol converter on the Dilithium MMIO path
+    \node[blkd,minimum width=1.7cm,minimum height=0.9cm,font=\footnotesize] (pc) at (8.0,1.15) {Protocol\\Converter};
+    % TinyLLM: the wrapper is the outer frame, the compute core sits inside it
     \begin{scope}[on background layer]
-      \node[draw,thick,rounded corners=3pt,minimum width=7.4cm,minimum height=3.2cm] (tl) at (13.0,-1.6) {};
+      \node[draw,thick,dashed,rounded corners=3pt,minimum width=8.0cm,minimum height=4.5cm] (tl) at (13.5,-1.75) {};
     \end{scope}
-    \node[ttl] at (13.0,-0.4) {TinyLLM Accelerator};
-    \draw[darrd] (wrap) -- (cc);
+    \node[ttl] at (13.5,0.1) {TinyLLM Accelerator};
+    \node[lbl] at (13.5,-0.35) {wrapper \sig{tinyllm_top}};
+    \node[blkd,minimum width=2.9cm,minimum height=1.3cm] (reg) at (11.55,-1.6) {Register\\{\footnotesize command, status, token}};
+    \node[blkw,minimum width=2.9cm,minimum height=1.3cm] (cc) at (15.75,-1.6) {Compute core\\{\footnotesize\sig{tinyllm_core}}};
+    \node[blkd,minimum width=2.9cm,minimum height=0.9cm] (axi) at (15.75,-3.3) {AXI4 master};
+    \draw[darrd] (reg) -- (cc);
+    \draw[darrd] (cc) -- (axi);
     % bottom row
-    \node[blkd,minimum width=3.6cm,minimum height=1.2cm] (mem) at (0,-6.2) {Memory\\{\footnotesize instruction và data}};
-    \node[blkd,minimum width=2.0cm,minimum height=1.2cm] (uart) at (6.2,-6.2) {UART};
-    \node[blkd,minimum width=3.4cm,minimum height=1.2cm] (ddr) at (11.1,-6.2) {DDR4\\{\footnotesize trọng số}};
+    \node[blkd,minimum width=3.6cm,minimum height=1.2cm] (mem) at (0,-6.4) {Memory\\{\footnotesize instruction và data}};
+    \node[blkd,minimum width=2.0cm,minimum height=1.2cm] (uart) at (6.0,-6.4) {UART};
+    \node[blkd,minimum width=3.4cm,minimum height=1.2cm] (ddr) at (15.75,-6.4) {DDR4\\{\footnotesize trọng số}};
     % links
-    \draw[darr] (core.east |- 0,3.1) -- node[lbl,above] {port Custom Instruction \sig{dil_*}} (dil.west |- 0,3.1);
+    \draw[darr] (core.east |- 0,3.4) -- node[lbl,above] {port Custom Instruction \sig{dil_*}} (dil.west |- 0,3.4);
     \draw[darrd] (core.east |- 0,-1.1) -- node[lbl,above] {data port} node[lbl,below] {OBI} (dec.west);
     \draw[darrd] (core.south) -- node[lbl,left] {instruction\\port} node[lbl,right] {OBI} (mem.north);
-    \draw[darrd] (dec.south -| 5.0,0) -- (5.0,-6.2) -- (mem.east);
-    \draw[darrd] (dec.south -| 6.2,0) -- (uart.north);
-    \draw[darrd] (dec.east |- 0,1.2) ++(0,0.0) -- ++(1.2,0) -- ++(0,0.9) -- node[lbl,above,pos=0.45] {MMIO} (dil.west |- 0,2.1);
-    \draw[darrd] (dec.east |- 0,-1.9) -- node[lbl,above,pos=0.42] {MMIO} (wrap.west);
-    \draw[darrd] (wrap.south) -- node[lbl,right,pos=0.6] {AXI4} (ddr.north);
+    \draw[darrd] (dec.south -| 4.5,0) -- (4.5,-6.4) -- (mem.east);
+    \draw[darrd] (dec.south -| 6.0,0) -- (uart.north);
+    \draw[darrd] (dec.east |- 0,1.15) -- (pc.west);
+    \draw[darrd] (pc.north) -- (8.0,2.4) -- node[lbl,above,pos=0.5] {MMIO} (dil.west |- 0,2.4);
+    \draw[darrd] (dec.east |- 0,-1.6) -- node[lbl,above,pos=0.5] {MMIO} (reg.west);
+    \draw[darrd] (axi.south) -- node[lbl,right,pos=0.6] {AXI4} (ddr.north);
     % legend
-    \draw[darr] (0.2,-7.7) -- (1.4,-7.7) node[lbl,right] {đã có RTL và đã nối};
-    \draw[darrd] (6.2,-7.7) -- (7.4,-7.7) node[lbl,right] {thiết kế, chưa có RTL};
+    \draw[darr] (0.2,-7.9) -- (1.4,-7.9) node[lbl,right] {đã có RTL và đã nối};
+    \draw[darrd] (6.2,-7.9) -- (7.4,-7.9) node[lbl,right] {thiết kế: chưa có RTL hoặc chưa nối};
   \end{tikzpicture}}
-  \caption{Block diagram của SoC. Phần nét liền đã có RTL, phần nét đứt mới là thiết kế.}
+  \caption{Block diagram của SoC. Nét liền là phần đã có RTL và đã nối. Nét đứt là phần mới là thiết kế, chưa có RTL hoặc chưa nối.}
   \label{fig:integration-soc}
 \end{figure}
 
@@ -154,13 +160,13 @@ SoC top \sig{riscv_tinyllm_dilithium_soc} nối core với Dilithium Accelerator
 SoC top chưa được chạy simulation. Lý do nằm ở \secref{sec:riscv-future}.
 
 \paragraph{Port MMIO}
-Port này chưa được nối, hiện còn để ở port của SoC top. Theo thiết kế, nó nối vào data port của core qua Address Decoder, để firmware đọc và ghi polynomial bằng load và store. Data port dùng OBI, còn port MMIO dùng handshake valid/ready (\secref{sec:mmio}), nên giữa 2 port cần thêm 1 khối chuyển protocol. Memory map chưa chốt.
+Port này chưa được nối, hiện còn để ở port của SoC top. Theo thiết kế, nó nối vào data port của core qua Address Decoder, để firmware đọc và ghi polynomial bằng load và store. Data port dùng OBI, còn port MMIO dùng handshake valid/ready (\secref{sec:mmio}), nên giữa 2 port cần thêm 1 Protocol Converter. Memory map chưa chốt.
 
 Accelerator chỉ nhận truy cập MMIO khi không có Custom Instruction nào đang chạy. Core tự bảo đảm điều kiện này: load và store đứng sau 1 Custom Instruction chỉ vào được MEM khi Custom Instruction đó đã xong.
 
 \subsection{TinyLLM Accelerator}
 \label{sec:integration-tinyllm}
-TinyLLM Accelerator gồm compute core \sig{tinyllm_core} và wrapper \sig{tinyllm_top} (\figref{fig:tinyllm-boundary}). Compute core làm toàn bộ phần tính toán của mô hình. Nó đã có RTL và đã được test bằng simulation (\secref{sec:tinyllm-core-tests}). Wrapper nối compute core với RISC-V core và với DDR4. Wrapper chưa có RTL.
+TinyLLM Accelerator gồm compute core \sig{tinyllm_core} và wrapper \sig{tinyllm_top} bọc ngoài nó (\figref{fig:tinyllm-boundary}). Compute core làm toàn bộ phần tính toán của mô hình. Nó đã có RTL và đã được test bằng simulation (\secref{sec:tinyllm-core-tests}). Wrapper nối compute core với RISC-V core và với DDR4. Wrapper chưa có RTL.
 
 \paragraph{Điều khiển qua MMIO}
 \secref{sec:tinyllm-boundary} nêu 2 cách để RISC-V core điều khiển wrapper: MMIO hoặc Custom Instruction. Nhóm chọn MMIO, theo lý do ở \secref{sec:integration-coupling}. Wrapper đưa command, status và token buffer của compute core ra thành các register. Firmware đọc và ghi các register này bằng load và store. Danh sách register chưa chốt.
