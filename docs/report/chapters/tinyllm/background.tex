@@ -1,9 +1,12 @@
 % Target: about 6 pages.
 \subsection{Cơ sở lý thuyết}
 \label{sec:tinyllm-background}
+\suppressfloats[t]
 
+\FloatBarrier
 \subsubsection{Mô hình Transformer chỉ có decoder}
 \label{sec:tinyllm-transformer}
+\suppressfloats[t]
 
 Mô hình ngôn ngữ tự hồi quy ước lượng phân bố xác suất của token kế tiếp khi biết các token đứng
 trước.
@@ -200,8 +203,10 @@ phải phục vụ cả hai cách dùng.
   \end{tabularx}
 \end{table}
 
+\FloatBarrier
 \subsubsection{Suy luận tự hồi quy}
 \label{sec:tinyllm-inference}
+\suppressfloats[t]
 
 Khi sinh văn bản, mô hình nhận prompt, tính logits ở vị trí cuối, chọn token kế tiếp, nối token đó
 vào dãy rồi lặp lại cho tới khi gặp token kết thúc (EOS) hoặc đủ số token yêu cầu.
@@ -259,8 +264,10 @@ decode; giữ luồng đọc trọng số liên tục, kể cả khi đang tính
 cache, activation trên chip khi dung lượng cho phép, để băng thông bộ nhớ ngoài chỉ dành cho trọng
 số.
 
+\FloatBarrier
 \subsubsection{Các hàm phi tuyến}
 \label{sec:tinyllm-nonlinear}
+\suppressfloats[t]
 
 Ngoài các phép nhân ma trận, mỗi decoder layer có hai RMSNorm, một softmax trong attention, SiLU
 trong FFN và phép quay RoPE dùng hàm lượng giác.
@@ -315,8 +322,10 @@ Các phép phi tuyến gây khó cho một datapath số nguyên vì bốn lý d
 Chi phí của một hàm phi tuyến vì vậy không chỉ là mạch tính hàm mà còn gồm số lần đọc, ghi bộ nhớ và
 thời gian chờ mà nó gây ra cho khối nhân ma trận.
 
+\FloatBarrier
 \subsubsection{Lượng tử hóa}
 \label{sec:tinyllm-quant-background}
+\suppressfloats[t]
 
 Lượng tử hóa biểu diễn mỗi giá trị thực bằng một số nguyên ít bit, gọi là mã, cùng một hệ số tỷ lệ
 gọi là scale, nhờ đó giảm dung lượng, băng thông cần cho trọng số và cho phép dùng phép nhân số
@@ -406,8 +415,10 @@ Phép này được gọi là requantization, viết tắt là requant.
 Cách làm tròn và vị trí của mỗi bước bão hòa phải được quy định chính xác, vì hai hiện thực chỉ cho
 cùng kết quả tới từng bit khi chúng làm tròn giống nhau.
 
+\FloatBarrier
 \subsubsection{Mảng PE hai chiều cho nhân ma trận}
 \label{sec:tinyllm-pe-array}
+\suppressfloats[t]
 
 Bộ tăng tốc thường tính $Y = XW^{\mathsf T}$, với $X$ có $T$ hàng và $W$ có $N$ hàng cùng độ dài
 $K$, trên một mảng hai chiều gồm các phần tử xử lý (processing element, PE), mỗi PE có một bộ MAC.

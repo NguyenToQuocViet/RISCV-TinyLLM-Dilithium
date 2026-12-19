@@ -1,7 +1,9 @@
 % Target: about 9 pages.
 % Present one numerical contract completed step by step; no version names, no superseded choices.
+\FloatBarrier
 \subsection{Lượng tử hóa mô hình và quy tắc số học}
 \label{sec:tinyllm-quantization}
+\suppressfloats[t]
 
 Quy tắc số học (numerical contract) là đặc tả số nguyên của toàn bộ đường tính SmolLM2-135M: biểu
 diễn và scale của từng tensor, độ rộng bit, thứ tự làm tròn và bão hòa, thuật toán của từng hàm phi
@@ -15,8 +17,10 @@ thiết kế phần cứng, và chấm chất lượng bằng một runtime ch�
 Quy tắc áp dụng cho batch 1, không padding, với tổng độ dài context từ 1 tới 512 token, cả prefill
 lẫn decode.
 
+\FloatBarrier
 \subsubsection{Phương pháp đánh giá}
 \label{sec:tinyllm-evaluation-method}
+\suppressfloats[t]
 
 \paragraph{Mô hình tham chiếu FP32}
 
@@ -97,8 +101,10 @@ của FP32 trên cùng tập, và PIQA mất tối đa 20 câu đúng trên 919 
 Ngoài ra, decode bằng KV cache phải cho mã logits khớp từng bit với chạy cả chuỗi và giữ nguyên các
 mã K, V đã có trong cache.
 
+\FloatBarrier
 \subsubsection{Khảo sát PTQ và lựa chọn cấu hình W8A12KV8 SmoothQuant}
 \label{sec:tinyllm-ptq}
+\suppressfloats[t]
 
 \paragraph{Fake-quant và calibration}
 
@@ -185,20 +191,23 @@ Cấu hình W8A12KV8 SmoothQuant được chọn làm nền cho quy tắc số h
 Activation 8 bit vẫn là hướng giảm bit cho các bước sau; nếu PTQ không đủ chất lượng, có thể xét QAT
 theo đúng quy tắc số học của datapath.
 
+\FloatBarrier
 \subsubsection{Biểu diễn số và các phép tính nền}
 \label{sec:tinyllm-number-format}
+\suppressfloats[t]
 
-\paragraph{Mã, scale và độ rộng bit tại các biên tensor}
+\paragraph{Mã, scale và độ rộng bit của tensor trung gian}
 
 Mỗi giá trị thực $v$ được biểu diễn bằng mã nguyên $q$ và scale $\delta > 0$ với
 $v = \delta \cdot q$; mọi zero-point đều bằng 0.
 Ký hiệu S$b$ là mã có dấu bù hai $b$ bit dùng đủ miền $[-2^{b-1}, 2^{b-1}-1]$, kể cả mã âm nhỏ nhất;
 U$b$ là mã không dấu $b$ bit.
-Quy tắc gọi \emph{biên} (boundary) là tensor mà một phép xuất ra và phép kế tiếp nhận vào.
-Mỗi biên có tên, định dạng và scale cố định, do một tệp cấu hình xuất cùng bộ tham số quy định.
-Mô hình có 453 biên, gồm 15 biên mỗi layer và ba biên chung là đầu ra embedding, đầu ra RMSNorm cuối
-và logits: 122 biên S8, 211 biên S12 và 120 biên S16.
-\tabref{tab:tinyllm-formats} liệt kê định dạng của các loại biên và dữ liệu lưu, còn
+Ta gọi \emph{tensor trung gian} là tensor mà một phép xuất ra và phép kế tiếp nhận vào.
+Mỗi tensor trung gian có tên, định dạng và scale cố định, do một tệp cấu hình xuất cùng bộ tham số quy
+định.
+Mô hình có 453 tensor trung gian, gồm 15 tensor trong mỗi layer và ba tensor dùng chung là đầu ra
+embedding, đầu ra RMSNorm cuối và logits: 122 tensor S8, 211 tensor S12 và 120 tensor S16.
+\tabref{tab:tinyllm-formats} liệt kê định dạng của các loại tensor trung gian và dữ liệu lưu, còn
 \figref{fig:tinyllm-int-flow} cho thấy vị trí của chúng trên đường tính.
 
 \begin{figure}[!tbp]
@@ -275,14 +284,14 @@ và logits: 122 biên S8, 211 biên S12 và 120 biên S16.
     \draw[arr] (cam) -- (ct1);
   \end{tikzpicture}}
   \caption{Đường tính số nguyên của một decoder layer, embedding và LM head. Nhãn cạnh mũi tên là
-  định dạng tại biên; mỗi khối kết thúc bằng một phép requant về định dạng đó, trừ bảng mũ và bảng
+  định dạng của tensor trung gian; mỗi khối kết thúc bằng một phép requant về định dạng đó, trừ bảng mũ và bảng
   SiLU vốn cho mã trực tiếp.}
   \label{fig:tinyllm-int-flow}
 \end{figure}
 
 \begin{table}[!tbp]
   \centering
-  \caption{Định dạng của trọng số, KV cache và các biên tensor.}
+  \caption{Định dạng của trọng số, KV cache và các tensor trung gian.}
   \label{tab:tinyllm-formats}
   \small
   \begin{tabularx}{\linewidth}{@{}L{5.2cm} c L{3.4cm} Y@{}}
@@ -387,8 +396,10 @@ residual hàng trăm lần.
 Với 8 bit phần lẻ, sai số làm tròn của mỗi nhánh chỉ còn tối đa $2^{-9}$ LSB, nhỏ so với 0,5 LSB của
 lần làm tròn cuối.
 
+\FloatBarrier
 \subsubsection{Hàm phi tuyến số nguyên}
 \label{sec:tinyllm-integer-nonlinear}
+\suppressfloats[t]
 
 Thuật toán số nguyên của các hàm phi tuyến không được chọn riêng lẻ, mà được chọn trong lúc thiết kế
 matmul engine, bộ nhớ và lịch thực thi, để mỗi hàm khớp với đường dữ liệu quanh nó.
@@ -502,19 +513,21 @@ chung S8 trước khi so sánh.
 Token được chọn bằng greedy argmax trên mã logits; khi nhiều token có cùng logit lớn nhất, token có
 ID nhỏ nhất được chọn.
 
+\FloatBarrier
 \subsubsection{Kết quả chất lượng}
 \label{sec:tinyllm-quality}
+\suppressfloats[t]
 
 \tabref{tab:tinyllm-quality} so sánh FP32, fake-quant của cấu hình W8A12KV8 SmoothQuant và quy tắc
 số học đầy đủ, được chạy bằng runtime số nguyên.
 Trên selection, quy tắc số học đạt cả bốn ngưỡng: PPL toàn cửa sổ tăng 3,65\%, PPL decode tăng
 2,91\% với prompt 32 token và 3,69\% với prompt 448 token, PIQA đạt 606 câu.
-Phần chênh so với fake-quant đến từ những gì fake-quant không mô phỏng: lượng tử hóa tại các biên
+Phần chênh so với fake-quant đến từ những gì fake-quant không mô phỏng: lượng tử hóa các tensor
 trung gian, thuật toán số nguyên của các hàm phi tuyến và các bước làm tròn.
 Cả 16 lượt decode bằng KV cache trên 8 cửa sổ cho mã logits khớp từng bit với chạy cả chuỗi và giữ
 nguyên các mã K, V đã có.
 
-\begin{table}[!tbp]
+\begin{table}[hbp]
   \centering
   \caption{Chất lượng trên selection và heldout. Số trong ngoặc là tỷ lệ so với FP32 trên cùng tập.}
   \label{tab:tinyllm-quality}
@@ -546,11 +559,13 @@ Kiểm tra KV cache trên 8 cửa sổ heldout cũng khớp từng bit.
 Mức tăng PPL trên heldout lớn hơn trên selection từ 0,2 tới 1,3 điểm phần trăm nhưng vẫn trong
 ngưỡng.
 
+\FloatBarrier
 \subsubsection{Golden model số học}
 \label{sec:tinyllm-golden}
+\suppressfloats[t]
 
 Golden model là phần mềm tham chiếu dùng để kiểm RTL.
-Nó tính đúng quy tắc số học trên mã nguyên và xuất mã của mọi biên theo tên, nhưng không mô phỏng
+Nó tính đúng quy tắc số học trên mã nguyên và xuất mã của mọi tensor trung gian theo tên, nhưng không mô phỏng
 tile, lịch thực thi, bộ đệm hay địa chỉ.
 Vì không biết phần cứng tổ chức dữ liệu ra sao, golden không thể sai cùng kiểu với RTL.
 Phép cộng số nguyên đủ rộng không phụ thuộc thứ tự, nên RTL được tự do chọn dataflow mà vẫn phải
@@ -566,7 +581,7 @@ viết riêng.
 Cả hai được kiểm bằng oracle độc lập viết bằng số nguyên Python và phân số, trên các trường hợp số
 âm, đúng nửa bước, bão hòa, triệt tiêu ở residual, hòa ở argmax, vị trí 0 và 511, attention đều và
 tập trung, độ dài tới 512.
-Bộ kiểm thử phần mềm của lượng tử hóa và golden có 288 ca, đều đạt.
+Bộ kiểm thử phần mềm của lượng tử hóa và golden có 288 testcase, đều đạt.
 
 Golden toàn mô hình ghép các khối theo đúng cấu trúc SmolLM2-135M và được đối chiếu với runtime tham
 chiếu của quy tắc số học, một hiện thực khác của cùng quy tắc; runtime nhanh dùng để chấm chất lượng
@@ -574,9 +589,9 @@ cũng được đối chiếu với runtime tham chiếu này.
 Bảy lượt prefill và decode dùng cùng token, vị trí và tiền tố KV: prefill 512 token; prefill 1
 token; prefill 63 token rồi decode vị trí 63 và 64; prefill 511 token rồi decode vị trí 511.
 Các lượt này bao phủ hai phía của mốc 64 và context tối đa.
-Ở mọi lượt, mã của cả 453 biên, toàn bộ KV cache và token do argmax chọn đều khớp, tổng cộng hơn 574
-triệu mã tại các biên.
+Ở mọi lượt, mã của cả 453 tensor trung gian, toàn bộ KV cache và token do argmax chọn đều khớp,
+tổng cộng hơn 574 triệu mã của các tensor trung gian.
 Logits và K, V ở cùng vị trí cũng khớp giữa prefill 512 token và các lượt chia ngắn hơn.
-Khi kiểm RTL, mỗi biên trở thành một điểm so sánh (\secref{sec:tinyllm-test-method}).
+Khi kiểm RTL, mỗi tensor trung gian trở thành một điểm so sánh (\secref{sec:tinyllm-test-method}).
 Giới hạn của cách làm này là golden chỉ khoanh được lỗi tới đầu ra của một khối; lỗi địa chỉ hoặc
 lịch bên trong khối phải được tìm bằng cách so các tensor.

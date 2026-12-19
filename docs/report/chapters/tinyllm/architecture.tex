@@ -2,11 +2,15 @@
 % "Figure:" comments plan the report figures. Names in parentheses are the
 % specification figures in src/tinyllm/docs/design/compute_core/figures/ to
 % redraw, merge or simplify; the report shows less detail than the specification.
+\FloatBarrier
 \subsection{Kiến trúc và hiện thực lõi tính toán}
 \label{sec:tinyllm-architecture}
+\suppressfloats[t]
 
+\FloatBarrier
 \subsubsection{Ranh giới và giao diện của lõi}
 \label{sec:tinyllm-boundary}
+\suppressfloats[t]
 % Figure: the core, the wrapper and the external components (new; no specification figure).
 
 Lõi tính toán (gọi tắt là lõi) là khối RTL thực hiện toàn bộ phần tính toán khi suy luận
@@ -207,7 +211,7 @@ hưởng tới hiệu năng.
 
 Để duy trì 17,3~GB/s khi độ trễ là 1~$\mu$s, lượng dữ liệu đang trên đường trả về phải đạt tích của
 băng thông và độ trễ, khoảng 17~KB hay 5 yêu cầu 4~KiB, nên giới hạn 8 yêu cầu đọc có dự phòng.
-Ở 300~MHz, từ 512 bit chuyển được 64 byte mỗi chu kỳ, đúng bằng 19,2~GB/s, còn DDR cấp duy trì
+Ở 300~MHz, word 512 bit chuyển được 64 byte mỗi chu kỳ, đúng bằng 19,2~GB/s, còn DDR cấp duy trì
 44,7--57,7 byte mỗi chu kỳ.
 Dung lượng bộ đệm trọng số và kích thước mảng MAC được giải thích ở \secref{sec:tinyllm-dma} và
 \secref{sec:tinyllm-osg}.
@@ -229,8 +233,10 @@ Các trường hợp phải nạp lại mô hình, có ghi logits và prefill 51
 chưa có ngưỡng thời gian.
 Kết quả đo nằm ở \secref{sec:tinyllm-performance}.
 
+\FloatBarrier
 \subsubsection{Tổng quan kiến trúc}
 \label{sec:tinyllm-overview}
+\suppressfloats[t]
 % Figure: core block diagram with data and control paths (so_do_khoi_loi).
 
 \figref{fig:tinyllm-overview} là sơ đồ khối của lõi, gồm năm khối: matmul engine OS-G, khối hậu xử
@@ -363,8 +369,10 @@ nhận đúng các giá trị của SmolLM2-135M.
   \end{tabularx}
 \end{table}
 
+\FloatBarrier
 \subsubsection{Tổ chức dữ liệu và bộ nhớ}
 \label{sec:tinyllm-memory}
+\suppressfloats[t]
 % Figure: DDR layout merged with the weight tile transposition (mem_ddr_map, mem_w_tile).
 % Figure: activation bank mapping merged with the KV word layout (mem_act_bank, mem_kv_layout).
 
@@ -465,7 +473,7 @@ Các bảng nhỏ dùng LUTRAM.
     \toprule
     Bộ nhớ & Nội dung và tổ chức & Tài nguyên \\
     \midrule
-    Bộ đệm trọng số & W của Linear và LM head đang nạp trước; 3 làn $\times$ 1.024 từ 512 bit (192~KiB) & 45 BRAM36 \\
+    Bộ đệm trọng số & W của Linear và LM head đang nạp trước; 3 làn $\times$ 1.024 word 512 bit (192~KiB) & 45 BRAM36 \\
     Bộ đệm activation & Residual, đầu vào Linear, Q, context và product của cả lượt; 9 bank & 90 URAM \\
     KV cache & K, V của 30 layer và 512 vị trí; 3 bank, mỗi bank một KV head & 192 URAM \\
     Bộ đệm hệ số layer, bảng SiLU & Hệ số của layer đang chạy và layer kế; hai nửa & 21 BRAM36 tương đương \\
@@ -568,8 +576,10 @@ decode tăng khoảng 1\%.
 LM head, 27~MiB, không được giữ trên chip.
 Kết quả ánh xạ tài nguyên sau tổng hợp nằm ở \secref{sec:tinyllm-synthesis}.
 
+\FloatBarrier
 \subsubsection{Matmul engine OS-G}
 \label{sec:tinyllm-osg}
+\suppressfloats[t]
 % Figure: array with row groups, feeders and drain path, merged with the PE (mm_engine, mm_pe).
 % Figure: mapping of Linear in shared and split modes and of QK/PV (mm_linear_prefill, mm_linear_decode, mm_attention_decode); mm_linear_order is described in the text.
 
@@ -584,7 +594,7 @@ riêng.
 với vector đã có trong HSA \cite{tinyllm-hsa}.
 Cách chia nhóm theo GQA, ánh xạ attention và đường drain của OS-G là thiết kế của đề tài.
 
-\begin{figure}[!tbp]
+\begin{figure}[tbp]
   \centering
   \resizebox{\linewidth}{!}{%
   \begin{tikzpicture}[x=1cm,y=1cm,
@@ -859,8 +869,10 @@ Với prefill 512 token, tổng số chu kỳ phát lý tưởng của các Line
 layer là 99.762.784, tức khoảng 332,5~ms ở 300~MHz, chưa gồm LM head, RMSNorm và các khoảng chờ.
 Số đo thực nằm ở \secref{sec:tinyllm-performance}.
 
+\FloatBarrier
 \subsubsection{DMA và nạp trước trọng số}
 \label{sec:tinyllm-dma}
+\suppressfloats[t]
 % Figure: DMA streams merged with the two weight-buffer modes (dma_khoi, mem_prefetch_lanes); mem_dma_order is described in the text.
 
 DMA là khối duy nhất phát yêu cầu ra cổng bộ nhớ (\figref{fig:tinyllm-dma}).
@@ -871,7 +883,7 @@ bộ đệm đích hết chỗ.
 Nếu bộ điều phối ra lệnh đọc theo từng phép, muốn đọc trước qua các ranh giới này thì nó phải lặp
 lại chính chuỗi duyệt đó, còn nếu không đọc trước thì DDR rảnh trong mỗi khoảng attention.
 
-\begin{figure}[!tbp]
+\begin{figure}[tbp]
   \centering
   \resizebox{\linewidth}{!}{%
   \begin{tikzpicture}[x=1cm,y=1cm,mem/.style={blk,fill=black!10},
@@ -934,14 +946,14 @@ Một yêu cầu chỉ được chọn khi đích đã có đủ chỗ cho toàn
 còn dưới 8.
 Bảng yêu cầu đang chờ ghi đích và vị trí của từng yêu cầu đã được nhận, để bộ định tuyến đưa từng từ
 trả về tới đúng đích.
-Các đích hẹp, nhận một từ hệ số 32 bit mỗi chu kỳ, đi qua một FIFO chuyển độ rộng 64 từ 512 bit bằng
+Các đích hẹp, nhận một từ hệ số 32 bit mỗi chu kỳ, đi qua một FIFO chuyển độ rộng 64 word 512 bit bằng
 LUTRAM và một bộ tách từ.
 Nhờ FIFO này, DMA vẫn đọc hệ số bằng yêu cầu 4~KiB và không phải hạ \sig{mem_rd_ready}, vốn sẽ chặn
 cả trọng số trên cùng kênh.
 
 \paragraph{Bộ đệm trọng số và nạp trước}
 
-Bộ đệm trọng số gồm ba làn BRAM, mỗi làn 1.024 từ 512 bit với một cổng ghi và một cổng đọc độc lập.
+Bộ đệm trọng số gồm ba làn BRAM, mỗi làn 1.024 word 512 bit với một cổng ghi và một cổng đọc độc lập.
 Trong cùng một chu kỳ, bộ đệm vừa nhận một từ từ DMA vừa cấp một từ ở chế độ chung hoặc ba từ ở chế
 độ tách cho mảng.
 \begin{itemize}
@@ -984,8 +996,10 @@ giữ yêu cầu đang đưa ra tới khi được nhận, nhận và bỏ hết
 Sau đó DMA báo đã xong cho bộ điều phối.
 Hai nửa hệ số layer bị vô hiệu, còn tiền tố KV và mô hình đã nạp thành công được giữ lại.
 
+\FloatBarrier
 \subsubsection{Khối hậu xử lý và phi tuyến}
 \label{sec:tinyllm-postprocess}
+\suppressfloats[t]
 % Figure: common post-processing path from drain to write-back (pp_path).
 % Figure: RoPE generator and rotation datapath, merged (rope_cs, rope_datapath); rope_perm and rope_timing are described in the text.
 % Figure: attention flow from QK to normalized PV (att_flow, sm_qk_block, sm_egen); sm_pv_lane and sm_token_order are described in the text.
@@ -1024,7 +1038,7 @@ Q đi vào vùng Q của bộ đệm activation; K và V đi vào bộ gom KV; �
 của PV, residual mới và các mã của FFN đi vào các vùng tương ứng của bộ đệm activation; logits của
 LM head chỉ đi tới khối argmax.
 
-\begin{figure}[!tbp]
+\begin{figure}[tbp]
   \centering
   \resizebox{\linewidth}{!}{%
   \begin{tikzpicture}[x=1cm,y=1cm,mem/.style={blk,fill=black!10},
@@ -1375,8 +1389,10 @@ vòng 192 byte liên tiếp ra DDR.
   \label{fig:tinyllm-ffn}
 \end{figure}
 
+\FloatBarrier
 \subsubsection{Lịch thực thi}
 \label{sec:tinyllm-schedule}
+\suppressfloats[t]
 % Figure: decode layer timeline with weight-buffer level (lich_layer).
 
 \paragraph{Thứ tự các phép trong một lượt}
@@ -1500,8 +1516,10 @@ vì cộng vào thời gian đọc DDR.
   \label{fig:tinyllm-schedule}
 \end{figure}
 
+\FloatBarrier
 \subsubsection{Bộ điều phối}
 \label{sec:tinyllm-controller}
+\suppressfloats[t]
 % Figure: command state machine (dieu_phoi_lenh); the scheduler steps are shown by alg:tinyllm-pass.
 
 Bộ điều phối gồm ba khối: máy trạng thái của lệnh, bộ đọc bảng mô tả mô hình và scheduler (máy phát
@@ -1598,8 +1616,10 @@ Lệnh sai bị từ chối ngay ở \sig{IDLE} mà không khởi động DMA v�
 cổng bộ nhớ cần đọc hoặc ghi mới được bật.
 Lõi dùng clock enable trong một miền xung nhịp, không tạo xung nhịp mới.
 
+\FloatBarrier
 \subsubsection{Hiện thực RTL}
 \label{sec:tinyllm-rtl}
+\suppressfloats[t]
 % Figure: RTL module hierarchy (new).
 
 Lõi được viết bằng SystemVerilog, gồm 47 tệp với khoảng 5.300 dòng không trống.
@@ -1608,7 +1628,7 @@ thử và tổng hợp nằm ở \secref{sec:tinyllm-verification}.
 
 \paragraph{Phân cấp module}
 
-\figref{fig:tinyllm-rtl} là phân cấp module. Đỉnh \sig{tinyllm_core} chỉ ghép ba khối con:
+\figref{fig:tinyllm-rtl} là phân cấp module. Top module \sig{tinyllm_core} chỉ ghép ba khối con:
 \begin{itemize}
   \item \sig{tinyllm_transport} chứa phần nhận lệnh, di chuyển và lưu trữ dữ liệu: máy trạng thái
     của lệnh, bộ đọc bảng mô tả, DMA, các bộ nhớ chính và bộ đếm hiệu năng.
@@ -1673,7 +1693,8 @@ nhớ và các trường lệnh.
 
 Gói \sig{tinyllm_pkg} khai báo các tham số lúc tổng hợp và các kiểu dùng chung: kiểu mã số nguyên,
 mã phép, mã lỗi, descriptor, tag và entry drain.
-Đỉnh lõi đưa ra bảy tham số chọn được khi tổng hợp: \sig{MEM_DW} (128, 256 hoặc 512), \sig{MEM_AW},
+Top module có bảy tham số chọn được khi tổng hợp: \sig{MEM_DW} (128, 256 hoặc
+512), \sig{MEM_AW},
 \sig{RD_OUTSTANDING}, \sig{WR_OUTSTANDING}, \sig{DMA_STAGE_WORDS}, \sig{A_TREE_LAT} và
 \sig{DRN_FIFO_DEPTH}.
 Người tổng hợp chọn giá trị trong miền hợp lệ của đặc tả; RTL coi cấu hình hợp lệ là điều kiện đầu

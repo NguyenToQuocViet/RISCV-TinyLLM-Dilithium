@@ -1,6 +1,8 @@
 % Target: about 9 pages. Organize by verification level and function, never by milestone or test-case ID.
+\FloatBarrier
 \subsection{Kiểm thử và đánh giá}
 \label{sec:tinyllm-verification}
+\suppressfloats[t]
 
 Lõi được kiểm ở ba mức, và mỗi kết quả dưới đây được ghi kèm mức của nó.
 Mức thứ nhất là mô phỏng chức năng RTL bằng Verilator, đối chiếu từng bit
@@ -12,10 +14,11 @@ trễ giả định ở \tabref{tab:tinyllm-assumptions}.
 Mức thứ ba là tổng hợp ngoài ngữ cảnh (out-of-context, OOC) bằng Vivado trên linh kiện của Alveo
 U200,
 trước bước đặt và định tuyến.
-Lõi chưa được đặt và định tuyến trên VCU118 và chưa chạy trên bo mạch.
 
+\FloatBarrier
 \subsubsection{Phương pháp và môi trường kiểm thử}
 \label{sec:tinyllm-test-method}
+\suppressfloats[t]
 
 \begin{figure}[!htb]
   \centering
@@ -24,19 +27,19 @@ Lõi chưa được đặt và định tuyến trên VCU118 và chưa chạy tr�
     % software side
     \node[mem,minimum width=3.6cm] (par) at (0,2.4) {Bộ tham số của quy tắc số học\\{\footnotesize mã W8, hệ số, bảng tra}};
     \node[blkw,minimum width=3.6cm] (pack) at (0,0.9) {Công cụ đóng gói};
-    \node[mem,minimum width=3.6cm] (img) at (0,-0.6) {Ảnh DDR\\{\footnotesize bảng mô tả và 244 mục}};
+    \node[mem,minimum width=3.6cm] (img) at (0,-0.6) {DDR image\\{\footnotesize bảng mô tả và 244 mục}};
     \node[blkw,minimum width=3.6cm] (dec) at (0,-2.2) {Bộ giải mã độc lập\\{\footnotesize so từng mã với bộ tham số}};
     \node[blkw,minimum width=3.4cm] (gold) at (5.6,2.4) {Golden model\\{\footnotesize Python, số nguyên}};
     % simulation
-    \node[blkw,minimum width=2.8cm] (ddr) at (5.6,-0.6) {Mô hình DDR\\{\footnotesize C++, từ 512 bit}};
+    \node[blkw,minimum width=2.8cm] (ddr) at (5.6,-0.6) {Mô hình DDR\\{\footnotesize C++, word 512 bit}};
     \node[blkw,minimum width=2.4cm,minimum height=2.6cm] (rtl) at (10.4,-0.6) {RTL\\\sig{tinyllm_core}};
     \node[blkw,minimum width=3.0cm] (drv) at (15.4,0.4) {Điều khiển lệnh\\và token};
-    \node[blkw,minimum width=3.0cm] (chk) at (15.4,-1.6) {Bộ so sánh và\\bộ kiểm tọa độ};
+    \node[blkw,minimum width=3.0cm] (chk) at (15.4,-1.6) {Bộ so sánh và\\coverage checker};
     \begin{scope}[on background layer]
       \node[draw,thick,dashed,rounded corners=3pt,fit=(ddr)(rtl)(drv)(chk),inner sep=8pt] (sim) {};
     \end{scope}
     \node[lbl,font=\footnotesize\bfseries,anchor=north west] at (sim.south west) {Mô phỏng Verilator với testbench C++};
-    \node[lbl,anchor=north] (res) at ($(chk.south)+(0,-0.75)$) {kết quả từng ca, log, cấu hình};
+    \node[lbl,anchor=north] (res) at ($(chk.south)+(0,-0.75)$) {kết quả từng testcase, log, cấu hình};
     \draw[arr] (par) -- (pack);
     \draw[arr] (pack) -- (img);
     \draw[arr] (img) -- (dec);
@@ -45,7 +48,7 @@ Lõi chưa được đặt và định tuyến trên VCU118 và chưa chạy tr�
     \draw[darr] (ddr) -- node[lbl,above] {cổng bộ nhớ} (ddr -| rtl.west);
     \draw[darr] (drv.west) -- node[lbl,above] {lệnh, token} (drv.west -| rtl.east);
     \draw[arr] (chk.west -| rtl.east) -- node[lbl,below] {điểm quan sát} (chk.west);
-    \draw[arr] (gold.east) -- node[lbl,above,pos=0.55] {mã kỳ vọng tại các biên, KV, logits, token} (17.6,2.4) |- (chk.east);
+    \draw[arr] (gold.east) -- node[lbl,above,pos=0.55] {mã kỳ vọng của tensor trung gian, KV, token} (17.6,2.4) |- (chk.east);
     \draw[arr] (chk) -- (res);
   \end{tikzpicture}}
   \caption{Môi trường kiểm thử RTL. Khối nền xám là dữ liệu; khung nét đứt là các thành phần chạy
@@ -56,49 +59,43 @@ Lõi chưa được đặt và định tuyến trên VCU118 và chưa chạy tr�
 
 \paragraph{Đối chiếu với golden model}
 
-Golden model ở \secref{sec:tinyllm-golden} tính mã nguyên của mọi biên tensor cho cùng token, vị trí
-và
-KV cache mà RTL nhận (\figref{fig:tinyllm-tb}).
+Golden model ở \secref{sec:tinyllm-golden} tính mã nguyên của mọi tensor trung gian cho cùng
+token, vị trí và KV cache mà RTL nhận (\figref{fig:tinyllm-tb}).
 Testbench so RTL với golden tại các điểm quan sát: mã ra khỏi làn requant của đường hậu xử lý, dữ
 liệu
 ghi vào bộ đệm activation và KV cache, nội dung KV cache đọc lại sau mỗi lệnh, logits và token trả
 về.
-Mọi phép so đều đòi khớp từng bit; không có sai số cho phép.
+Mọi phép so đều đòi hỏi khớp từng bit; không có sai số cho phép.
 Khi phép gộp làm mất một tensor trung gian, như Q trước RoPE hay điểm QK, testbench lấy mẫu tín hiệu
 bên trong RTL để vẫn so được tensor đó.
-Ngoài giá trị, mỗi ca còn kiểm hành vi theo đặc tả: thứ tự handshake, cạnh xung mà một sự kiện phải
+Ngoài giá trị, mỗi testcase còn kiểm hành vi theo đặc tả: thứ tự handshake, cạnh xung mà một sự kiện phải
 xảy
 ra, giữ chỗ trước khi phát và các giao dịch trên cổng bộ nhớ.
 
-Từ trường lệnh, hình dạng tensor và causal mask, một \emph{bộ kiểm tọa độ} lập trước tập phần tử mà
-lượt
-phải ghi.
-Bộ kiểm báo lỗi khi một phần tử bị thiếu, bị ghi hai lần, hoặc khi một lệnh nối thêm token ghi vào
-vùng
-KV của tiền tố.
-Để chắc bộ kiểm không đạt một cách dễ dãi, năm ca được cố ý làm sai: sửa một mã Q hoặc K kỳ vọng, bỏ
+Một \emph{coverage checker} kiểm rằng mỗi phần tử của tensor đầu ra được ghi đúng một lần và không
+lần ghi nào rơi ra ngoài vùng mà lượt được phép ghi.
+Từ trường lệnh, hình dạng tensor và causal mask, nó lập trước tập phần tử mà lượt phải ghi, rồi đối
+chiếu từng lần ghi của RTL với tập này.
+Coverage checker báo lỗi khi một phần tử bị thiếu, bị ghi hai lần, hoặc khi một lệnh nối thêm token
+ghi vào vùng KV của phần trước đó.
+Để chắc bộ kiểm không đạt một cách dễ dãi, năm testcase được cố ý làm sai: sửa một mã Q hoặc K kỳ vọng, bỏ
 một phần tử, ghi lặp một phần tử và ghi đè tiền tố.
-Mỗi ca này chỉ được tính là đạt khi mô phỏng dừng với đúng thông báo lỗi dự kiến.
+Mỗi testcase này chỉ được tính là đạt khi mô phỏng dừng với đúng thông báo lỗi dự kiến.
 
 \paragraph{Môi trường mô phỏng}
 
 Verilator 5.022 là trình mô phỏng RTL duy nhất.
-Mỗi ca kiểm gồm một đỉnh SystemVerilog và một testbench C++ điều khiển từng cạnh xung.
-Một khung dùng chung dựng mô hình, chạy các ca và ghi cho mỗi lượt lệnh chạy, cấu hình, phiên bản
-công
-cụ, mã thoát, dấu vân tay SHA-256 của nguồn và dữ liệu vào; nhờ vậy mọi kết quả trong mục này có thể
+Mỗi testcase gồm một testbench C++ điều khiển từng cạnh xung và một top module SystemVerilog.
+Một khung dùng chung dựng mô hình, chạy các testcase và ghi cho mỗi lượt lệnh chạy, cấu hình, mã kết thúc, SHA-256 của nguồn và dữ liệu đầu vào; nhờ vậy mọi kết quả kiểm thử đều có thể
 được chạy lại.
-Các ca của PE và RAM dùng mô hình mô phỏng do AMD cung cấp cho DSP48E2, RAMB36E2 và URAM288.
-Các ca ghép dùng mô hình chức năng theo chu kỳ của PE và URAM; mô hình chức năng được đối chiếu với
-mô hình
-của AMD bằng cùng bộ ca.
-Assertion được gắn vào RTL từ testbench, ví dụ để bắt tràn tổng S30 trong PE.
+Testcase PE dùng mô hình mô phỏng do AMD cung cấp cho DSP48E2, testcase RAM dùng mô hình của URAM288. Các testcase ghép và toàn lõi dùng mô hình RAMB36E2 của AMD, còn PE và URAM được thay bằng mô hình chức năng theo chu kỳ cho nhanh; hai mô hình chức năng này được đối chiếu với mô hình của AMD bằng cùng testbench.
+Ngoài ra còn có các assertion được chèn vào RTL từ testbench, ví dụ để phát hiện tràn số ở tổng S30 trong PE.
 
-\paragraph{Mô hình DDR và ảnh bộ nhớ}
+\paragraph{Mô hình DDR và DDR image}
 
-Công cụ đóng gói xếp bộ tham số vào một ảnh DDR 167.501.824 byte gồm bảng mô tả mô hình và 244 mục,
+Công cụ đóng gói xếp bộ tham số vào một DDR image 167.501.824 byte gồm bảng mô tả mô hình và 244 mục,
 theo bố trí ở \secref{sec:tinyllm-memory}.
-Một bộ giải mã viết độc lập đọc lại ảnh từ bảng mô tả và so từng mã trọng số, hệ số và bảng tra với
+Một bộ giải mã viết độc lập đọc lại image từ bảng mô tả và so từng mã trọng số, hệ số và bảng tra với
 bộ
 tham số.
 Bộ giải mã cũng kiểm hai bản của ma trận embedding và LM head giải ra cùng một tensor, và ba bảng
@@ -108,23 +105,25 @@ tạo lại đúng mọi mã $C$, $S$.
 giải mã
 phát hiện.
 
-Mô hình DDR nạp ảnh và phục vụ cổng bộ nhớ của lõi với từ 512 bit, tối đa 8 yêu cầu đọc và 2 yêu cầu
+Mô hình DDR nạp image và phục vụ cổng bộ nhớ của lõi với word 512 bit, tối đa 8 yêu cầu đọc và 2 yêu cầu
 ghi đang chờ.
 Mặc định, mô hình trả một từ mỗi chu kỳ; testbench có thể chặn tiếp nhận, trì hoãn phản hồi hoặc trả
 mã
 lỗi ở một nhịp chọn trước.
-Khi đo hiệu năng, mô hình giới hạn tốc độ trả nhịp đọc theo một tỷ lệ của băng thông đỉnh và đặt
+Khi đo hiệu năng, mô hình giới hạn tốc độ trả nhịp đọc theo một tỷ lệ của băng thông tối đa và đặt
 nhịp
 đầu của mỗi yêu cầu sau một độ trễ cố định (\secref{sec:tinyllm-performance}).
 
+\FloatBarrier
 \subsubsection{Kiểm thử các khối và đường ghép}
 \label{sec:tinyllm-block-tests}
+\suppressfloats[t]
 
 Các khối được kiểm riêng trước, rồi được ghép dần với DMA, bộ nhớ thật và mảng, tới các nhánh tính
 toán
 hoàn chỉnh.
 \tabref{tab:tinyllm-block-tests} tóm tắt phạm vi.
-Trừ các phép tính nền dùng oracle riêng, mọi giá trị đều được so với golden model trên ảnh DDR thật
+Trừ các phép tính nền dùng oracle riêng, mọi giá trị đều được so với golden model trên DDR image thật
 của
 SmolLM2-135M.
 
@@ -152,13 +151,13 @@ SmolLM2-135M.
       với $L = 1, 63, 64, 65, 512$; cạnh \sig{cap}, drain và giữ slot \\
     Embedding, RMSNorm & 1, 4, 10 token và ID biên 0, 49.151; tổng bình phương, $(u_t, e_t)$ và A12 ở cả ba
       vị trí RMSNorm, gồm layer cuối \\
-    RoPE & Toàn bộ 16.384 tọa độ của bảng $C$, $S$, vị trí 511, Q và K trước và sau quay \\
+    RoPE & Toàn bộ 16.384 ô của bảng $C$, $S$, vị trí 511, Q và K trước và sau quay \\
     Attention & Q, K, V $\to$ QK $\to$ $E$ $\to$ PV với $L = 1, 63, 64, 65, 66, 511, 512$: điểm, giá trị lớn
       nhất, $E$, tổng $S$, $(R_h, k_h)$, tổng PV và context; bộ chia với toàn miền 17 bit của $S$ \\
     Residual, FFN & O và down ở hai chế độ, đúng nửa bước với hai dấu, bão hòa; SiLU tại mã gate $-2.048$, 0,
       2.047; tích hai nhánh \\
     Argmax và logits & Hòa điểm, ứng viên cuối thay kết quả; 49.152 mã logits và lượt ghi DDR khi bật \\
-    Scheduler & Thứ tự handshake với đích giả, gồm hủy và reset; ba ca assertion cố ý sai \\
+    Scheduler & Thứ tự handshake với đích giả, gồm hủy và reset; ba testcase assertion cố ý sai \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -166,10 +165,10 @@ SmolLM2-135M.
 \paragraph{Phép tính nền, PE và bộ nhớ}
 
 Các khối nền được kiểm với oracle viết riêng trong testbench, chưa cần golden model.
-Ca PE dùng chính mô hình DSP48E2 của AMD để kiểm cấu hình thanh ghi và OPMODE mà mảng dựa vào, gồm
+Testcase PE dùng chính mô hình DSP48E2 của AMD để kiểm cấu hình thanh ghi và OPMODE mà mảng dựa vào, gồm
 việc
 nạp tích đầu của tile mới mà không mất chu kỳ xóa và việc chép tổng sang thanh ghi drain đúng cạnh.
-Các ca RAM kiểm độ trễ đọc, ghi theo byte của URAM và ưu tiên giữa hai cổng.
+Các testcase RAM kiểm độ trễ đọc, ghi theo byte của URAM và ưu tiên giữa hai cổng.
 
 \paragraph{DMA và điều khiển lệnh}
 
@@ -186,30 +185,40 @@ Các bộ đếm hiệu năng được so với một bản đếm độc lập 
 
 \paragraph{Đường tính toán}
 
-Matmul engine được kiểm trước với dữ liệu tổng hợp ở hai cấu hình độ trễ và độ sâu FIFO drain, rồi
-được
+Matmul engine được 
 ghép với DMA, bộ nhớ và đường hậu xử lý.
-Ở mức ghép, testbench phát descriptor thay cho scheduler và so mã tại mọi biên của từng nhánh:
-Linear tới
-KV cache, embedding và RMSNorm, RoPE, attention, residual và FFN, LM head và argmax.
-Các độ dài key quanh bội số 64 và context tối đa 512 được chọn vì golden model không biết tile, nên
-dữ
-liệu kiểm phải chạm vào các biên của phần cứng.
-Các ca chặn và hủy kiểm rằng đường hậu xử lý giữ đúng chỗ đã giữ, rằng QK của token kế có thể vào
-mảng
-khi PV của token trước còn chờ ghi, và rằng sau một lỗi ghi logits, lõi chạy lại đúng trên cùng mô
-phỏng
-mà không cần reset.
+Ở mức ghép này, testbench tự phát descriptor, tức là làm thay phần việc của scheduler, để chạy riêng
+từng nhánh tính toán: Linear tới KV cache, embedding và RMSNorm, RoPE, attention, residual và FFN, LM
+head và argmax.
+Sau mỗi nhánh, testbench so mã của mọi tensor trung gian với golden model.
 
+Golden model tính trên cả tensor nên không biết phần cứng chia dữ liệu thành tile.
+Lỗi ở chỗ phần cứng chuyển từ tile này sang tile kế vì vậy chỉ lộ ra khi dữ liệu kiểm rơi đúng vào
+các chỗ đó.
+Attention xử lý key theo khối 64, nên số key $L$ được chọn là 1, 63, 64, 65 và 66 để có khối thiếu,
+khối vừa đủ và khối chỉ có một hoặc hai key; $L = 511$ và 512 kiểm context tối đa.
+
+Các testcase chặn và hủy kiểm rằng lõi vẫn đúng khi luồng dữ liệu bị dừng giữa chừng:
+\begin{itemize}
+  \item khi FIFO ra đã đầy 32 chỗ, mảng dừng lại chờ có chỗ trống rồi mới drain tiếp, không mất kết
+    quả;
+  \item khi lệnh bị hủy ngay sau lúc RoPE quay xong một chiều, KV cache vẫn giữ đúng 62 token đã có;
+  \item QK của token kế được đưa vào mảng trong lúc PV của token trước còn chờ ghi, tức hai phép chạy
+    chồng lên nhau mà kết quả vẫn khớp;
+  \item sau một lỗi ghi logits, DMA thu hồi các đoạn ghi đã cam kết, rồi testbench chạy lại đường ghép
+    trên cùng mô phỏng mà không reset, và kết quả vẫn khớp golden model.
+\end{itemize}
+
+\FloatBarrier
 \subsubsection{Kiểm thử toàn lõi}
 \label{sec:tinyllm-core-tests}
+\suppressfloats[t]
 
 Ở mức toàn lõi, testbench chỉ đóng vai wrapper.
 Nó gửi lệnh và token qua các cổng của lõi, phục vụ cổng bộ nhớ bằng mô hình DDR và nhận token ra.
 Scheduler thật điều khiển cả 30 layer.
-Sau mỗi lệnh, testbench đọc lại toàn bộ KV cache hợp lệ và so với golden; trong lượt, nó so mã tại
-các
-biên của từng layer như ở mức đường ghép.
+Sau mỗi lệnh, testbench đọc lại toàn bộ KV cache hợp lệ và so với golden; trong lượt, nó so mã của
+các tensor trung gian trong từng layer như ở mức đường ghép.
 
 \paragraph{Prefill và decode qua 30 layer}
 
@@ -219,12 +228,12 @@ layer.
 Khi chạy đủ 30 layer, các lượt prefill 4 token và prefill 3 token nối decode 1 token đều khớp golden
 ở
 toàn bộ KV cache, cả 49.152 mã logits và token trả về.
-Với 4 token, testbench so 90.432 mã Q, K trước RoPE, và bộ kiểm tọa độ xác nhận mỗi byte trong
+Với 4 token, testbench so 90.432 mã Q, K trước RoPE, và coverage checker xác nhận mỗi byte trong
 46.080 byte
 K, V mới được ghi đúng một lần.
 Ba lượt một token, gồm nạp mới, dùng lại mô hình, bật và tắt ghi logits, trả cùng token; lượt bật
 ghi
-logits ghi đủ 49.152 byte vào đúng vùng, còn lượt tắt không chạm vào vùng đó.
+logits ghi đủ 49.152 byte vào đúng vùng, còn lượt tắt ghi logits thì vùng đó không được thay đổi.
 
 \paragraph{Context dài đến 512 token}
 
@@ -232,7 +241,7 @@ Hai cách chia cùng một chuỗi phải cho cùng kết quả.
 Prefill 65 token và prefill 62 token nối thêm 3 token cùng trả một token, cùng tạo 748.800 byte KV
 và cùng
 49.152 mã logits; lượt nối thêm dùng 63, 64 và 65 key, đi qua biên khối key 64.
-Lượt này chạy khi mô hình DDR chặn địa chỉ đọc 8.663 cạnh và trì hoãn phản hồi ghi 285 cạnh.
+Lượt này chạy khi mô hình DDR chặn địa chỉ đọc 8.663 chu kỳ và trì hoãn phản hồi ghi 285 chu kỳ.
 Ở context tối đa, prefill 512 token và prefill 511 token nối decode 1 token cùng trả một token và
 khớp cả
 5.898.240 byte KV cache.
@@ -250,7 +259,6 @@ Sau prefill 511 token, một lệnh decode đưa cache tới 512 vị trí và v
 Chương trình demo tokenize prompt trên máy tính, gửi một lệnh prefill rồi các lệnh decode, và giải
 mã
 token trả về thành văn bản.
-Demo chỉ minh họa chức năng: các token trong hình không được so với golden ở lần chạy này.
 Số chu kỳ của token đầu tiên gồm cả việc nạp bảng mô tả mô hình và prefill prompt.
 Demo dùng mô hình DDR mặc định trả một từ mỗi chu kỳ, nên số chu kỳ trong hình không phải số đo hiệu
 năng.
@@ -307,8 +315,10 @@ Lượt phục hồi phải khớp golden từng bit và giữ phần KV cache c
   \end{tabularx}
 \end{table}
 
+\FloatBarrier
 \subsubsection{Hiệu năng}
 \label{sec:tinyllm-performance}
+\suppressfloats[t]
 
 Thời gian được đo bằng bộ đếm chu kỳ bận của lõi trong mô phỏng và quy đổi ở 300~MHz.
 Sau mỗi lệnh đo, testbench đọc 512 chỉ số bộ đếm qua cổng trạng thái và so với bản đếm độc lập theo
@@ -320,8 +330,8 @@ Mọi lượt đo cũng trả token khớp golden.
 
 Băng thông và độ trễ DDR được mô phỏng bằng bốn cấu hình phủ hai đầu của khoảng giả định ở
 \tabref{tab:tinyllm-assumptions}: 70\% đỉnh với độ trễ 300 chu kỳ (1~$\mu$s), 85\% đỉnh với 150 chu
-kỳ là
-cấu hình danh định, 90\% đỉnh với 30 chu kỳ và 90\% đỉnh với 300 chu kỳ.
+kỳ, 90\% đỉnh với 30 chu kỳ và 90\% đỉnh với 300 chu kỳ.
+Cấu hình 85\% với 150 chu kỳ nằm giữa khoảng giả định và được dùng làm \emph{cấu hình điển hình}.
 Mô hình chỉ nhận một yêu cầu đọc khi xếp được mọi nhịp của nó đúng thứ tự, với nhịp đầu đúng độ trễ.
 Với một nguồn đọc liên tục các yêu cầu 4~KiB, mô hình trả đúng 7.000, 8.500, 9.000 và 9.000 nhịp
 trong
@@ -367,13 +377,13 @@ Hai bộ đếm giải thích kết quả này.
 Bộ đệm trọng số không bao giờ đầy tới mức DMA phải ngừng phát yêu cầu, với mức giữ cao nhất 6--8
 trong 16
 slot.
-Ngược lại, mảng chờ trọng số trong khoảng 69\% thời gian ở cấu hình danh định với tiền tố 3 token.
+Ngược lại, mảng chờ trọng số trong khoảng 69\% thời gian ở cấu hình điển hình với tiền tố 3 token.
 Như vậy, tốc độ decode do băng thông DDR quyết định, đúng như phân tích ở
 \secref{sec:tinyllm-inference},
 và lịch thực thi giữ cho luồng đọc trọng số không bị gián đoạn qua attention, RMSNorm và ranh giới
 layer.
 
-Biên an toàn của lịch được đo riêng, khi nguồn trọng số luôn sẵn sàng.
+Để biết bản thân lõi có làm chậm decode hay không, thời gian mảng phải ngừng lấy trọng số được đo riêng với nguồn trọng số luôn sẵn sàng, tức không phụ thuộc DDR.
 Tổng thời gian mảng ngừng lấy trọng số trong một layer là 2.816 chu kỳ ở $L = 1$ và 3.729 chu kỳ ở
 $L = 512$, dưới ngân sách thiết kế 4.881 chu kỳ ở \secref{sec:tinyllm-schedule}; riêng đoạn từ V tới
 O dài
@@ -381,19 +391,20 @@ O dài
 
 \paragraph{Prefill và các chi phí khác}
 
-Ở cấu hình danh định, prefill 512 token mất 104.167.824 chu kỳ, tức 347,2~ms hay khoảng 1.475
+Ở cấu hình điển hình, prefill 512 token mất 104.167.824 chu kỳ, tức 347,2~ms hay khoảng 1.475
 token/s, và
 đọc 136.355.840 byte, gần bằng một lượt decode vì mỗi trọng số chỉ được đọc một lần trong lượt.
 Con số này cao hơn khoảng 4\% so với 332,5~ms chu kỳ phát lý tưởng của các Linear và attention ở
 \secref{sec:tinyllm-osg}; phần chênh gồm LM head, RMSNorm, embedding và các khoảng chờ.
-Chưa có ngưỡng thời gian cho prefill.
 Nạp lại mô hình làm một lượt decode chậm thêm 15.888 chu kỳ, khoảng 0,6\%, vì lõi phải đọc và kiểm
 bảng
 mô tả, nạp khối hệ số toàn cục và hệ số của layer đầu trước khi tính; bật ghi logits chỉ thêm 5 chu
 kỳ vì kênh ghi chạy song song với luồng đọc.
 
+\FloatBarrier
 \subsubsection{Kết quả tổng hợp}
 \label{sec:tinyllm-synthesis}
+\suppressfloats[t]
 
 \paragraph{Thiết lập}
 
@@ -512,8 +523,10 @@ hiện.
   \end{tabularx}
 \end{table}
 
+\FloatBarrier
 \subsubsection{Tổng kết mức kiểm chứng}
 \label{sec:tinyllm-coverage}
+\suppressfloats[t]
 
 \tabref{tab:tinyllm-coverage} tóm tắt những gì đã được kiểm ở từng mức và những gì chưa thực hiện.
 
@@ -526,10 +539,10 @@ hiện.
     \toprule
     Mức & Công cụ và điều kiện & Kết quả \\
     \midrule
-    Quy tắc số học & Golden model đối chiếu runtime tham chiếu & Khớp từng bit ở 453 biên trong 7 lượt prefill và
+    Quy tắc số học & Golden model đối chiếu runtime tham chiếu & Khớp từng bit ở 453 tensor trung gian trong 7 lượt prefill và
       decode; chất lượng đạt ngưỡng trên selection và heldout \\
     Khối và đường ghép & Verilator 5.022; mô hình AMD hoặc mô hình chức năng; testbench phát descriptor & Khớp golden
-      hoặc oracle từng bit ở mọi biên của từng nhánh; hành vi handshake, giữ chỗ, hủy và lỗi theo đặc tả \\
+      hoặc oracle từng bit ở mọi tensor trung gian của từng nhánh; hành vi handshake, giữ chỗ, hủy và lỗi theo đặc tả \\
     Toàn lõi, chức năng & Verilator; cổng lõi, 30 layer, cổng DDR 512 bit, mô hình DDR có chặn và lỗi & Prefill, decode,
       nối lệnh, context 512, vòng sinh token, sáu tình huống lỗi và phục hồi đều khớp golden \\
     Toàn lõi, hiệu năng & Verilator; mô hình DDR hiệu chuẩn theo bốn cấu hình & Decode 7,87--10,12~ms/token, sát
