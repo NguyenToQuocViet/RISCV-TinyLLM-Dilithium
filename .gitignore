@@ -6,3 +6,22 @@ Thumbs.db
 *~
 *.swp
 *.swo
+
+# LaTeX build output
+docs/report/build/
+
+# LaTeX auxiliary files
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.log
+*.lot
+*.out
+*.run.xml
+*.synctex.gz
+*.toc
+*.xdv

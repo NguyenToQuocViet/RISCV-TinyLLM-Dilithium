@@ -1,19 +1,1310 @@
 % Owner: Hung (Nguyen Van)
 \section{Bộ tăng tốc Dilithium}
 \label{sec:dilithium}
+\subsection{Tóm tắt}
+\subsubsection{Đặt vấn đề}
+\label{sec:datvande}
 
-\subsection{Cơ sở lý thuyết}
+Chữ ký số là cơ chế nền tảng để xác thực nguồn gốc và bảo đảm tính toàn vẹn của firmware, bản cập nhật và dữ liệu trên các hệ thống nhúng. Các sơ đồ đang được dùng rộng rãi như RSA và ECDSA dựa trên độ khó của bài toán phân tích số nguyên và bài toán logarit rời rạc. Thuật toán của Shor \cite{shor1994} giải được cả hai bài toán này trong thời gian polynomial trên máy tính lượng tử đủ lớn. Rủi ro không chỉ nằm ở tương lai: dữ liệu được thu thập hôm nay có thể bị khai thác khi máy tính lượng tử xuất hiện, và nguy cơ này được gọi là \emph{harvest now, decrypt later} \cite{mascelli2025}. Các khung đánh giá rủi ro lượng tử cũng chỉ ra sự cần thiết của một lộ trình chuyển đổi sang mật mã an toàn lượng tử \cite{baseri2025}.
+
+Để đáp ứng yêu cầu đó, NIST đã công bố các tiêu chuẩn mật mã hậu lượng tử đầu tiên vào năm 2024, gồm FIPS 203 cho cơ chế đóng gói khóa \cite{fips203} và FIPS 204 cho chữ ký số \cite{fips204}, kèm hướng dẫn chuyển đổi \cite{moody2024}. FIPS 204 chuẩn hóa sơ đồ ML-DSA, được phát triển từ CRYSTALS-Dilithium \cite{dilithium2018}. Độ an toàn của sơ đồ này dựa trên độ khó của bài toán học có nhiễu trên lưới module (Module-LWE) và bài toán tìm nghiệm ngắn trên lưới module (Module-SIS), vốn có cơ sở lý thuyết là các kết quả quy dẫn từ bài toán trên lưới trường hợp xấu nhất \cite{regev2009,brakerski2013,langlois2015,peikert2016}.
+
+Việc triển khai ML-DSA trên thiết bị biên đặt ra bài toán hiệu năng và tài nguyên \cite{jin2022}. Theo mô tả trong FIPS 204, một lần ký hoặc xác minh gồm nhiều phép nhân polynomial bậc 255 trên vành $R_q = \mathbb{Z}_q[X]/(X^{256}+1)$ với $q = 8380417$, thực hiện bằng biến đổi NTT (Number-Theoretic Transform), cùng nhiều lần gọi hàm hash mở rộng SHAKE dựa trên permutation Keccak-f[1600] \cite{fips202} để sinh ma trận công khai, vector bí mật và mặt nạ. NTT và Keccak là hai khối tính toán được các công trình gia tốc phần cứng tập trung tối ưu \cite{beckwith2021,zhou2021,wang2022}.
+
+\subsubsection{Mục tiêu nghiên cứu}
+\label{sec:muctieu}
+
+Mục tiêu tổng quát của đề tài là thiết kế và hiện thực phần cứng thuật toán chữ ký số ML-DSA (Dilithium) dưới dạng coprocessor ghép chặt với bộ xử lý RISC-V thông qua custom instruction. Các mục tiêu cụ thể gồm:
+\begin{itemize}
+  \item Thiết kế kiến trúc và hiện thực ở mức RTL bằng SystemVerilog các khối tính toán của ML-DSA theo FIPS 204: SHAKE/Keccak, sampling, NTT và số học polynomial, \fn{Power2Round}, \fn{Decompose}, \fn{MakeHint}, \fn{UseHint}, norm check, Pack và Unpack.
+  \item Xây dựng wrapper tích hợp các khối trên, với cổng lệnh theo giao thức handshake kiểu OBI, cổng MMIO để truyền dữ liệu, mô hình bộ nhớ polynomial hai bank và cơ chế quản lý context SHAKE.
+  \item Thiết kế cơ chế kết nối giữa core RISC-V và coprocessor: định dạng lệnh, cách truyền toán hạng, cách điều khiển thực thi và nhận kết quả, mã trạng thái.
+  \item Kiểm thử thiết kế bằng mô phỏng RTL và tổng hợp trên FPGA ZCU106 (Zynq UltraScale+ \sig{xczu7ev-ffvc1156-2-e}), từ đó đánh giá tài nguyên và phạm vi đã kiểm chứng.
+\end{itemize}
+
+\subsubsection{Phạm vi nghiên cứu}
+\label{sec:phamvi}
+
+Đề tài tập trung vào hai nội dung: (i) thiết kế và hiện thực phần cứng ML-DSA bằng SystemVerilog, và (ii) tích hợp phần cứng đó với core RISC-V thông qua custom instruction. Cụ thể:
+\begin{itemize}
+  \item Thuật toán ML-DSA theo FIPS 204 với ba tập tham số ML-DSA-44, ML-DSA-65 và ML-DSA-87, chọn bằng lệnh cấu hình.
+  \item Kiến trúc và RTL của coprocessor, giao diện lệnh và giao diện MMIO.
+  \item Cơ chế thực thi custom instruction nhìn từ phía coprocessor và ảnh hưởng của nó lên pipeline của core RISC-V.
+  \item Kiểm thử bằng mô phỏng RTL và tổng hợp logic trên FPGA ZCU106.
+\end{itemize}
+
+\figref{fig:overview} minh họa kiến trúc tổng quan của hệ thống được nghiên cứu: core RISC-V gửi lệnh CUSTOM-1 qua cổng \sig{dil_*} và truy cập dữ liệu qua cổng MMIO, còn coprocessor chứa các khối tính toán và bộ nhớ.
+
+\begin{figure}[!tbp]
+  \centering
+  \includegraphics[width=\linewidth]{overview.png}
+  \caption{Kiến trúc tổng quan của hệ thống.}
+  \label{fig:overview}
+\end{figure}
+
+Kiến trúc tổng quát của core RISC-V (pipeline, bộ nhớ đệm, bus) và accelerator TinyLLM được trình bày ở các phần khác của báo cáo chung và không nhắc lại ở đây. Đề tài dừng ở mô phỏng RTL và tổng hợp logic; place-and-route, tạo bitstream và đo đạc trên bo mạch nằm ngoài phạm vi.
+
+\subsubsection{Đóng góp của đề tài}
+\label{sec:donggop}
+
+Các đóng góp chính của đề tài gồm:
+\begin{itemize}
+  \item Hiện thực bằng SystemVerilog các core NTT 2$\times$2 với bộ Barrett reduction, Keccak và các khối sampling, kế thừa cấu trúc của \cite{beckwith2021}, và cập nhật chúng theo FIPS 204 (độ dài hash $\mu$, $\rho'$, $tr$ 512 bit, độ dài $\tilde{c}$ theo từng mức an toàn, loại bỏ hint sai định dạng).
+  \item Giao thức SHAKE có context, cho phép tạm dừng và tiếp tục phiên hash qua nhiều lệnh (INIT\_ABSORB, ABSORB, FINALIZE, SQUEEZE), phù hợp với việc hash dữ liệu có độ dài thay đổi và rejection sampling.
+  \item Wrapper \sig{mldsa_ci_wrapper} với 11 nhóm lệnh, mã trạng thái chuẩn hóa, mô hình hai bank polynomial có hoán đổi vai trò, và cổng MMIO ba cửa sổ.
+  \item Phát hiện và sửa lỗi trong quá trình kiểm thử, gồm hai hằng số vòng Keccak (RC14, RC21) sai ở bản gốc.
+  \item Kết quả mô phỏng và tổng hợp trên ZCU106, kèm đánh giá phạm vi kiểm chứng của từng khối (mục~\ref{sec:dilithium-verification}).
+\end{itemize}
+
+
+
+
+
+
+
+
+\subsection{Cơ sở lý thuyết và các công trình liên quan}
 \label{sec:dilithium-background}
-Viết nội dung tại đây.
 
-\subsection{Thiết kế}
-\label{sec:dilithium-design}
-Viết nội dung tại đây.
+Mục này trình bày các cơ sở toán học và thuật toán mà thiết kế phần cứng ở các mục sau dựa vào: sơ đồ chữ ký ML-DSA theo FIPS 204, số học polynomial với biến đổi NTT, hàm hash SHAKE dựa trên Keccak, các thủ tục sampling, và các hàm rounding, hint, norm check. Cuối mục, \secref{sec:phanra} ánh xạ từng phép toán sang khối phần cứng tương ứng.
 
-\subsection{Kiểm thử}
+\subsubsection{Sơ đồ chữ ký ML-DSA}
+\label{sec:mldsa}
+
+\paragraph{Cấu trúc tổng quát}
+
+ML-DSA \cite{fips204} là sơ đồ chữ ký theo mô hình Fiat-Shamir với cơ chế rejection (Fiat-Shamir with aborts), được phát triển từ CRYSTALS-Dilithium \cite{dilithium2018}. Khóa bí mật gồm hai vector polynomial ngắn $\mathbf{s}_1 \in R_q^{\ell}$ và $\mathbf{s}_2 \in R_q^{k}$. Khóa công khai gồm ma trận $\mathbf{A} \in R_q^{k \times \ell}$ (sinh từ một hạt giống $\rho$) và vector $\mathbf{t} = \mathbf{A}\mathbf{s}_1 + \mathbf{s}_2$ ở dạng đã nén. Mỗi lần ký chọn một vector che ngẫu nhiên $\mathbf{y}$, tính cam kết $\mathbf{w} = \mathbf{A}\mathbf{y}$, sinh thử thách $c$ từ hash của $\mathbf{w}$ và thông điệp, rồi tính $\mathbf{z} = \mathbf{y} + c\,\mathbf{s}_1$. Nếu $\mathbf{z}$ hoặc phần dư làm rò rỉ thông tin về khóa bí mật, lần thử bị từ chối và vòng lặp chạy lại với $\mathbf{y}$ mới. Số vòng lặp trung bình là hằng số nhưng số vòng của một lần ký cụ thể là ngẫu nhiên, nên thời gian ký không cố định.
+
+\paragraph{Tập tham số}
+
+FIPS 204 định nghĩa ba tập tham số ML-DSA-44, ML-DSA-65 và ML-DSA-87, tương ứng các mức an toàn NIST 2, 3 và 5. Cả ba dùng chung vành $R_q = \mathbb{Z}_q[X]/(X^{256}+1)$ với $q = 2^{23} - 2^{13} + 1 = 8380417$ và $d = 13$ bit bị cắt khỏi $\mathbf{t}$. \tabref{tab:tham_so} liệt kê các tham số.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Các tập tham số ML-DSA theo FIPS 204 \cite{fips204}}
+  \label{tab:tham_so}
+  \small
+  \begin{tabular}{@{}l c c c@{}}
+    \toprule
+    Tham số & ML-DSA-44 & ML-DSA-65 & ML-DSA-87 \\
+    \midrule
+    Mức an toàn NIST & 2 & 3 & 5 \\
+    $(k, \ell)$ & $(4, 4)$ & $(6, 5)$ & $(8, 7)$ \\
+    $\eta$ & 2 & 4 & 2 \\
+    $\tau$ & 39 & 49 & 60 \\
+    $\beta = \tau\eta$ & 78 & 196 & 120 \\
+    $\gamma_1$ & $2^{17}$ & $2^{19}$ & $2^{19}$ \\
+    $\gamma_2$ & $(q-1)/88$ & $(q-1)/32$ & $(q-1)/32$ \\
+    $\omega$ & 80 & 55 & 75 \\
+    $\lambda$ (bit) & 128 & 192 & 256 \\
+    Độ dài $\tilde{c}$ (byte) & 32 & 48 & 64 \\
+    Khóa công khai (byte) & 1312 & 1952 & 2592 \\
+    Khóa bí mật (byte) & 2560 & 4032 & 4896 \\
+    Chữ ký (byte) & 2420 & 3309 & 4627 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Các thuật toán KeyGen, Sign và Verify}
+
+Ký hiệu $\fn{H}$ là SHAKE256 và $\fn{NTT}$, $\fn{NTT}^{-1}$ là forward và inverse transform (\secref{sec:ntt}). Các thuật toán dưới đây là phiên bản rút gọn của FIPS 204 \cite{fips204}, bỏ qua phép mã hóa dạng byte của từng đại lượng trung gian. Tham số $k$, $\ell$, $\eta$, $\tau$, $\lambda$, $\gamma_1$, $\gamma_2$, $\beta$, $\omega$ lấy theo \tabref{tab:tham_so}.
+
+\mini{Sinh khóa}
+
+Quá trình sinh khóa bắt đầu từ seed $\xi$ dài 32 byte. SHAKE256 expand the seed này thành ba giá trị: $\rho$ dùng để sinh ma trận công khai $\hat{\mathbf{A}}$, $\rho'$ dùng để sinh vector bí mật $(\mathbf{s}_1, \mathbf{s}_2)$, và $K$ là khóa dùng khi ký. Vector $\mathbf{t} = \mathbf{A}\mathbf{s}_1 + \mathbf{s}_2$ được tách bằng $\fn{Power2Round}$ thành phần cao $\mathbf{t}_1$ đưa vào khóa công khai và phần thấp $\mathbf{t}_0$ giữ trong khóa bí mật. Phép nhân $\mathbf{A}\mathbf{s}_1$ thực hiện trong miền NTT (\algrefx{alg:keygen}, dòng 4).
+
+\begin{algorithm}[!tbp]
+\caption{$\fn{ML-DSA.KeyGen\_internal}(\xi)$}
+\label{alg:keygen}
+\begin{algorithmic}[1]
+\Require Seed $\xi \in \{0,1\}^{256}$.
+\Ensure Public key $pk$ and secret key $sk$.
+\State $(\rho, \rho', K) \gets \fn{H}(\xi \,\|\, k \,\|\, \ell,\ 128)$ \Comment{expand the seed}
+\State $\hat{\mathbf{A}} \gets \fn{ExpandA}(\rho)$ \Comment{public matrix in the NTT domain}
+\State $(\mathbf{s}_1, \mathbf{s}_2) \gets \fn{ExpandS}(\rho')$ \Comment{secret vectors with small coefficients}
+\State $\mathbf{t} \gets \fn{NTT}^{-1}\big(\hat{\mathbf{A}} \circ \fn{NTT}(\mathbf{s}_1)\big) + \mathbf{s}_2$
+\State $(\mathbf{t}_1, \mathbf{t}_0) \gets \fn{Power2Round}(\mathbf{t})$
+\State $pk \gets \fn{pkEncode}(\rho, \mathbf{t}_1)$
+\State $tr \gets \fn{H}(pk,\ 64)$ \Comment{hash of the public key}
+\State $sk \gets \fn{skEncode}(\rho, K, tr, \mathbf{s}_1, \mathbf{s}_2, \mathbf{t}_0)$
+\State \Return $(pk, sk)$
+\end{algorithmic}
+\end{algorithm}
+
+\mini{Ký}
+
+Hàm $\fn{ML-DSA.Sign}$ ở mức ngoài kiểm tra độ dài context $ctx$ (tối đa 255 byte), ghép thông điệp thành $M' = 0 \,\|\, |ctx| \,\|\, ctx \,\|\, M$ rồi gọi hàm nội bộ \fn{Sign\_internal} (\algrefx{alg:sign}). Toàn bộ phần tính toán nặng nằm trong hàm nội bộ, nên đây cũng là phần được ánh xạ xuống phần cứng ở các chương sau. Hàm này lặp theo mô hình Fiat-Shamir with aborts: mỗi vòng sinh vector che $\mathbf{y}$, tính challenge $c$ và ứng viên chữ ký $\mathbf{z} = \mathbf{y} + c\mathbf{s}_1$, rồi kiểm tra bốn điều kiện chuẩn và số hint (dòng 17 và 22). Nếu một điều kiện không thỏa, vòng bị reject, bộ đếm $\kappa$ tăng thêm $\ell$ (dòng 24) và thuật toán thử lại với $\mathbf{y}$ mới. Số vòng lặp kỳ vọng phụ thuộc tập tham số và không xác định trước cho từng lần ký (\figref{fig:sign_flow}).
+
+\begin{algorithm}[!tbp]
+\caption{$\fn{ML-DSA.Sign\_internal}(sk, M', rnd)$}
+\label{alg:sign}
+\begin{algorithmic}[1]
+\Require Secret key $sk$, formatted message $M'$, randomness $rnd \in \{0,1\}^{256}$.
+\Ensure Signature $\sigma$.
+\State $(\rho, K, tr, \mathbf{s}_1, \mathbf{s}_2, \mathbf{t}_0) \gets \fn{skDecode}(sk)$
+\State $\hat{\mathbf{s}}_1 \gets \fn{NTT}(\mathbf{s}_1)$, $\hat{\mathbf{s}}_2 \gets \fn{NTT}(\mathbf{s}_2)$, $\hat{\mathbf{t}}_0 \gets \fn{NTT}(\mathbf{t}_0)$
+\State $\hat{\mathbf{A}} \gets \fn{ExpandA}(\rho)$
+\State $\mu \gets \fn{H}(tr \,\|\, M',\ 64)$ \Comment{message hash}
+\State $\rho'' \gets \fn{H}(K \,\|\, rnd \,\|\, \mu,\ 64)$ \Comment{seed for the masking vector}
+\State $\kappa \gets 0$, $(\mathbf{z}, \mathbf{h}) \gets \bot$
+\While{$(\mathbf{z}, \mathbf{h}) = \bot$}
+  \State $\mathbf{y} \gets \fn{ExpandMask}(\rho'', \kappa)$
+  \State $\mathbf{w} \gets \fn{NTT}^{-1}\big(\hat{\mathbf{A}} \circ \fn{NTT}(\mathbf{y})\big)$
+  \State $\mathbf{w}_1 \gets \fn{HighBits}(\mathbf{w})$
+  \State $\tilde{c} \gets \fn{H}(\mu \,\|\, \fn{w1Encode}(\mathbf{w}_1),\ \lambda/4)$ \Comment{commitment hash}
+  \State $c \gets \fn{SampleInBall}(\tilde{c})$, $\hat{c} \gets \fn{NTT}(c)$
+  \State $\langle\langle c\mathbf{s}_1 \rangle\rangle \gets \fn{NTT}^{-1}(\hat{c} \circ \hat{\mathbf{s}}_1)$
+  \State $\langle\langle c\mathbf{s}_2 \rangle\rangle \gets \fn{NTT}^{-1}(\hat{c} \circ \hat{\mathbf{s}}_2)$
+  \State $\mathbf{z} \gets \mathbf{y} + \langle\langle c\mathbf{s}_1 \rangle\rangle$
+  \State $\mathbf{r}_0 \gets \fn{LowBits}(\mathbf{w} - \langle\langle c\mathbf{s}_2 \rangle\rangle)$
+  \If{$\|\mathbf{z}\|_\infty \ge \gamma_1 - \beta$ \textbf{or} $\|\mathbf{r}_0\|_\infty \ge \gamma_2 - \beta$}
+    \State $(\mathbf{z}, \mathbf{h}) \gets \bot$ \Comment{first rejection test}
+  \Else
+    \State $\langle\langle c\mathbf{t}_0 \rangle\rangle \gets \fn{NTT}^{-1}(\hat{c} \circ \hat{\mathbf{t}}_0)$
+    \State $\mathbf{h} \gets \fn{MakeHint}(-\langle\langle c\mathbf{t}_0 \rangle\rangle,\ \mathbf{w} - \langle\langle c\mathbf{s}_2 \rangle\rangle + \langle\langle c\mathbf{t}_0 \rangle\rangle)$
+    \If{$\|\langle\langle c\mathbf{t}_0 \rangle\rangle\|_\infty \ge \gamma_2$ \textbf{or} $\#\mathbf{h} > \omega$}
+      \State $(\mathbf{z}, \mathbf{h}) \gets \bot$ \Comment{second rejection test}
+    \EndIf
+  \EndIf
+  \State $\kappa \gets \kappa + \ell$
+\EndWhile
+\State $\sigma \gets \fn{sigEncode}(\tilde{c}, \mathbf{z} \bmod^{\pm} q, \mathbf{h})$
+\State \Return $\sigma$
+\end{algorithmic}
+\end{algorithm}
+
+\mini{Xác minh}
+
+Hàm xác minh không dùng khóa bí mật và không có vòng lặp rejection. Từ $\mathbf{z}$, $c$ và $\mathbf{t}_1$, người xác minh tính xấp xỉ $\mathbf{w}'_{\mathrm{approx}} = \mathbf{A}\mathbf{z} - c\mathbf{t}_1 2^d$, dùng hint $\mathbf{h}$ để khôi phục phần cao $\mathbf{w}'_1$, rồi băm lại để so với $\tilde{c}$ trong chữ ký (\algrefx{alg:verify}). Chữ ký hợp lệ khi $\mathbf{z}$ đủ nhỏ và hai giá trị $\tilde{c}$ trùng nhau.
+
+\begin{algorithm}[!tbp]
+\caption{$\fn{ML-DSA.Verify\_internal}(pk, M', \sigma)$}
+\label{alg:verify}
+\begin{algorithmic}[1]
+\Require Public key $pk$, formatted message $M'$, signature $\sigma$.
+\Ensure Boolean validity result.
+\State $(\rho, \mathbf{t}_1) \gets \fn{pkDecode}(pk)$, $(\tilde{c}, \mathbf{z}, \mathbf{h}) \gets \fn{sigDecode}(\sigma)$
+\If{$\mathbf{h} = \bot$} \State \Return \textbf{false} \Comment{malformed hint} \EndIf
+\State $\hat{\mathbf{A}} \gets \fn{ExpandA}(\rho)$
+\State $tr \gets \fn{H}(pk,\ 64)$, $\mu \gets \fn{H}(tr \,\|\, M',\ 64)$
+\State $c \gets \fn{SampleInBall}(\tilde{c})$
+\State $\mathbf{w}'_{\mathrm{approx}} \gets \fn{NTT}^{-1}\big(\hat{\mathbf{A}} \circ \fn{NTT}(\mathbf{z}) - \fn{NTT}(c) \circ \fn{NTT}(\mathbf{t}_1 \cdot 2^d)\big)$
+\State $\mathbf{w}'_1 \gets \fn{UseHint}(\mathbf{h}, \mathbf{w}'_{\mathrm{approx}})$
+\State $\tilde{c}' \gets \fn{H}(\mu \,\|\, \fn{w1Encode}(\mathbf{w}'_1),\ \lambda/4)$
+\State \Return $\big[\|\mathbf{z}\|_\infty < \gamma_1 - \beta\big]$ \textbf{and} $\big[\tilde{c} = \tilde{c}'\big]$
+\end{algorithmic}
+\end{algorithm}
+
+\figref{fig:sign_flow} mô tả vòng lặp ký. Vì bước rejection có thể xảy ra ở hai vị trí, phần cứng không thể cố định số lần gọi hàm hash hay số lần nhân polynomial cho một lần ký. Đây là lý do thiết kế ở các chương sau tổ chức phần cứng thành các phép toán rời rạc do firmware điều phối thay vì một luồng cố định.
+
+\begin{figure}[tbp]
+  \centering
+  \begin{tikzpicture}[node distance=0.3cm,
+      sbox/.style={blkw,text width=6.2cm,minimum height=0.7cm},
+      dec/.style={draw,thick,diamond,aspect=2.8,inner sep=1pt,align=center,font=\small,text width=3.7cm,fill=white}]
+    \node[sbox] (y)  {Sample mask $\mathbf{y} = \fn{ExpandMask}(\rho'', \kappa)$};
+    \node[sbox,below=of y] (w) {$\mathbf{w} = \fn{NTT}^{-1}(\hat{\mathbf{A}} \circ \fn{NTT}(\mathbf{y}))$, $\mathbf{w}_1 = \fn{HighBits}(\mathbf{w})$};
+    \node[sbox,below=of w] (c) {$\tilde{c} = \fn{H}(\mu \,\|\, \fn{w1Encode}(\mathbf{w}_1))$, $c = \fn{SampleInBall}(\tilde{c})$};
+    \node[sbox,below=of c] (z) {$\mathbf{z} = \mathbf{y} + c\mathbf{s}_1$, $\mathbf{r}_0 = \fn{LowBits}(\mathbf{w} - c\mathbf{s}_2)$};
+    \node[dec,below=of z] (d1) {$\|\mathbf{z}\|_\infty \ge \gamma_1 - \beta$ or $\|\mathbf{r}_0\|_\infty \ge \gamma_2 - \beta$ ?};
+    \node[sbox,below=of d1] (h) {$c\mathbf{t}_0$, $\mathbf{h} = \fn{MakeHint}(\cdot)$};
+    \node[dec,below=of h] (d2) {$\|c\mathbf{t}_0\|_\infty \ge \gamma_2$ or $\#\mathbf{h} > \omega$ ?};
+    \node[sbox,below=of d2] (out) {Output $\sigma = (\tilde{c}, \mathbf{z}, \mathbf{h})$};
+    \draw[arr] (y) -- (w);
+    \draw[arr] (w) -- (c);
+    \draw[arr] (c) -- (z);
+    \draw[arr] (z) -- (d1);
+    \draw[arr] (d1) -- node[lbl,right] {no} (h);
+    \draw[arr] (h) -- (d2);
+    \draw[arr] (d2) -- node[lbl,right] {no} (out);
+    \draw[arr] (d1.east) -- node[lbl,above] {yes} ++(1.0,0) |- (y.east);
+    \draw[arr] (d2.west) -- node[lbl,above] {yes} ++(-2.0,0) |- (y.west);
+  \end{tikzpicture}
+  \caption{Lưu đồ ký ML-DSA với hai điều kiện từ chối.}
+  \label{fig:sign_flow}
+\end{figure}
+
+\subsubsection{Polynomial arithmetic và NTT}
+\label{sec:ntt}
+
+\paragraph{Polynomial ring}
+
+Mỗi polynomial $a \in R_q$ có 256 coefficient $a_i \in \mathbb{Z}_q$. Phép nhân trong $R_q$ là phép nhân tích chập vòng âm (negacyclic) vì $X^{256} \equiv -1$. Tính trực tiếp cần $256^2 = 65536$ phép nhân coefficient. Biến đổi NTT đưa độ phức tạp xuống $O(n \log n)$ bằng cách chuyển sang miền mà phép nhân thành phép nhân từng coefficient \cite{dilithium2018}.
+
+\paragraph{NTT và NTT ngược}
+
+Vì $q \equiv 1 \pmod{512}$, trường $\mathbb{Z}_q$ chứa căn nguyên thủy bậc 512 của đơn vị $\zeta = 1753$. Polynomial $a$ được biến đổi thành $\hat{a} = \fn{NTT}(a)$ và phép nhân trong $R_q$ trở thành
+\begin{equation}
+  \fn{NTT}(a \cdot b) = \fn{NTT}(a) \circ \fn{NTT}(b), \qquad (\hat{a} \circ \hat{b})_i = \hat{a}_i \cdot \hat{b}_i \bmod q,
+  \label{eq:ntt_mul}
+\end{equation}
+trong đó $\circ$ là phép nhân từng coefficient (pointwise). NTT thuận gồm $\log_2 256 = 8$ stage. Mỗi stage áp dụng 128 butterfly Cooley-Tukey cho cặp coefficient $(a_j, a_{j+\mathrm{len}})$:
+\begin{equation}
+  (a_j,\ a_{j+\mathrm{len}}) \leftarrow \big(a_j + \zeta_m\, a_{j+\mathrm{len}},\ \ a_j - \zeta_m\, a_{j+\mathrm{len}}\big) \bmod q,
+  \label{eq:ct}
+\end{equation}
+với $\zeta_m = \zeta^{\mathrm{BitRev}_8(m)}$ là twiddle factor và $\mathrm{len}$ giảm từ 128 xuống 1. Tổng số butterfly của một phép NTT là $8 \times 128 = 1024$. NTT ngược dùng butterfly Gentleman-Sande, duyệt $\mathrm{len}$ từ 1 lên 128:
+\begin{equation}
+  (a_j,\ a_{j+\mathrm{len}}) \leftarrow \big(a_j + a_{j+\mathrm{len}},\ \ -\zeta_m\,(a_j - a_{j+\mathrm{len}})\big) \bmod q,
+  \label{eq:gs}
+\end{equation}
+và cuối cùng nhân mọi coefficient với $256^{-1} \bmod q = 8347681$ \cite{fips204}. Hai phép biến đổi có cùng cấu trúc luồng dữ liệu, chỉ khác thứ tự stage và dạng butterfly, nên có thể dùng chung một khối butterfly trong phần cứng \cite{beckwith2021}.
+
+\paragraph{Modular reduction}
+
+Sau mỗi phép nhân, kết quả có tới 46 bit và cần rút gọn về $[0, q)$. Do $q$ cố định, phần cứng thường dùng Barrett reduction hoặc Montgomery thay cho phép chia. Barrett reduction xấp xỉ thương bằng một phép nhân với hằng số $m = \lfloor 2^k / q \rfloor$ và phép dịch bit, sau đó trừ bội của $q$ và hiệu chỉnh một lần \cite{beckwith2021}. Cách này tránh bộ chia và phù hợp với kiến trúc đường ống.
+
+\subsubsection{Hàm hash SHAKE và permutation Keccak}
+\label{sec:shake}
+
+\paragraph{Hoán vị Keccak-f[1600]}
+
+ML-DSA dùng hai hàm hash mở rộng SHAKE128 và SHAKE256 của chuẩn SHA-3 \cite{fips202}. Cả hai xây dựng từ permutation Keccak-f[1600] trên trạng thái 1600 bit, tổ chức thành mảng $5 \times 5$ các từ 64 bit $A[x, y]$. Hoán vị gồm 24 vòng, mỗi vòng là hợp của năm ánh xạ:
+\begin{align}
+  \theta:&\ A[x,y] \leftarrow A[x,y] \oplus C[x-1] \oplus \mathrm{ROT}(C[x+1], 1), \quad C[x] = \textstyle\bigoplus_{y} A[x,y], \label{eq:theta}\\
+  \rho, \pi:&\ B[y, 2x+3y] \leftarrow \mathrm{ROT}\big(A[x,y],\ r[x,y]\big), \label{eq:rhopi}\\
+  \chi:&\ A[x,y] \leftarrow B[x,y] \oplus \big(\lnot B[x+1,y] \wedge B[x+2,y]\big), \label{eq:chi}\\
+  \iota:&\ A[0,0] \leftarrow A[0,0] \oplus RC[i]. \label{eq:iota}
+\end{align}
+Chỉ số $x, y$ lấy modulo 5, $r[x,y]$ là các hằng số quay, và $RC[i]$ là hằng số vòng thứ $i$ ($0 \le i \le 23$). Sai một bit ở một hằng số vòng làm toàn bộ đầu ra hash sai, nên các hằng số này cần được kiểm tra riêng khi hiện thực.
+
+\paragraph{Cấu trúc sponge}
+
+SHAKE dùng cấu trúc sponge với tốc độ (rate) $r$ và dung lượng (capacity) $c$, $r + c = 1600$. Thông điệp được đệm theo quy tắc SHAKE (thêm hậu tố 1111 rồi đệm pad10*1), chia thành các khối $r$ bit và absorb (absorb) lần lượt vào $r$ bit đầu của trạng thái bằng phép XOR, sau mỗi khối là một lần permutation. Giai đoạn squeeze (squeeze) lấy $r$ bit đầu ra của trạng thái, và gọi permutation thêm khi cần nhiều đầu ra hơn, nên độ dài đầu ra tùy ý. \figref{fig:sponge} minh họa quá trình này và \tabref{tab:shake} nêu thông số.
+
+\begin{figure}[tbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[xor/.style={draw,circle,thick,inner sep=0pt,minimum size=0.55cm,font=\small},
+      fbox/.style={blkw,minimum width=0.9cm,minimum height=0.9cm}]
+    \node (s) at (0,0) {$0^{1600}$};
+    \node[xor] (x0) at (1.7,0) {$\oplus$};
+    \node[fbox] (f0) at (3.3,0) {$f$};
+    \node[xor] (x1) at (5.0,0) {$\oplus$};
+    \node[fbox] (f1) at (6.6,0) {$f$};
+    \node[xor] (x2) at (8.3,0) {$\oplus$};
+    \node[fbox] (f2) at (9.9,0) {$f$};
+    \node (z0) at (11.5,0) {};
+    \node[fbox] (f3) at (12.6,0) {$f$};
+    \node (z1) at (14.2,0) {};
+    \foreach \i/\x in {0/x0,1/x1,2/x2} {
+      \node[above=1.0cm of \x] (p\i) {$P_\i$};
+      \draw[arr] (p\i) -- (\x);
+    }
+    \draw[arr] (s) -- (x0);
+    \draw[arr] (x0) -- (f0);
+    \draw[arr] (f0) -- (x1);
+    \draw[arr] (x1) -- (f1);
+    \draw[arr] (f1) -- (x2);
+    \draw[arr] (x2) -- (f2);
+    \draw[thick] (f2) -- (z0.center);
+    \draw[arr] (z0.center) -- (f3);
+    \draw[thick] (f3) -- (z1.center);
+    \draw[arr] (z0.center) -- ++(0,-1.0) node[below] {$Z_0$};
+    \draw[arr] (z1.center) -- ++(0,-1.0) node[below] {$Z_1$};
+    \draw[decorate,decoration={brace,amplitude=5pt}] (0.9,1.9) -- node[above=5pt] {Absorbing} (9.2,1.9);
+    \draw[decorate,decoration={brace,amplitude=5pt}] (10.6,1.9) -- node[above=5pt] {Squeezing} (14.6,1.9);
+  \end{tikzpicture}}
+  \caption{Cấu trúc sponge của SHAKE.}
+  \label{fig:sponge}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Thông số của SHAKE128 và SHAKE256 và vai trò trong ML-DSA \cite{fips202,fips204}}
+  \label{tab:shake}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l c c c Y@{}}
+    \toprule
+    Hàm & $r$ (bit) & $r$ (byte) & $c$ (bit) & Dùng trong ML-DSA \\
+    \midrule
+    SHAKE128 & 1344 & 168 & 256 & \fn{ExpandA} \\
+    SHAKE256 & 1088 & 136 & 512 & $H$, \fn{ExpandS}, \fn{ExpandMask}, \fn{SampleInBall} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Giao diện absorb và squeeze tăng dần}
+
+Vì thông điệp $M'$ và đầu ra sampling có độ dài thay đổi, FIPS 204 định nghĩa giao diện tăng dần cho hàm hash gồm ba thao tác: khởi tạo context, absorb từng đoạn byte, và squeeze từng đoạn byte, trong đó đoạn squeeze sau tiếp tục từ trạng thái của đoạn trước \cite{fips204}. Giao diện này cho phép hash một thông điệp lớn thành nhiều đoạn và rejection sampling mà không cần biết trước tổng số byte đầu ra. Đây là yêu cầu then chốt đối với thiết kế phần cứng của khối SHAKE ở \secref{sec:rtl}.
+
+\subsubsection{Các thủ tục sampling}
+\label{sec:laymau}
+
+ML-DSA dùng bốn thủ tục để sinh polynomial từ đầu ra của SHAKE \cite{fips204}.
+
+\mini{\fn{ExpandA}}
+
+Thủ tục sinh từng polynomial $\hat{A}_{r,s}$ của ma trận công khai trực tiếp trong miền NTT, dùng SHAKE128 trên $\rho \,\|\, s \,\|\, r$ ($s, r$ mỗi chỉ số một byte). Mỗi bộ ba byte $b_0, b_1, b_2$ tạo ứng viên $z = b_0 + 2^8 b_1 + 2^{16}(b_2 \bmod 128)$. Ứng viên được nhận nếu $z < q$, ngược lại bị loại (rejection sampling). Vòng lặp này được mô tả trong \algrefx{alg:rejntt}, trong đó $\fn{squeeze}$ lấy tiếp byte từ context SHAKE128 đã absorb $\rho \,\|\, s \,\|\, r$.
+
+\begin{algorithm}[!tbp]
+\caption{$\fn{RejNTTPoly}(\rho, s, r)$}
+\label{alg:rejntt}
+\begin{algorithmic}[1]
+\Require Seed $\rho$ and two index bytes $s$, $r$.
+\Ensure Polynomial $\hat{a}$ in the NTT domain.
+\State $ctx \gets \fn{SHAKE128.Init}()$, $\fn{absorb}(ctx,\ \rho \,\|\, s \,\|\, r)$
+\State $j \gets 0$
+\While{$j < 256$}
+  \State $(b_0, b_1, b_2) \gets \fn{squeeze}(ctx,\ 3)$
+  \State $z \gets b_0 + 2^8 b_1 + 2^{16}(b_2 \bmod 128)$ \Comment{23-bit candidate}
+  \If{$z < q$}
+    \State $\hat{a}_j \gets z$, $j \gets j + 1$
+  \EndIf
+\EndWhile
+\State \Return $\hat{a}$
+\end{algorithmic}
+\end{algorithm}
+
+\mini{\fn{ExpandS}}
+
+Thủ tục sinh các polynomial coefficient nhỏ của $\mathbf{s}_1, \mathbf{s}_2$ bằng SHAKE256 trên $\rho' \,\|\, r$ ($r$ hai byte). Mỗi nửa byte $b$ được nhận nếu $b < 15$ khi $\eta = 2$ (coefficient $2 - (b \bmod 5)$) hoặc nếu $b < 9$ khi $\eta = 4$ (coefficient $4 - b$).
+
+\mini{\fn{ExpandMask}}
+
+Thủ tục sinh $\mathbf{y}$ bằng SHAKE256 trên $\rho'' \,\|\, (\kappa + r)$, rồi giải nén mỗi coefficient từ $\gamma_1$-bit: 18 bit khi $\gamma_1 = 2^{17}$ và 20 bit khi $\gamma_1 = 2^{19}$. Thủ tục này không dùng rejection sampling.
+
+\mini{\fn{SampleInBall}}
+
+Thủ tục sinh polynomial thử thách $c$ có đúng $\tau$ coefficient $\pm 1$, còn lại bằng 0. Tám byte đầu của đầu ra SHAKE256 cho các bit dấu. Sau đó thuật toán trộn Fisher-Yates: với $i$ từ $256 - \tau$ đến 255, lấy một byte $j$ cho đến khi $j \le i$, đặt $c_i \leftarrow c_j$ rồi $c_j \leftarrow \pm 1$ theo bit dấu (\algrefx{alg:sib}).
+
+\begin{algorithm}[!tbp]
+\caption{$\fn{SampleInBall}(\rho)$}
+\label{alg:sib}
+\begin{algorithmic}[1]
+\Require Seed $\rho$ (equal to $\tilde{c}$ in ML-DSA).
+\Ensure Polynomial $c$ with $\tau$ coefficients equal to $\pm 1$.
+\State $ctx \gets \fn{SHAKE256.Init}()$, $\fn{absorb}(ctx,\ \rho)$
+\State $h \gets \fn{squeeze}(ctx,\ 8)$ \Comment{64 sign bits}
+\State $c \gets 0^{256}$
+\For{$i \gets 256 - \tau$ \textbf{to} $255$}
+  \State $j \gets \fn{squeeze}(ctx,\ 1)$
+  \While{$j > i$}
+    \State $j \gets \fn{squeeze}(ctx,\ 1)$ \Comment{rejection}
+  \EndWhile
+  \State $c_i \gets c_j$
+  \State $c_j \gets (-1)^{h[i + \tau - 256]}$
+\EndFor
+\State \Return $c$
+\end{algorithmic}
+\end{algorithm}
+
+Ba thủ tục \fn{ExpandA}, \fn{ExpandS} và \fn{SampleInBall} đòi hỏi số byte SHAKE biến thiên (do loại ứng viên), nên thiết kế phần cứng phải cho phép squeeze thêm khối mới khi chưa đủ coefficient.
+
+\subsubsection{Rounding, hint và norm check}
+\label{sec:hint}
+
+Để nén khóa công khai và chữ ký, ML-DSA dùng các hàm sau \cite{fips204}. Với $r^{+} = r \bmod q$ và $\bmod^{\pm}$ là phần dư có dấu nằm trong khoảng đối xứng quanh 0:
+\begin{align}
+  \fn{Power2Round}(r) &= \big((r^{+} - r_0)/2^d,\ r_0\big), \quad r_0 = r^{+} \bmod^{\pm} 2^d, \label{eq:p2r}\\
+  \fn{Decompose}(r) &= (r_1, r_0), \quad r_0 = r^{+} \bmod^{\pm} 2\gamma_2, \quad r_1 = (r^{+} - r_0)/(2\gamma_2), \label{eq:decomp}
+\end{align}
+với ngoại lệ khi $r^{+} - r_0 = q - 1$ thì đặt $r_1 = 0$ và $r_0 \leftarrow r_0 - 1$. Từ đó $\fn{HighBits}(r) = r_1$ và $\fn{LowBits}(r) = r_0$. Hint cho phép người xác minh khôi phục phần cao của $\mathbf{w}$ mà không biết khóa bí mật:
+\begin{align}
+  \fn{MakeHint}(z, r) &= \big[\fn{HighBits}(r) \ne \fn{HighBits}(r + z)\big], \label{eq:mkhint}\\
+  \fn{UseHint}(h, r) &= \begin{cases} r_1 & h = 0 \\ (r_1 + 1) \bmod m & h = 1,\ r_0 > 0 \\ (r_1 - 1) \bmod m & h = 1,\ r_0 \le 0 \end{cases}, \quad m = \frac{q-1}{2\gamma_2}. \label{eq:usehint}
+\end{align}
+Giá trị $m$ bằng 44 với $\gamma_2 = (q-1)/88$ và bằng 16 với $\gamma_2 = (q-1)/32$. Phép norm check $\|\mathbf{v}\|_\infty$ so sánh giá trị tuyệt đối lớn nhất của các coefficient (sau khi đưa về dạng có dấu) với một ngưỡng như $\gamma_1 - \beta$ hay $\gamma_2$. Bước giải mã hint trong \fn{Verify} cần từ chối mã hóa hint không đúng dạng chuẩn (chỉ số không tăng dần hoặc số hint vượt $\omega$) \cite{fips204}.
+
+\subsubsection{Phân rã thuật toán thành các khối phần cứng}
+\label{sec:phanra}
+
+Các phép toán ở trên có đặc điểm khác nhau: NTT và nhân từng coefficient là tính toán thuần số học trên polynomial, SHAKE vừa tuần tự vừa có độ dài biến thiên, còn sampling, rounding và hint là biến đổi dữ liệu theo từng coefficient. Thiết kế chia chúng thành các khối riêng, mỗi khối tương ứng một nhóm custom instruction. \tabref{tab:phanra} tóm tắt phép ánh xạ; định dạng chi tiết của từng nhóm lệnh được trình bày ở \secref{sec:ci}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Ánh xạ các phép toán của ML-DSA sang khối phần cứng và nhóm lệnh (\sig{funct7})}
+  \label{tab:phanra}
+  \small
+  \begin{tabularx}{\linewidth}{@{}Y L{5.2cm} c@{}}
+    \toprule
+    Phép toán trong FIPS 204 & Khối hiện thực & \sig{funct7} \\
+    \midrule
+    NTT, $\fn{NTT}^{-1}$, nhân từng coefficient, cộng, trừ & \sig{operation_module} & 0 \\
+    SHAKE128, SHAKE256 absorb và squeeze & \sig{keccak_top} và context RAM & 1 \\
+    Chọn tập tham số & thanh ghi \sig{sec_lvl} & 2 \\
+    \fn{ExpandA}, \fn{ExpandS}, \fn{ExpandMask}, \fn{SampleInBall} & trạng thái \sig{WR_SAMPLE_*} của wrapper & 3 \\
+    $\fn{Power2Round}$ & trạng thái \sig{WR_ROUND_RUN} của wrapper & 4 \\
+    $\fn{Decompose}$, $\fn{HighBits}$, $\fn{LowBits}$ & \sig{decomposer_unit} & 5 \\
+    $\fn{MakeHint}$ & \sig{makehint} & 6 \\
+    $\fn{UseHint}$ & \sig{usehint} & 7 \\
+    Norm check $\|\cdot\|_\infty$ & \sig{norm_check} & 8 \\
+    Mã hóa khóa, chữ ký ($\fn{pkEncode}$, $\fn{sigEncode}$, \ldots) & \sig{encoder} & 9 \\
+    Giải mã khóa, chữ ký & \sig{decoder} & 10 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsubsection{Các công trình liên quan}
+\label{sec:lienquan}
+
+Các công trình hiện thực Dilithium trên phần cứng có thể chia theo mức độ phần cứng đảm nhiệm. Nhóm thứ nhất đưa toàn bộ thuật toán xuống phần cứng. Beckwith và cộng sự \cite{beckwith2021} đề xuất kiến trúc hiệu năng cao trên FPGA cho ba mức an toàn, còn Gupta và cộng sự \cite{gupta2023} hướng tới accelerator gọn nhẹ về tài nguyên. Nhóm thứ hai đồng thiết kế phần mềm và phần cứng, chia tác vụ giữa CPU và phần cứng chuyên dụng: Zhou và cộng sự \cite{zhou2021}, Wang và cộng sự \cite{wang2022} trên nền tảng FPGA SoC, Mao và cộng sự \cite{mao2023}, và Carril và cộng sự \cite{carril2024} cho các phép toán khối lượng lớn của Kyber và Dilithium. Nhóm thứ ba tích hợp gia tốc phần cứng vào hệ thống RISC-V: Karl và cộng sự \cite{karl2024} cho chữ ký hậu lượng tử trên RISC-V, và Wang và cộng sự \cite{wang2024} cho Kyber và Dilithium trên SoC-FPGA RISC-V.
+
+Song song, nhiều nghiên cứu tập trung vào khối NTT, vì đây là phép toán chiếm vai trò trung tâm. Các kiến trúc hợp nhất cho Kyber/ML-KEM và Dilithium/ML-DSA, lấy NTT làm khối dùng chung chính, gồm \cite{kundi2024,mandal2024,dimatteo2024,dobias2025}. Shrivastava và cộng sự \cite{shrivastava2025} hợp nhất FFT và NTT, còn Sapphire \cite{banerjee2019} là coprocessor cấu hình được cho các giao thức hậu lượng tử dựa trên lưới.
+
+Đề tài này đi theo hướng ghép chặt ở mức lệnh. Mỗi phép toán mức polynomial, mỗi bước của SHAKE và mỗi bước biến đổi dữ liệu của ML-DSA là một lệnh RISC-V tùy biến (custom instruction, viết tắt CI). Dữ liệu coefficient và byte đi qua các cửa sổ ánh xạ bộ nhớ (MMIO). Trình tự \fn{KeyGen}, \fn{Sign} và \fn{Verify} do firmware điều phối, nên phần cứng không cố định một luồng thuật toán, khác với kiến trúc thực hiện trọn thuật toán trong phần cứng \cite{beckwith2021}.
+
+% Chapter 4 - Custom instruction interface
+\subsection{Giao diện Custom Instruction}
+\label{sec:ci}
+
+Chương này định nghĩa giao diện giữa lõi RISC-V và coprocessor: cách một custom instruction được mã hóa, cách các trường lệnh được chuyển thành tín hiệu trên cổng \sig{dil_*}, tập lệnh, định dạng toán hạng, mã trạng thái trả về và giao diện MMIO dùng để truyền dữ liệu. Nội dung dựa trên các hằng số trong \sig{mldsa_ci_pkg}, quá trình giải mã trong \sig{mldsa_ci_wrapper} và phần giải mã lệnh phía lõi.
+
+\subsubsection{Mã hóa lệnh}
+\label{sec:mahoa}
+
+Mọi lệnh của coprocessor dùng opcode CUSTOM-1 (\sig{0101011}) của RISC-V và có dạng R-type. Hai trường \sig{funct7} và \sig{funct3} chọn phép toán: \sig{funct7} chọn nhóm lệnh (11 nhóm) và \sig{funct3} chọn phép toán trong nhóm. Hai thanh ghi nguồn \sig{rs1} và \sig{rs2} mang toán hạng, còn thanh ghi đích \sig{rd} nhận mã trạng thái. \figref{fig:instr} minh họa cách các trường được chuyển sang cổng \sig{dil_*}, và \tabref{tab:truong} liệt kê tương ứng.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[every node/.style={align=center},fld/.style={draw,thick,minimum height=0.9cm}]
+    \node[fld,minimum width=3.4cm] (f7) at (0,0) {funct7};
+    \node[fld,minimum width=2.2cm,right=0cm of f7] (r2) {rs2};
+    \node[fld,minimum width=2.2cm,right=0cm of r2] (r1) {rs1};
+    \node[fld,minimum width=2.2cm,right=0cm of r1] (f3) {funct3};
+    \node[fld,minimum width=2.2cm,right=0cm of f3] (rd) {rd};
+    \node[fld,minimum width=3.0cm,right=0cm of rd] (op) {opcode = CUSTOM-1};
+    \node[lbl,above=0.05cm of f7] {bits 31:25};
+    \node[lbl,above=0.05cm of r2] {24:20};
+    \node[lbl,above=0.05cm of r1] {19:15};
+    \node[lbl,above=0.05cm of f3] {14:12};
+    \node[lbl,above=0.05cm of rd] {11:7};
+    \node[lbl,above=0.05cm of op] {6:0};
+    \node[blkg,minimum width=3.0cm,minimum height=0.9cm,below=1.6cm of f7] (g) {\sig{dil_group}};
+    \node[blkg,minimum width=2.0cm,minimum height=0.9cm,below=1.6cm of r2] (d) {\sig{dil_dst}};
+    \node[blkg,minimum width=2.0cm,minimum height=0.9cm,below=1.6cm of r1] (sr) {\sig{dil_src}};
+    \node[blkg,minimum width=2.0cm,minimum height=0.9cm,below=1.6cm of f3] (o) {\sig{dil_op}};
+    \node[blkg,minimum width=2.0cm,minimum height=0.9cm,below=1.6cm of rd] (st) {\sig{dil_status}};
+    \draw[arr] (f7.south) -- node[lbl,right] {request} (g.north);
+    \draw[arr] (r2.south) -- (d.north);
+    \draw[arr] (r1.south) -- (sr.north);
+    \draw[arr] (f3.south) -- (o.north);
+    \draw[arr] (st.north) -- node[lbl,right] {response} (rd.south);
+  \end{tikzpicture}}
+  \caption{Định dạng lệnh custom instruction.}
+  \label{fig:instr}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{Ánh xạ trường lệnh sang tín hiệu trên cổng \sig{dil_*}.}
+  \label{tab:truong}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l l Y@{}}
+    \toprule
+    Trường lệnh & Tín hiệu & Ý nghĩa \\
+    \midrule
+    \sig{funct7} & \sig{dil_group[6:0]} & Chọn nhóm lệnh (0 đến 10) \\
+    \sig{funct3} & \sig{dil_op[2:0]} & Chọn phép toán trong nhóm \\
+    giá trị \sig{rs1} & \sig{dil_src[31:0]} & Toán hạng nguồn: ID slot, ID descriptor, tham số \\
+    giá trị \sig{rs2} & \sig{dil_dst[31:0]} & Toán hạng đích: ID slot đích \\
+    \sig{rd} & \sig{dil_status[31:0]} & Mã trạng thái của lệnh \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Phía lõi RISC-V, lệnh CUSTOM-1 được bộ giải mã xử lý như một lệnh load word với immediate bằng 0: nó đọc cả \sig{rs1} và \sig{rs2}, đi qua giai đoạn MEM và ghi kết quả vào \sig{rd}. Bộ định tuyến \sig{target_router} chuyển giao dịch này sang cổng \sig{dil_*} thay vì cổng dữ liệu thông thường. Cơ chế này được trình bày chi tiết ở \secref{sec:integration}.
+
+\subsubsection{Giao thức cổng lệnh}
+\label{sec:giaothuc}
+
+Cổng \sig{dil_*} dùng bắt tay kiểu OBI gồm ba tín hiệu điều khiển. Lõi nâng \sig{dil_req} cùng \sig{dil_group}, \sig{dil_op}, \sig{dil_src}, \sig{dil_dst}. Coprocessor nâng \sig{dil_gnt} khi sẵn sàng nhận, và lệnh được chấp nhận ở chu kỳ có cả \sig{dil_req} và \sig{dil_gnt}. Sau khi thực thi xong, coprocessor nâng \sig{dil_rvalid} trong đúng một chu kỳ cùng giá trị \sig{dil_status}.
+
+Trong RTL, \sig{dil_gnt} bằng 1 khi và chỉ khi FSM ở \sig{WR_IDLE}, và \sig{dil_rvalid} bằng 1 khi và chỉ khi FSM ở \sig{WR_RESPOND}. Do đó tại mọi thời điểm chỉ có một lệnh đang thực thi (một giao dịch outstanding), và thời gian từ lúc chấp nhận đến lúc phản hồi phụ thuộc phép toán: lệnh bị từ chối ngay khi giải mã chỉ mất một vài chu kỳ, còn NTT, SHAKE hay sampling mất nhiều chu kỳ hơn. \figref{fig:handshake} mô tả trình tự này.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{0.9\linewidth}{!}{%
+  \begin{tikzpicture}[x=1cm,y=1cm,sig/.style={thick}]
+    \def\w{11}
+    % labels
+    \node[anchor=east] at (-0.2,4.5) {\sig{clk}};
+    \node[anchor=east] at (-0.2,3.0) {\sig{dil_req}};
+    \node[anchor=east] at (-0.2,1.5) {\sig{dil_gnt}};
+    \node[anchor=east] at (-0.2,0.0) {\sig{dil_rvalid}};
+    % clk
+    \foreach \x in {0,1,...,10} {\draw[sig] (\x,4.2) -- ++(0,0.6) -- ++(0.5,0) -- ++(0,-0.6) -- ++(0.5,0);}
+    % req
+    \draw[sig] (0,2.7) -- (1.5,2.7) -- (1.5,3.3) -- (2.5,3.3) -- (2.5,2.7) -- (\w,2.7);
+    % gnt
+    \draw[sig] (0,1.8) -- (2.5,1.8) -- (2.5,1.2) -- (8.5,1.2) -- (8.5,1.8) -- (\w,1.8);
+    % rvalid
+    \draw[sig] (0,-0.3) -- (7.5,-0.3) -- (7.5,0.3) -- (8.5,0.3) -- (8.5,-0.3) -- (\w,-0.3);
+    % annotations
+    \draw[dashed] (2.0,-0.6) -- (2.0,4.1);
+    \draw[dashed] (8.0,-0.6) -- (8.0,4.1);
+    \node[lbl] at (2.0,-1.3) {accept};
+    \node[lbl] at (8.0,-1.3) {response};
+    \draw[darr] (3.0,-1.3) -- (7.0,-1.3);
+    \node[lbl] at (5.0,-2.0) {execution time depends on the operation; \sig{dil_gnt} stays low while the wrapper is busy};
+    \node[lbl,anchor=west] at (2.25,3.8) {command presented};
+  \end{tikzpicture}}
+  \caption{Trình tự bắt tay trên cổng lệnh.}
+  \label{fig:handshake}
+\end{figure}
+
+
+
+%\begin{figure}[H]
+%  \centering
+%  \figplaceholder{3.2cm}{Waveform mô phỏng XSim của \sig{tb_mldsa_ci_wrapper}: \sig{dil_req}, \sig{dil_gnt}, \sig{dil_rvalid}, \sig{dil_status} cho một lệnh SHAKE}
+%  \caption{Waveform mô phỏng cổng lệnh của wrapper.}
+%  \label{fig:wave_ci}
+%\end{figure}
+
+\subsubsection{Tập lệnh}
+\label{sec:taplenh}
+
+Coprocessor có 16 custom instruction thuộc 11 nhóm \sig{funct7}: sáu lệnh đa thức (NTT, INTT, PWM, PWMACC, ADD, SUB) dùng chung nhóm POLY, lệnh SHAKE và lệnh cấu hình SETCFG, rồi các lệnh SAMPLE, ROUND, DECOMP, MKHINT, USEHINT, CHECK, PACK và UNPACK. Một số lệnh có nhiều biến thể chọn bằng \sig{funct3}: SHAKE có năm phép toán, SAMPLE có bốn, CHECK có hai, PACK và UNPACK mỗi lệnh có sáu. Tổng cộng RTL giải mã 34 phép toán. \tabref{tab:isa} liệt kê đầy đủ.
+
+\begin{table}[H]
+  \centering
+  \caption{Tập lệnh của coprocessor: nhóm \sig{funct7} và phép toán \sig{funct3}.}
+  \label{tab:isa}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l c Y@{}}
+    \toprule
+    Lệnh & \sig{funct7} & Phép toán (\sig{funct3}) \\
+    \midrule
+    POLY & 0 & NTT (0), INTT (1), PWM (2), PWMACC (3), ADD (4), SUB (5) \\
+    SHAKE & 1 & INIT\_ABSORB\_128 (0), INIT\_ABSORB\_256 (1), FINALIZE (2), SQUEEZE (3), ABSORB (4) \\
+    SETCFG & 2 & SETCFG (0) \\
+    SAMPLE & 3 & ExpandA (0), ExpandS (1), ExpandMask (2), Challenge (3) \\
+    ROUND & 4 & Power2Round (0) \\
+    DECOMP & 5 & Decompose (0) \\
+    MKHINT & 6 & MakeHint (0) \\
+    USEHINT & 7 & UseHint (0) \\
+    CHECK & 8 & kiểm tra theo $\gamma_2 - \beta$ (0), theo $\gamma_1 - \beta$ (1) \\
+    PACK & 9 & T0 (0), T1 (1), S1 (2), S2 (3), W1 (4), Z (5) \\
+    UNPACK & 10 & T0 (0), T1 (1), S1 (2), S2 (3), W1 (4), Z (5) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Định dạng toán hạng}
+
+Mỗi lệnh quy định cách chia 32 bit của \sig{dil_src} và \sig{dil_dst} thành các trường 8 bit. Các bit không dùng phải bằng 0, nếu không lệnh bị từ chối với mã \sig{ERR_RSVD}. ID polynomial dài 8 bit: bit 7 chọn bank, các bit 6 đến 0 chọn slot. \tabref{tab:toanhang} tóm tắt định dạng toán hạng của từng lệnh.
+
+\begin{table}[H]
+  \centering
+  \caption{Định dạng toán hạng của từng lệnh (các bit không liệt kê phải bằng 0).}
+  \label{tab:toanhang}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+    \toprule
+    Lệnh & \sig{dil_src} (\sig{rs1}) & \sig{dil_dst} (\sig{rs2}) \\
+    \midrule
+    NTT, INTT & [7:0] slot nguồn & [7:0] slot đích, trùng slot nguồn (in-place) \\
+    PWM, ADD, SUB & [7:0] toán hạng A, [15:8] toán hạng B & [7:0] slot đích \\
+    PWMACC & [7:0] A, [15:8] B, [23:16] C & [7:0] slot đích \\
+    SHAKE & [7:0] ID context, [15:8] ID descriptor & 0 \\
+    SETCFG & [2:0] mã tập tham số & 0 \\
+    ExpandA & [7:0] ID descriptor của seed, [15:8] và [23:16] hai chỉ số byte & [7:0] slot đích \\
+    ExpandS, ExpandMask & [7:0] ID descriptor của seed, [31:16] nonce & [7:0] slot đích \\
+    Challenge & [7:0] ID descriptor của $\tilde{c}$ & [7:0] slot đích \\
+    ROUND & [7:0] slot nguồn & [7:0] và [15:8] hai slot đích \\
+    DECOMP & [7:0] slot nguồn & [7:0] và [15:8] hai slot đích \\
+    MKHINT & [7:0] và [15:8] slot đầu của hai vector, [23:16] ID descriptor đầu ra & 0 \\
+    USEHINT & [7:0] và [15:8] slot đầu của hai vector, [23:16] ID descriptor của hint & [7:0] slot đầu của vector đích \\
+    CHECK & [7:0] slot đầu, [15:8] số polynomial & 0 \\
+    PACK & [7:0] slot nguồn, [15:8] ID descriptor đầu ra & 0 \\
+    UNPACK & [7:0] ID descriptor đầu vào & [7:0] slot đích \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Các lệnh theo vector (MKHINT, USEHINT, CHECK) xử lý liên tiếp nhiều polynomial bắt đầu từ slot đầu; với MKHINT và USEHINT số polynomial bằng $k$ của tập tham số hiện hành, còn với CHECK số này nằm trong \sig{dil_src[15:8]}. Với các lệnh dùng descriptor, độ dài vùng dữ liệu được kiểm tra theo tập tham số: seed 32 byte cho ExpandA, 64 byte cho ExpandS và ExpandMask, độ dài $\tilde{c}$ cho Challenge, và độ dài hint cho USEHINT.
+
+\paragraph{Quy tắc bank cho phép toán đa thức}
+
+Hai bank polynomial cho phép \sig{poly_engine} đọc hai toán hạng song song, nên wrapper ràng buộc vị trí của toán hạng. Với PWM, ADD và SUB, hai toán hạng nguồn phải ở hai bank khác nhau và slot đích phải ở cùng bank với toán hạng B. Với PWMACC, A và C phải ở cùng bank, B ở bank còn lại và slot đích cùng bank với B. Với NTT và INTT chỉ chạy in-place trên một slot. Vi phạm các quy tắc này trả về \sig{ERR_BANK} hoặc \sig{ERR_ALIAS} mà không thay đổi dữ liệu.
+
+\subsubsection{Mã trạng thái}
+\label{sec:status}
+
+Mỗi lệnh trả về một mã 32 bit trong \sig{dil_status}, được ghi vào \sig{rd} của lệnh. \tabref{tab:status} liệt kê tám mã. Các mã lỗi (1 đến 6) mô tả vi phạm quy tắc giao diện và được xác định trước khi thực thi. Mã \sig{REJECT} là kết quả thuật toán: lệnh đã thực thi hợp lệ nhưng kiểm tra thuật toán không đạt, và firmware dùng giá trị này để quyết định thử lại vòng ký.
+
+\begin{table}[H]
+  \centering
+  \caption{Mã trạng thái trả về trong \sig{dil_status}.}
+  \label{tab:status}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l c Y@{}}
+    \toprule
+    Mã & Giá trị & Điều kiện \\
+    \midrule
+    \sig{OK} & 0 & Lệnh thực thi thành công \\
+    \sig{ERR_OP} & 1 & Phép toán không hợp lệ, mã tập tham số không hợp lệ (SETCFG), hoặc context SHAKE không ở đúng pha \\
+    \sig{ERR_RSVD} & 2 & Bit dành riêng của toán hạng khác 0 \\
+    \sig{ERR_ID} & 3 & ID slot, ID descriptor hoặc ID context ngoài phạm vi \\
+    \sig{ERR_BANK} & 4 & Toán hạng không đúng bank theo quy tắc \\
+    \sig{ERR_ALIAS} & 5 & Slot nguồn và slot đích trùng hoặc không trùng trái quy tắc \\
+    \sig{ERR_DESC} & 6 & Descriptor ngoài phạm vi buffer, sai độ dài hoặc không căn lề \\
+    \sig{REJECT} & 7 & Norm check không đạt, số hint vượt $\omega$ hoặc hint sai định dạng \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsubsection{Giao thức SHAKE có ngữ cảnh}
+\label{sec:shakectx}
+
+SHAKE không thể thực hiện trong một lệnh vì độ dài thông điệp và đầu ra thay đổi, trong khi một lệnh chỉ mang hai toán hạng 32 bit. Vì vậy coprocessor giữ hai context SHAKE và cho phép firmware điều khiển một phiên băm bằng chuỗi lệnh. Mỗi context có pha \sig{EMPTY}, \sig{ABSORB} hoặc \sig{SQUEEZE}, và RTL chỉ chấp nhận lệnh khi context ở đúng pha (\figref{fig:ctxfsm}):
+\begin{itemize}
+  \item INIT\_ABSORB\_128 hoặc INIT\_ABSORB\_256 luôn được chấp nhận, đặt chế độ SHAKE128 hoặc SHAKE256, xóa trạng thái và absorb dữ liệu của descriptor; context chuyển sang pha \sig{ABSORB}.
+  \item ABSORB chỉ hợp lệ ở pha \sig{ABSORB}, khi vị trí hiện tại trong khối rate nhỏ hơn rate và căn lề 8 byte, và absorb thêm một đoạn dữ liệu.
+  \item FINALIZE chỉ hợp lệ ở pha \sig{ABSORB}: thêm phần đệm và chuyển sang pha \sig{SQUEEZE}.
+  \item SQUEEZE chỉ hợp lệ ở pha \sig{SQUEEZE} và ghi một khối rate (168 byte với SHAKE128, 136 byte với SHAKE256) vào vùng đầu ra của descriptor. Có thể gọi lặp lại để lấy thêm khối.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \resizebox{0.85\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=3.4cm,st/.style={draw,thick,rounded corners=3pt,minimum width=2.4cm,minimum height=1.0cm,align=center}]
+    \node[st] (e) {EMPTY};
+    \node[st,right=of e] (a) {ABSORB};
+    \node[st,right=of a] (s) {SQUEEZE};
+    \draw[arr] (e) -- node[lbl,above] {INIT\_ABSORB} (a);
+    \draw[arr] (a) -- node[lbl,above] {FINALIZE} (s);
+    \draw[arr] (a) to[loop above,looseness=6] node[lbl,above] {ABSORB} (a);
+    \draw[arr] (s) to[loop above,looseness=6] node[lbl,above] {SQUEEZE} (s);
+    \draw[arr] (s.south) -- ++(0,-1.0) -| node[lbl,below,pos=0.25] {INIT\_ABSORB (restart)} (a.south);
+  \end{tikzpicture}}
+  \caption{Chuyển pha của context SHAKE.}
+  \label{fig:ctxfsm}
+\end{figure}
+
+Việc lưu trạng thái Keccak trong context sau mỗi lệnh cho phép một phiên băm dài bị tạm dừng giữa các lệnh và cho phép hai phiên xen kẽ, ví dụ vừa băm thông điệp vừa lấy mẫu một polynomial.
+
+\subsubsection{Giao diện MMIO}
+\label{sec:mmio}
+
+Dữ liệu polynomial và byte đi vào và ra qua cổng MMIO, với giao thức \sig{mmio_req_valid}/\sig{mmio_req_ready} cho yêu cầu và \sig{mmio_rsp_valid}/\sig{mmio_rsp_ready} cho phản hồi. Mỗi truy cập rộng 32 bit, địa chỉ căn lề 4 byte và có \sig{mmio_req_wstrb} cho ghi theo byte. Hai tín hiệu \sig{mmio_req_window} (2 bit) và \sig{mmio_req_offset} (18 bit) chọn vùng nhớ. Cổng chỉ nhận yêu cầu khi wrapper rảnh và không có lệnh đang được đưa vào, nên MMIO và lệnh CI không chạy chồng nhau.
+
+Với hai cửa sổ polynomial (cửa sổ 0 và 1), offset được chia như \figref{fig:mmioaddr}: bit 17 chọn bank, bit 16 đến 10 chọn slot, bit 9 đến 4 chọn từ nhớ trong slot và bit 3 đến 2 chọn coefficient trong từ. Mỗi truy cập đọc hoặc ghi một coefficient 24 bit ở các bit thấp của từ dữ liệu 32 bit. Phản hồi đọc đến sau một chu kỳ, vì bộ nhớ có độ trễ đọc một chu kỳ. Cửa sổ 2 truy cập bảng descriptor (offset nhỏ hơn \sig{0x0800}, mỗi descriptor gồm hai từ 32 bit: địa chỉ và độ dài đầu vào, địa chỉ đầu ra) và byte buffer (từ offset \sig{0x1000}).
+
+\begin{figure}[H]
+  \centering
+  \resizebox{0.9\linewidth}{!}{%
+  \begin{tikzpicture}[every node/.style={align=center},fld/.style={draw,thick,minimum height=0.9cm}]
+    \node[fld,minimum width=1.4cm] (b) at (0,0) {bank};
+    \node[fld,minimum width=4.0cm,right=0cm of b] (sl) {slot};
+    \node[fld,minimum width=3.4cm,right=0cm of sl] (w) {word};
+    \node[fld,minimum width=1.6cm,right=0cm of w] (c) {coeff};
+    \node[fld,minimum width=1.6cm,right=0cm of c] (z) {00};
+    \node[lbl,above=0.05cm of b] {17};
+    \node[lbl,above=0.05cm of sl] {16:10};
+    \node[lbl,above=0.05cm of w] {9:4};
+    \node[lbl,above=0.05cm of c] {3:2};
+    \node[lbl,above=0.05cm of z] {1:0};
+    \node[lbl,below=0.1cm of sl] {64 slots};
+    \node[lbl,below=0.1cm of w] {64 words};
+    \node[lbl,below=0.1cm of c] {4 coefficients};
+  \end{tikzpicture}}
+  \caption{Cấu trúc \sig{mmio_req_offset} (18 bit) trong cửa sổ polynomial.}
+  \label{fig:mmioaddr}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{Các cửa sổ MMIO.}
+  \label{tab:mmio}
+  \small
+  \begin{tabularx}{\linewidth}{@{}c l Y@{}}
+    \toprule
+    Cửa sổ & Vùng nhớ & Cách truy cập \\
+    \midrule
+    0 & Bộ nhớ polynomial & Offset theo \figref{fig:mmioaddr}, một coefficient 24 bit mỗi truy cập \\
+    1 & Bộ nhớ polynomial & Cùng cách ánh xạ như cửa sổ 0 \\
+    2 & Bảng descriptor, byte buffer & Descriptor ở offset \sig{0x0000} đến \sig{0x07FF}, byte buffer từ offset \sig{0x1000} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+
+% Chapter 5 - RTL implementation
+\subsection{Hiện thực}
+\label{sec:rtl}
+
+\figref{fig:overview} trình bày kiến trúc tổng thể và \secref{sec:ci} định nghĩa giao diện lệnh. Mục này tập trung vào hiện thực ở mức RTL của các khối chức năng bên trong coprocessor: module SHAKE, các thủ tục sampling, đơn vị tính toán polynomial, các khối rounding, hint và norm check, và cặp encoder/decoder. Với mỗi khối, nội dung nêu lý do chọn kiến trúc, tổ chức datapath, cách điều khiển và các tối ưu theo hướng FPGA.
+
+\subsubsection{Module SHAKE}
+\label{sec:shake-rtl}
+
+SHAKE128 và SHAKE256 là hai hàm hash dùng xuyên suốt ML-DSA, từ việc mở rộng seed, sinh ma trận công khai, sinh vector bí mật và vector che, đến việc băm thông điệp và sinh challenge. Vì các lời gọi này lặp lại nhiều lần trong KeyGen, Sign và Verify, và mỗi lời gọi có độ dài khác nhau, module SHAKE được thiết kế để có thể dừng và tiếp tục giữa các lệnh: trạng thái Keccak, chế độ, pha và vị trí trong khối rate được nhận vào và trả ra qua context (\secref{sec:shakectx}). Module \sig{keccak_top} chỉ đóng vai trò vỏ bọc, gồm hai khối \sig{keccak_control} và \sig{keccak_datapath}.
+
+\paragraph{Hoán vị Keccak-f[1600]}
+
+Hoán vị được hiện thực theo kiểu lặp: một datapath vòng duy nhất \sig{keccak_round} thực hiện cả năm bước theta, rho, pi, chi, iota trên trạng thái 1600 bit trong một chu kỳ clock, và được dùng lại cho 24 vòng liên tiếp (hằng \sig{ROUNDNR256} bằng 24). Mỗi lần hoán vị vì thế chiếm 24 chu kỳ và chỉ cần một bản sao logic của vòng, thay vì 24 bản như kiến trúc unroll hoàn toàn. Hằng số vòng được đọc từ ROM 64 bit (\sig{keccak_cons}) theo chỉ số vòng; ROM chứa đủ 24 hằng 64 bit của chuẩn FIPS 202, trong đó RC[14] bằng \sig{0x8000000000008089} và RC[21] bằng \sig{0x8000000000008080}.
+
+\figref{fig:keccak_arch} mô tả cấu trúc của \sig{keccak_top}. Thanh ghi trạng thái 1600 bit nằm trong \sig{keccak_datapath} và có bốn nguồn nạp: xóa về 0 khi bắt đầu phiên mới, nạp từ context, XOR một từ 64 bit đầu vào, hoặc XOR byte đệm khi finalize, và cập nhật bằng đầu ra của vòng. Khi absorb, từ 64 bit đầu vào được căn theo vị trí byte hiện tại trong khối rate rồi XOR vào các byte tương ứng của trạng thái. Khi finalize, byte \sig{0x1F} được XOR tại vị trí hiện tại và byte \sig{0x80} tại byte cuối của khối rate, đúng với phần đệm của SHAKE. Khi squeeze, đầu ra 64 bit được đọc từ trạng thái theo vị trí byte.
+
+\begin{figure}[!tbp]
+  \centering
+  \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[node distance=0.6cm,blk/.append style={execute at begin node={\hyphenpenalty=10000 \exhyphenpenalty=10000 }}]
+    \node[blkw,text width=3.0cm,minimum height=4.0cm] (ctl) at (0,0) {\sig{keccak_control}\\{\footnotesize command check\\10-state FSM\\word and round counters}};
+    \node[blkg,text width=2.8cm,minimum height=1.3cm] (xo) at (5.8,1.6) {Absorb and pad XOR};
+    \node[blkg,text width=2.8cm,minimum height=1.3cm] (st) at (10.0,1.6) {State register\\{\footnotesize 1600 bits}};
+    \node[blkg,text width=2.8cm,minimum height=1.3cm] (rd) at (10.0,-1.6) {\sig{keccak_round}\\{\footnotesize theta, rho, pi, chi, iota}};
+    \node[blkg,text width=2.8cm,minimum height=1.3cm] (rom) at (5.8,-1.6) {\sig{keccak_cons}\\{\footnotesize round constants}};
+    \begin{scope}[on background layer]
+      \node[scope,fit=(xo)(st)(rd)(rom),inner sep=9pt,label={[font=\small\bfseries]below:\sig{keccak_datapath}}] (dp) {};
+    \end{scope}
+    \draw[arr] (ctl.east) -- node[lbl,above] {control} (dp.west |- ctl.east);
+    \draw[arr] ($(xo.north)+(0,2.3)$) -- node[lbl,right] {\sig{in_data}} (xo.north);
+    \draw[arr] ($(st.north)+(0,2.3)$) -- node[lbl,right] {context in} (st.north);
+    \draw[arr] (xo.east) -- (st.west);
+    \draw[arr] ($(st.south)+(-0.5,0)$) -- ($(rd.north)+(-0.5,0)$);
+    \draw[arr] ($(rd.north)+(0.5,0)$) -- ($(st.south)+(0.5,0)$);
+    \draw[arr] (rom.east) -- (rd.west);
+    \draw[arr] (st.east) -- ++(1.0,0) node[lbl,right,align=left] {\sig{out_data}\\context out};
+  \end{tikzpicture}\end{adjustbox}
+  \caption{Kiến trúc module SHAKE \sig{keccak_top}.}
+  \label{fig:keccak_arch}
+\end{figure}
+
+\paragraph{Điều khiển sponge có ngữ cảnh}
+
+Khối \sig{keccak_control} nhận lệnh qua cặp \sig{cmd_valid}/\sig{cmd_ready}, kiểm tra tính hợp lệ của lệnh theo pha context rồi chạy một FSM 10 trạng thái (\figref{fig:keccak_fsm}). Dữ liệu vào và ra là các từ 64 bit, đi qua cặp bắt tay \sig{in_valid}/\sig{in_ready} và \sig{out_valid}/\sig{out_ready}. Tốc độ absorb và squeeze vì thế là 8 byte mỗi chu kỳ, cộng thêm 24 chu kỳ cho mỗi lần hoán vị khi đầy một khối rate (168 byte với SHAKE128, 136 byte với SHAKE256). \tabref{tab:keccak_if} liệt kê các tín hiệu của module.
+
+\begin{figure}[!tbp]
+  \centering
+  \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[st/.style={draw,thick,rounded corners=3pt,minimum width=2.3cm,minimum height=0.9cm,text width=2.1cm,align=center,font=\scriptsize}]
+    \node[st] (idle) at (0,0) {IDLE};
+    \node[st] (load) at (3.0,0) {LOAD\_\\CONTEXT};
+    \node[st] (aw) at (6.2,2.0) {ABSORB\_\\WORD};
+    \node[st] (ap) at (9.4,2.0) {ABSORB\_\\PERMUTE};
+    \node[st] (fp) at (6.2,0) {FINAL\_PAD};
+    \node[st] (fpm) at (9.4,0) {FINAL\_\\PERMUTE};
+    \node[st] (sw) at (6.2,-2.0) {SQUEEZE\_\\WORD};
+    \node[st] (sp) at (9.4,-2.0) {SQUEEZE\_\\PERMUTE};
+    \node[st] (dn) at (12.4,0) {DONE};
+    \node[st] (er) at (0,-2.0) {ERROR};
+    \draw[arr] (idle) -- (load);
+    \draw[arr] (idle.south west) -- node[lbl,left] {illegal} (er.north west);
+    \draw[arr] (er.north east) -- (idle.south east);
+    \draw[arr] (load.north east) -- (aw.west);
+    \draw[arr] (load) -- (fp);
+    \draw[arr] (load.south east) -- (sw.west);
+    \draw[arr] (aw.east) -- (ap.west);
+    \draw[arr] (ap.south) -- ++(0,-0.6) -| (aw.south);
+    \draw[arr] (fp) -- (fpm);
+    \draw[arr] (sw) -- (sp);
+    \draw[arr] (aw.north) -- ++(0,0.75) -| (dn.north west);
+    \draw[arr] (fpm) -- (dn);
+    \draw[arr] (sp.east) -- ++(1.1,0) |- ($(dn.south)+(0,-0.4)$) -- (dn.south);
+    \draw[arr] (dn.north east) -- ++(0,3.15) -| (idle.north);
+  \end{tikzpicture}\end{adjustbox}
+  \caption{FSM của \sig{keccak_control}.}
+  \label{fig:keccak_fsm}
+\end{figure}
+
+\begin{table}[!tbp]
+  \centering
+  \caption{Tín hiệu của module \sig{keccak_top}.}
+  \label{tab:keccak_if}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l L{5.6cm} Y@{}}
+    \toprule
+    Hướng & Tín hiệu & Mô tả \\
+    \midrule
+    Input & \sig{clk}, \sig{rst} & Clock và reset \\
+    Input & \sig{cmd_valid}, \sig{cmd_op}, \sig{cmd_len_bytes} & Yêu cầu một lệnh SHAKE, mã phép toán và số byte dữ liệu \\
+    Output & \sig{cmd_ready} & Module rảnh, sẵn sàng nhận lệnh (ở trạng thái IDLE) \\
+    Input & \sig{ctx_state_i}, \sig{ctx_mode_i}, \sig{ctx_phase_i}, \sig{ctx_pos_i} & Context nạp vào: trạng thái 1600 bit, chế độ, pha, vị trí trong khối rate \\
+    Input & \sig{in_valid}, \sig{in_data} & Từ dữ liệu 64 bit cần absorb \\
+    Output & \sig{in_ready} & Module sẵn sàng nhận một từ (trạng thái ABSORB\_WORD) \\
+    Output & \sig{out_valid}, \sig{out_data} & Từ đầu ra 64 bit khi squeeze \\
+    Input & \sig{out_ready} & Bên nhận sẵn sàng nhận từ đầu ra \\
+    Output & \sig{done}, \sig{error} & Lệnh hoàn thành, hoặc lệnh không hợp lệ \\
+    Output & \sig{ctx_state_o}, \sig{ctx_mode_o}, \sig{ctx_phase_o}, \sig{ctx_pos_o} & Context sau khi thực hiện lệnh \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Một điểm quan trọng của thiết kế là module không giữ context giữa các lệnh. Context luôn được lưu ngoài module, trong wrapper, và được nạp lại ở trạng thái LOAD\_CONTEXT. Nhờ vậy cùng một engine Keccak phục vụ nhiều phiên băm xen kẽ mà không cần sao chép datapath, và hai lệnh sampling hoặc hash liên tiếp trên hai context khác nhau không làm hỏng trạng thái của nhau.
+
+\subsubsection{Sampling polynomial}
+\label{sec:sampling}
+
+Bốn thủ tục sampling (\secref{sec:laymau}) biến byte của SHAKE thành polynomial. Trong thiết kế này chúng không được hiện thực bằng các module riêng mà bằng các trạng thái \sig{WR_SAMPLE_*} và phần datapath đi kèm trong wrapper, dùng chung engine SHAKE và bộ nhớ polynomial. Cách tổ chức này phù hợp với mô hình custom instruction: wrapper nhận một lệnh, tự điều khiển engine SHAKE từ đầu đến cuối, rồi ghi kết quả vào slot đích rồi mới trả về mã trạng thái.
+
+\paragraph{Luồng sampling chung}
+
+Mọi lệnh sampling đi qua cùng một chuỗi trạng thái (\figref{fig:sampling_flow}). Đầu tiên wrapper xóa slot đích (chỉ với Challenge, vì polynomial thử thách phần lớn là 0). Sau đó wrapper ra lệnh INIT\_ABSORB cho engine SHAKE, đưa seed đọc từ byte buffer theo descriptor và ghép thêm hai byte chỉ số (nonce) vào cuối, rồi FINALIZE. Tiếp theo wrapper SQUEEZE một khối rate vào một vùng đệm trung gian \sig{sample_xof_stage}, và trạng thái \sig{WR_SAMPLE_PROCESS} duyệt vùng đệm để sinh ứng viên. Ứng viên hợp lệ được ghi vào bộ nhớ polynomial; khi vùng đệm cạn mà polynomial chưa đủ 256 coefficient, wrapper quay lại SQUEEZE để lấy khối tiếp theo từ cùng context. Việc ghi dùng chu kỳ đọc rồi ghi lại (read-modify-write) trên từ 96 bit chứa coefficient đích, vì mỗi từ chứa bốn coefficient 24 bit.
+
+\begin{figure}[!tbp]
+  \centering
+  \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[node distance=0.6cm,blk/.append style={execute at begin node={\hyphenpenalty=10000 \exhyphenpenalty=10000 }}]
+    \node[blkg,text width=2.3cm,minimum height=1.8cm] (bb) at (0,0) {Byte buffer\\{\footnotesize seed, descriptor}};
+    \node[blkg,text width=2.3cm,minimum height=1.8cm] (sh) at (3.2,0) {\sig{shake_engine}\\{\footnotesize init, finalize, squeeze}};
+    \node[blkg,text width=2.3cm,minimum height=1.8cm] (stg) at (6.4,0) {XOF stage\\{\footnotesize one rate block}};
+    \node[blkg,text width=2.3cm,minimum height=1.8cm] (cand) at (9.6,0) {Candidate logic\\{\footnotesize accept or reject}};
+    \node[blkg,text width=2.3cm,minimum height=1.8cm] (rmw) at (12.8,0) {Write-back\\{\footnotesize read-modify\\write}};
+    \node[blkg,text width=2.3cm,minimum height=1.2cm] (pb) at (12.8,-2.6) {Polynomial memory};
+    \draw[arr] (bb) -- (sh);
+    \draw[arr] (sh) -- (stg);
+    \draw[arr] (stg) -- (cand);
+    \draw[arr] (cand) -- (rmw);
+    \draw[arr,<->] (rmw) -- (pb);
+    \draw[arr] (cand.south) -- ++(0,-1.6) -| node[lbl,below,pos=0.25] {block exhausted: SQUEEZE again} (sh.south);
+  \end{tikzpicture}\end{adjustbox}
+  \caption{Luồng sampling trong wrapper.}
+  \label{fig:sampling_flow}
+\end{figure}
+
+\paragraph{Quy tắc của từng thủ tục}
+
+\tabref{tab:sampling} tóm tắt cách từng thủ tục được hiện thực. ExpandA đọc từng nhóm ba byte, ghép thành ứng viên 23 bit và so với $q$. ExpandS đọc từng nửa byte và so với 15 (khi $\eta = 2$) hoặc 9 (khi $\eta = 4$); với $\eta = 2$, phép lấy dư cho 5 được thay bằng phép nhân và dịch bit để tránh bộ chia. Giá trị âm được đưa về miền $[0, q)$ bằng cách cộng $q$. ExpandMask giải nén mỗi coefficient từ 18 bit (khi $\gamma_1 = 2^{17}$) hoặc 20 bit (khi $\gamma_1 = 2^{19}$) rồi tính $\gamma_1$ trừ giá trị đó. Challenge lấy 8 byte đầu làm bit dấu và chạy Fisher-Yates: với mỗi $i$ từ $256 - \tau$ đến 255, wrapper đọc từng byte $j$ đến khi $j \le i$, hoán đổi $c_i$ và $c_j$ rồi gán dấu. Ở bước này wrapper dùng cả hai cổng đọc của bộ nhớ polynomial để đọc $c_i$ và $c_j$, rồi ghi cả hai trong một thao tác.
+
+\begin{table}[!tbp]
+  \centering
+  \caption{Hiện thực của bốn thủ tục sampling trong wrapper.}
+  \label{tab:sampling}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l l l Y@{}}
+    \toprule
+    Thủ tục & SHAKE & Seed (byte) & Quy tắc ứng viên \\
+    \midrule
+    ExpandA & SHAKE128 & 32 & Ba byte tạo $z$ 23 bit, nhận nếu $z < q$ \\
+    ExpandS & SHAKE256 & 64 & Mỗi nửa byte, nhận nếu nhỏ hơn 15 ($\eta = 2$) hoặc 9 ($\eta = 4$); coefficient $\eta - b$ \\
+    ExpandMask & SHAKE256 & 64 & Giải nén 18 hoặc 20 bit mỗi coefficient, tính $\gamma_1 - v$ \\
+    Challenge & SHAKE256 & $\lambda/4$ & 8 byte dấu, rồi Fisher-Yates với $\tau$ coefficient $\pm 1$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Việc đặt sampling vào wrapper có một hệ quả về thông lượng: mỗi coefficient hợp lệ cần một chu kỳ xử lý cùng chu kỳ đọc và chu kỳ ghi bộ nhớ, nên tốc độ sinh coefficient thấp hơn các module sampler chuyên dụng ghi song song. Đổi lại thiết kế dùng lại được engine SHAKE và bộ nhớ polynomial đã có, và thủ tục nào cũng chạy trọn vẹn trong một lệnh.
+
+\subsubsection{Đơn vị tính toán polynomial}
+\label{sec:polyunit}
+
+Đơn vị tính toán polynomial \sig{operation_module} thực hiện NTT, INTT và bốn phép toán theo từng coefficient (PWM, PWMACC, ADD, SUB) trên các polynomial lưu trong hai bank. Khối này giữ nguyên hướng kiến trúc của lõi tham chiếu nhưng được cập nhật để làm việc với bộ nhớ hai bank của wrapper.
+
+\paragraph{Datapath và bộ butterfly}
+
+Dữ liệu được xử lý theo từ 96 bit, tức bốn coefficient mỗi chu kỳ. Datapath trung tâm là \sig{butterfly2x2}, gồm bốn butterfly 24 bit sắp thành hai tầng nối tiếp: hai butterfly ở tầng đầu và hai ở tầng sau. Nhờ đó một lượt qua datapath thực hiện hai tầng NTT trên bốn coefficient, nên một NTT 8 tầng cần bốn lượt (\figref{fig:polyunit}). Mỗi butterfly (\sig{butterfly}) gồm một phép nhân 24 bit, một bộ rút gọn Barrett theo $q = 8380417$ và phép cộng hoặc trừ có rút gọn. Các phép nhân được ánh xạ vào khối DSP của FPGA, và kết quả tổng hợp ghi nhận 8 DSP48E2 trong toàn thiết kế. Hệ số twiddle được đọc từ hai ROM hai cổng (mỗi ROM 256 giá trị 24 bit nạp từ file hằng), cho bốn twiddle mỗi chu kỳ.
+
+\begin{figure}[!tbp]
+  \centering
+  \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[node distance=0.6cm,blk/.append style={execute at begin node={\hyphenpenalty=10000 \exhyphenpenalty=10000 }}]
+    \node[blkg,text width=2.6cm,minimum height=1.5cm] (addr) at (0,2.2) {\sig{address_unit}\\{\footnotesize RAM, twiddle addresses}};
+    \node[blkg,text width=2.6cm,minimum height=1.5cm] (rom) at (3.8,2.2) {Twiddle ROM $\times$ 2\\{\footnotesize 4 per cycle}};
+    \node[blkg,text width=2.6cm,minimum height=1.5cm] (pb) at (0,-1.2) {Polynomial bank\\{\footnotesize 96-bit words}};
+    \node[blkg,text width=2.6cm,minimum height=1.5cm] (fifo) at (3.8,-1.2) {\sig{ntt_fifo}\\{\footnotesize scheduling buffer}};
+    \node[blkg,text width=3.2cm,minimum height=3.4cm] (bf) at (8.4,0.5) {\sig{butterfly2x2}\\{\footnotesize 2 layers $\times$ 2 butterflies\\Barrett reduction\\4 coefficients per cycle}};
+    \node[blkg,text width=2.2cm,minimum height=1.5cm] (wb) at (12.6,0.5) {Write-back\\{\footnotesize to bank}};
+    \draw[arr] (addr) -- (rom);
+    \draw[arr] (addr.south) -- (pb.north);
+    \draw[arr] (pb) -- (fifo);
+    \draw[arr] (fifo.east) -- (bf.west |- fifo.east);
+    \draw[arr] (rom.east) -- (bf.west |- rom.east);
+    \draw[arr] (bf.east) -- (wb.west);
+    \draw[arr] (wb.south) -- ++(0,-2.4) -| node[lbl,below,pos=0.25] {next pass} (pb.south);
+  \end{tikzpicture}\end{adjustbox}
+  \caption{Datapath của đơn vị tính toán polynomial.}
+  \label{fig:polyunit}
+\end{figure}
+
+Ở các phép toán theo từng coefficient, bốn butterfly được cấu hình lại để làm bốn phép nhân hoặc cộng trừ song song: hai từ 96 bit từ hai bank được ghép thành các cặp toán hạng, và với PWMACC thì kết quả được cộng với giá trị tích lũy đọc từ cổng thứ hai của bank. Wrapper điều khiển \sig{operation_module} bằng tín hiệu \sig{start} và nhận \sig{done}, còn hai bank được phân xử ở wrapper theo quy tắc bank đã nêu ở trên. \tabref{tab:polymode} cho thấy ánh xạ từ \sig{funct3} của lệnh sang mã chế độ bên trong engine.
+
+\begin{table}[!tbp]
+  \centering
+  \caption{Ánh xạ từ \sig{funct3} của nhóm POLY sang chế độ của \sig{operation_module}.}
+  \label{tab:polymode}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l c c Y@{}}
+    \toprule
+    Lệnh & \sig{funct3} & Mode & Cách xử lý \\
+    \midrule
+    NTT & 0 & 0 & Cooley-Tukey, hai tầng mỗi lượt \\
+    INTT & 1 & 1 & Gentleman-Sande, hai tầng mỗi lượt \\
+    PWMACC & 3 & 2 & Nhân từng coefficient và cộng giá trị tích lũy \\
+    ADD & 4 & 3 & Cộng từng coefficient \\
+    SUB & 5 & 4 & Trừ từng coefficient \\
+    PWM & 2 & 5 & Nhân từng coefficient, tích lũy bằng 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Điều khiển và lập lịch}
+
+\sig{address_unit} sinh địa chỉ đọc ghi cho từng lượt và địa chỉ twiddle, kèm tín hiệu \sig{ntt_round_done} khi hoàn thành một lượt. Giữa các lượt NTT và INTT, \sig{operation_module} chèn một khoảng dừng ngắn (\sig{pause}) trước khi bắt đầu lượt sau. Dữ liệu đi vào datapath được trễ qua các thanh ghi dịch cho khớp độ sâu pipeline của butterfly, và FIFO \sig{ntt_fifo} đệm các coefficient để lập lịch cho từng tầng NTT. Phép NTT chạy in-place trên một slot, nên cách xử lý này yêu cầu đọc và ghi cùng slot (xem quy tắc ở \secref{sec:taplenh}).
+
+\subsubsection{Rounding, hint và norm check}
+\label{sec:roundhint}
+
+Các phép toán trong mục này nằm ngoài NTT nhưng cần cho việc nén khóa, tạo và dùng hint, và kiểm tra giới hạn của chữ ký. Chúng được hiện thực bằng các khối nhỏ xử lý bốn coefficient mỗi chu kỳ, cùng bề rộng với một từ của bộ nhớ polynomial (\figref{fig:hint_flow}).
+
+\begin{figure}[!tbp]
+  \centering
+  \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[node distance=0.6cm,blk/.append style={execute at begin node={\hyphenpenalty=10000 \exhyphenpenalty=10000 }}]
+    \node[blkg,text width=2.2cm,minimum height=8.6cm] (pb) at (0,-1.0) {Polynomial memory};
+    \node[blkg,text width=3.6cm,minimum height=1.1cm] (p2r) at (5.2,2.6) {Power2Round\\{\footnotesize wrapper logic}};
+    \node[blkg,text width=3.6cm,minimum height=1.1cm] (dc) at (5.2,0.8) {\sig{decomposer_unit}\\{\footnotesize 4 lanes, 5-stage}};
+    \node[blkg,text width=3.6cm,minimum height=1.1cm] (nc) at (5.2,-1.0) {\sig{norm_check}\\{\footnotesize 4 lanes}};
+    \node[blkg,text width=3.6cm,minimum height=1.1cm] (mk) at (5.2,-2.8) {\sig{makehint}\\{\footnotesize position and count tables}};
+    \node[blkg,text width=3.6cm,minimum height=1.1cm] (uh) at (5.2,-4.6) {\sig{usehint}\\{\footnotesize 5-state FSM}};
+    \node[blkg,text width=2.4cm,minimum height=1.1cm] (st) at (10.8,-1.0) {Status\\{\footnotesize OK or REJECT}};
+    \node[blkg,text width=2.4cm,minimum height=1.1cm] (bb) at (10.8,-3.7) {Byte buffer\\{\footnotesize hint bytes}};
+    \foreach \u in {p2r,dc,nc,mk,uh} {\draw[arr] (pb.east |- \u.west) -- (\u.west);}
+    \draw[arr] (nc.east) -- node[lbl,above] {\sig{rej}} (st.west);
+    \draw[arr] (mk.east) -- ++(0.7,0) |- (bb.west);
+    \draw[arr] (bb.south) -- ++(0,-1.35) -| (uh.south);
+    \node[lbl,align=left,anchor=west] at (7.4,3.1) {Power2Round, Decompose and UseHint\\write results back to the polynomial memory};
+  \end{tikzpicture}\end{adjustbox}
+  \caption{Các khối rounding, hint và norm check.}
+  \label{fig:hint_flow}
+\end{figure}
+
+\paragraph{Power2Round và Decompose}
+
+Power2Round được hiện thực bằng hai hàm combinational trong wrapper, tách mỗi coefficient thành phần cao và phần thấp, rồi ghi vào hai slot đích khác nhau. Decompose dùng module \sig{decomposer_unit}, gồm bốn \sig{coeff_decomposer} chạy song song, mỗi khối có pipeline năm tầng. Thay vì dùng bộ chia cho $2\gamma_2$, mỗi \sig{coeff_decomposer} lấy phần cao qua bảng ánh xạ \sig{decomp_map1} theo tập tham số, rồi tính phần thấp bằng phép dịch và cộng. Hai đầu ra của khối là phần thấp $r_0$ và phần cao $r_1$, ứng với hai slot đích của lệnh DECOMP. Thiết kế chọn cách này vì với $\gamma_2$ cố định theo tập tham số, phép chia có thể thay bằng ánh xạ cố định và phép dịch, nhẹ hơn bộ chia tổng quát.
+
+\paragraph{Norm check}
+
+Khối \sig{norm_check} so sánh bốn coefficient của một từ với ngưỡng. Với chế độ 0 ngưỡng là $\gamma_2 - \beta$, với chế độ 1 là $\gamma_1 - \beta$. Vì coefficient được lưu trong $[0, q)$, một giá trị có chuẩn vượt ngưỡng khi nó nằm trong khoảng $[B, q - B]$ với $B$ là ngưỡng. Khối này hoàn toàn combinational và trả tín hiệu \sig{rej} khi bất kỳ lane hợp lệ nào vi phạm. Wrapper cộng dồn tín hiệu này qua mọi từ của vector và trả \sig{REJECT} nếu có vi phạm, nên toàn bộ phép kiểm tra chuẩn cho một vector chỉ cần một lệnh CHECK.
+
+\paragraph{MakeHint và UseHint}
+
+\sig{Makehint} nhận hai polynomial và với mỗi bốn coefficient quyết định coefficient nào cần hint, rồi ghi vị trí của chúng vào bảng \sig{hint_addr} và đếm số hint của từng polynomial. Sau khi xử lý đủ $k$ polynomial, khối chuyển sang trạng thái UNLOAD và xuất các byte theo đúng định dạng của FIPS 204: trước hết là danh sách vị trí, rồi tới các giá trị đếm tích lũy. Nếu tổng số hint vượt $\omega$ thì khối chốt tín hiệu \sig{reject_hint}, và lệnh MKHINT trả \sig{REJECT}. Cách xuất 64 bit mỗi lần được chia theo tập tham số vì $\omega$ khác nhau giữa 44, 65 và 87.
+
+\sig{Usehint} thực hiện chiều ngược lại với một FSM năm trạng thái: nhận byte hint, kiểm tra định dạng, mở rộng thành bit hint cho từng polynomial rồi áp dụng lên coefficient. Bước kiểm tra phát hiện các hint không chuẩn tắc, tức là số đếm tích lũy giảm hoặc vượt $\omega$, và vị trí không tăng nghiêm ngặt trong một polynomial, rồi chốt \sig{malformed_hint}. Wrapper khi đó trả \sig{REJECT} thay vì ghi kết quả. Kiểm tra này phù hợp với thủ tục giải mã hint của FIPS 204 và là một trong các điểm đã được cập nhật so với lõi tham chiếu.
+
+\subsubsection{Encoder và Decoder}
+\label{sec:encdec}
+
+\sig{Encoder} và \sig{Decoder} chuyển đổi giữa polynomial và dạng byte của khóa và chữ ký. Chúng xử lý bốn coefficient mỗi lần và làm việc với luồng 64 bit, cùng bề rộng với đường dữ liệu của byte buffer. Sáu chế độ (T0, T1, S1, S2, W1, Z) dùng chung một cấu trúc nhưng khác độ rộng bit mỗi coefficient, được cho trong \tabref{tab:packw}. Với S1 và S2, độ rộng phụ thuộc $\eta$: 3 bit khi $\eta = 2$ và 4 bit khi $\eta = 4$. Với W1 và Z, độ rộng phụ thuộc tập tham số.
+
+\begin{table}[!tbp]
+  \centering
+  \caption{Độ rộng bit mỗi coefficient của các chế độ pack và unpack.}
+  \label{tab:packw}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l c Y@{}}
+    \toprule
+    Chế độ & Bit/coefficient & Ghi chú \\
+    \midrule
+    T0 & 13 & Phần thấp của $t$ \\
+    T1 & 10 & Phần cao của $t$ \\
+    S1, S2 & 3 hoặc 4 & 3 khi $\eta = 2$, 4 khi $\eta = 4$ \\
+    W1 & 6 hoặc 4 & 6 với ML-DSA-44, 4 với ML-DSA-65 và 87 \\
+    Z & 18 hoặc 20 & 18 với ML-DSA-44, 20 với ML-DSA-65 và 87 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Ở encoder, mỗi coefficient trước hết đi qua khối \sig{uncenter_coeff} để đưa về dạng không dấu theo chế độ pack (các chế độ S, T0 và Z lưu giá trị có dấu quanh 0 nên cần biến đổi). Khối \sig{zero_strip} sau đó cắt bỏ các bit cao không dùng, và phần còn lại được nối vào thanh ghi dịch song song sang tuần tự (PISO) để phát ra từng từ 64 bit đầy. Decoder đi theo chiều ngược lại: các từ 64 bit được tích lũy vào thanh ghi nối tiếp sang song song (SIPO), mỗi lần đủ bit cho bốn coefficient thì cắt ra và biến đổi ngược để khôi phục giá trị trong $[0, q)$. Cả hai khối dùng cặp bắt tay \sig{valid}/\sig{ready}, nên wrapper có thể làm chậm luồng khi byte buffer chưa sẵn sàng.
+
+%\todo{ảnh waveform mô phỏng và số liệu thông lượng của từng khối trong mục này}
+
+
+
+\subsection{Kiểm thử và đánh giá}
 \label{sec:dilithium-verification}
-Viết nội dung tại đây.
 
-\subsection{Kết quả}
-\label{sec:dilithium-results}
-Viết nội dung tại đây.
+Mục này trình bày kết quả kiểm thử bằng mô phỏng và kết quả tổng hợp (synthesis) của thiết kế \fn{mldsa\_ci\_wrapper}. Toàn bộ số liệu được đo trên Vivado 2023.2. Mức kiểm chứng của từng nhóm lệnh được tổng hợp trong \secref{sec:gioihan}.
+
+\subsubsection{Môi trường và phương pháp kiểm thử}
+\label{sec:moitruong}
+
+Quá trình kiểm thử gồm ba lớp, đi từ module đơn lẻ đến toàn bộ wrapper.
+
+\begin{enumerate}
+  \item \textbf{Kiểm thử mức module.} Mỗi module con (Keccak, butterfly, Barrett, decomposer, encoder\ldots) có một testbench SystemVerilog tự kiểm tra (self-checking). Testbench in dòng \texttt{PASS} khi mọi so sánh đều đúng và dừng bằng \texttt{\$fatal} khi có sai lệch.
+  \item \textbf{Kiểm thử mức wrapper (testbench cố định).} Testbench \fn{tb\_mldsa\_ci\_wrapper} lái cổng lệnh \sig{dil_*} và cổng MMIO của wrapper, kiểm tra mã trạng thái và kết quả SHAKE so với giá trị tham chiếu của thư viện \texttt{hashlib}.
+  \item \textbf{Kiểm thử mức wrapper bằng script.} Testbench \fn{tb\_mldsa\_ci\_func} đọc một script gồm các lệnh CI và thao tác MMIO, chạy trên wrapper và ghi lại mã trạng thái, số chu kỳ và nội dung bộ nhớ. Một chương trình Python sinh script từ các vector ngẫu nhiên, đọc kết quả rồi so với cài đặt tham chiếu của FIPS 204 viết bằng Python (\fn{mldsa\_ref.py}). Cách này kiểm tra toàn bộ đường đi từ lệnh CI, qua FSM của wrapper, đến engine và bộ nhớ.
+\end{enumerate}
+
+Bộ mô phỏng là Vivado XSim 2023.2. Số chu kỳ của một lệnh CI được đo từ chu kỳ \sig{dil_gnt} lên mức 1 đến chu kỳ \sig{dil_rvalid} lên mức 1, tức là số chu kỳ wrapper thực thi lệnh sau khi nhận. Cấu hình ML-DSA-44 là cấu hình mặc định sau reset và được dùng trong các phép đo ở \secref{sec:ketqua_sim}.
+
+\subsubsection{Kết quả mô phỏng}
+\label{sec:ketqua_sim}
+
+\paragraph{Regression mức module}
+\label{subsec:regression}
+
+Toàn bộ 46 testbench mức module và mức wrapper (không kể testbench script \fn{tb\_mldsa\_ci\_func}) đều biên dịch, elaborate và chạy thành công, cả 46 đều in \texttt{PASS}. \tabref{tab:regression} phân nhóm các testbench theo chức năng.
+
+\begin{table}[H]
+  \centering
+  \caption{Phân nhóm 46 testbench trong regression.}
+  \label{tab:regression}
+  \small
+  \begin{tabularx}{\linewidth}{@{}L{3.6cm} c Y@{}}
+    \toprule
+    Nhóm & Số tb & Nội dung kiểm tra \\
+    \midrule
+    Keccak/SHAKE & 4 & Hằng số vòng, hàm hỗ trợ, một vòng Keccak-f, thao tác SHAKE có context (\fn{tb\_keccak\_top}) \\
+    Poly datapath & 12 & Barrett, butterfly, butterfly 2$\times$2, address resolver/unit, twiddle resolver, FIFO/PIPO của NTT, PISO/SIPO, hoàn tất một phép toán (\fn{operation\_module}) \\
+    Rounding, hint, norm check & 7 & Decomposer (hai mức), ánh xạ vùng decompose, MakeHint, UseHint (hai testbench), norm check \\
+    Encoder, Decoder & 4 & Pack, unpack, uncenter coefficient, loại bit thừa (\fn{zero\_strip}) \\
+    Sampling (mức module) & 10 & Rejection sampler cho $\mathbf{A}$, $\mathbf{s}$, $\mathbf{y}$, bộ sinh $\mathbf{A}$, $\mathbf{s}$, challenge, ExpandMask \\
+    Bộ nhớ và wrapper & 4 & Byte buffer, polynomial bank, tham số FIPS 204, wrapper \\
+    Khối cơ bản & 5 & Counter, RAM, ROM, thanh ghi \\
+    \midrule
+    Tổng & 46 & \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Các testbench nhóm Sampling kiểm tra từng khối riêng. Trong wrapper, các thủ tục sampling chạy bằng logic nội tuyến trong FSM (\secref{sec:sampling}), nên các testbench này không thay thế cho phép kiểm tra sampling qua wrapper.
+
+\paragraph{Bộ rút gọn Barrett}
+\label{subsec:barrett}
+
+Phép nhân modulo $q = 8380417$ của butterfly dựa trên module \fn{Barrett\_8380417}. Testbench \fn{tb\_Barrett\_8380417} đưa vào 20.008 tích $v$ (8 ca biên có chủ đích và 20.000 ca ngẫu nhiên) và so thương lẫn dư với phép chia chính xác $\lfloor v / q \rfloor$, $v \bmod q$. Cả 20.008 vector đều khớp.
+
+\paragraph{Kiểm thử mức wrapper bằng testbench cố định}
+\label{subsec:tb_wrapper}
+
+Testbench \fn{tb\_mldsa\_ci\_wrapper} gồm ba nhóm kiểm tra, tóm tắt trong \tabref{tab:tb_wrapper}.
+
+\begin{table}[H]
+  \centering
+  \caption{Các kiểm tra trong \fn{tb\_mldsa\_ci\_wrapper}.}
+  \label{tab:tb_wrapper}
+  \small
+  \begin{tabularx}{\linewidth}{@{}L{3.0cm} Y@{}}
+    \toprule
+    Nhóm & Nội dung \\
+    \midrule
+    Cấu hình & Sau reset \sig{sec_lvl} là ML-DSA-44; \fn{SETCFG} với mã 3 chuyển sang ML-DSA-65; mã 4 trả \texttt{ERR\_OP} và không làm đổi \sig{sec_lvl} \\
+    Mã trạng thái & NTT với \sig{src} khác \sig{dst} trả \texttt{ERR\_ALIAS}; ADD với hai toán hạng cùng bank trả \texttt{ERR\_BANK}; ROUND, DECOMP trả \texttt{ERR\_ALIAS}; SAMPLE, PACK, UNPACK với descriptor không hợp lệ trả \texttt{ERR\_DESC}; MKHINT, USEHINT, CHECK với ID toán hạng không hợp lệ trả \texttt{ERR\_ID}; descriptor SHAKE không căn 8 byte trả \texttt{ERR\_DESC} \\
+    SHAKE & Thông điệp rỗng với SHAKE128; thông điệp ``abc'' với SHAKE128 và SHAKE256 (so toàn bộ khối rate đầu ra, 168 byte và 136 byte); thông điệp 200 byte nạp bằng hai lệnh ABSORB, vượt qua ranh giới khối rate, so với \texttt{hashlib}; SQUEEZE với \sig{src} bằng 1 trả \texttt{ERR\_OP} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Testbench đã \texttt{PASS: tb\_mldsa\_ci\_wrapper}. Kết quả này xác nhận giao thức SHAKE có context, gồm trường hợp một thông điệp trải qua nhiều lệnh, cho đầu ra trùng với thư viện chuẩn ở cả hai chế độ SHAKE128 và SHAKE256.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\linewidth]{figures/shake_waveform.png}
+  \caption{Waveform mô phỏng cổng lệnh khi chạy lệnh SHAKE.}
+  \label{fig:wave_shake}
+\end{figure}
+
+\paragraph{Kiểm thử phép toán đa thức qua wrapper}
+\label{subsec:poly_func}
+
+Với ML-DSA-44, ba polynomial ngẫu nhiên $a, b, c \in R_q$ được ghi vào hai bank qua MMIO, sau đó lần lượt chạy các lệnh CI của nhóm POLY. Mỗi kết quả được đọc ra qua MMIO và so với \fn{mldsa\_ref.py}. \tabref{tab:poly_func} liệt kê kết quả.
+
+\begin{table}[H]
+  \centering
+  \caption{Kết quả kiểm tra nhóm lệnh POLY qua wrapper (ML-DSA-44) và số chu kỳ thực thi.}
+  \label{tab:poly_func}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l Y c c@{}}
+    \toprule
+    Lệnh CI & Điều kiện so sánh & Kết quả & Chu kỳ \\
+    \midrule
+    \fn{NTT} & Khớp NTT của FIPS 204 ở cả 256 coefficient (đọc theo layout nội bộ) & PASS & 306 \\
+    \fn{NTT} (window 1) & Đọc theo chỉ số FIPS 204 khớp NTT tham chiếu & PASS & - \\
+    \fn{INTT} & $\mathrm{INTT}(\mathrm{NTT}(a)) = a$ & PASS & 298 \\
+    \fn{ADD} & $c + b \bmod q$ & PASS & 75 \\
+    \fn{SUB} & $c - b \bmod q$ & PASS & 75 \\
+    \fn{PWM} & $c \cdot b \bmod q$ từng coefficient & PASS & 75 \\
+    \fn{SETCFG} & Mã trạng thái \texttt{OK} & PASS & 1 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Số chu kỳ cố định cho mỗi lệnh vì kích thước polynomial và cấu trúc pipeline không đổi. Với xung nhịp 100 MHz (ràng buộc dùng khi tổng hợp), một phép NTT mất khoảng 3,06 $\mu$s và một phép nhân từng điểm mất khoảng 0,75 $\mu$s. Các phép đo này dùng một bộ vector ngẫu nhiên và chưa thể hiện phân bố thống kê.
+
+Kết quả này là bằng chứng chức năng cho đường đi từ lệnh CI đến engine đa thức (\fn{operation\_module}), bao gồm quy tắc bank, ánh xạ địa chỉ của NTT, INTT và cửa sổ MMIO theo chỉ số FIPS 204.
+
+\subsubsection{Kết quả tổng hợp}
+\label{sec:ketqua_synth}
+
+\paragraph{Thiết lập}
+\label{subsec:synth_setup}
+
+Thiết kế được tổng hợp bằng Vivado 2023.2 cho thiết bị \texttt{xczu7ev-ffvc1156-2-e} (họ Zynq UltraScale+, board ZCU106). Top module là \fn{mldsa\_ci\_wrapper}, tổng hợp với \texttt{flatten\_hierarchy none} (giữ phân cấp để đọc được số liệu từng module) và directive \texttt{RuntimeOptimized}, ràng buộc clock 10 ns (100 MHz). Quá trình tổng hợp kết thúc với 0 lỗi, 0 critical warning và 109 warning. Các số liệu trong mục này là kết quả sau synthesis, chưa qua place and route.
+
+\paragraph{Tài nguyên}
+\label{subsec:synth_res}
+
+\tabref{tab:synth_total} cho tài nguyên toàn bộ wrapper.
+
+\begin{table}[H]
+  \centering
+  \caption{Tài nguyên sử dụng sau synthesis (xczu7ev).}
+  \label{tab:synth_total}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l r r Y@{}}
+    \toprule
+    Tài nguyên & Sử dụng & Khả dụng & Tỷ lệ (\%) \\
+    \midrule
+    CLB LUT & 60.187 & 230.400 & 26,12 \\
+    \quad LUT dùng làm logic & 57.469 & - & - \\
+    \quad LUT dùng làm LUTRAM & 2.432 & - & - \\
+    \quad SRL & 286 & - & - \\
+    CLB Register (FF) & 19.866 & 460.800 & 4,31 \\
+    CARRY8 & 839 & 28.800 & 2,91 \\
+    F7 Mux & 6.398 & 115.200 & 5,55 \\
+    F8 Mux & 1.689 & 57.600 & 2,93 \\
+    Block RAM (RAMB36) & 22 & 312 & 7,05 \\
+    DSP48E2 & 8 & 1.728 & 0,46 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Hai polynomial bank dùng toàn bộ 22 RAMB36, mỗi bank 11 khối. Byte buffer 4096 byte được hiện thực bằng LUTRAM (640 LUT dạng bộ nhớ trong \fn{mldsa\_ci\_byte\_buffer}), không dùng Block RAM. Chỉ có 8 DSP48E2, vì phép nhân modulo được thực hiện bằng Barrett reduction trong butterfly chứ không dùng bộ nhân rộng.
+
+\tabref{tab:synth_hier} chia tài nguyên theo từng instance con của wrapper và \figref{fig:lut_dist} minh họa phân bố LUT.
+
+\begin{table}[H]
+  \centering
+  \caption{Tài nguyên theo instance con trong \fn{mldsa\_ci\_wrapper}.}
+  \label{tab:synth_hier}
+  \small
+  \begin{tabularx}{\linewidth}{@{}L{3.5cm} L{4.2cm} r r r r@{}}
+    \toprule
+    Instance & Module & LUT & FF & RAMB36 & \% LUT \\
+    \midrule
+    \sig{usehint_engine} & \fn{usehint} & 12.157 & 2.831 & 0 & 20,2 \\
+    \sig{shake_engine} & \fn{keccak\_top} & 9.387 & 3.246 & 0 & 15,6 \\
+    \sig{poly_engine} & \fn{operation\_module} & 4.628 & 3.151 & 0 & 7,7 \\
+    \sig{mkhint_engine} & \fn{makehint} & 2.389 & 923 & 0 & 4,0 \\
+    \sig{decoder_engine} & \fn{decoder} & 2.297 & 239 & 0 & 3,8 \\
+    \sig{encoder_engine} & \fn{encoder} & 1.820 & 462 & 0 & 3,0 \\
+    \sig{decomp_engine} & \fn{decomposer\_unit} & 1.469 & 684 & 0 & 2,4 \\
+    \sig{byte_buffer} & \fn{mldsa\_ci\_} \fn{byte\_buffer} & 1.108 & 0 & 0 & 1,8 \\
+    \sig{check_engine} & \fn{norm\_check} & 182 & 0 & 0 & 0,3 \\
+    \sig{poly_bank0}, \sig{poly_bank1} & \fn{mldsa\_ci\_} \fn{poly\_bank} & 32 & 0 & 22 & 0,05 \\
+    Logic của wrapper (FSM, sampling, MMIO) & - & 24.718 & 8.330 & 0 & 41,1 \\
+    \midrule
+    Tổng & & 60.187 & 19.866 & 22 & 100 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+    \node[anchor=east] at (0,-0.00) {Wrapper logic};
+    \fill[black!65] (0.1,-0.20) rectangle (6.279,0.20);
+    \node[anchor=west] at (6.380,-0.00) {24718};
+    \node[anchor=east] at (0,-0.62) {UseHint engine};
+    \fill[black!65] (0.1,-0.82) rectangle (3.139,-0.42);
+    \node[anchor=west] at (3.239,-0.62) {12157};
+    \node[anchor=east] at (0,-1.24) {SHAKE engine};
+    \fill[black!65] (0.1,-1.44) rectangle (2.447,-1.04);
+    \node[anchor=west] at (2.547,-1.24) {9387};
+    \node[anchor=east] at (0,-1.86) {Polynomial engine};
+    \fill[black!65] (0.1,-2.06) rectangle (1.257,-1.66);
+    \node[anchor=west] at (1.357,-1.86) {4628};
+    \node[anchor=east] at (0,-2.48) {MakeHint engine};
+    \fill[black!65] (0.1,-2.68) rectangle (0.697,-2.28);
+    \node[anchor=west] at (0.797,-2.48) {2389};
+    \node[anchor=east] at (0,-3.10) {Decoder};
+    \fill[black!65] (0.1,-3.30) rectangle (0.674,-2.90);
+    \node[anchor=west] at (0.774,-3.10) {2297};
+    \node[anchor=east] at (0,-3.72) {Encoder};
+    \fill[black!65] (0.1,-3.92) rectangle (0.555,-3.52);
+    \node[anchor=west] at (0.655,-3.72) {1820};
+    \node[anchor=east] at (0,-4.34) {Decomposer};
+    \fill[black!65] (0.1,-4.54) rectangle (0.467,-4.14);
+    \node[anchor=west] at (0.567,-4.34) {1469};
+    \node[anchor=east] at (0,-4.96) {Byte buffer};
+    \fill[black!65] (0.1,-5.16) rectangle (0.377,-4.76);
+    \node[anchor=west] at (0.477,-4.96) {1108};
+    \node[anchor=east] at (0,-5.58) {Norm check};
+    \fill[black!65] (0.1,-5.78) rectangle (0.146,-5.38);
+    \node[anchor=west] at (0.245,-5.58) {182};
+    \draw[->] (0.1,-6.1) -- (7.6,-6.1) node[right] {LUT};
+  \end{tikzpicture}
+  \caption{Phân bố LUT theo instance sau synthesis (không kể polynomial bank, 32 LUT).}
+  \label{fig:lut_dist}
+\end{figure}
+
+Một số nhận xét từ \tabref{tab:synth_hier}:
+\begin{itemize}
+  \item Logic của chính wrapper (FSM, sampling nội tuyến, bản đồ MMIO, Power2Round) chiếm 41,1\% LUT và 41,9\% FF, lớn nhất trong thiết kế.
+  \item \sig{usehint_engine} chiếm 12.157 LUT, hơn 20\% tổng và lớn hơn cả \sig{shake_engine} và \sig{poly_engine}, dù chức năng chỉ là áp dụng hint. Đây là khối có tiềm năng tối ưu diện tích lớn nhất.
+  \item \sig{poly_engine} chỉ chiếm 7,7\% LUT nhưng có 3.151 FF.
+  \item \sig{check_engine} là khối nhỏ nhất (182 LUT).
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  %\figplaceholder{4.6cm}{Ảnh chụp báo cáo Utilization của Vivado cho \fn{mldsa\_ci\_wrapper} (tệp \texttt{utilization.rpt})}
+  \includegraphics[width=\linewidth]{utilization.png}
+  \caption{Báo cáo tài nguyên sau synthesis trong Vivado.}
+  \label{fig:vivado_util}
+\end{figure}
+
+\paragraph{Thời gian (timing)}
+\label{subsec:synth_timing}
+
+Với ràng buộc clock 10 ns, báo cáo timing sau synthesis cho kết quả trong \tabref{tab:timing}.
+
+\begin{table}[H]
+  \centering
+  \caption{Kết quả timing sau synthesis, ràng buộc clock 10 ns.}
+  \label{tab:timing}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l r Y@{}}
+    \toprule
+    Chỉ số & Giá trị & Ghi chú \\
+    \midrule
+    Setup WNS & $+4{,}761$ ns & 0 endpoint vi phạm trên 50.469 endpoint \\
+    Setup TNS & 0 ns & - \\
+    Hold WHS & $-0{,}069$ ns & 15.901 endpoint hold ghi nhận vi phạm \\
+    Hold THS & $-628{,}652$ ns & - \\
+    Độ rộng xung nhỏ nhất (WPWS) & $+4{,}458$ ns & 0 endpoint vi phạm \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Đường tới hạn setup bắt đầu từ thanh ghi \sig{state_r[3]} (FSM của wrapper) và kết thúc tại \sig{decoder_engine/sipo_in_reg[123]}. Độ trễ dữ liệu là 5,084 ns qua 20 mức logic (71,6\% là trễ đi dây), nên khoảng dự trữ setup là 4,761 ns tại 100 MHz. Đường này là đường điều khiển từ FSM sang engine giải mã, không phải đường tính toán của butterfly.
+
+Về hold: tại giai đoạn synthesis, trễ dây chỉ là ước lượng, chưa có placement và routing, nên các giá trị hold ở \tabref{tab:timing} chưa phải kết quả cuối. Kết luận về hold cần số liệu sau implementation. Vì vậy số liệu timing ở mục này chỉ cho phép kết luận rằng đường setup có dự trữ lớn tại 100 MHz trước khi route, không cho phép kết luận về tần số tối đa đạt được.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{timing.png}
+  \caption{Báo cáo timing sau synthesis trong Vivado.}
+  \label{fig:vivado_timing}
+\end{figure}
+
+\subsubsection{Đánh giá}
+\label{sec:danhgia}
+
+\paragraph{Chi phí tài nguyên}
+
+Wrapper dùng 26,12\% LUT, 4,31\% FF, 7,05\% RAMB36 và 0,46\% DSP của xczu7ev. Block RAM gần như chỉ dành cho hai polynomial bank, và DSP hầu như không được dùng. Mức chiếm LUT cao nhất đến từ logic điều khiển trong wrapper và từ \sig{usehint_engine} (\tabref{tab:synth_hier}). Việc đánh giá phần tài nguyên còn lại cho lõi CPU cần số liệu của lõi CPU, nằm ngoài phạm vi chương này.
+
+\paragraph{Độ trễ phép toán}
+
+Các lệnh polynomial có độ trễ cố định: 306 chu kỳ cho NTT, 298 cho INTT và 75 cho ADD, SUB, PWM (\tabref{tab:poly_func}).
+
+\subsubsection{Tổng kết mức kiểm chứng}
+\label{sec:gioihan}
+
+\tabref{tab:coverage} tổng hợp các nhóm lệnh CI đã được kiểm chứng và mức kiểm chứng tương ứng.
+
+\begin{table}[H]
+  \centering
+  \caption{Mức kiểm chứng của các nhóm lệnh CI.}
+  \label{tab:coverage}
+  \small
+  \begin{tabularx}{\linewidth}{@{}L{5.0cm} L{3.4cm} Y@{}}
+    \toprule
+    Nhóm lệnh & Mức module & Mức wrapper \\
+    \midrule
+    POLY: NTT, INTT, ADD, SUB, PWM & PASS & PASS, khớp FIPS 204 (\secref{subsec:poly_func}) \\
+    SHAKE (INIT\_ABSORB, ABSORB, FINALIZE, SQUEEZE) & PASS & PASS, khớp \texttt{hashlib} (\secref{subsec:tb_wrapper}) \\
+    CFG (SETCFG) & - & PASS \\
+    Mã trạng thái lỗi của mọi nhóm & - & PASS (\secref{subsec:tb_wrapper}) \\
+    SAMPLE & PASS & - \\
+    DECOMP & PASS & - \\
+    MKHINT, USEHINT & PASS & - \\
+    CHECK & PASS & - \\
+    PACK, UNPACK & PASS & - \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Các phép đo qua wrapper được thực hiện với tập tham số ML-DSA-44, và số liệu tổng hợp là kết quả sau synthesis, trước place and route.

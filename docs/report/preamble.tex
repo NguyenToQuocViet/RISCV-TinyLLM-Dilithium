@@ -25,23 +25,29 @@
 \graphicspath{{figures/}}
 \usepackage{xcolor}
 \usepackage{tikz}
-\usetikzlibrary{shapes, arrows, positioning, calc}
+\usetikzlibrary{shapes, arrows, positioning, calc, arrows.meta, fit, shapes.geometric, shapes.misc, backgrounds, decorations.pathreplacing, patterns, matrix, chains}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
 \usepackage{float}
 \usepackage{wrapfig}
+\usepackage{caption, subcaption}
+\usepackage[export]{adjustbox}
 
 % --- Text layout ---
 \usepackage{indentfirst}
 \usepackage{setspace}
+\usepackage{microtype}
 \usepackage{enumitem}
 \usepackage{multicol, multirow}
-\usepackage{array, booktabs}
+\usepackage{array, booktabs, tabularx, longtable}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \usepackage{titlesec}
 \usepackage{mdframed}
 \usepackage{fancyhdr}
 \usepackage{lastpage}
 \usepackage{subfiles}
+\input{commands}
 
 % --- Code listing ---
 \usepackage{listings}

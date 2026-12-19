@@ -1,1 +1,253 @@
-% One entry per source, key format: author-year-keyword
+% references.bib - entries follow the bibliography of the reference thesis;
+% only fields stated there (or well known: DOI of NIST standards) are used.
+
+% ---------- standards and NIST documents ----------
+@techreport{fips204,
+  author      = {{National Institute of Standards and Technology}},
+  title       = {Module-Lattice-Based Digital Signature Standard},
+  institution = {NIST},
+  type        = {FIPS},
+  number      = {204},
+  year        = {2024},
+  doi         = {10.6028/NIST.FIPS.204}
+}
+
+@techreport{fips203,
+  author      = {{National Institute of Standards and Technology}},
+  title       = {Module-Lattice-Based Key-Encapsulation Mechanism Standard},
+  institution = {NIST},
+  type        = {FIPS},
+  number      = {203},
+  year        = {2024},
+  doi         = {10.6028/NIST.FIPS.203}
+}
+
+@techreport{fips202,
+  author      = {{National Institute of Standards and Technology} and Dworkin, Morris J.},
+  title       = {{SHA-3} Standard: Permutation-Based Hash and Extendable-Output Functions},
+  institution = {NIST},
+  type        = {FIPS},
+  number      = {202},
+  year        = {2015},
+  doi         = {10.6028/NIST.FIPS.202}
+}
+
+@techreport{moody2024,
+  author      = {Moody, Dustin and Perlner, Ray and Regenscheid, Andrew and Robinson, Angela and Cooper, David},
+  title       = {Transition to Post-Quantum Cryptography Standards},
+  institution = {National Institute of Standards and Technology},
+  year        = {2024}
+}
+
+% ---------- quantum threat and risk ----------
+@inproceedings{shor1994,
+  author    = {Shor, Peter W.},
+  title     = {Algorithms for Quantum Computation: Discrete Logarithms and Factoring},
+  booktitle = {Proceedings 35th Annual Symposium on Foundations of Computer Science},
+  year      = {1994},
+  pages     = {124-134},
+  publisher = {IEEE}
+}
+
+@article{baseri2025,
+  author  = {Baseri, Yaser and Chouhan, Vikas and Ghorbani, Ali and Chow, Aaron},
+  title   = {Evaluation Framework for Quantum Security Risk Assessment: A Comprehensive Strategy for Quantum-Safe Transition},
+  journal = {Computers \& Security},
+  volume  = {150},
+  pages   = {104272},
+  year    = {2025}
+}
+
+@misc{mascelli2025,
+  author = {Mascelli, J. and Rodden, M.},
+  title  = {``Harvest Now Decrypt Later'': Examining Post-Quantum Cryptography and the Data Privacy Risks for Distributed Ledger Networks},
+  year   = {2025}
+}
+
+@misc{jin2022,
+  author       = {Jin, Xin and Katsis, Charalampos and Sang, Fan and Sun, Jiahao and Kundu, Ashish and Kompella, Ramana},
+  title        = {Edge Security: Challenges and Issues},
+  year         = {2022},
+  howpublished = {arXiv preprint arXiv:2206.07164}
+}
+
+% ---------- lattice foundations ----------
+@article{regev2009,
+  author  = {Regev, Oded},
+  title   = {On Lattices, Learning with Errors, Random Linear Codes, and Cryptography},
+  journal = {Journal of the ACM},
+  volume  = {56},
+  number  = {6},
+  pages   = {1-40},
+  year    = {2009}
+}
+
+@inproceedings{brakerski2013,
+  author    = {Brakerski, Zvika and Langlois, Adeline and Peikert, Chris and Regev, Oded and Stehl{\'e}, Damien},
+  title     = {Classical Hardness of Learning with Errors},
+  booktitle = {Proceedings of the Forty-Fifth Annual ACM Symposium on Theory of Computing},
+  year      = {2013},
+  pages     = {575-584}
+}
+
+@article{langlois2015,
+  author  = {Langlois, Adeline and Stehl{\'e}, Damien},
+  title   = {Worst-Case to Average-Case Reductions for Module Lattices},
+  journal = {Designs, Codes and Cryptography},
+  volume  = {75},
+  number  = {3},
+  pages   = {565-599},
+  year    = {2015}
+}
+
+@article{peikert2016,
+  author  = {Peikert, Chris},
+  title   = {A Decade of Lattice Cryptography},
+  journal = {Foundations and Trends in Theoretical Computer Science},
+  volume  = {10},
+  number  = {4},
+  pages   = {283-424},
+  year    = {2016}
+}
+
+@article{dilithium2018,
+  author  = {Ducas, L{\'e}o and Kiltz, Eike and Lepoint, Tancr{`e}de and Lyubashevsky, Vadim and Schwabe, Peter and Seiler, Gregor and Stehl{\'e}, Damien},
+  title   = {{CRYSTALS-Dilithium}: A Lattice-Based Digital Signature Scheme},
+  journal = {IACR Transactions on Cryptographic Hardware and Embedded Systems},
+  volume  = {2018},
+  number  = {1},
+  pages   = {238-268},
+  year    = {2018},
+  doi     = {10.13154/tches.v2018.i1.238-268}
+}
+
+% ---------- hardware and co-design implementations of Dilithium ----------
+@inproceedings{beckwith2021,
+  author    = {Beckwith, Luke and Nguyen, Duc Tri and Gaj, Kris},
+  title     = {High-Performance Hardware Implementation of {CRYSTALS-Dilithium}},
+  booktitle = {2021 International Conference on Field-Programmable Technology (ICFPT)},
+  year      = {2021},
+  pages     = {1-10},
+  publisher = {IEEE}
+}
+
+@article{gupta2023,
+  author  = {Gupta, Naina and Jati, Arpan and Chattopadhyay, Anupam and Jha, Gaurav},
+  title   = {Lightweight Hardware Accelerator for Post-Quantum Digital Signature {CRYSTALS-Dilithium}},
+  journal = {IEEE Transactions on Circuits and Systems I: Regular Papers},
+  volume  = {70},
+  number  = {8},
+  pages   = {3234-3243},
+  year    = {2023}
+}
+
+@article{zhou2021,
+  author  = {Zhou, Zhengdong and He, Debiao and Liu, Zhe and Luo, Min and Choo, Kim-Kwang Raymond},
+  title   = {A Software/Hardware Co-Design of {CRYSTALS-Dilithium} Signature Scheme},
+  journal = {ACM Transactions on Reconfigurable Technology and Systems},
+  volume  = {14},
+  number  = {2},
+  pages   = {1-21},
+  year    = {2021}
+}
+
+@article{wang2022,
+  author  = {Wang, Tianyu and Zhang, Chi and Cao, Pei and Gu, Dawu},
+  title   = {Efficient Implementation of Dilithium Signature Scheme on {FPGA} {SoC} Platform},
+  journal = {IEEE Transactions on Very Large Scale Integration (VLSI) Systems},
+  volume  = {30},
+  number  = {9},
+  pages   = {1158-1171},
+  year    = {2022}
+}
+
+@article{mao2023,
+  author  = {Mao, Gaoyu and Chen, Donglong and Li, Guangyan and Dai, Wangchen and Sanka, Abdurrashid Ibrahim and Ko{\c{c}}, {\c{C}}etin Kaya and Cheung, Ray C. C.},
+  title   = {High-Performance and Configurable {SW/HW} Co-Design of Post-Quantum Signature {CRYSTALS-Dilithium}},
+  journal = {ACM Transactions on Reconfigurable Technology and Systems},
+  volume  = {16},
+  number  = {3},
+  pages   = {1-28},
+  year    = {2023}
+}
+
+@article{wang2024,
+  author  = {Wang, Tianyu and Zhang, Chi and Zhang, Xiangwen and Gu, Dawu and Cao, Pei},
+  title   = {Optimized Hardware-Software Co-Design for {Kyber} and {Dilithium} on {RISC-V} {SoC} {FPGA}},
+  journal = {IACR Transactions on Cryptographic Hardware and Embedded Systems},
+  volume  = {2024},
+  number  = {3},
+  pages   = {99-135},
+  year    = {2024}
+}
+
+@article{karl2024,
+  author  = {Karl, Patrick and Schupp, Jonas and Fritzmann, Tim and Sigl, Georg},
+  title   = {Post-Quantum Signatures on {RISC-V} with Hardware Acceleration},
+  journal = {ACM Transactions on Embedded Computing Systems},
+  volume  = {23},
+  number  = {2},
+  pages   = {1-23},
+  year    = {2024}
+}
+
+@article{carril2024,
+  author  = {Carril, Xavier and Kardaris, Charalampos and Ribes-Gonz{\'a}lez, Jordi and Farr{\'a}s, Oriol and Hernandez, Carles and Kostalabros, Vatistas and Gonz{\'a}lez-Jim{\'e}nez, Joel Ulises and Moreto, Miquel},
+  title   = {Hardware Acceleration for High-Volume Operations of {CRYSTALS-Kyber} and {CRYSTALS-Dilithium}},
+  journal = {ACM Transactions on Reconfigurable Technology and Systems},
+  volume  = {17},
+  number  = {3},
+  pages   = {1-26},
+  year    = {2024}
+}
+
+@article{dimatteo2024,
+  author  = {Di Matteo, Stefano and Sarno, Ilaria and Saponara, Sergio},
+  title   = {Cryphtor: A Memory-Unified {NTT}-Based Hardware Accelerator for Post-Quantum {CRYSTALS} Algorithms},
+  journal = {IEEE Access},
+  volume  = {12},
+  pages   = {25501-25511},
+  year    = {2024}
+}
+
+@article{dobias2025,
+  author  = {Dobias, Patrik and Malina, Lukas and Hajny, Jan},
+  title   = {Efficient Unified Architecture for Post-Quantum Cryptography: Combining Dilithium and Kyber},
+  journal = {PeerJ Computer Science},
+  volume  = {11},
+  pages   = {e2746},
+  year    = {2025}
+}
+
+@inproceedings{kundi2024,
+  author    = {Kundi, Dur-e-Shahwar and Mera, Jose Maria Bermudo and Strub, Pierre-Yves and Hutter, Michael},
+  title     = {High-Performance {NTT} Hardware Accelerator to Support {ML-KEM} and {ML-DSA}},
+  booktitle = {Proceedings of the 2024 Workshop on Attacks and Solutions in Hardware Security},
+  year      = {2024},
+  pages     = {100-105}
+}
+
+@inproceedings{mandal2024,
+  author    = {Mandal, Sumit and Roy, Debapriya Basu},
+  title     = {{KiD}: A Hardware Design Framework Targeting Unified {NTT} Multiplication for {CRYSTALS-Kyber} and {CRYSTALS-Dilithium} on {FPGA}},
+  booktitle = {2024 37th International Conference on VLSI Design and 2024 23rd International Conference on Embedded Systems (VLSID)},
+  year      = {2024},
+  pages     = {455-460},
+  publisher = {IEEE}
+}
+
+@inproceedings{shrivastava2025,
+  author    = {Shrivastava, Rishabh and Ratnala, Charan Prasad and Puli, Dilip Mohan and Banerjee, Utsav},
+  title     = {A Unified Hardware Accelerator for Fast Fourier Transform and Number Theoretic Transform},
+  booktitle = {ICASSP 2025 - 2025 IEEE International Conference on Acoustics, Speech and Signal Processing},
+  year      = {2025},
+  pages     = {1-5},
+  publisher = {IEEE}
+}
+
+@misc{banerjee2019,
+  author       = {Banerjee, Utsav and Ukyab, Tenzin S. and Chandrakasan, Anantha P.},
+  title        = {Sapphire: A Configurable Crypto-Processor for Post-Quantum Lattice-Based Protocols},
+  year         = {2019},
+  howpublished = {arXiv preprint arXiv:1910.07557}
+}

@@ -1,0 +1,48 @@
+% Shared macros for the report.
+
+% Source-of-information tags.
+\newcommand{\srctag}[1]{\textsf{\footnotesize[#1]}}
+\newcommand{\tagrtl}{\srctag{RTL}}
+\newcommand{\tagspec}{\srctag{SPEC}}
+\newcommand{\taglog}{\srctag{LOG}}
+\newcommand{\tagext}{\srctag{NGOÀI}}
+\newcommand{\tagdoc}{\srctag{HANDOFF}}
+
+% Missing information marker.
+\newcommand{\todo}[1]{\textbf{[CẦN BỔ SUNG: #1]}}
+
+% Cross-references.
+\newcommand{\figref}[1]{Hình~\ref{#1}}
+\newcommand{\tabref}[1]{Bảng~\ref{#1}}
+\newcommand{\chapref}[1]{Chương~\ref{#1}}
+\newcommand{\secref}[1]{Mục~\ref{#1}}
+\newcommand{\algrefx}[1]{Thuật toán~\ref{#1}}
+
+% Identifiers and function names.
+\DeclareRobustCommand{\sig}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\fn}[1]{\texttt{#1}}
+
+% Placeholder for a figure that does not exist yet.
+\newcommand{\figplaceholder}[2]{%
+  \begin{tikzpicture}
+    \node[draw,dashed,minimum width=0.9\linewidth,minimum height=#1,
+          align=center,text width=0.8\linewidth,fill=white]
+      {\textbf{[CẦN BỔ SUNG THÔNG TIN]}\\ #2};
+  \end{tikzpicture}}
+
+% TikZ styles (grayscale only).
+\tikzset{
+  blk/.style={draw,thick,rectangle,rounded corners=1.5pt,align=center,
+              font=\small,minimum height=0.8cm,inner sep=3pt},
+  blkw/.style={blk,fill=white},
+  blkg/.style={blk,fill=white},
+  blkd/.style={blk,dashed,fill=white},
+  scope/.style={draw,very thick,rounded corners=3pt,fill=white,inner sep=8pt},
+  lbl/.style={font=\footnotesize,align=center},
+  arr/.style={-{Stealth[length=2.2mm]},thick},
+  darr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]},thick},
+  darrd/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]},thick,dashed},
+}
+
+% Small unnumbered heading.
+\newcommand{\mini}[1]{\par\medskip\noindent\textbf{#1}\par\nobreak\smallskip\noindent}
