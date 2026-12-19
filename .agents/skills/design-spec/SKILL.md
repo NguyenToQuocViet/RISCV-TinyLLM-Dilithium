@@ -1,6 +1,6 @@
 ---
 name: design-spec
-description: Viết, rút gọn, rà soát, chốt và dựng PDF cho đặc tả thiết kế phần cứng gồm nhiều phần Markdown (ví dụ đặc tả lõi tính toán TinyLLM). Dùng khi người dùng muốn viết hoặc sửa một phần đặc tả, xử lý ghi chú rà soát, chốt một phần, vẽ hình cho đặc tả hoặc dựng bản PDF HCMUT. Không dùng cho báo cáo học thuật (academic-report), slide (academic-slides) hay ghi chú kỹ thuật ngắn (technical-note-pdf).
+description: Viết, rút gọn, rà soát, chốt và dựng PDF cho đặc tả thiết kế phần cứng gồm nhiều phần Markdown (ví dụ đặc tả lõi tính toán TinyLLM). Dùng khi người dùng muốn viết hoặc sửa một phần đặc tả, xử lý ghi chú rà soát, chốt một phần, vẽ hình cho đặc tả hoặc dựng bản PDF HCMUT. Không dùng cho slide (academic-slides) hay ghi chú kỹ thuật ngắn (technical-note-pdf).
 ---
 
 # Đặc tả thiết kế: Markdown để làm việc, PDF để trình bày

@@ -1,6 +1,6 @@
 ---
 name: technical-note-pdf
-description: Tạo PDF ghi chú kỹ thuật ngắn, ít chữ, giải thích chủ yếu bằng sơ đồ (figure-first) từ Markdown, để hiểu và quyết định về thuật toán, vi kiến trúc, quyết định thiết kế hoặc kết quả. Dùng khi người dùng muốn giải thích/hướng dẫn kỹ thuật dưới dạng PDF hoặc "ghi chú để đọc lại"; không dùng cho báo cáo học thuật (academic-report) hay slide (academic-slides).
+description: Tạo PDF ghi chú kỹ thuật ngắn, ít chữ, giải thích chủ yếu bằng sơ đồ (figure-first) từ Markdown, để hiểu và quyết định về thuật toán, vi kiến trúc, quyết định thiết kế hoặc kết quả. Dùng khi người dùng muốn giải thích/hướng dẫn kỹ thuật dưới dạng PDF hoặc "ghi chú để đọc lại"; không dùng cho slide (academic-slides).
 ---
 
 # Ghi chú kỹ thuật dạng PDF, hình là chính
