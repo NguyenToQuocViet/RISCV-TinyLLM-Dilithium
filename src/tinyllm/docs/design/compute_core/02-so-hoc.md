@@ -18,18 +18,18 @@ boundary. RTL phải khớp từng bit với golden tại mọi điểm so sánh
 ngoại lệ nào so với numerical contract. Mọi thay đổi số học về sau phải được đưa
 vào numerical contract thành một phiên bản 2.x trước khi hiện thực.
 
-**DR-02-02** Độ rộng của boundary và datapath cố định lúc tổng hợp. Hệ số nhân–dịch, nội dung
+**DR-02-02** Độ rộng của boundary và datapath cố định lúc tổng hợp. Hệ số requant, nội dung
 ROM và bảng tra được nạp từ DDR, nên có thể đổi mà không cần tổng hợp lại, với
 điều kiện chúng thỏa các giới hạn ở mục 2.3.3 và 2.5.
 
 ## 2.2. Biểu diễn số
 
-Mỗi giá trị thực $v$ được biểu diễn bằng một **mã** nguyên $q$ và một **scale**
-$\delta > 0$, với $v = \delta \cdot q$. Zero-point luôn bằng 0 (numerical
+Mỗi giá trị thực $v$ được biểu diễn bằng một **mã** $q$ (số nguyên sau lượng tử
+hóa) và một **scale** $\delta > 0$, với $v = \delta \cdot q$. Zero-point luôn bằng 0 (numerical
 contract).
 
 - **DR-02-03** Lõi chỉ tính trên mã. Lõi không lưu và không tính scale. Mọi phép đổi scale
-  là một phép nhân–dịch với hệ số đã tính trước trên máy tính.
+  là một phép requant với hệ số đã được tính trước trên máy tính.
 - Signed $b$ bit là số bù hai, miền $[-2^{b-1}, 2^{b-1}-1]$. Unsigned $b$ bit
   có miền $[0, 2^b-1]$.
 - Độ rộng nêu trong đặc tả là độ rộng logic, tức số bit mà datapath phải giữ.
@@ -46,21 +46,21 @@ contract).
 
 : Định dạng boundary. Số boundary đếm trên cả 30 layer.
 
-W và các mã K, V trong KV cache là signed 8 bit. Độ rộng biến nội bộ của
-hàm phi tuyến do khối tính hàm quy định.
+W và các mã K, V trong KV cache là signed 8 bit. Độ rộng các biến nội bộ của
+một hàm phi tuyến được quy định tại khối tính hàm đó.
 
 **DR-02-04** **Đầu vào Linear và LM head** được lưu trong bộ nhớ ở dạng A12 (activation
 signed 12 bit). Dữ liệu đi từ bộ nhớ tới mảng không qua bước đổi scale nào. LM
 head không dùng smoothing.
 
-Với Linear của decoder, smoothing chia mỗi kênh activation vào cho một hệ số
+Với Linear của decoder, smoothing chia mỗi kênh activation đầu vào cho một hệ số
 riêng, còn công cụ đóng gói trên máy tính nhân trước trọng số của kênh đó với
-cùng hệ số. Q, K và V dùng chung một vector smoothing; gate và up dùng chung một
+cùng hệ số này. Q, K và V dùng chung một vector smoothing; gate và up dùng chung một
 vector khác. Lõi không thực hiện phép chia này riêng, vì nó đã được gộp vào hệ
-số nhân–dịch của khối tạo ra A12: gamma của RMSNorm, hệ số context sau PV hoặc
+số requant của khối tạo ra A12: gamma của RMSNorm, hệ số context sau PV hoặc
 hệ số tích của hai nhánh FFN.
 
-## 2.3. Phép tính nền
+## 2.3. Phép tính cơ bản
 
 ### 2.3.1. Làm tròn RNE
 
@@ -78,8 +78,9 @@ $\mathrm{div\_RNE}(n,d)$ được tính theo ba bước sau.
 trái $s$ bit là nhân chính xác với $2^s$. Phép dịch phải số học đơn thuần làm
 tròn xuống nên không thay được $\mathrm{rshift\_RNE}$.
 
-**DR-02-07** Với $n$ signed $W$ bit, $a$ có thể bằng $2^{W-1}$ nên cần $W$ bit không dấu.
-Khi so sánh $2r$ với $d$, giữ đủ bit để biểu diễn $2r$ tới $2(d-1)$.
+**DR-02-07** Với $n$ signed $W$ bit, $a$ có thể bằng $2^{W-1}$, nên $a$ cần $W$ bit không dấu.
+Khi so sánh $2r$ với $d$, phải giữ đủ bit để biểu diễn $2r$ tới giá trị lớn nhất
+$2(d-1)$.
 
 **Dạng hiện thực.** RTL tính $\mathrm{rshift\_RNE}$ trên số bù hai theo công
 thức:
@@ -127,9 +128,9 @@ $\mathrm{sat}_{S8}(-129) = -128$.
   $\mathrm{sat}$ (numerical contract).
 - Trước bão hòa, giá trị phải được giữ đủ độ rộng; không được bỏ bit cao.
 
-### 2.3.3. Nhân–dịch
+### 2.3.3. Requant
 
-**DR-02-10** **Nhân–dịch** (requant) đổi mã từ một scale sang scale khác bằng một hệ số
+**DR-02-10** **Requant** đổi mã từ một scale sang scale khác bằng một hệ số
 nguyên $M$ và một số dịch $s$:
 
 $$
@@ -141,7 +142,7 @@ q M \cdot 2^{-s} & s < 0
 $$
 
 - Tích $qM$ là tích chính xác; không làm tròn tích trước khi dịch.
-- Phép nhân–dịch không tự bão hòa. Bão hòa, nếu có, do bước dùng kết quả quy
+- Phép requant không tự bão hòa. Bão hòa, nếu có, do bước dùng kết quả quy
   định (numerical contract).
 - **DR-02-11** Phép nhân được viết bằng toán tử nhân trong RTL. Công cụ tổng hợp chọn số khối
   DSP48E2 và cách ghép chúng.
@@ -154,10 +155,10 @@ hai lớp hệ số:
 
 | Lớp | $p$ | Mã $M$ | Khoảng $s$ trong bộ hệ số | Dùng cho |
 |----|--|------|-----|---------------|
-| Đổi scale | 16 | Unsigned 16 bit, $[32768, 65535]$ | $1$ … $33$ | Đầu ra mọi Linear và LM head; Q và K sau RoPE; score QK; context, đã gộp smoothing của O; V vào cache; tích hai nhánh FFN, đã gộp smoothing của down; căn hai nhánh residual về thang residual với 8 bit lẻ; embedding |
+| Đổi scale | 16 | Unsigned 16 bit, $[32768, 65535]$ | $1$ … $33$ | Đầu ra mọi Linear và LM head; Q và K sau RoPE; score QK; context, đã gộp smoothing của O; V vào cache; tích hai nhánh FFN, đã gộp smoothing của down; căn hai nhánh residual về scale residual với 8 bit phần lẻ; embedding |
 | Phi tuyến | 24 | Signed 25 bit, $2^{23} \le \lvert M \rvert \le 2^{24} - 1$ | $-6$ … $32$ | RMSNorm (đổi tổng bình phương sang trung bình; nhân gamma, đã gộp smoothing của Linear nhận) |
 
-: Hai lớp hệ số nhân–dịch. Khoảng $s$ trích từ bộ hệ số của bộ tham số nguồn,
+: Hai lớp hệ số requant. Khoảng $s$ trích từ bộ hệ số của bộ tham số nguồn,
 ngày 2026-12-14. Bộ hệ số còn giữ các cặp smoothing $(32768, 15)$ để giữ định
 dạng; các cặp này là phép đồng nhất và lõi không dùng.
 
@@ -169,14 +170,14 @@ dạng; các cặp này là phép đồng nhất và lõi không dùng.
 - Khi $s \ge 1$, độ rộng kết quả theo quy tắc ở mục 2.3.1, với $W$ là độ rộng
   của tích.
 
-**DR-02-14** Mỗi bản nhân–dịch có hai tham số lúc tổng hợp `S_MIN` và `S_MAX`, là khoảng $s$
-mà bản đó nhận. Khoảng này phải chứa khoảng $s$ của mọi hệ số mà bản đó dùng
+**DR-02-14** Mỗi bản requant (một instance của module) có hai tham số lúc tổng hợp `S_MIN`
+và `S_MAX`, là khoảng $s$ mà bản đó nhận. Khoảng này phải chứa khoảng $s$ của mọi hệ số mà bản đó dùng
 trong bộ hệ số.
 
 **DR-02-15** **Mã hóa số dịch.** Trong DDR, $s$ là số bù hai 7 bit. Với bản có số dịch thay
-đổi, khối dùng hệ số đưa vào bản nhân–dịch độ lệch $s'=s-$ `S_MIN`, là số
-unsigned rộng $\lceil\log_2($`S_MAX` $-$ `S_MIN` $+1)\rceil$ bit. Nếu hai cận
-bằng nhau, bản đó không có cổng số dịch. Trước khi dịch, bản nhân–dịch phải khôi
+đổi, khối dùng hệ số không đưa $s$ mà đưa độ lệch $s'=s-$ `S_MIN` vào bản
+requant; $s'$ là số unsigned rộng $\lceil\log_2($`S_MAX` $-$ `S_MIN` $+1)\rceil$ bit. Nếu hai cận
+bằng nhau, bản đó không có cổng số dịch. Trước khi dịch, bản requant phải khôi
 phục $s$ có dấu và xét dấu của nó.
 
 RTL được phép nối dây cố định cho phần dịch không đổi, miễn là bảo toàn mọi bit
@@ -188,16 +189,16 @@ trước khi tính. Toán hạng unsigned phải được thêm một bit 0 ở 
 phép nhân có dấu. Kết quả cắt lát bit phải được ép lại kiểu có dấu nếu nó biểu
 diễn số có dấu.
 
-Riêng trong RMSNorm, $Q_tM_\mu$ và $\mu$ là số không dấu: dùng dịch phải logic,
-và cộng phần làm tròn trên kiểu có thêm một bit nhớ. Quy tắc trả về 0 khi
+Riêng trong RMSNorm, $Q_tM_\mu$ và $\mu$ là số không dấu, nên RTL dùng dịch phải
+logic và cộng phần làm tròn trên độ rộng có thêm một bit nhớ. Quy tắc trả về 0 khi
 $s\ge W$ ở mục 2.3.1 chỉ áp dụng cho số có dấu.
 
 Ví dụ dịch trái, $\mathrm{requant}(100; 40000, -4) = 64.000.000$.
 
-### 2.3.4. Hiện thực các phép tính nền
+### 2.3.4. Hiện thực các phép tính cơ bản
 
-$\mathrm{rshift\_RNE}$, $\mathrm{sat}$ và nhân–dịch là module con không dùng
-bắt tay.
+$\mathrm{rshift\_RNE}$, $\mathrm{sat}$ và requant là các module con dạng pipeline
+có độ trễ cố định, không dùng handshake.
 
 - **DR-02-17** Pipeline không có `ready` và không dừng. Mỗi chu kỳ, module nhận được một bộ
   toán hạng mới và xuất được một kết quả. Trong pipeline có tối đa `LAT` bộ toán
@@ -207,8 +208,7 @@ bắt tay.
 - Phía nhận phải lấy kết quả ngay khi `out_valid = 1` và không tự đếm `LAT`. Khi
   `out_valid = 0`, dữ liệu ra không có nghĩa. Khối chứa module chỉ được cấp toán
   hạng khi bảo đảm phía nhận sẽ lấy được kết quả.
-- **DR-02-18** Bit hiệu lực (valid) tiến một tầng ở mọi cạnh. Reset hoặc `kill` xóa mọi bit
-  hiệu lực; nếu đầu ra là mạch tổ hợp thì cũng phải chặn `out_valid` ở chính
+- **DR-02-18** Bit valid tiến một tầng ở mọi cạnh. Reset hoặc `kill` xóa mọi bit valid; nếu đầu ra là mạch tổ hợp thì cũng phải chặn `out_valid` ở chính
   cạnh đó. Thanh ghi dữ liệu không cần reset và được phép giữ giá trị cũ khi
   tầng không nhận dữ liệu mới.
 - **DR-02-19** Mỗi bản có độ trễ cố định `LAT` bằng số tầng thanh ghi trên đường
@@ -223,7 +223,8 @@ của DSP48E2 (AMD UG579). Được phép đổi thứ tự cộng hoặc chia t
 nếu giữ đủ độ rộng. Không làm tròn hay bão hòa trong lúc cộng dồn.
 
 **DR-02-21** Kết quả logic của phép cộng dồn là S32 (numerical contract). Vì mọi tổng hợp lệ
-đều vừa trong S30, đường xả truyền các bit [29:0] của P dưới dạng số có dấu.
+đều nằm vừa trong S30, đường drain chỉ truyền các bit [29:0] của thanh ghi P,
+dưới dạng số có dấu.
 
 | Phép | Toán hạng | Số tích | Cận của một tích | Cận của tổng | Signed tối thiểu |
 |-----------|-------|------|-----------------|------------------------|-------|
@@ -235,8 +236,8 @@ nếu giữ đủ độ rộng. Không làm tròn hay bão hòa trong lúc cộn
 : Cận cộng dồn, xét trên toàn miền mã của toán hạng.
 
 **DR-02-22** Khi đổi cấu hình, phải kiểm tra $K\cdot 2^{18}<2^{29}$ cho mọi tích vô hướng A12
-× W8 đi qua đường xả S30, với $K$ là số tích. Từ $K=2.048$ trở lên, điều kiện
-này không còn đúng và phải tính lại độ rộng đường xả.
+× W8 đi qua đường drain S30, với $K$ là số tích. Từ $K=2.048$ trở lên, điều kiện
+này không còn đúng và phải tính lại độ rộng đường drain.
 
 **DR-02-23** Toán hạng activation của PV là giá trị mũ $E$ unsigned 8 bit, chưa chuẩn hóa
 (numerical contract). Tổng $S$ các giá trị $E$ của một hàng không vượt
@@ -256,7 +257,7 @@ quan sát được khi hiệu chỉnh. Cận theo miền mã đúng với mọi 
 phụ thuộc dữ liệu nạp từ DDR, công cụ đóng gói phải kiểm tra các điều kiện sau
 trước khi tạo dữ liệu.
 
-- **DR-02-25** $M$ thuộc đúng lớp hệ số và $s$ thuộc khoảng của bản nhân–dịch dùng hệ số đó.
+- **DR-02-25** $M$ thuộc đúng lớp hệ số và $s$ thuộc khoảng của bản requant dùng hệ số đó.
   Hệ số bằng 0 bị từ chối ở mọi trường yêu cầu hệ số chuẩn hóa, kể cả gamma.
   Khoảng giá trị của các số dịch dẫn xuất phải được kiểm tra riêng trên mọi đầu
   vào hợp lệ.
@@ -270,8 +271,7 @@ trước khi tạo dữ liệu.
 
 **DR-02-28** Lõi không phát hiện hay báo lỗi tràn số lúc chạy. Giá trị của toán hạng không
 được làm thay đổi lịch chạy, số bước phát, trạng thái điều khiển hay yêu cầu
-DDR.
-Kiểm tràn số bằng assertion trong mô phỏng.
+DDR. Tràn số được kiểm tra bằng assertion trong mô phỏng.
 
 Nếu dữ liệu nạp vi phạm các ràng buộc trên, kết quả số học không được đem so với
 golden, nhưng lõi vẫn phải chạy đúng số bước, truy cập địa chỉ hợp lệ và không
@@ -281,31 +281,31 @@ như sau.
 - **DR-02-29** Tổng $S$ nằm ngoài $[255,130.560]$ được thay bằng 255 trước khi tìm bit 1 cao
   nhất và chia.
 - **DR-02-30** $\mu=0$ được thay bằng $\varepsilon=10.995.116$ trước khi tìm bit 1 cao nhất.
-- **DR-02-31** Chỉ số bảng và số dịch dẫn xuất được chặn vào miền của bản tương ứng trước khi
-  truy cập bảng, trừ độ lệch, thu hẹp bit hoặc dịch.
+- **DR-02-31** Chỉ số bảng và số dịch dẫn xuất được chặn (clamp) vào miền của bản tương ứng
+  trước mọi bước dùng chúng: truy cập bảng, trừ độ lệch, thu hẹp bit hoặc dịch.
 
 ## 2.6. Boundary và module
 
 ### 2.6.1. Module tạo và module nhận
 
-| Phép xả hoặc khối | Mã tạo ra | Module nhận |
+| Phép drain hoặc khối | Mã tạo ra | Module nhận |
 |----------------------|---------------------------------------------|------------------------------|
 | Khối ghi embedding | `model.embed_tokens.output` (S8) | Vùng residual, rồi khối RMSNorm trước attention và phép cộng residual sau attention của layer 0 |
 | RMSNorm trước attention | `input_layernorm.output` (S12) | Đầu vào chung của Q, K, V |
 | RMSNorm trước FFN | `post_attention_layernorm.output` (S12) | Đầu vào chung của gate, up |
 | RMSNorm cuối | `model.norm.output` (S12) | LM head |
 | Q, K | Đầu ra Q, K (S8) | Khối RoPE |
-| Khối RoPE | Q sau RoPE (S8) | Vùng Q rồi bộ cấp cạnh trái khi QK |
-| Khối RoPE | Mã K (S8), ngoài danh sách boundary | Bộ gom KV, KV cache rồi bộ cấp cạnh trên khi QK |
-| V | Mã V (S8) | Bộ gom KV, KV cache rồi bộ cấp cạnh trên khi PV |
+| Khối RoPE | Q sau RoPE (S8) | Vùng Q rồi bộ cấp activation khi QK |
+| Khối RoPE | Mã K (S8), ngoài danh sách boundary | Bộ gom KV, KV cache rồi bộ cấp trọng số khi QK |
+| V | Mã V (S8) | Bộ gom KV, KV cache rồi bộ cấp trọng số khi PV |
 | QK | Score (S8) | Khối QK, bộ đệm điểm rồi khối tạo E |
-| Khối tạo E | Giá trị mũ $E$ (U8), biến nội bộ của softmax | FIFO E rồi bộ cấp cạnh trái khi PV |
-| PV | Context (S12), sau chuẩn hóa hàng | Bộ đệm activation rồi bộ cấp cạnh trái khi O |
+| Khối tạo E | Giá trị mũ $E$ (U8), biến nội bộ của softmax | FIFO E rồi bộ cấp activation khi PV |
+| PV | Context (S12), sau chuẩn hóa hàng | Bộ đệm activation rồi bộ cấp activation khi O |
 | O, down | Đầu ra O, down (S16) | Khối residual |
 | Khối residual | `residual_after_attention`, `residual_after_ffn` (S16) | Vùng residual, rồi khối RMSNorm và phép cộng residual kế |
 | gate, up | Đầu ra gate, up (S12) | Khối FFN |
-| Khối FFN, khi xả gate | `mlp.silu_output` (S12) | Vùng product, rồi khối FFN khi xả up cùng tile |
-| Khối FFN, khi xả up | `mlp.gate_product` (S12) | Vùng product, rồi bộ cấp cạnh trái khi down |
+| Khối FFN, khi drain gate | `mlp.silu_output` (S12) | Vùng product, rồi khối FFN khi drain up cùng tile |
+| Khối FFN, khi drain up | `mlp.gate_product` (S12) | Vùng product, rồi bộ cấp activation khi down |
 | LM head | `lm_head.output`, logits (S8) | Khối argmax; bộ đệm logits khi lệnh yêu cầu |
 | Khối argmax | Token được chọn (unsigned 16 bit), ngoài danh sách boundary | Cổng token |
 
@@ -318,29 +318,29 @@ như sau.
 |-----|---|------|
 | Toán hạng trọng số vào mảng | W, K, V | Signed 8 bit |
 | Toán hạng activation vào mảng | A12, Q, giá trị mũ $E$ | 12 bit có dấu, đủ chứa A12 signed 12 bit và $E$ unsigned 8 bit |
-| Mảng → hậu xử lý (`drn_data`) | Kết quả cộng dồn của mỗi PE khi xả | Signed 30 bit mỗi làn |
-| Hệ số nhân–dịch khi xả | $M$, $s'$ | Unsigned 16 bit, unsigned 4 bit |
-| Kết quả nhân–dịch khi xả | Mã của boundary | Signed 16 bit |
+| Mảng → hậu xử lý (`drn_data`) | Kết quả cộng dồn của mỗi PE khi drain | Signed 30 bit mỗi làn |
+| Hệ số requant khi drain | $M$, $s'$ | Unsigned 16 bit, unsigned 4 bit |
+| Kết quả requant khi drain | Mã của boundary | Signed 16 bit |
 | Khối hậu xử lý → bộ gom KV | Mã K, mã V | Signed 8 bit |
 | Khối hậu xử lý → bộ đệm activation | Q sau RoPE; context, mã SiLU, tích FFN; residual, mã embedding | Signed 8 bit trong ô 1 byte; signed 12 bit trong ô 2 byte; signed 16 bit và signed 8 bit trong ô 2 byte |
 | Bộ đệm activation → khối residual | Mã residual cũ | Signed 16 bit |
 | Bộ đệm activation $\leftrightarrow$ khối RMSNorm | Mã residual vào; mã A12 ra | Signed 16 bit; signed 12 bit trong ô 2 byte |
-| Thanh ghi chuẩn hóa → làn nhân–dịch | $R$, $k$ của PV | Unsigned 17 bit, unsigned 5 bit |
+| Thanh ghi chuẩn hóa → làn requant | $R$, $k$ của PV | Unsigned 17 bit, unsigned 5 bit |
 | Bộ đệm activation → khối FFN | Mã SiLU | Signed 12 bit |
 | Bảng SiLU → khối FFN | Mã SiLU | Signed 12 bit |
 | Khối argmax → cổng token, bộ đệm logits | Token ID; logit | Unsigned 16 bit; signed 8 bit |
 
-: **DR-02-33** Độ rộng logic ở các cổng datapath của matmul engine và đường xả.
+: **DR-02-33** Độ rộng logic ở các cổng datapath của matmul engine và đường drain.
 
-### 2.6.3. Bản phép tính nền
+### 2.6.3. Bản phép tính cơ bản
 
 | Bản | Khối | Số bản sao | `S_MIN` | `S_MAX` | Throughput mỗi bản |
 |----|-----|--|--|--|---|
-| Nhân–dịch khi xả | Khối hậu xử lý | 9 | 18 | 33 | Một kết quả mỗi chu kỳ |
-| Bão hòa về S8, S12, S16 khi xả | Khối hậu xử lý | 9 | — | — | Một kết quả mỗi chu kỳ |
-| Chuẩn hóa hàng của PV | Làn nhân–dịch | 9 | 12 | 21 | Một kết quả mỗi chu kỳ |
+| Requant khi drain | Khối hậu xử lý | 9 | 18 | 33 | Một kết quả mỗi chu kỳ |
+| Bão hòa về S8, S12, S16 khi drain | Khối hậu xử lý | 9 | — | — | Một kết quả mỗi chu kỳ |
+| Chuẩn hóa hàng của PV | Làn requant | 9 | 12 | 21 | Một kết quả mỗi chu kỳ |
 | Chia RNE cho 32.767 | Khối RoPE | 1 | — | — | Một kết quả mỗi chu kỳ |
-| Nhân–dịch sau RoPE | Khối RoPE | 1 | 15 | 16 | Một kết quả mỗi chu kỳ |
+| Requant sau RoPE | Khối RoPE | 1 | 15 | 16 | Một kết quả mỗi chu kỳ |
 | Bão hòa về S8 sau RoPE | Khối RoPE | 1 | — | — | Một kết quả mỗi chu kỳ |
 | Chia tạo $R$ | Bộ chia | 1 | — | — | Một $S$ mỗi chu kỳ |
 | Căn nhánh trái residual | Khối residual | 9 | 1 | 15 | Một kết quả mỗi chu kỳ |
@@ -351,9 +351,9 @@ như sau.
 | Nội suy R192 | Khối RMSNorm | 1 | 10 | 10 | Một token mỗi chu kỳ |
 | Nhân gamma | Khối RMSNorm | 9 | 20 | 60 | Một kết quả mỗi chu kỳ |
 | Bão hòa về S12 sau RMSNorm | Khối RMSNorm | 9 | — | — | Một kết quả mỗi chu kỳ |
-| Nhân–dịch tích FFN | Khối FFN | 2 | 20 | 27 | Một kết quả mỗi chu kỳ |
+| Requant tích FFN | Khối FFN | 2 | 20 | 27 | Một kết quả mỗi chu kỳ |
 | Bão hòa về S12 sau tích FFN | Khối FFN | 2 | — | — | Một kết quả mỗi chu kỳ |
-| Nhân–dịch embedding | Khối ghi embedding | 1 | 15 | 18 | Một kết quả mỗi chu kỳ |
+| Requant embedding | Khối ghi embedding | 1 | 15 | 18 | Một kết quả mỗi chu kỳ |
 | Bão hòa về S8 sau embedding | Khối ghi embedding | 1 | — | — | Một kết quả mỗi chu kỳ |
 
-: **DR-02-34** Các bản phép tính nền. Khối argmax chỉ so sánh, không dùng bản nào.
+: **DR-02-34** Các bản phép tính cơ bản. Khối argmax chỉ so sánh, không dùng bản nào.

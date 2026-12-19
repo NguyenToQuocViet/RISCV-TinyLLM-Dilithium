@@ -19,8 +19,8 @@
   \tlbar{bk}{12.6}{0}{15.4}{PV$(t + 1)$}
 
   \node[rl] at (-0.2,-1.075) {Khối QK};
-  \tlbar{bh}{0.6}{-0.8}{3.6}{xả QK$(t)$, tìm max}
-  \tlbar{bh}{9.4}{-0.8}{12.4}{xả QK$(t + 1)$}
+  \tlbar{bh}{0.6}{-0.8}{3.6}{drain QK$(t)$, tìm max}
+  \tlbar{bh}{9.4}{-0.8}{12.4}{drain QK$(t + 1)$}
 
   \node[rl] at (-0.2,-1.875) {Bộ đệm điểm};
   \tlbar{bm}{0.6}{-1.6}{6.5}{giữ hàng $t$}
@@ -34,11 +34,11 @@
   \tlbar{bk}{6.5}{-3.2}{7.5}{$(R, k)$}
   \tlbar{bk}{15.3}{-3.2}{16.3}{$(R, k)$}
 
-  \node[rl] at (-0.2,-4.275) {Xả PV};
+  \node[rl] at (-0.2,-4.275) {Drain PV};
   \tlbar{bw}{6.9}{-4.0}{7.5}{}
-  \tlbar{bh}{7.5}{-4.0}{9.3}{xả PV$(t)$}
+  \tlbar{bh}{7.5}{-4.0}{9.3}{drain PV$(t)$}
   \tlbar{bh}{16.3}{-4.0}{18.1}{PV$(t{+}1)$}
 
   \draw[ctl] (3.6,-1.35) -- (3.7,-2.4);
-  \node[sub, anchor=west] at (0,-4.95) {Ô trắng là lúc chờ dữ liệu. Mục xả PV$(t)$ đứng trong FIFO xả tới khi có $(R, k)$ của token $t$.};
+  \node[sub, anchor=west] at (0,-4.95) {Ô trắng là lúc chờ dữ liệu. Entry drain PV$(t)$ đứng trong FIFO drain tới khi có $(R, k)$ của token $t$.};
 \end{tikzpicture}

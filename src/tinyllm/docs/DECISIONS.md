@@ -113,7 +113,7 @@ Ngưỡng và protocol theo [PTQ plan](../quantize/plans/ptq_plan.md).
 
 Ngày 2026-12-15, chủ thiết kế TinyLLM xác nhận mốc chốt chính thức là sau khi kiểm thử Chặng 6 đạt. Trước khi chốt, đối chiếu đặc tả với RTL đã kiểm từ từng khối, một decoder layer đến toàn lõi theo [Chặng 5](PLAN.md#5-viết-rtl-và-kiểm-tra-từng-khối) và [Chặng 6](PLAN.md#6-ghép-và-kiểm-tra-toàn-bộ-tinyllm). Nếu phát hiện điểm cần sửa, cập nhật đặc tả và các phép kiểm liên quan, rồi chạy lại các ca bị ảnh hưởng.
 
-Trong Chặng 5–6, dùng pipeline mặc định theo [DR-02-19](design/compute_core/02-so-hoc.md#234-hiện-thực-các-phép-tính-nền) và tuân thủ các cận độ trễ và FIFO. Quy tắc này thay cách chọn `LAT` theo số tầng tối thiểu đạt 300 MHz khi tổng hợp ở bản Chặng 4. Dùng timing OOC để báo cáo và chẩn đoán. Chỉ xem xét thêm tầng để cải thiện timing khi kết quả sau đặt và định tuyến trên VCU118 không đạt yêu cầu. Mục tiêu xung và các giả định S1–S6 giữ theo đặc tả.
+Trong Chặng 5–6, dùng pipeline mặc định theo [DR-02-19](design/compute_core/02-so-hoc.md#234-hiện-thực-các-phép-tính-cơ-bản) và tuân thủ các cận độ trễ và FIFO. Quy tắc này thay cách chọn `LAT` theo số tầng tối thiểu đạt 300 MHz khi tổng hợp ở bản Chặng 4. Dùng timing OOC để báo cáo và chẩn đoán. Chỉ xem xét thêm tầng để cải thiện timing khi kết quả sau đặt và định tuyến trên VCU118 không đạt yêu cầu. Mục tiêu xung và các giả định S1–S6 giữ theo đặc tả.
 
 Thiết kế dùng SmolLM2-135M theo [số học v2.0 đã đóng băng](design/numerical_contract.md). Mỗi lệnh xử lý một lượt, giữ tiền tố KV trên chip, trả token theo greedy argmax và cho phép ghi logits cuối. Firmware điều khiển vòng sinh. Ranh giới và mục tiêu hiệu năng theo [mục 0.4](design/compute_core/00-ranh-gioi.md#04-quyết-định-ranh-giới-do-tinyllm-chốt).
 

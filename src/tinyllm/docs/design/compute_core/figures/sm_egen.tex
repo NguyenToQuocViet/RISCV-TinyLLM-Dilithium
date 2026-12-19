@@ -1,6 +1,6 @@
 % Khối tạo E và bộ chia của softmax (phần 6, mục 6.10.2 và 6.10.3). Mỗi chu kỳ đọc
-% điểm của một key, tra 9 bảng mũ, đẩy 9 giá trị E sang bộ cấp cạnh trái của PV và
-% cộng dồn S; cuối hàng, bộ chia tạo (R, k) cho làn xả PV.
+% điểm của một key, tra 9 bảng mũ, đẩy 9 giá trị E sang bộ cấp activation của PV và
+% cộng dồn S; cuối hàng, bộ chia tạo (R, k) cho làn drain PV.
 \begin{tikzpicture}[x=1cm, y=1cm,
   w/.style={minimum height=10mm, minimum width=24mm},
   ta/.style={arr, draw=accentteal!85!black},
@@ -18,7 +18,7 @@
   % ---- Hàng 2: tra bảng mũ, đẩy E
   \node[hot, w, align=left] (lu) at (10.6,-1.9) {Bảng mũ $T_h$, 9 bảng $128 \times$ U8\\$E_h = T_h[d_h]$ nếu $d_h < 128$\\ngược lại $E_h = 0$};
   \node[mem, w] (ff) at (6.2,-1.9) {FIFO E\\$32 \times 9 \times$ U8};
-  \node[ext, w] (lf) at (2.4,-1.9) {Bộ cấp cạnh trái\\của PV};
+  \node[ext, w] (lf) at (2.4,-1.9) {Bộ cấp activation\\của PV};
   \node[sub, align=left, anchor=west] (src) at (12.0,-3.05) {nạp từ bộ đệm\\hệ số layer};
   \draw[arr] (df) -- (lu);
   \draw[ta] (lu) -- node[lbl, below] {$E$} (ff);
@@ -34,5 +34,5 @@
   \draw[arr] (ac) -- (hd);
   \draw[arr] (hd) -- (dv);
   \draw[arr] (dv) -- (rk);
-  \draw[arr] (rk.south) -- ++(0,-0.55) node[lbl, below] {làn xả PV};
+  \draw[arr] (rk.south) -- ++(0,-0.55) node[lbl, below] {làn drain PV};
 \end{tikzpicture}

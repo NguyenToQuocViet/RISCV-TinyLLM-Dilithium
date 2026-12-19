@@ -1,6 +1,6 @@
 % Attention trong một layer (phần 6, mục 6.7). Hàng trên: chiếu Q, K, V; RoPE là
 % khối theo phép của Q, K. Hai hàng dưới: mỗi token chạy QK rồi PV; khối QK tìm max,
-% khối tạo E cấp giá trị mũ cho PV, bộ chia tạo (R, k) cho làn xả PV.
+% khối tạo E cấp giá trị mũ cho PV, bộ chia tạo (R, k) cho làn drain PV.
 \begin{tikzpicture}[x=1cm, y=1cm,
   w/.style={minimum width=20mm, minimum height=10mm},
   oa/.style={arr, draw=accentamber!85!black},
@@ -9,7 +9,7 @@
   % ---- Hàng 1: chiếu Q, K, V
   \node[sub, anchor=west] at (-1.0,1.0) {Chiếu Q, K, V: mỗi layer một lần};
   \node[blk, w] (mmA) at (0,0) {Mảng\\Q, K, V};
-  \node[blk, w] (rqA) at (2.7,0) {Nhân–dịch\\bão hòa S8};
+  \node[blk, w] (rqA) at (2.7,0) {Requant\\bão hòa S8};
   \node[hot, w] (rope) at (5.4,0) {Khối RoPE\\(6.9)};
   \node[mem, w] (qreg) at (8.1,0) {Bộ đệm\\activation: Q};
   \node[mem, w] (gom) at (8.1,-1.35) {Bộ gom KV};
@@ -24,7 +24,7 @@
   % ---- Hàng 2: QK của token t
   \node[sub, anchor=west] at (-1.0,-2.35) {Mỗi token $t \in J$: QK$(t)$ rồi PV$(t)$};
   \node[blk, w] (mmB) at (0,-3.3) {Mảng: QK$(t)$\\Q, K};
-  \node[blk, w] (rqB) at (2.7,-3.3) {Nhân–dịch\\bão hòa S8};
+  \node[blk, w] (rqB) at (2.7,-3.3) {Requant\\bão hòa S8};
   \node[hot, w] (qkb) at (5.4,-3.3) {Khối QK\\(6.10.1)};
   \node[mem, w] (sb) at (8.1,-3.3) {Bộ đệm điểm\\$512 \times 9$ điểm};
   \node[hot, w] (eg) at (10.8,-3.3) {Khối tạo E\\(6.10.2)};
@@ -35,9 +35,9 @@
   \node[sub, anchor=north] at (0,-3.95) {Q từ vùng Q,\\K từ KV cache};
 
   % ---- Hàng 3: PV của token t
-  \node[blk, w] (lf) at (10.8,-5.75) {Bộ cấp\\cạnh trái};
+  \node[blk, w] (lf) at (10.8,-5.75) {Bộ cấp\\activation};
   \node[blk, w] (mmC) at (8.1,-5.75) {Mảng: PV$(t)$\\E, V};
-  \node[hot, w] (rqC) at (5.4,-5.75) {Làn xả PV\\(6.2.4)};
+  \node[hot, w] (rqC) at (5.4,-5.75) {Làn drain PV\\(6.2.4)};
   \node[mem, w] (ctx) at (2.7,-5.75) {Bộ đệm\\activation: context};
   \node[blk, w] (div) at (13.4,-4.5) {Bộ chia\\(6.10.3)};
   \draw[ta] (eg) -- node[lbl, right] {$E$} (lf);

@@ -1,5 +1,5 @@
 % Đường quay của khối RoPE cho một làn (phần 6, mục 6.9.3 và 6.9.4): ba tích,
-% chia đúng cho 32767 có làm tròn RNE, rồi đổi thang về S8 theo hệ số của head.
+% chia đúng cho 32767 có làm tròn RNE, rồi đổi scale về S8 theo hệ số của head.
 \begin{tikzpicture}[x=1cm, y=1cm,
   w/.style={minimum height=10mm},
 ]
@@ -21,7 +21,7 @@
   \draw[arr] (n1.east) -| node[lbl, pos=0.25, above] {$P_0$ (S24)} ([xshift=-3mm]ad.north);
   \draw[arr] (n3.east) -| node[lbl, pos=0.25, below] {$P_1, P_2$ (S24)} ([xshift=-3mm]ad.south);
 
-  % ---- chia và đổi thang
+  % ---- chia và đổi scale
   \node[hot, w, align=left] (dv) at (9.6,-3.9) {Chia cho 32767, RNE\\$h = |n| \gg 15$\\$z = (|n| \bmod 2^{15}) + h$\\$|r| = h + [z \ge 16384]$};
   \node[blk, w] (n4) at (5.6,-3.9) {N4: $r\,M_h$ (S25)};
   \node[blk, w] (sh) at (2.2,-3.9) {$\mathrm{rshift\_RNE}(\cdot,\ s_h)$\\$\mathrm{sat}_{S8}$};
@@ -30,5 +30,5 @@
   \draw[arr] (dv) -- node[lbl, above] {$r$ (S10)} (n4);
   \draw[arr] (n4) -- (sh);
   \draw[arr] (co) -- (n4);
-  \draw[arr] (sh.south) -- ++(0,-0.55) node[lbl, below, align=center] {$y_0, y_1$ (S8): chiều vật lý\\$2j$ và $2j + 1$ của mục ra};
+  \draw[arr] (sh.south) -- ++(0,-0.55) node[lbl, below, align=center] {$y_0, y_1$ (S8): chiều vật lý\\$2j$ và $2j + 1$ của entry ra};
 \end{tikzpicture}

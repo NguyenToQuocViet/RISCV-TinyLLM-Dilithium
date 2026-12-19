@@ -7,10 +7,10 @@
   oa/.style={arr, draw=accentamber!85!black},
   ta/.style={arr, draw=accentteal!85!black},
 ]
-  % ---- Hàng 1: cộng residual khi xả O, down
-  \node[sub, anchor=west] at (-1.0,1.0) {Khi xả O hoặc down};
+  % ---- Hàng 1: cộng residual khi drain O, down
+  \node[sub, anchor=west] at (-1.0,1.0) {Khi drain O hoặc down};
   \node[blk, w] (mm) at (0,0) {Mảng\\O, down};
-  \node[blk, w] (rq) at (2.7,0) {Nhân–dịch\\bão hòa S16};
+  \node[blk, w] (rq) at (2.7,0) {Requant\\bão hòa S16};
   \node[hot, w] (res) at (5.4,0) {Khối residual\\(6.11)};
   \node[mem, w] (rreg) at (10.8,0) {Bộ đệm activation:\\vùng residual};
   \node[mem, w] (sq) at (5.4,-1.6) {Bảng tổng\\bình phương};
@@ -28,7 +28,7 @@
   \node[hot, w] (s2) at (10.8,-3.6) {RMSNorm bước 2\\(6.12.2)};
   \node[mem, w] (gam) at (13.5,-3.6) {Gamma\\đã gộp};
   \node[mem, w] (lin) at (10.8,-5.2) {Bộ đệm activation:\\vùng đầu vào Linear};
-  \node[blk, w] (lf) at (13.5,-5.2) {Bộ cấp\\cạnh trái};
+  \node[blk, w] (lf) at (13.5,-5.2) {Bộ cấp\\activation};
   \draw[ta] (sq) -- node[lbl, right] {$Q_t$} (s1);
   \draw[ta] (r192) -- (s1);
   \draw[oa] (s1) -- (uk);

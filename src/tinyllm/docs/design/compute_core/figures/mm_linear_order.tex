@@ -1,5 +1,5 @@
 % Thứ tự vòng lặp của một Linear khi prefill (phần 4, mục 4.8.1): tile đầu ra ở
-% ngoài, khối 9 token ở trong; tile W được giữ trong bộ đệm nạp trước và đọc lại
+% ngoài, khối 9 token ở trong; tile W được giữ trong bộ đệm trọng số và đọc lại
 % cho mọi khối token, trong lúc tile kế tiếp được nạp từ DDR.
 \begin{tikzpicture}[x=1cm, y=1cm,
   seg/.style={draw=hcmutdark, fill=hcmutblue!18, line width=0.5pt},
@@ -9,7 +9,7 @@
   brc/.style={decorate, decoration={brace, amplitude=3pt}, draw=hcmutdark, line width=0.5pt},
 ]
   \node[lbl, anchor=east] at (-0.2,0) {mảng};
-  \node[lbl, anchor=east] at (-0.2,-1.0) {bộ đệm\\nạp trước};
+  \node[lbl, anchor=east] at (-0.2,-1.0) {bộ đệm\\trọng số};
   \node[lbl, anchor=east] at (-0.2,-2.1) {DDR};
   % hai tile, mỗi tile 5 đoạn khối token
   \foreach \tx/\tj/\rows in {0/0/0--63, 5.6/1/64--127} {

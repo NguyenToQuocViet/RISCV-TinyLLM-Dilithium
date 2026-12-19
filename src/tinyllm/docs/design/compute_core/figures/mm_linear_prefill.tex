@@ -57,7 +57,7 @@
       \pgfmathsetmacro{\yy}{-(\g*3)*0.42-\g*0.34+0.17}
       \node[mmmux, anchor=west] at (3.55,\yy) {bộ chọn nhóm $\g$: lấy từ nhóm trên};
     }
-    % nhãn nhóm
+    % tag nhóm
     \foreach \g in {0,1,2} {
       \pgfmathsetmacro{\yy}{-(\g*3+1)*0.42-\g*0.34-0.18}
       \draw[neutralgray, line width=0.5pt] (3.45,\yy+0.55) -- (3.45,\yy-0.55);
@@ -72,12 +72,12 @@
     \node[mmlbl, text=accentteal!85!black, anchor=east] at (-0.6,-0.18) {$X[9i,\ k]$};
     \node[mmlbl, text=accentteal!85!black, anchor=east] at (-0.6,{-8*0.42-2*0.34-0.18}) {$X[9i + 8,\ k]$};
     \node[mmlbl, text=accentteal!85!black, anchor=east] at (-0.6,{-4*0.42-0.34-0.18}) {$X[9i + m,\ k]$};
-    % nhãn cột
+    % tag cột
     \node[mmsub] at (0.18,{-9*0.42-2*0.34-0.25}) {$n = 0$};
     \node[mmsub] at (2.96,{-9*0.42-2*0.34-0.25}) {63};
-    % xả
+    % drain
     \draw[mmoarr] (1.6,{-9*0.42-2*0.34-0.5}) -- (1.6,{-9*0.42-2*0.34-0.95});
     \node[mmlbl, text=accentamber!85!black, anchor=north] at (1.6,{-9*0.42-2*0.34-0.95})
-      {sau $K$ chu kỳ: xả tile $9 \times 64$, $Y[9i + m,\ 64j + n]$};
+      {sau $K$ chu kỳ: drain tile $9 \times 64$, $Y[9i + m,\ 64j + n]$};
   \end{scope}
 \end{tikzpicture}

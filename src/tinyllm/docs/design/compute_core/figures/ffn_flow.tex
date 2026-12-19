@@ -1,26 +1,26 @@
-% Khối FFN (phần 6, mục 6.13). Hàng trên: xả gate tile j, tra bảng SiLU và ghi mã
-% SiLU vào vùng product. Hàng dưới: xả up tile j, đọc lại mã SiLU qua cổng B, nhân
-% với up, nhân–dịch bằng hệ số tích và ghi đè tích vào cùng phần tử. Down đọc tích.
+% Khối FFN (phần 6, mục 6.13). Hàng trên: drain gate tile j, tra bảng SiLU và ghi mã
+% SiLU vào vùng product. Hàng dưới: drain up tile j, đọc lại mã SiLU qua cổng B, nhân
+% với up, requant bằng hệ số tích và ghi đè tích vào cùng phần tử. Down đọc tích.
 \begin{tikzpicture}[x=1cm, y=1cm,
   w/.style={minimum width=20mm, minimum height=10mm},
   oa/.style={arr, draw=accentamber!85!black},
   ta/.style={arr, draw=accentteal!85!black},
 ]
-  % ---- Hàng 1: xả gate
-  \node[sub, anchor=west] at (-1.0,1.0) {Khi xả gate tile $j$};
+  % ---- Hàng 1: drain gate
+  \node[sub, anchor=west] at (-1.0,1.0) {Khi drain gate tile $j$};
   \node[blk, w] (mm1) at (0,0) {Mảng\\gate};
-  \node[blk, w] (rq1) at (2.7,0) {Nhân–dịch\\bão hòa S12};
+  \node[blk, w] (rq1) at (2.7,0) {Requant\\bão hòa S12};
   \node[hot, w] (ffn1) at (5.4,0) {Khối FFN\\tra SiLU};
   \node[mem, w] (silu) at (8.4,1.4) {Bảng SiLU\\nửa $\ell \bmod 2$};
   \draw[oa] (mm1) -- (rq1);
   \draw[oa] (rq1) -- node[lbl, above] {$q_g$} (ffn1);
   \draw[ta] (silu.west) -| node[lbl, pos=0.25, above] {$\sigma$} (ffn1.north);
 
-  % ---- Hàng 2: xả up
-  \node[sub, anchor=west] at (-1.0,-1.6) {Khi xả up tile $j$};
+  % ---- Hàng 2: drain up
+  \node[sub, anchor=west] at (-1.0,-1.6) {Khi drain up tile $j$};
   \node[blk, w] (mm2) at (0,-2.6) {Mảng\\up};
-  \node[blk, w] (rq2) at (2.7,-2.6) {Nhân–dịch\\bão hòa S12};
-  \node[hot, w] (ffn2) at (5.4,-2.6) {Khối FFN\\$\sigma q_u$, nhân–dịch};
+  \node[blk, w] (rq2) at (2.7,-2.6) {Requant\\bão hòa S12};
+  \node[hot, w] (ffn2) at (5.4,-2.6) {Khối FFN\\$\sigma q_u$, requant};
   \node[mem, w] (pc) at (5.4,-4.2) {Hệ số tích\\$(M_k, s_k)$};
   \draw[oa] (mm2) -- (rq2);
   \draw[oa] (rq2) -- node[lbl, above] {$q_u$} (ffn2);
@@ -28,7 +28,7 @@
 
   % ---- Vùng product và down
   \node[mem, w] (prod) at (9.9,-1.3) {Bộ đệm activation:\\vùng product};
-  \node[blk, w] (lf) at (13.4,-1.3) {Bộ cấp\\cạnh trái, down};
+  \node[blk, w] (lf) at (13.4,-1.3) {Bộ cấp\\activation, down};
   \draw[oa] (ffn1.east) -| node[lbl, pos=0.25, above] {$\sigma$, cổng B} (prod.north);
   \draw[ta] ([xshift=-3mm]prod.south) |- node[lbl, pos=0.75, above] {$\sigma$, cổng B} ([yshift=2mm]ffn2.east);
   \draw[oa] ([yshift=-2mm]ffn2.east) -| node[lbl, pos=0.25, below] {$y$, cổng B} ([xshift=3mm]prod.south);

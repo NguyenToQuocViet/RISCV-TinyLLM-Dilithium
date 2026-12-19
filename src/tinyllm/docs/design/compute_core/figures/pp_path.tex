@@ -1,4 +1,4 @@
-% Đường hậu xử lý (phần 6, mục 6.1): FIFO xả, lấy mục, nhân–dịch và bão hòa
+% Đường hậu xử lý (phần 6, mục 6.1): FIFO drain, lấy mục, requant và bão hòa
 % 9 làn, điểm quan sát, khối theo phép, bộ đệm ra, chọn đích; nguồn hệ số ở trên,
 % gồm thanh ghi head và residual và hệ số chuẩn hóa (R, k) của PV.
 \begin{tikzpicture}[x=1cm, y=1cm,
@@ -6,12 +6,12 @@
   ca/.style={arr, draw=accentteal!85!black},
 ]
   % ---- hàng chính
-  \node[ext, minimum height=1.1cm] (fifo) at (0,0) {FIFO xả};
-  \node[blk, minimum height=1.1cm] (take) at (2.7,0) {lấy mục\\địa chỉ hệ số};
-  \node[blk, minimum height=1.1cm] (rq) at (5.7,0) {nhân–dịch\\bão hòa\\9 làn};
+  \node[ext, minimum height=1.1cm] (fifo) at (0,0) {FIFO drain};
+  \node[blk, minimum height=1.1cm] (take) at (2.7,0) {lấy entry\\địa chỉ hệ số};
+  \node[blk, minimum height=1.1cm] (rq) at (5.7,0) {requant\\bão hòa\\9 làn};
   \node[ext, minimum height=1.1cm] (slot) at (9.3,0) {khối\\theo phép};
-  \node[mem, minimum height=1.1cm] (out) at (12.0,0) {bộ đệm ra\\32 mục};
-  \draw[oa] (fifo) -- node[above, lbl, font=\scriptsize] {mục} (take);
+  \node[mem, minimum height=1.1cm] (out) at (12.0,0) {bộ đệm ra\\32 entry};
+  \draw[oa] (fifo) -- node[above, lbl, font=\scriptsize] {entry} (take);
   \draw[oa] (take) -- node[above, lbl, font=\scriptsize] {30 bit} (rq);
   \draw[oa] (rq) -- node[above, lbl, font=\scriptsize, pos=0.3] {16 bit} (slot);
   \draw[oa] (slot) -- (out);

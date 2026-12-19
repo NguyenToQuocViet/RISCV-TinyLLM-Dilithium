@@ -9,13 +9,14 @@ ngay_chot:
 
 ![Sơ đồ khối của lõi. Khối xanh lục là các nhóm bộ nhớ thuộc khối bộ nhớ trên chip. Nét liền là đường dữ liệu; nét đứt là đường điều khiển (cấu hình, bắt đầu, báo xong, báo lỗi). Hình chỉ vẽ các đường chính.](figures/build/so_do_khoi_loi.svg)
 
-**DR-01-01** Matmul engine nhận hai toán hạng, tính và xả các tổng đã cộng xong sang khối hậu
-xử lý. [Bộ nhớ trên chip](03-du-lieu-bo-nho.md#32-bộ-nhớ-trên-chip) gồm bộ đệm
-nạp trước, bộ đệm activation, KV cache và nhóm hệ số, bảng tra.
+**DR-01-01** Matmul engine nhận hai toán hạng, tính tích ma trận, rồi **drain** (đẩy ra) các
+tổng đã cộng xong sang khối hậu xử lý.
+[Bộ nhớ trên chip](03-du-lieu-bo-nho.md#32-bộ-nhớ-trên-chip) gồm bộ đệm trọng
+số, bộ đệm activation, KV cache và nhóm hệ số, bảng tra.
 
 | Phép | Toán hạng activation | Toán hạng trọng số |
 |---|---|---|
-| Linear, LM head | Đầu vào của phép | W từ bộ đệm nạp trước |
+| Linear, LM head | Đầu vào của phép | W từ bộ đệm trọng số |
 | QK | Q | K từ KV cache |
 | PV | Giá trị mũ $E$ của softmax | V từ KV cache |
 
@@ -28,7 +29,7 @@ contract.
 
 - DMA phát các yêu cầu trên [cổng bộ nhớ ngoài của lõi](05-dma.md#51-cấu-trúc).
 - **DR-01-03** Đích của dữ liệu đọc từ DDR là bộ nhớ trên chip hoặc bộ điều phối.
-  Bộ điều phối nhận các từ của bảng mô tả model qua bộ đệm chuyển độ rộng của DMA.
+  Bộ điều phối nhận các từ của bảng mô tả model qua FIFO chuyển độ rộng của DMA.
 - **DR-01-04** Dữ liệu ghi ra DDR được DMA lấy từ bộ nhớ trên chip.
 - **DR-01-05** Mọi kết quả của matmul engine đi qua khối hậu xử lý trước khi được lưu hoặc
   dùng tiếp.
@@ -37,15 +38,15 @@ contract.
 
 | Đường | Đi qua | Ghi chú |
 |-------|----------------|-----------------|
-| Trọng số | Cổng bộ nhớ → DMA → bộ đệm nạp trước → matmul engine | W của Linear và LM head |
+| Trọng số | Cổng bộ nhớ → DMA → bộ đệm trọng số → matmul engine | W của Linear và LM head |
 | Hàng embedding | Cổng bộ nhớ → DMA → bộ nhớ trên chip → khối hậu xử lý → bộ đệm activation | Hàng của token vào, trong bộ mã W dùng chung với LM head |
 | Activation | Bộ đệm activation → matmul engine | Đầu vào Linear và LM head, Q |
 | Giá trị mũ $E$ | Khối hậu xử lý → matmul engine | Toán hạng của PV, tạo từ điểm QK |
-| Kết quả xả | Matmul engine → khối hậu xử lý → đích theo phép | Q, context của PV, residual và kết quả hai nhánh FFN vào bộ đệm activation. K, V vào bộ gom KV. Điểm QK vào bộ đệm điểm. Logits từ LM head vào khối argmax, và vào bộ đệm logits khi lệnh yêu cầu ghi logits |
+| Kết quả drain | Matmul engine → khối hậu xử lý → đích theo phép | Q, context của PV, residual và kết quả hai nhánh FFN vào bộ đệm activation. K, V vào bộ gom KV. Điểm QK vào bộ đệm điểm. Logits từ LM head vào khối argmax, và vào bộ đệm logits khi lệnh yêu cầu ghi logits |
 | Residual | Bộ đệm activation → khối hậu xử lý → bộ đệm activation | Khối hậu xử lý cộng residual với đầu ra O hoặc down rồi ghi lại |
 | RMSNorm | Bộ đệm activation → khối hậu xử lý → bộ đệm activation | Khối RMSNorm đọc vùng residual và ghi đầu vào của Q, K, V, gate, up và LM head |
 | K, V | Khối hậu xử lý → KV cache → matmul engine | K và V của token mới, 8 bit (numerical contract); K đã qua RoPE |
-| Hệ số và bảng tra | Cổng bộ nhớ → DMA → nhóm hệ số và bảng tra → khối dùng hệ số | Hệ số nhân–dịch, RoPE, softmax, RMSNorm, SiLU |
+| Hệ số và bảng tra | Cổng bộ nhớ → DMA → nhóm hệ số và bảng tra → khối dùng hệ số | Hệ số requant, RoPE, softmax, RMSNorm, SiLU |
 | Bảng mô tả model | Cổng bộ nhớ → DMA → bộ điều phối | Đọc khi lệnh có `cmd_load_desc = 1` |
 | Token vào | Cổng token → bộ điều phối → DMA | Bộ điều phối kiểm tra ID; DMA đọc hàng embedding của token |
 | Token ra | Khối hậu xử lý → cổng token | Kết quả argmax của vị trí cuối của lượt |
@@ -58,10 +59,10 @@ contract.
 - **DR-01-06** Bộ điều phối nhận lệnh từ cổng lệnh và đưa trạng thái, mã lỗi ra cổng trạng
   thái.
 - Bộ điều phối gửi cấu hình và lệnh bắt đầu cho DMA, matmul engine và khối hậu
-  xử lý. Các khối ghi dữ liệu báo về bộ điều phối khi đã ghi xong.
+  xử lý. Mỗi khối ghi dữ liệu báo về bộ điều phối khi đã ghi xong.
 - Bộ điều phối kiểm tra lệnh, bảng mô tả model và token ID. DMA phát hiện lỗi
   phản hồi bộ nhớ và báo cho bộ điều phối.
-- Kiểm [tràn số học](02-so-hoc.md#25-cận-và-tràn-số) trong mô phỏng.
+- [Tràn số học](02-so-hoc.md#25-cận-và-tràn-số) được kiểm tra bằng mô phỏng.
 
 ## 1.3. Tham số toàn cục
 
@@ -69,13 +70,13 @@ contract.
 
 | Tên | Ký hiệu | Ý nghĩa | Giá trị | Khoảng hợp lệ |
 |-----------------------|----------|------------------------|--------------|------------------------|
-| `ARR_ROWS` | $M$ | Số hàng của mảng nhân–cộng trong matmul engine | 9 | $G \cdot R$ |
-| `ARR_COLS` | $N$ | Số cột của mảng nhân–cộng | 64 | $d_h$ |
+| `ARR_ROWS` | $M$ | Số hàng của mảng MAC (nhân–cộng dồn) trong matmul engine | 9 | $G \cdot R$ |
+| `ARR_COLS` | $N$ | Số cột của mảng MAC | 64 | $d_h$ |
 | `ARR_GROUPS` | $G$ | Số nhóm hàng của mảng nhận luồng trọng số riêng khi decode | 3 | $n_{kv}$ |
 | `ARR_GROUP_ROWS` | $R$ | Số hàng mỗi nhóm | 3 | $n_h / n_{kv}$ |
 | `L_MAX` | $L_{max}$ | Số vị trí của KV cache; giới hạn của $L_{prev} + T$ | 512 | 512 |
-| `PREFETCH_BYTES` | — | Dung lượng bộ đệm nạp trước, byte | 196.608 (192 KiB) | 196.608 |
-| `DMA_STAGE_WORDS` | — | Số từ 512 bit của bộ đệm chuyển độ rộng trong DMA | 64 | $\ge 64$, độ dài yêu cầu lớn nhất |
+| `PREFETCH_BYTES` | — | Dung lượng bộ đệm trọng số, byte | 196.608 (192 KiB) | 196.608 |
+| `DMA_STAGE_WORDS` | — | Số từ 512 bit của FIFO chuyển độ rộng trong DMA | 64 | $\ge 64$, độ dài yêu cầu lớn nhất |
 
 : **DR-01-08** Tham số lúc tổng hợp.
 
@@ -105,13 +106,13 @@ lấy theo cấu hình gốc của model.
 Nếu bất kỳ tham số nào khác giá trị trong bảng, lõi báo
 [lỗi bảng mô tả model](00-ranh-gioi.md#025-cổng-trạng-thái).
 
-**DR-01-10** Sau khi bảng mô tả model đã qua kiểm tra, bộ điều phối và DMA lấy cận vòng lặp
-từ bảy tham số trên và lấy địa chỉ gốc từ bảng. Các đại lượng gắn với cấu trúc
+**DR-01-10** Sau khi bảng mô tả model đã qua kiểm tra, bộ điều phối và DMA lấy cận của các
+vòng lặp từ bảy tham số trên và lấy địa chỉ gốc của dữ liệu từ bảng. Các đại lượng gắn với cấu trúc
 phần cứng, như số bank, kích thước tile và bước địa chỉ (stride) của định dạng
 dữ liệu, là hằng số lúc tổng hợp.
 
-**DR-01-11** Khi tính các tổng và phép chia làm tròn lên, RTL phải dùng kiểu đủ rộng rồi mới
-thu hẹp kết quả. Yêu cầu này áp dụng cả cho trường hợp $L=T=512$ và cho các tử
+**DR-01-11** Khi tính các tổng và các phép chia làm tròn lên, RTL phải tính trên độ rộng đủ
+lớn rồi mới thu hẹp kết quả. Yêu cầu này áp dụng cả cho trường hợp $L=T=512$ và cho các tử
 số $L+63$, $T+8$.
 
 ## 1.4. Phạm vi mở rộng
@@ -131,8 +132,8 @@ Lõi không hỗ trợ các trường hợp sau.
   32 bit (numerical contract). Mỗi tích có trị tuyệt đối không quá
   $2048 \cdot 128 = 2^{18}$, nên
   $8191 \cdot 2^{18} \le 2^{31} - 1 < 8192 \cdot 2^{18}$. Phép dài nhất của
-  SmolLM2-135M là down, gồm 1.536 tích. Đường xả chỉ truyền 30 bit nên có giới
-  hạn thấp hơn, tối đa 2.047 tích theo mục 2.4.
+  SmolLM2-135M là down, gồm 1.536 tích. Đường drain chỉ truyền 30 bit nên có
+  giới hạn chặt hơn, tối đa 2.047 tích theo mục 2.4.
 
 ### 1.4.2. Mở rộng sang model lớn hơn
 
@@ -146,7 +147,7 @@ miền hợp lệ lúc chạy của từng tham số model, cùng các giới h�
 - Thời gian decode, xấp xỉ tổng byte trọng số chia băng thông DDR duy trì
   (B0).
 - Phép cộng dồn dài nhất, so với giới hạn 8.191 tích.
-- Kích thước mảng nhân–cộng: chọn lại $N$, $G$, $R$ theo khoảng hợp lệ trong
+- Kích thước mảng MAC: chọn lại $N$, $G$, $R$ theo khoảng hợp lệ trong
   bảng tham số lúc tổng hợp. Nếu $G \ne n_{kv}$, matmul engine cần thêm mạch
   cộng tổng con PV giữa các nhóm.
 

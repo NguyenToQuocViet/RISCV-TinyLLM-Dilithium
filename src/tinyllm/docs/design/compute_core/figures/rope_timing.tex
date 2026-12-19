@@ -15,7 +15,7 @@
   }
   \node[rl] at (-0.2,0.45) {chu kỳ};
   % hàng 1: nhận mục
-  \node[rl] at (-0.2,-0.3) {Nhận mục xả};
+  \node[rl] at (-0.2,-0.3) {Nhận entry drain};
   \foreach \c in {0,...,20} \draw[cl] (\c,0) rectangle ++(1,-0.6);
   \draw[od] (0,0) rectangle ++(1,-0.6);
   \draw[ev] (6,0) rectangle ++(1,-0.6);
@@ -47,8 +47,8 @@
   }
   % chú thích
   \node[sub, anchor=north west, align=left] at (0,-2.4)
-    {Mục chẵn của cặp kế được nhận khi thanh ghi chờ trống.\\
-     Ví dụ $P_0$ trễ 9 chu kỳ. Mục lẻ kế chỉ nhận ở chu kỳ chẵn từ 18.\\
+    {Entry cột chẵn của cặp kế được nhận khi thanh ghi chờ trống.\\
+     Ví dụ $P_0$ trễ 9 chu kỳ. Entry cột lẻ kế chỉ nhận ở chu kỳ chẵn từ 18.\\
      N2, N3, N4 mỗi bộ dùng hai chu kỳ liền nhau cho mỗi làn.\\
-     Mục ra rời khối \texttt{ROPE\_LAT} chu kỳ sau chu kỳ 0.};
+     Entry ra rời khối \texttt{ROPE\_LAT} chu kỳ sau chu kỳ 0.};
 \end{tikzpicture}

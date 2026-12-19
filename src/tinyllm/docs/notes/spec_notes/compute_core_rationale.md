@@ -594,7 +594,7 @@ trên nền `0a34fe8`. Mỗi quyết định dưới đây có thể đọc đ�
 
 ### Thời điểm và quyền sở hữu dữ liệu
 
-- **P0.4.** [RoPE](../../design/compute_core/06-hau-xu-ly.md#695-nhận-mục-lịch-phát-và-mục-ra)
+- **P0.4.** [RoPE](../../design/compute_core/06-hau-xu-ly.md#695-nhận-entry-lịch-phát-và-entry-ra)
   dùng chung N1 cho tích pha và $P_0$. Nếu $P_0$ trễ 5 cạnh, làn 7
   của cặp trước dùng N1 ở cạnh 19 và làn 8 ở 21. Nhận cặp kế tại 19
   làm trùng cả hai cạnh. Giữ cùng pha cho mọi lần nhận lẻ, kể cả
