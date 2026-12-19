@@ -72,11 +72,12 @@ class GoldenModel:
         return output, cache
 
     @torch.inference_mode()
-    def forward(self, ids, positions, cache=None, *, observe=_ignore_boundary):
+    def forward(self, ids, positions, cache=None, *, observe=_ignore_boundary, final_token_only=False):
         """Run a contiguous block. Call observe(name, codes) at each config.formats boundary.
 
         The returned cache contains the entire prefix and new K/V in native head order.
         The input cache can be reused unchanged for another invocation.
+        With final_token_only, the final norm and head evaluate only the last position.
         """
         ids = torch.as_tensor(ids, dtype=torch.long)
         if ids.ndim == 2 and ids.shape[0] == 1:
@@ -120,7 +121,7 @@ class GoldenModel:
             name = layer+".residual_after_ffn"
             hidden = blocks.residual(name, hidden, down, self.coefficients)
             observe(name, hidden)
-        final = self._norm("model.norm", hidden, observe)
+        final = self._norm("model.norm", hidden[:, -1:] if final_token_only else hidden, observe)
         logits = self._linear("lm_head", final)
         observe("lm_head.output", logits)
         return GoldenOutput(logits, blocks.greedy(logits), tuple(updated_cache))

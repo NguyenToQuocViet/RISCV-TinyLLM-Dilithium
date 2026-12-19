@@ -20,6 +20,19 @@ public:
     static constexpr unsigned write_limit = 2;
     using Word = std::array<uint8_t, word_bytes>;
 
+    struct ReadTiming {
+        unsigned percent;
+        unsigned latency;
+    };
+
+    void set_read_timing(ReadTiming timing) {
+        check(idle(), "DDR timing can only change on an idle bus");
+        check(timing.percent && timing.percent <= 100 && timing.latency,
+              "invalid DDR read timing");
+        read_timing = timing;
+        reserved_through = 0;
+    }
+
     struct Gates {
         bool read_address = true;
         bool write_address = true;
@@ -52,6 +65,13 @@ public:
         return load(address);
     }
 
+    // Host initialization of a test region, without editing the image on disk.
+    void initialize(uint32_t address, const Word& word) {
+        check(idle() && address % word_bytes == 0 && address < address_limit,
+              "DDR initialization requires an aligned address and idle bus");
+        changes[address] = word;
+    }
+
     bool idle() const {
         return reads.empty() && writes.empty() && write_data.empty() && replies.empty();
     }
@@ -61,9 +81,14 @@ public:
     template <class Port>
     void drive(Port& port, const Gates& gates) {
         port.mem_rd_req_ready = gates.read_address && reads.size() < read_limit;
+        if (read_timing) {
+            const auto first = edge + read_timing->latency;
+            port.mem_rd_req_ready &= read_slot(first) && slots(first+1) > reserved_through;
+        }
         port.mem_wr_req_ready = gates.write_address && writes.size() + replies.size() < write_limit;
         port.mem_wr_ready = gates.write_data && write_data.size() < write_limit * 64;
-        if (!read_response && gates.read_reply && !reads.empty()) {
+        if (!read_response && gates.read_reply && !reads.empty() &&
+            (!read_timing || (read_slot(edge) && slots(edge+1) >= reads.front().first_slot + reads.front().beat))) {
             const auto& request = reads.front();
             read_response = ReadResponse{load(request.address + request.beat * word_bytes),
                                          request.beat+1 == request.beats,
@@ -82,6 +107,8 @@ public:
 
     template <class Port>
     void commit(const Port& port) {
+        const auto cycle = edge++;
+
         if (!port.rst_n) {
             reads.clear();
             writes.clear();
@@ -90,6 +117,7 @@ public:
             read_response.reset();
             write_response = false;
             next_read = next_write = 0;
+            reserved_through = 0;
             return;
         }
         if (port.mem_rd_valid && port.mem_rd_ready) {
@@ -103,7 +131,13 @@ public:
             write_response = false;
         }
         if (port.mem_rd_req_valid && port.mem_rd_req_ready) {
-            reads.push_back(request(port.mem_rd_req_addr, port.mem_rd_req_len, next_read++));
+            auto req = request(port.mem_rd_req_addr, port.mem_rd_req_len, next_read++);
+            if (read_timing) {
+                // Reserve consecutive eligible slots, including the first beat.
+                req.first_slot = slots(cycle + read_timing->latency + 1);
+                reserved_through = req.first_slot + req.beats - 1;
+            }
+            reads.push_back(req);
         }
         if (port.mem_wr_req_valid && port.mem_wr_req_ready) {
             writes.push_back(request(port.mem_wr_req_addr, port.mem_wr_req_len, next_write++));
@@ -155,6 +189,7 @@ private:
         unsigned beats;
         uint64_t id;
         unsigned beat = 0;
+        uint64_t first_slot = 0;
     };
 
     struct WriteBeat {
@@ -180,6 +215,18 @@ private:
     bool write_response = false;
     uint64_t next_read = 0;
     uint64_t next_write = 0;
+
+    std::optional<ReadTiming> read_timing;
+    uint64_t edge = 0;
+    uint64_t reserved_through = 0;
+
+    uint64_t slots(uint64_t cycles) const {
+        return cycles * read_timing->percent / 100;
+    }
+
+    bool read_slot(uint64_t cycle) const {
+        return slots(cycle+1) != slots(cycle);
+    }
 
     uint8_t code(bool write, uint64_t id, unsigned beat) const {
         const auto response = error_code ? error_code({write, id, beat}) : 0;

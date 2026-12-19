@@ -108,7 +108,11 @@ module core_run_tb (
     output logic kv_read,
     output logic [14:0] kv_addr,
     output logic kv_valid,
-    output logic [2:0][511:0] kv_data
+    output logic [2:0][511:0] kv_data,
+    input logic inspect_kv,
+    input logic [14:0] inspect_kv_addr,
+    output logic [2:0][511:0] inspect_kv_data,
+    output logic model_loaded, dma_write_internal, embedding_id_fire
 );
     import tinyllm_pkg::*;
     unisim_globals glbl();
@@ -218,25 +222,27 @@ module core_run_tb (
     assign operand_k_len = dut.execution.datapath.matmul.op.k_len;
 
     // Observe the physical memory of the default configuration at a
-    // completion boundary. The selected cases use at most ten live tokens.
-    logic [8:0][71:0] residual_word, context_word;
+    // completion boundary, including the upper depth banks of a full context.
+    logic [8:0][63:0] activation_word;
     logic [8:0][39:0] square_word;
-    logic [11:0] residual_addr, context_addr;
+    logic [15:0] activation_addr;
     logic [3:0] read_bank;
-    assign residual_addr = 12'((int'(read_t) / 9) * 144 + int'(read_k[10:2]));
-    assign context_addr = residual_addr + 12'd40; // 20520 - 5 * 4096
+    assign activation_addr = 16'((int'(read_t) / 9) * 144 + int'(read_k[10:2]))
+                             + (read_context ? 16'd20520 : 16'd0);
     assign read_bank = 4'((int'(read_t) + int'(read_k[5:0]) +
         3 * (int'(read_k[10:6]) % 3) + (int'(read_k[10:6]) / 3) % 3) % 9);
     for (genvar bank = 0; bank < 9; ++bank) begin : g_readback
-        assign residual_word[bank] = read_activation && !read_context ?
-            dut.transport.activation.g_bank[bank].ram.g_depth[0].g_slice[0].ram.mem.mem[residual_addr] : '0;
-        assign context_word[bank] = read_activation && read_context ?
-            dut.transport.activation.g_bank[bank].ram.g_depth[5].g_slice[0].ram.mem.mem[context_addr] : '0;
+        logic [9:0][63:0] words;
+        for (genvar depth = 0; depth < 10; ++depth) begin : g_depth
+            assign words[depth] = read_activation && activation_addr[15:12] == 4'(depth) ?
+                dut.transport.activation.g_bank[bank].ram.g_depth[depth].g_slice[0].ram.mem.mem[
+                    activation_addr[11:0]][63:0] : '0;
+        end
+        assign activation_word[bank] = words[activation_addr[15:12]];
         assign square_word[bank] = read_activation ?
             dut.execution.totals.g_bank[bank].sums[6'(read_t / 9'd9)] : '0;
     end
-    assign read_value = 16'((read_context ? context_word[read_bank] : residual_word[read_bank]) >>
-                            (16 * read_k[1:0]));
+    assign read_value = 16'(activation_word[read_bank] >> (16 * read_k[1:0]));
     assign read_total = square_word[4'(read_t % 9'd9)];
 
     assign emb_fire = dut.compute_rsp.emb_valid && dut.compute_req.emb_ready;
@@ -319,4 +325,21 @@ module core_run_tb (
     assign kv_addr = dut.compute_req.kv_rd_addr;
     assign kv_valid = dut.compute_rsp.kv_q_valid;
     assign kv_data = dut.compute_rsp.kv_q_data;
+    assign model_loaded = dut.transport.command_control.model_ok;
+    assign embedding_id_fire = dut.transport.id_valid && dut.transport.id_ready;
+    assign dma_write_internal = dut.transport.param_valid || dut.transport.record_valid ||
+                                dut.transport.weight_valid;
+
+    // Inspect the actual storage at command boundaries without changing a RAM port.
+    for (genvar bank = 0; bank < 3; ++bank) begin : g_inspect_bank
+        for (genvar slice = 0; slice < 8; ++slice) begin : g_inspect_slice
+            wire [7:0][63:0] words;
+            for (genvar depth = 0; depth < 8; ++depth) begin : g_inspect_depth
+                assign words[depth] = inspect_kv ?
+                    dut.transport.kv.cache.g_bank[bank].ram.g_depth[depth].g_slice[slice].ram.mem.mem[
+                        inspect_kv_addr[11:0]][63:0] : '0;
+            end
+            assign inspect_kv_data[bank][64*slice+:64] = words[inspect_kv_addr[14:12]];
+        end
+    end
 endmodule

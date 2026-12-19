@@ -24,6 +24,7 @@ def core_build(out, artifact):
         "configuration": {"MEM_DW": 512, "MEM_AW": 31, "RD_OUTSTANDING": 8, "WR_OUTSTANDING": 2,
                           "A_TREE_LAT": 1, "DRN_FIFO_DEPTH": 128, "EG_FIFO_DEPTH": 32, "PP_OUT_DEPTH": 32},
         "image_sha256": sha(image),
+        "binary_sha256": sha(out / "core_run/obj_dir/sim"),
         "fixtures_sha256": {name: sha(path) for name, path in fixtures.items()},
         "kv_seeds_sha256": {str(path.relative_to(out)): sha(path)
                             for path in sorted(out.glob("*.bin-kv/*.hex"))},
@@ -118,6 +119,8 @@ def run_jobs(out, jobs):
         command = [str(binary), str(image), mode, *(str(out / f"{key}.bin") for key in inputs)]
         log = out / f"{label}.log"
         timeout = 2400 if mode in ("append", "short") else 900
+        if mode.startswith("6"):
+            timeout = {"6A-03": 7200, "6B-03": 43200, "6D-03": 43200, "6D-04": 7200, "6D-05": 43200}.get(mode, 2400)
         status = execute(command, log, timeout)
         output = log.read_text()
         expected = 1 if mode in NEGATIVE else 0

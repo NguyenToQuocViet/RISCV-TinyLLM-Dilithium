@@ -24,6 +24,40 @@ Từ `src/tinyllm`, chạy bằng [môi trường Python chung](../docs/PROJECT.
 Mô phỏng cần Verilator trong `PATH` hoặc biến `VERILATOR`, GNU Make và trình
 biên dịch C++17.
 
+## Demo sinh văn bản từ terminal
+
+Từ gốc kho mã, chạy các lệnh sau rồi gõ văn bản tại dòng `Nhập prompt >`
+và nhấn Enter.
+
+```bash
+cd src/tinyllm
+.venv/bin/python -m tb.demo -n 3
+```
+
+Bạn cũng có thể truyền prompt ngay trên dòng lệnh.
+
+```bash
+.venv/bin/python -m tb.demo -n 2 "The capital of France is"
+```
+
+Demo dùng SmolLM2-135M để **viết tiếp đoạn văn**. Chương trình hiển thị
+token ID đầu vào, rồi in ID, độ dài KV cache, số chu kỳ và văn bản đã sinh
+sau từng token. Khi kết thúc, demo in prompt gốc và toàn bộ văn bản sau khi
+nối phần sinh thêm. Lõi RTL chạy một prefill cho prompt và lấy token vừa trả
+làm đầu vào cho lượt decode kế tiếp. Demo dừng theo số token tối đa, EOS
+hoặc giới hạn context 512 token. Có thể chọn `-n 1` và dùng prompt tiếng
+Anh ngắn để chạy thử trước. Mỗi token vẫn cần thời gian mô phỏng.
+
+Lần đầu, demo dựng chương trình Verilator và kiểm ảnh DDR đã lưu trong bộ
+nhớ đệm dùng chung. Có thể chuẩn bị trước bằng
+`.venv/bin/python -m tb.demo --prepare`. Nếu Vivado nằm ngoài `PATH`,
+đặt `XILINX_VIVADO` tới thư mục cài đặt để lấy mô hình RAMB36E2. Tokenizer
+được lấy từ bộ nhớ đệm Hugging Face hoặc tải theo phiên bản checkpoint đã
+chốt. Dùng `--tokenizer /đường/dẫn/tokenizer.json` nếu đã có tệp cục bộ.
+
+Các lần nhập prompt dùng lại bản dựng và `model.bin`. Nhật ký từng lượt
+được lưu trong `tb/out/terminal-demo/`. Nhấn Ctrl+C để dừng lượt demo.
+
 ## Chạy các ca đã đăng ký
 
 ```bash
@@ -31,9 +65,9 @@ biên dịch C++17.
 ```
 
 Mặc định lệnh chạy mọi ca đã đăng ký. Có thể lặp `--case` để chọn nhiều ca
-theo tên đã đăng ký trong [`run.py`](run.py). Các ca cần ảnh sẽ tự chạy ca
-tạo và kiểm ảnh trước. Lượt chạy mặc định ghi `results.json`, nhật ký và
-ảnh DDR vào
+theo tên đã đăng ký trong [`run.py`](run.py). Các ca cần ảnh dùng chung
+`model.bin` và kiểm lại ảnh trước khi mô phỏng. Lượt chạy mặc định ghi
+`results.json`, nhật ký và liên kết tới ảnh DDR vào
 `tb/out/compute-core/`. Trước khi bắt đầu lượt mặc định tiếp theo, lệnh chuyển
 thư mục của lượt cũ sang `tb/out/archive/`. Có thể dùng `--out` để chạy vào
 một thư mục mới khi cần giữ nguyên lượt hiện tại. Hồ sơ bàn giao được lưu
@@ -53,12 +87,25 @@ sau tạo kết quả trong thư mục do `--out` chỉ định.
 
 ## Tạo và kiểm ảnh DDR
 
-Để tạo ảnh DDR riêng, chọn đường dẫn đầu ra cho `pack`, rồi dùng cùng
-đường dẫn cho `verify`:
+Khi chạy `tb.run`, `ddr-image-roundtrip` chuẩn bị ảnh SmolLM2-135M trong
+`tb/out/ddr-cache/`. Thư mục con được xác định từ SHA-256 của bộ tham số
+và mã công cụ đóng gói. Ảnh được đóng gói lần đầu cho mỗi bộ đầu vào.
+Các lượt chạy sau dùng lại ảnh đó, kể cả khi đổi `--out` hoặc lưu lượt cũ
+vào `archive`. Trong mỗi thư mục kết quả, `ddr/model.bin` và
+`ddr/model.bin.json` là symlink tới cặp tệp dùng chung. `results.json` ghi
+đường dẫn ảnh, SHA-256, kết quả kiểm ảnh và lần gọi `pack` nếu có.
+
+Dùng ảnh chung ở chế độ chỉ đọc. Ca cần sửa byte để kiểm lỗi phải sửa
+bản sao tạm rồi xóa bản sao sau ca. `tb.run` kiểm lại bộ tham số, nội dung
+ảnh và SHA-256 trước khi chạy các ca phụ thuộc.
+
+Khi cần tạo ảnh riêng với địa chỉ nạp khác hoặc kiểm trực tiếp công cụ
+đóng gói, chọn đường dẫn đầu ra riêng cho `pack`, rồi dùng cùng đường
+dẫn cho `verify`.
 
 ```bash
-.venv/bin/python -m tools.ddr_image.image pack tb/out/compute-core/ddr/model.bin
-.venv/bin/python -m tools.ddr_image.image verify tb/out/compute-core/ddr/model.bin
+.venv/bin/python -m tools.ddr_image.image pack tb/out/custom-ddr/model.bin
+.venv/bin/python -m tools.ddr_image.image verify tb/out/custom-ddr/model.bin
 ```
 
 Lệnh `pack` sinh thêm `model.bin.json`. Nạp tệp ảnh bắt đầu tại
@@ -271,3 +318,88 @@ mkdir -p tb/out/5e-mapping
   [mô hình DDR](sim/ddr.hpp). Dữ liệu đối chiếu được sinh từ
   [golden số học](golden/model.py). `results.json` ghi mã ca, lệnh, mã
   thoát, cấu hình, hàm băm đầu vào và đường dẫn log cho từng lượt.
+
+## Kiểm toàn lõi 6A–6C
+
+```bash
+.venv/bin/python -m tb.run --out tb/out/6abc \
+  --case core-6a-short --case core-6a-split --case core-6b-generate \
+  --case core-6ab-context --case core-6c-recovery \
+  --case core-run --case core-segments
+```
+
+Các nhóm dùng bản dựng `core-build` với cổng DDR 512 bit, đủ 30 layer.
+`core-6a-short` kiểm `6A-01` trước các nhóm còn lại. Khi chạy các nhóm
+độc lập song song, dùng thư mục đầu ra riêng và chia sẻ bản dựng đã kiểm.
+Ví dụ, sau khi `6A-01` đạt:
+
+```bash
+.venv/bin/python -m tb.run --out tb/out/6abc-build --case core-build
+.venv/bin/python -m tb.run --out tb/out/6abc-context \
+  --reuse-core-build tb/out/6abc-build/results.json --case core-6ab-context
+```
+
+`--reuse-core-build` kiểm dấu vân tay nguồn, bộ tham số và các tệp đầu
+vào trước khi liên kết đến ảnh DDR, bản mô phỏng và dữ liệu đối chiếu.
+Mỗi nhóm ghi log và dữ liệu phát sinh trong `--out` của nhóm đó.
+
+Nhóm `core-6ab-context` chạy prefill 511 token, decode, rồi prefill 512 token
+trên cùng lõi. JSON giữ danh sách đầu vào prefill 512 để tái lập phép đo
+sau này. EOS cho model là ID 0 từ
+[cấu hình SmolLM2-135M đã cố định](https://huggingface.co/HuggingFaceTB/SmolLM2-135M/blob/93efa2f097d58c2a74874c7e644dbc9b0cee75a2/config.json).
+Riêng `6B-02` dùng EOS 824 trong testbench.
+
+Bộ kiểm dùng lại đối chiếu biên số học theo layer của 5F, kiểm RAM KV sau
+mỗi lượt và lập các yêu cầu DDR mong đợi từ bảng mô tả, ID đầu vào và
+cấu hình lệnh. Các ca lỗi giữ mô hình DDR và lõi trong cùng mô phỏng qua
+lượt phục hồi. Mỗi ca con ghi mã ca, timeout, mã thoát và kết quả trong
+`results.json`. Ca context dài cần thêm dung lượng cho dữ liệu đối chiếu
+và thời gian mô phỏng. Giữ `prefill512_input` trong hồ sơ bàn giao để có
+thể tái tạo đầu vào.
+
+## Đo hiệu năng 6D
+
+```bash
+.venv/bin/python -m tb.run --out tb/out/6d-build --case core-6d-calibrate
+for case in core-6d-decode-short core-6d-decode-long core-6d-options core-6d-prefill; do
+  .venv/bin/python -m tb.run --out "tb/out/$case" --case "$case" \
+    --reuse-core-build tb/out/6d-build/results.json
+done
+```
+
+Có thể chạy các nhóm đo song song trong các thư mục đầu ra riêng nếu đủ
+bộ nhớ. Hai nhóm ngữ cảnh dài chạy prefill thật qua cổng lõi và lưu dữ
+liệu đối chiếu lớn. Ca hiệu chuẩn dùng cùng mô hình DDR như lúc đo lõi.
+Mô hình giữ trước các nhịp đọc theo tỷ lệ S2 và dời bắt tay yêu cầu nếu
+nhịp đầu chưa thể đến đúng độ trễ. Ca đo để các cổng ghi và phản hồi ghi
+mở, trả phản hồi từ cạnh kế tiếp sau khi ghép đủ địa chỉ và dữ liệu burst.
+Mỗi lần đọc bộ đếm qua `perf_*` so đủ 512 chỉ số với trace trước khi chạy
+lệnh tiếp theo. Log `6D counters` ghi chỉ số theo giao diện bộ đếm.
+
+## Tổng hợp toàn lõi 6E
+
+Tạo danh sách nguồn theo đúng thứ tự của bộ kiểm toàn lõi. Từ thư mục
+`src/tinyllm`:
+
+```bash
+mkdir -p tb/out/6e-u200
+.venv/bin/python -c '
+from pathlib import Path
+from tb.sim.rtl import core_sources
+print(*(Path(path).resolve().as_posix() for path in core_sources()), sep="\n")
+' > tb/out/6e-u200/rtl.f
+(
+  cd tb/out/6e-u200
+  vivado -mode batch -source ../../tests/core_mapping/synth.tcl \
+    -log synthesis.log -journal synthesis.jou -tclargs rtl.f
+  vivado -mode batch -source ../../tests/core_mapping/inspect.tcl \
+    -log inspect.log -journal inspect.jou -tclargs core.dcp
+)
+.venv/bin/python -m tb.tests.core_mapping.check tb/out/6e-u200
+```
+
+Khi dùng Vivado Windows từ WSL, sao chép `rtl/` và ba tệp trong
+`tb/tests/core_mapping/` sang một thư mục trên ổ Windows. Tạo `rtl.f` bằng
+`print(*core_sources(), sep="\n")` để dùng đường dẫn tương đối. Từ thư mục đó,
+gọi `cmd.exe /d /c` với `vivado.bat` đã cài và các đối số tương ứng, dùng
+`-source synth.tcl` rồi `-source inspect.tcl`.

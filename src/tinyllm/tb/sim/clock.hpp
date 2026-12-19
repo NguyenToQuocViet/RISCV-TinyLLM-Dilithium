@@ -12,6 +12,12 @@ inline void check(bool condition, const std::string& explanation) {
     }
 }
 
+inline void check(bool condition, const char* explanation) {
+    if (!condition) {
+        throw std::runtime_error(explanation);
+    }
+}
+
 // Drive inputs with clk low, settle, and sample them before rising().
 template <class Top, uint64_t half_period = 1>
 class Clock {

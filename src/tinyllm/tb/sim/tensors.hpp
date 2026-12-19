@@ -42,13 +42,15 @@ struct Fixture {
 
 template<class Bus>
 uint32_t get(const Bus& bus, unsigned offset, unsigned width) {
-    uint32_t value = 0;
-    for (unsigned i = 0; i < width; ++i) {
-        const unsigned bit = offset+i;
-        if constexpr (std::is_integral_v<Bus>) value |= uint32_t((bus >> bit) & 1) << i;
-        else value |= ((bus[bit/32] >> (bit%32)) & 1u) << i;
+    uint32_t value;
+    if constexpr (std::is_integral_v<Bus>) {
+        value = uint32_t(uint64_t(bus) >> offset);
+    } else {
+        const unsigned shift = offset % 32;
+        value = bus[offset/32] >> shift;
+        if (shift + width > 32) value |= bus[offset/32+1] << (32-shift);
     }
-    return value;
+    return value & uint32_t((uint64_t{1} << width) - 1);
 }
 
 template<class Bus>

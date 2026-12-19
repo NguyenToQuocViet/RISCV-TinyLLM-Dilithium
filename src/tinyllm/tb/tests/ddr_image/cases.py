@@ -1,4 +1,5 @@
 """Verify the DDR image against the recorded numerical artifact."""
+import hashlib
 import json
 import mmap
 from pathlib import Path
@@ -27,6 +28,28 @@ def check_provenance(artifact):
 
 def image_command(action, path, artifact):
     return [PYTHON, "-m", "tools.ddr_image.image", action, str(path), "--artifact", str(artifact)]
+
+
+def shared_image(out, artifact, hashes):
+    tools = {path.name: sha(path) for path in (ROOT / "tools/ddr_image").glob("*.py")}
+    inputs = json.dumps({"artifact": hashes, "tools": tools}, sort_keys=True).encode()
+    cache = ROOT / "tb/out/ddr-cache"
+    entry = cache / hashlib.sha256(inputs).hexdigest()
+    image = entry / "model.bin"
+    if entry.is_dir():
+        return image, None
+
+    cache.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=cache) as temporary:
+        staged = Path(temporary) / "ddr"
+        pack = execute("pack", image_command("pack", staged / image.name, artifact), out)
+        try:
+            staged.rename(entry)
+        except OSError:
+            # Another run may have published the same complete entry first.
+            if not image.is_file() or not image.with_suffix(".bin.json").is_file():
+                raise
+    return image, pack
 
 
 def check_bad_inputs(out, artifact, image, metadata):
@@ -72,12 +95,14 @@ def roundtrip(out, artifact):
     directory = out / "ddr"
     directory.mkdir()
     image = directory / "model.bin"
-    pack = execute("pack", image_command("pack", image, artifact), directory)
+    shared, pack = shared_image(directory, artifact, hashes)
+    image.symlink_to(shared)
+    image.with_suffix(".bin.json").symlink_to(shared.with_suffix(".bin.json"))
     verify = execute("verify", image_command("verify", image, artifact), directory)
     decoded = json.loads((directory / "verify.log").read_text())
     require(sha(image) == decoded["image"]["sha256"], "image SHA-256 mismatch")
     reference = {"path": str(BASELINE.relative_to(ROOT)), "sha256": sha(BASELINE)}
-    return {"source_reference": reference, "inputs_sha256": hashes, "pack": pack,
+    return {"source_reference": reference, "inputs_sha256": hashes, "shared_image": str(shared), "pack": pack,
             "verify": verify, **decoded}
 
 

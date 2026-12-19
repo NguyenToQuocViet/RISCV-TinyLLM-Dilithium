@@ -44,7 +44,7 @@ def write_kv_seed(path, key, value, previous):
             )
 
 
-def make_fixtures(artifact, image, out):
+def fixture_runner(artifact, image, out):
     config, weights, coefficients = load_source(artifact)
     weights = {key: torch.from_numpy(value) for key, value in weights.items()}
     coeff = {key: torch.as_tensor(value) for key, value in coefficients.items()}
@@ -58,7 +58,7 @@ def make_fixtures(artifact, image, out):
     ddr = [(layer, kind, record["address"], record["size"])
            for (layer, kind), record in records.items()]
 
-    def run(name, model, ids, previous=0, cache=None):
+    def run(name, model, ids, previous=0, cache=None, *, final_token_only=False):
         keys = previous + len(ids)
         tensors = {"ids": ids, "previous": [previous], "ddr": ddr}
 
@@ -82,7 +82,8 @@ def make_fixtures(artifact, image, out):
             k = ((17*t + 37*h + 11*d) % 256 - 128).to(torch.int8)[None]
             v = ((29*t + 19*h + 7*d) % 256 - 128).to(torch.int8)[None]
             cache = ((k, v),)
-        output = model.forward(ids, torch.arange(previous, keys), cache, observe=boundary)
+        output = model.forward(ids, torch.arange(previous, keys), cache, observe=boundary,
+                               final_token_only=final_token_only)
         tensors["best"] = output.token_ids.reshape(-1)[-1:]
         for index, (key, value) in enumerate(output.cache):
             tensors[f"k.{index}"] = key[0].transpose(0, 1)[..., ROPE_ORDER]
@@ -93,6 +94,11 @@ def make_fixtures(artifact, image, out):
             write_kv_seed(path, tensors["k.0"], tensors["v.0"], previous)
         return path, output
 
+    return run, full, layer_zero, config
+
+
+def make_fixtures(artifact, image, out):
+    run, full, layer_zero, _ = fixture_runner(artifact, image, out)
     result = {}
     for name, ids in (("one", IDS[:1]), ("three", IDS[:3]), ("four", IDS[:4])):
         result[name], output = run(name, full, ids)

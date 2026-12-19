@@ -1,6 +1,7 @@
 #include "Vcore_run_tb.h"
 #include "coverage.hpp"
-#include "../../sim/ddr.hpp"
+#include "bus_audit.hpp"
+#include "ddr_timing.hpp"
 #include "../scheduler/schedule.hpp"
 
 #include <iostream>
@@ -8,7 +9,8 @@
 #include <string_view>
 
 namespace {
-constexpr uint32_t base = 65536, logits_base = 0x10000fc0;
+constexpr uint32_t base = 65536, logits_base = 0x10000fc0, relocated_table = 0x11000fc0;
+constexpr unsigned logit_bytes = 49152;
 struct Trace {
     std::array<uint64_t,512> counters{};
     int layer=0, op=N_ATTN;
@@ -87,6 +89,22 @@ class Test {
     bool damaged=false, head_wait=false;
     using Events = std::vector<std::array<uint64_t,5>>;
     Events* control=nullptr;
+public:
+    enum class Fault { none, global, read, write, reset };
+private:
+    Fault stage_fault=Fault::none;
+    bool stage6=false, bus_stalls=false, address_held=false;
+    BusAudit bus;
+    bool measuring=false;
+    std::optional<ReadTimingAudit> read_audit;
+    int cmd_count=0, in_count=0, out_count=0, done_count=0, emb_ids=0;
+    int last_accepted_mm=0;
+    uint64_t detected_edge=0, kv_first=0, kv_last=0;
+    size_t reads_at_fault=0, writes_at_fault=0;
+    bool expect_late_read=false, expect_late_write=false;
+    unsigned fault_kv_bytes=0;
+    Ddr::Word logit_guard{};
+
 
     // Compare cycles as well as transaction totals for clean and damaged images.
     void sample_control() {
@@ -126,6 +144,10 @@ class Test {
     }
 
     void compare_physical_kv() {
+        if (stage6) {
+            if (!kv_first) kv_first=clock.edge;
+            kv_last=clock.edge;
+        }
         for (int bank=0;bank<3;++bank) if ((d.kv_wr_valid>>bank)&1) {
             const int addr=get(d.kv_wr_addr,15*bank,15);
             const bool value=addr&512;
@@ -135,6 +157,7 @@ class Test {
                 const int dim=value ? byte : addr&63;
                 check(pos>=prev && pos<prev+n,"physical KV write outside append");
                 observe(key,pos*192+bank*64+dim,int8_t(get(d.kv_wr_data,512*bank+8*byte,8)),"ram.");
+                if (fault) ++fault_kv_bytes;
             }
         }
     }
@@ -206,11 +229,14 @@ class Test {
         const int a=previous_kv_addr, layer=a>>10;
         const bool value=a&512;
         const auto name=std::string(value?"v.":"k.")+std::to_string(layer);
+        const auto& tensor=data->tensors.at(name);
         for (int group=0; group<3; ++group) for (int byte=0; byte<64; ++byte) {
             const int token=value ? a&511 : (a&448)+byte;
             if (token>=n+prev) continue;
             const int dim=value ? byte : a&63;
-            equal(name,token*192+group*64+dim,int8_t(get(d.kv_data,512*group+8*byte,8)));
+            const size_t index=token*192+group*64+dim;
+            const int actual=int8_t(get(d.kv_data,512*group+8*byte,8));
+            if (tensor.at(index)!=actual) equal(name,index,actual);
         }
     }
 
@@ -306,6 +332,87 @@ class Test {
         if (d.mem_wr_resp_valid && d.mem_wr_resp_ready) final_reply=clock.edge;
     }
 
+    void drive_stage6() {
+        if (bus_stalls) {
+            gates.read_address=clock.edge%23>=3;
+            gates.write_address=!bus.write_addresses.empty() || !bus.write_lengths.empty();
+            gates.write_data=bus.write_lengths.size()!=1 || bus.write_addresses.size()>=2;
+            if (trace.counters[9]<logit_bytes) gates.write_reply=clock.edge%17>=5;
+        }
+        if (stage_fault==Fault::read && !detected_edge && !address_held &&
+            d.layer==1 && d.op>=K && d.op<=V && !bus.pending.empty() &&
+            bus.pending.front().req.beats-bus.pending.front().beat>8) {
+            // Leave a selected address on the bus at the failing data beat.
+            gates.read_address=false;
+            address_held=d.mem_rd_req_valid;
+        }
+        if (stage_fault==Fault::read && detected_edge)
+            gates.read_address=clock.edge>=detected_edge+6;
+        if ((stage_fault==Fault::write || stage_fault==Fault::reset) && !detected_edge) {
+            gates.write_data=bus.write_addresses.size()<2 && bus.write_lengths.empty();
+            gates.write_reply=stage_fault==Fault::write && bus.write_addresses.size()>=2 && d.mem_wr_valid;
+            // The first segment has one beat. Hold the second segment from its first beat.
+        } else if (stage_fault==Fault::write && detected_edge) {
+            gates.write_data=clock.edge>=detected_edge+5;
+        }
+    }
+
+    void sample_stage6() {
+        if (!d.st_err)
+            check(!(d.st_err_code || d.st_err_layer || d.st_err_op || d.st_err_addr),
+                  "error fields exposed outside ERROR");
+        cmd_count+=d.cmd_valid && d.cmd_ready;
+        in_count+=d.tok_in_valid && d.tok_in_ready;
+        out_count+=d.tok_out_valid && d.tok_out_ready;
+        done_count+=d.st_done;
+        emb_ids+=d.embedding_id_fire;
+        if (fault) check(!d.tok_out_valid && !d.st_done,"failed command signaled success");
+        if (d.command_state==7) {
+            check(!d.tok_in_ready && !d.mm_fire && !d.norm_fire && !d.copy_fire &&
+                  !d.write_fire && !d.kv_wr_valid && !d.dma_write_internal && !d.embedding_id_fire,
+                  "work committed during drain");
+            check(bus.reads.size()+unsigned(d.mem_rd_req_valid && d.mem_rd_req_ready) <=
+                    reads_at_fault+expect_late_read &&
+                  bus.write_addresses.size()+unsigned(d.mem_wr_req_valid && d.mem_wr_req_ready) <=
+                    writes_at_fault+expect_late_write, "new request selected during drain");
+        }
+        if (d.kill) {
+            check(fault && !detected_edge && !d.layer_end && !d.attn_end &&
+                  !d.write_fire && !d.kv_wr_valid && !d.dma_write_internal, "unexpected commit on kill");
+            detected_edge=clock.edge;
+            reads_at_fault=bus.reads.size();
+            writes_at_fault=bus.write_addresses.size();
+            expect_late_read=d.mem_rd_req_valid;
+            expect_late_write=d.mem_wr_req_valid;
+            if (stage_fault==Fault::global || stage_fault==Fault::read)
+                err_addr=bus.pending.front().req.addr;
+            if (stage_fault==Fault::write) err_addr=bus.write_addresses.at(bus.replies).addr;
+            if (stage_fault==Fault::read) {
+                check(d.layer==1 && last_accepted_mm>=Q && last_accepted_mm<=V &&
+                      d.mem_rd_valid && !d.mem_rd_last && d.mem_rd_req_valid &&
+                      !d.mem_rd_req_ready && fault_kv_bytes==384,"read fault setup");
+                // The scheduler exposes the next Q/K/V offer while issuing the trio.
+                err_op=std::min(last_accepted_mm+1,int(V));
+                check(d.op==err_op,"fault does not coincide with expected trio step");
+            }
+            std::cout<<"kill edge="<<detected_edge<<" reads_pending="<<bus.pending.size()
+                     <<" writes_pending="<<bus.write_addresses.size()-bus.replies;
+            for (const auto& read:bus.pending)
+                std::cout<<" read="<<read.req<<" next_beat="<<read.beat;
+            for (size_t i=bus.replies;i<bus.write_addresses.size();++i)
+                std::cout<<" write="<<bus.write_addresses[i];
+            if (expect_late_read)
+                std::cout<<" pending_read="<<Burst{d.mem_rd_req_addr,1u+d.mem_rd_req_len};
+            if (expect_late_write)
+                std::cout<<" pending_write="<<Burst{d.mem_wr_req_addr,1u+d.mem_wr_req_len};
+            std::cout<<std::endl;
+        }
+        if (d.mm_fire && !d.kill) last_accepted_mm=get(d.mm,69,4);
+        if (stage_fault==Fault::read && d.kv_wr_valid && d.layer==0) compare_physical_kv();
+        bus.sample(d);
+        if (read_audit) read_audit->sample(d, clock.edge);
+    }
+
     void tick() {
         if (stall_reads && !coefficient_delay && !read_requests.empty()) {
             const auto address=read_requests.front();
@@ -319,10 +426,17 @@ class Test {
             gates.write_reply=--final_reply_wait==0;
             last_response_held=true;
         }
+        if (stage6) drive_stage6();
         ddr.drive(d,gates);
         if (inject && d.mem_rd_valid && d.layer<30 && d.command_state==4 &&
             (d.mm_offer || d.norm_offer || d.norm_done)) d.mem_rd_err=2;
+        if (!detected_edge && d.mem_rd_valid &&
+            ((stage_fault==Fault::global && d.command_state==2) ||
+             (stage_fault==Fault::read && address_held && !d.mem_rd_last))) d.mem_rd_err=2;
+        if (stage_fault==Fault::write && !detected_edge && d.mem_wr_resp_valid)
+            d.mem_wr_resp_err=2;
         clock.settle();
+        if (stage6 && d.rst_n) sample_stage6();
         if (control) sample_control();
         if (timing && d.w_take) {
             const int kinds[16]={-1,-1,-1,-1,-1,0,1,2,-1,-1,3,-1,4,5,6,-1};
@@ -339,7 +453,7 @@ class Test {
                 throw std::runtime_error("core error " + std::to_string(d.st_err_code) +
                     " layer " + std::to_string(d.st_err_layer) + " op " + std::to_string(d.st_err_op));
             trace.sample(d);
-            if (d.kill) {
+            if (!stage6 && d.kill) {
                 check(fault && !saw_kill && !read_requests.empty(),"unexpected kill");
                 saw_kill=true;
                 inject=false;
@@ -351,7 +465,7 @@ class Test {
                 check(!d.layer_end && !d.attn_end && !d.arg_done && !d.tok_out_valid,
                       "commit on kill");
             }
-            record_bus();
+            if (!stage6 || !fault) record_bus();
             if (!fault) {
                 if (d.square_valid) for (int lane=0;lane<9;++lane) if ((d.square_mask>>lane)&1) {
                     const auto t=get(d.square_t,9*lane,9);
@@ -425,6 +539,8 @@ class Test {
             coverage.finish();
             coverage.begin(layers,n,prev);
             read_activation(layers-1,false);
+            if (stage6 && n>=511 && layers%5==0)
+                std::cout<<"layers checked="<<layers<<" edge="<<clock.edge<<std::endl;
         }
         if (segment_readback && context_written) read_activation(0,true);
         if (block_after_pv && pv_accepted) {
@@ -487,7 +603,41 @@ class Test {
         d.seed_valid=0;
     }
 
-    void prepare(const Fixture& f, bool load, bool logits, int layer_limit, bool seeded) {
+    void start(bool load, bool logits, unsigned count, unsigned previous, uint32_t model_addr,
+               uint32_t logit_addr=logits_base) {
+        bus={};
+        gates={};
+        cmd_count=in_count=out_count=done_count=emb_ids=last_accepted_mm=0;
+        detected_edge=kv_first=kv_last=0;
+        expect_late_read=expect_late_write=address_held=false;
+        reads_at_fault=writes_at_fault=0;
+        fault_kv_bytes=0;
+        err_addr=0;
+        d.cmd_load_desc=load;
+        d.cmd_logits_en=logits;
+        d.cmd_logits_addr=logit_addr;
+        d.cmd_model_addr=model_addr;
+        d.cmd_l_prev=previous;
+        d.cmd_t=count;
+        d.tok_out_ready=measuring;
+        d.preload_w=timing;
+        check(d.cmd_ready,"command port not idle");
+        d.cmd_valid=1;
+        tick();
+        d.cmd_valid=0;
+    }
+
+    void input_token(int id) {
+        if (!measuring) until([&]{return d.tok_in_ready;},12000,"token input timeout");
+        d.tok_in_id=id;
+        d.tok_in_valid=1;
+        if (measuring) until([&]{return d.tok_in_ready;},12000,"token input timeout");
+        tick();
+        d.tok_in_valid=0;
+    }
+
+    void prepare(const Fixture& f, bool load, bool logits, int layer_limit, bool seeded,
+                 uint32_t model_addr=base, bool delay_token=false, int first_id=-1) {
         data=&f;
         n=f.tensors.at("ids").size();
         prev=f("previous",0);
@@ -520,24 +670,96 @@ class Test {
             if (kind<7 || kind==8) for (int i=0;i<length;i+=4096) weights.insert(address+i);
         }
         kept_half=!load && (d.half_ok&1) && (d.half_layer&31)==0;
-        d.cmd_load_desc=load;
-        d.cmd_logits_en=logits;
-        d.cmd_logits_addr=logits_base;
-        d.cmd_model_addr=base;
-        d.cmd_l_prev=seeded?0:prev;
-        d.cmd_t=n;
-        d.tok_out_ready=0;
-        d.preload_w=timing;
-        check(d.cmd_ready,"command port not idle");
-        d.cmd_valid=1;
-        tick();
-        d.cmd_valid=0;
-        for (auto id : f.tensors.at("ids")) {
-            until([&]{return d.tok_in_ready;},12000,"token input timeout");
-            d.tok_in_id=id;
-            d.tok_in_valid=1;
-            tick();
-            d.tok_in_valid=0;
+        start(load,logits,n,seeded?0:prev,model_addr);
+        const auto& ids=f.tensors.at("ids");
+        for (int i=0;i<n;++i) {
+            if (delay_token && i==1) {
+                for (int delay=0;delay<87;++delay) tick();
+                std::cout<<"input token 1 delayed 87 cycles"<<std::endl;
+            }
+            const int id=i==0 && first_id>=0 ? first_id : ids[i];
+            check(id==ids[i],"feedback token differs from independent golden input");
+            input_token(id);
+        }
+    }
+
+    void inspect_cache(const Fixture& fixture, int length) {
+        const auto* old=data;
+        data=&fixture;
+        d.inspect_kv=1;
+        for (int layer=0;layer<30;++layer) {
+            for (bool value : {false,true}) {
+                const auto key=std::string(value?"v.":"k.")+std::to_string(layer);
+                const auto& tensor=fixture.tensors.at(key);
+                const int words=value ? length : 64*((length+63)/64);
+                for (int word=0;word<words;++word) {
+                    d.inspect_kv_addr=layer*1024+512*value+word;
+                    clock.settle();
+                    for (int bank=0;bank<3;++bank) for (int byte=0;byte<64;++byte) {
+                        const int token=value ? word : (word&448)+byte;
+                        if (token>=length) continue;
+                        const int dim=value ? byte : word&63;
+                        const size_t index=token*192+bank*64+dim;
+                        const int actual=int8_t(get(d.inspect_kv_data,512*bank+byte*8,8));
+                        if (tensor.at(index)!=actual) equal(key,index,actual);
+                    }
+                }
+            }
+        }
+        d.inspect_kv=0;
+        data=old;
+        std::cout<<"cache readback bytes="<<30*length*384<<std::endl;
+    }
+
+    uint32_t block_address(int kind) const {
+        const auto& table=data->tensors.at("ddr");
+        for (size_t i=0;i<table.size();i+=4)
+            if (table[i+1]==kind) return table[i+2];
+        throw std::runtime_error("missing image block");
+    }
+
+    void verify_bus(const Fixture& f, bool load, bool logits, uint32_t model_addr) const {
+        bus.check_drained();
+        std::vector<Burst> descriptor, embeddings, reads, writes;
+        if (load) split_bursts(descriptor,model_addr,4096);
+        const auto embedding=block_address(10);
+        for (auto id : f.tensors.at("ids")) split_bursts(embeddings,embedding+640*id,640);
+        reads=descriptor;
+        reads.insert(reads.end(),embeddings.begin(),embeddings.end());
+        const auto& table=f.tensors.at("ddr");
+        for (size_t i=0;i<table.size();i+=4) {
+            const auto kind=table[i+1];
+            if (kind==10 || (kind==11 && !load)) continue;
+            split_bursts(reads,table[i+2],table[i+3]);
+            if (kind==7 && table[i]==0 && !kept_half) split_bursts(reads,table[i+2],table[i+3]);
+        }
+        check(bus.reads.size()>=descriptor.size() &&
+              std::equal(descriptor.begin(),descriptor.end(),bus.reads.begin()),"descriptor burst sequence");
+        std::vector<Burst> actual_embeddings;
+        for (const auto& burst:bus.reads)
+            if (burst.addr>=embedding && burst.addr<embedding+640*49152)
+                actual_embeddings.push_back(burst);
+        check(actual_embeddings==embeddings,"embedding burst sequence");
+        auto actual=bus.reads;
+        std::sort(reads.begin(),reads.end());
+        std::sort(actual.begin(),actual.end());
+        check(reads==actual,"read burst addresses, lengths or counts differ from image");
+        if (logits)
+            for (unsigned i=0;i<logit_bytes;i+=192) split_bursts(writes,logits_base+i,192);
+        check(writes==bus.write_addresses,"write burst addresses, lengths or counts");
+        std::cout<<"bus rd_requests="<<reads.size()<<" wr_requests="<<writes.size()
+                 <<" rd_peak="<<bus.rd_peak<<" wr_peak="<<bus.wr_peak<<" layer0_retained="<<kept_half;
+        for (const auto& burst:descriptor) std::cout<<" descriptor="<<burst;
+        if (n==1) for (const auto& burst:embeddings) std::cout<<" embedding="<<burst;
+        if (logits) std::cout<<" first_logits="<<writes[0]<<writes[1];
+        std::cout<<std::endl;
+        if (bus_stalls) {
+            check(bus.read_stalls && bus.address_stalls && bus.data_stalls && bus.reply_stalls &&
+                  bus.data_first && bus.address_first,"missing bus backpressure or channel order");
+            std::cout<<"stalls AR="<<bus.read_stalls<<" AW="<<bus.address_stalls
+                     <<" W="<<bus.data_stalls<<" B="<<bus.reply_stalls
+                     <<" data-before-address="<<bus.data_first
+                     <<" address-before-data="<<bus.address_first<<std::endl;
         }
     }
 
@@ -560,18 +782,29 @@ class Test {
     }
 
 public:
-    explicit Test(const char* image) : ddr(image,base) {
+    explicit Test(const char* image, bool stage=false) : ddr(image,base), stage6(stage) {
         d.rst_n=0;
         tick();
         d.rst_n=1;
         tick();
+        if (stage6) {
+            logit_guard.fill(0xa5);
+            for (int i=-64;i<=int(logit_bytes);i+=64) ddr.initialize(logits_base+i,logit_guard);
+        }
     }
 
-    void complete(const Fixture& f, bool load, bool logits, bool stall, bool baseline=false) {
+    int complete(const Fixture& f, bool load, bool logits, bool stall, bool baseline=false,
+                 uint32_t model_addr=base, bool stress=false, int first_id=-1) {
         stall_reads=stall;
-        prepare(f,load,logits,30,false);
-        if (logits) {
-            until([&]{return trace.counters[9]==49152;},6000000,"last logit beat timeout");
+        bus_stalls=stress;
+        std::vector<Ddr::Word> untouched;
+        if (stage6 && !logits)
+            for (unsigned i=0;i<logit_bytes;i+=64) untouched.push_back(ddr.readback(logits_base+i));
+        prepare(f,load,logits,30,false,model_addr,stress,first_id);
+        const uint64_t budget=6000000+400000*uint64_t(n);
+        if (stage6) std::cout<<"command T="<<n<<" L_prev="<<prev<<" cycle_budget="<<budget<<std::endl;
+        if (logits && !measuring) {
+            until([&]{return trace.counters[9]==49152;},budget,"last logit beat timeout");
             final_reply_wait=47;
             for (int i=0;i<46;++i) {
                 check(!d.tok_out_valid && !d.dma_done,"completion before final write response");
@@ -579,13 +812,13 @@ public:
             }
             check(last_response_held,"last write response gate not exercised");
         }
-        until([&]{return d.tok_out_valid || d.st_err;},6000000,"token output timeout");
+        until([&]{return d.tok_out_valid || d.st_err;},budget,"token output timeout");
         check(!d.st_err && d.tok_out_valid && d.st_busy && d.st_cache_len==prev,
               "token output state incorrect, error "+std::to_string(d.st_err_code));
         coverage.finish();
         check(d.tok_out_id==f("best",0),"argmax ID");
         const auto token=d.tok_out_id;
-        for (int i=0;i<13;++i) {
+        for (int i=0;!measuring && i<13;++i) {
             tick();
             check(d.tok_out_valid && d.tok_out_id==token && d.st_cache_len==prev && !d.st_done,
                   "token changed under backpressure");
@@ -616,14 +849,27 @@ public:
                 for (int b=0;b<64;++b) equal("lm_head.output",i+b,int8_t(word[b]));
             }
         }
-        check(ddr.readback(logits_base-64)==Ddr::Word{} &&
-              ddr.readback(logits_base+49152)==Ddr::Word{},"logits guard");
+        check(ddr.readback(logits_base-64)==logit_guard &&
+              ddr.readback(logits_base+49152)==logit_guard,"logits guard");
         d.tok_out_ready=1;
         tick();
         check(d.st_done && d.cmd_ready && !d.st_busy && d.st_cache_len==prev+n,"done/cache on token edge");
         tick();
         check(!d.st_done,"repeated st_done pulse");
         verify_perf();
+        if (stage6) {
+            check(cmd_count==1 && in_count==n && out_count==1 && done_count==1 && emb_ids==n,
+                  "token or command handshake counts");
+            verify_bus(f,load,logits,model_addr);
+            for (size_t i=0;i<untouched.size();++i)
+                check(untouched[i]==ddr.readback(logits_base+64*i),"disabled logits changed DDR");
+            inspect_cache(f,d.st_cache_len);
+            check(kv_first && kv_first<=kv_last,"missing physical KV write timing");
+            std::cout<<"token inputs="<<in_count<<" token outputs="<<out_count<<" done="<<done_count
+                     <<" KV write edges="<<kv_first<<".."<<kv_last<<std::endl;
+            bus_stalls=false;
+            data=nullptr;
+        }
         check(trace.counters[21]==trace.counters[14]+1,"output wait accounting");
         std::cout<<"PASS 5F-04/05/07 T="<<n<<" L_prev="<<prev<<" load="<<load<<" logits="<<logits
                  <<" norm="<<norms<<" copy="<<copies<<" mm="<<next_mm<<" token="<<token
@@ -649,6 +895,240 @@ public:
             std::cout<<"5F-08 real DMA baseline w_full="<<split_full<<" expected=0"<<std::endl;
             baseline_met=split_full==0;
         }
+        return token;
+    }
+
+    int measure(const char* label, const Fixture& f, unsigned profile, bool load,
+                bool logits, int feedback=-1) {
+        const auto timing=s2[profile];
+        ddr.set_read_timing(timing);
+        measuring=true;
+        read_audit.emplace(timing.latency);
+        std::cout<<"6D "<<label<<" rate="<<timing.percent<<" latency="<<timing.latency<<std::endl;
+        const auto token=complete(f,load,logits,false,false,base,false,feedback);
+        const auto count=f.tensors.at("ids").size();
+        const uint64_t expected=136028800+640*(count-1)+(load ? 61440 : 0);
+        check(trace.counters[8]==expected && trace.counters[14]==0,"6D byte or output wait target");
+        read_audit->report();
+        std::cout<<"6D counters";
+        for (unsigned i=0;i<trace.counters.size();++i)
+            if (i<=21 || trace.counters[i]) std::cout<<' '<<i<<'='<<trace.counters[i];
+        std::cout<<std::endl;
+        read_audit.reset();
+        measuring=false;
+        return token;
+    }
+
+    void copy_table(bool corrupt=false) {
+        for (unsigned i=0;i<4096;i+=64) {
+            auto word=ddr.readback(base+i);
+            if (corrupt && i==4032) word.back()=1;
+            ddr.initialize(relocated_table+i,word);
+        }
+    }
+
+    static const char* stop_reason(int commands, int limit, int id, int eos, int length) {
+        if (id==eos) return "EOS";
+        if (length==512) return "context";
+        if (commands==limit) return "limit";
+        return nullptr;
+    }
+
+    int generate(int argc, char** paths, int eos, int limit, const char* expected_stop, bool logits=false) {
+        int id=-1, previous=0;
+        for (int i=0;i<argc;++i) {
+            Fixture f(paths[i]);
+            check(f("previous",0)==previous && (i==0 || f.tensors.at("ids").size()==1),
+                  "decode geometry disagrees with completed command");
+            id=complete(f,i==0,logits && i+1==argc,false,false,base,false,id);
+            previous=d.st_cache_len;
+            const char* stop=stop_reason(i+1,limit,id,eos,previous);
+            check(bool(stop)==(i+1==argc),"generation continued after stop or ended early");
+            if (stop) {
+                check(std::string_view(stop)==expected_stop,"wrong generation stop reason");
+                std::cout<<"generation commands="<<i+1<<" eos="<<eos<<" limit="<<limit
+                         <<" stop="<<stop<<" cache="<<previous<<" last_id="<<id<<std::endl;
+            }
+        }
+        return id;
+    }
+
+    void check_error(int code, int layer, int op, uint32_t addr, int cache, bool model) {
+        check(d.st_err && !d.st_busy && !d.cmd_ready && !d.tok_in_ready &&
+              d.st_err_code==code && d.st_err_layer==layer && d.st_err_op==op &&
+              d.st_err_addr==addr && d.st_cache_len==cache && d.model_loaded==model &&
+              !d.st_done && !d.tok_out_valid && ddr.idle(),
+              "error state: code="+std::to_string(d.st_err_code)+" layer="+std::to_string(d.st_err_layer)+
+              " op="+std::to_string(d.st_err_op)+" addr="+std::to_string(d.st_err_addr)+
+              " cache="+std::to_string(d.st_cache_len)+" model="+std::to_string(d.model_loaded));
+        bus.check_drained();
+    }
+
+    void clear_error() {
+        d.err_clr=1;
+        tick();
+        d.err_clr=0;
+        check(d.cmd_ready && !d.st_err && !d.st_busy && !d.st_err_code && !d.st_err_layer &&
+              !d.st_err_op && !d.st_err_addr, "err_clr did not restore idle");
+        fault=false;
+        stage_fault=Fault::none;
+        data=nullptr;
+    }
+
+    void reject(int count, int previous, bool load, bool logits, uint32_t desc, uint32_t log,
+                int code, const Fixture* cache=nullptr) {
+        const int length=d.st_cache_len;
+        const bool model=d.model_loaded;
+        const unsigned halves=d.half_ok, labels=d.half_layer;
+        fault=true;
+        data=nullptr;
+        start(load,logits,count,previous,desc,log);
+        const auto edge=clock.edge-1;
+        for (int i=0;i<3;++i) {
+            check_error(code,31,0,0,length,model);
+            tick();
+        }
+        check(cmd_count==1 && in_count==0 && bus.reads.empty() && bus.write_addresses.empty() &&
+              d.half_ok==halves && d.half_layer==labels,"rejected command changed live state");
+        if (cache) inspect_cache(*cache,length);
+        trace={};
+        verify_perf();
+        std::cout<<"reject edge="<<edge<<" code="<<code<<" layer=31 op=0 addr=0 cache="<<length
+                 <<" model="<<model<<" rd=0 wr=0"<<std::endl;
+        clear_error();
+    }
+
+    void finish_fault(int code, int layer, int op, int cache, bool model, bool clear_early=false) {
+        until([&]{return detected_edge!=0;},6000000,"fault injection timeout");
+        if (clear_early) {
+            check(d.command_state==7 && !ddr.idle(),"early clear needs live DMA");
+            d.err_clr=1;
+            tick();
+            d.err_clr=0;
+            check(d.command_state==7 && !d.cmd_ready && !d.st_err,"early err_clr accepted");
+        }
+        until([&]{return d.st_err;},6000,"fault drain timed out");
+        const auto error_edge=clock.edge;
+        check(!d.half_ok,"coefficient halves valid after kill");
+        check(bus.reads.size()==reads_at_fault+expect_late_read &&
+              bus.write_addresses.size()==writes_at_fault+expect_late_write,"selected request lost at fault");
+        check_error(code,layer,op,err_addr,cache,model);
+        if (code!=4) tick();
+        check_error(code,layer,op,err_addr,cache,model);
+        std::cout<<"error edge="<<error_edge<<" code="<<code<<" layer="<<layer<<" op="<<op
+                 <<" addr="<<err_addr<<" cache="<<cache<<" model="<<model
+                 <<" reads_after_kill="<<expect_late_read<<" writes_after_kill="<<expect_late_write
+                 <<" write_responses="<<bus.replies<<std::endl;
+    }
+
+    void reject_commands(const Fixture& prefill, const Fixture& retry) {
+        complete(prefill,true,false,false);
+        reject(0,0,false,false,base,logits_base,1,&prefill);
+        reject(1,4,false,false,base,logits_base,1,&prefill);
+        reject(510,3,false,false,base,logits_base,1,&prefill);
+        reject(1,3,true,false,base,logits_base,1,&prefill);
+        reject(1,0,true,false,base+1,logits_base,2,&prefill);
+        reject(1,3,false,true,base,0x7fffffc0,2,&prefill);
+        reject(0,0,true,false,base+1,logits_base,1,&prefill);
+        check(d.half_ok&1,"rejected command lost layer-zero coefficients");
+        complete(retry,false,false,false);
+    }
+
+    void reload_faults(const Fixture& one) {
+        complete(one,true,false,false);
+        copy_table(true);
+        for (bool global : {false,true}) {
+            fault=true;
+            data=&one;
+            stage_fault=global ? Fault::global : Fault::none;
+            start(true,false,1,0,global ? base : relocated_table);
+            finish_fault(global?5:3,31,global?2:1,0,false);
+            std::vector<Burst> expected;
+            split_bursts(expected,global ? base : relocated_table,4096);
+            if (global) {
+                const auto addr=block_address(11);
+                check(err_addr==addr && bus.reads.size()>expected.size(),"global fault address");
+                split_bursts(expected,addr,4096u*(bus.reads.size()-expected.size()));
+            }
+            check(bus.reads==expected && bus.write_addresses.empty() && !in_count,"setup fault traffic");
+            clear_error();
+            reject(1,0,false,false,base,logits_base,1);
+            complete(one,true,false,false);
+        }
+    }
+
+    void invalid_token(const Fixture& prefill, const Fixture& retry) {
+        complete(prefill,true,false,false);
+        fault=true;
+        data=&prefill;
+        start(false,false,3,2,base);
+        input_token(5);
+        until([&]{return emb_ids==1;},12000,"first valid ID did not reach DMA");
+        input_token(49152);
+        d.tok_in_id=6;
+        d.tok_in_valid=1;
+        until([&]{return d.st_err;},6000,"out-of-vocabulary fault timeout");
+        d.tok_in_valid=0;
+        finish_fault(4,31,3,2,true);
+        check(in_count==2 && emb_ids==1,"invalid or unaccepted token reached the embedding DMA");
+        std::vector<Burst> valid_record;
+        split_bursts(valid_record,block_address(10)+640*5,640);
+        for (const auto& burst:bus.reads) {
+            const auto embed=block_address(10);
+            if (burst.addr>=embed && burst.addr<=embed+640*49152)
+                check(std::find(valid_record.begin(),valid_record.end(),burst)!=valid_record.end(),
+                      "unexpected embedding read after invalid token");
+        }
+        inspect_cache(prefill,2);
+        clear_error();
+        complete(retry,false,false,false);
+    }
+
+    void live_fault(const Fixture& prefill, const Fixture& append, const Fixture& retry, Fault kind) {
+        complete(prefill,true,false,false);
+        stage_fault=kind;
+        fault=true;
+        const bool logits=kind!=Fault::read;
+        prepare(append,false,logits,30,false);
+        if (kind==Fault::reset) {
+            until([&]{return d.command_state==5 && bus.write_addresses.size()==2 && d.mem_wr_valid;},
+                  6000000,"reset setup timeout");
+            check(!ddr.idle() && bus.replies==0,"reset needs outstanding write transactions");
+            std::cout<<"reset edge="<<clock.edge<<" writes_pending="<<bus.write_addresses.size()
+                     <<" complete_data="<<bus.write_lengths.size()<<std::endl;
+            d.rst_n=0;
+            tick();
+            d.rst_n=1;
+            data=nullptr;
+            bus={};
+            trace={};
+            stage_fault=Fault::none;
+            gates={};
+            tick();
+            check(d.cmd_ready && !d.st_busy && !d.st_err && !d.st_cache_len && !d.model_loaded &&
+                  !d.st_done && !d.tok_out_valid && !d.half_ok && ddr.idle(),"reset state");
+            verify_perf();
+            reject(1,0,false,false,base,logits_base,1);
+            fault=false;
+            complete(retry,true,false,false);
+            return;
+        }
+        if (kind==Fault::read) {
+            until([&]{return detected_edge!=0;},6000000,"read injection timeout");
+            finish_fault(5,1,err_op,3,true,true);
+        } else {
+            finish_fault(6,31,HEAD,3,true);
+            std::vector<Burst> expected;
+            split_bursts(expected,logits_base,192);
+            check(bus.write_addresses==expected && bus.replies==2,"second committed write did not finish");
+            for (unsigned i=0;i<192;i+=64) {
+                const auto word=ddr.readback(logits_base+i);
+                for (unsigned j=0;j<64;++j) equal("lm_head.output",i+j,int8_t(word[j]));
+            }
+        }
+        inspect_cache(prefill,3);
+        clear_error();
+        complete(retry,false,logits,false);
     }
 
     Events layer_trace(const Fixture& f, bool corrupt) {
@@ -768,8 +1248,79 @@ public:
 
 int main(int argc,char** argv) {
     try {
+        check(argc>=3,"core_run image mode [fixtures]");
+        if (std::string_view(argv[2])=="6D-01") {
+            calibrate_ddr(argv[1]);
+            std::cout<<"PASS scheduled core campaign"<<std::endl;
+            return 0;
+        }
         check(argc>=4,"core_run image mode fixture [append/recovery fixture]");
         const std::string_view mode=argv[2];
+        if (mode.substr(0,2)=="6D") {
+            Test test(argv[1],true);
+            if (mode=="6D-03") {
+                check(argc==5,"expected prefix and decode fixtures");
+                const int feedback=test.complete(Fixture(argv[3]),true,false,false);
+                const Fixture decode(argv[4]);
+                for (unsigned profile=0;profile<4;++profile)
+                    test.measure("decode",decode,profile,false,false,feedback);
+            } else if (mode=="6D-04") {
+                const Fixture one(argv[3]);
+                const int warmup=test.complete(one,true,false,false);
+                check(test.measure("reuse",one,1,false,false)==warmup &&
+                      test.measure("logits",one,1,false,true)==warmup &&
+                      test.measure("reload",one,1,true,false)==warmup,"6D option changed token ID");
+            } else if (mode=="6D-05") {
+                check(argc==5,"expected one-token warmup and prefill512 fixtures");
+                test.complete(Fixture(argv[3]),true,false,false);
+                test.measure("prefill512",Fixture(argv[4]),1,false,false);
+            } else throw std::runtime_error("unknown 6D cohort");
+            std::cout<<"PASS scheduled core campaign"<<std::endl;
+            return 0;
+        }
+        if (mode.substr(0,2)=="6A" || mode.substr(0,2)=="6B" || mode.substr(0,2)=="6C") {
+            Test test(argv[1],true);
+            if (mode=="6A-01") {
+                Fixture one(argv[3]);
+                test.copy_table();
+                const int first=test.complete(one,true,false,false);
+                check(test.complete(one,false,true,false)==first &&
+                      test.complete(one,true,true,false,false,relocated_table)==first,"reload changed token");
+            } else if (mode=="6A-03") {
+                check(argc==6,"expected three split-prefill fixtures");
+                const int token=test.complete(Fixture(argv[3]),true,true,false);
+                test.complete(Fixture(argv[4]),false,false,false);
+                check(test.complete(Fixture(argv[5]),false,true,false,false,base,true)==token,
+                      "split prefill changed token");
+            } else if (mode=="6B-01") {
+                check(argc==6,"expected prefill and two decode fixtures");
+                test.generate(3,argv+3,0,3,"limit");
+            } else if (mode=="6B-02") {
+                check(argc==5,"expected prefill and EOS decode fixtures");
+                test.generate(2,argv+3,824,4,"EOS");
+            } else if (mode=="6B-03") {
+                check(argc==6,"expected maximum-context fixtures");
+                const int token=test.generate(2,argv+3,0,3,"context",true);
+                Fixture full(argv[5]);
+                check(full("ids",511)==Fixture(argv[4])("ids",0),"prefill input lacks feedback token");
+                check(test.complete(full,false,true,false)==token,"split maximum context changed token");
+            } else if (mode=="6C-01") {
+                check(argc==5,"expected rejected-command prefill and retry fixtures");
+                test.reject_commands(Fixture(argv[3]),Fixture(argv[4]));
+            } else if (mode=="6C-02") {
+                test.reload_faults(Fixture(argv[3]));
+            } else if (mode=="6C-03") {
+                check(argc==5,"expected invalid-token prefill and retry fixtures");
+                test.invalid_token(Fixture(argv[3]),Fixture(argv[4]));
+            } else if (mode=="6C-04" || mode=="6C-05" || mode=="6C-06") {
+                check(argc==6,"expected live-fault prefill, decode and retry fixtures");
+                test.live_fault(Fixture(argv[3]),Fixture(argv[4]),Fixture(argv[5]),
+                                mode=="6C-04" ? Test::Fault::read :
+                                mode=="6C-05" ? Test::Fault::write : Test::Fault::reset);
+            } else throw std::runtime_error("unknown Stage 6 cohort");
+            std::cout<<"PASS scheduled core campaign"<<std::endl;
+            return 0;
+        }
         Fixture fixture(argv[3]);
         if (mode=="guards") {
             check(argc==5,"missing damaged image");
