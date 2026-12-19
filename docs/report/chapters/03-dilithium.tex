@@ -37,12 +37,52 @@ Mục tiêu tổng quát của đề tài là thiết kế và hiện thực ph�
 
 \begin{figure}[!tbp]
   \centering
-  \includegraphics[width=\linewidth]{overview.png}
-  \caption{Kiến trúc tổng quan của hệ thống.}
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=0.6cm,blk/.append style={minimum height=1.35cm,execute at begin node={\hyphenpenalty=10000 \exhyphenpenalty=10000 }}]
+    % ---- RISC-V core ----
+    \node[blkw,text width=3.6cm] (ci) at (1.9,3.9)
+      {CUSTOM-1 instruction\\{\footnotesize MEM stage, target\_router}};
+    \node[blkw,text width=3.6cm] (ls) at (1.9,-4.5)
+      {Load / Store\\{\footnotesize data OBI port}};
+    \begin{scope}[on background layer]
+      \node[draw,thick,rounded corners=3pt,fit=(ci)(ls),inner sep=10pt,
+            label={[font=\small\bfseries]above:RISC-V Core}] (core) {};
+    \end{scope}
+
+    % ---- Dilithium coprocessor ----
+    \node[blkg,text width=4.8cm] (dec) at (8.6,3.9)
+      {CI Decoder and Control FSM};
+    \node[blkg,text width=4.8cm] (ram) at (13.8,3.9)
+      {Polynomial RAM\\{\footnotesize 2 banks}};
+    \node[blkg,text width=4.8cm] (poly) at (8.6,1.8)
+      {Polynomial Engine\\{\footnotesize NTT, INTT, PWM,\\PWMACC, ADD, SUB}};
+    \node[blkg,text width=4.8cm] (shake) at (13.8,1.8)
+      {Keccak / SHAKE Engine\\{\footnotesize with context RAM}};
+    \node[blkg,text width=4.8cm] (samp) at (8.6,-0.3)
+      {Sampling Logic\\{\footnotesize ExpandA, ExpandS,\\ExpandMask, SampleInBall}};
+    \node[blkg,text width=4.8cm] (buf) at (13.8,-0.3)
+      {Byte Buffer\\{\footnotesize with descriptor table}};
+    \node[blkg,text width=4.8cm] (hint) at (8.6,-2.4)
+      {Rounding, Hint, Norm Check\\{\footnotesize Power2Round, Decompose,\\MakeHint, UseHint}};
+    \node[blkg,text width=4.8cm] (pack) at (13.8,-2.4)
+      {Encoder / Decoder\\{\footnotesize Pack, Unpack}};
+    \node[blkg,text width=10.0cm] (mmio) at (11.2,-4.5)
+      {MMIO Port: polynomial, NTT and SHAKE windows};
+
+    \begin{scope}[on background layer]
+      \node[scope,fit=(dec)(ram)(poly)(shake)(samp)(buf)(hint)(pack)(mmio),
+            label={[font=\small\bfseries,align=center]above:Dilithium Coprocessor (\sig{mldsa_ci_wrapper})}] (wrap) {};
+    \end{scope}
+
+    % ---- connections ----
+    \draw[darr] (ci.east) -- node[lbl,above,pos=0.75,xshift=-0.5cm] {CI port} node[lbl,below,pos=0.75,xshift=-0.5cm] {\sig{dil_*}} (dec.west);
+    \draw[darr] (ls.east) -- node[lbl,above,pos=0.75,xshift=-0.5cm] {MMIO} node[lbl,below,pos=0.75,xshift=-0.5cm] {\sig{mmio_*}} (mmio.west);
+  \end{tikzpicture}}
+  \caption{Kiến trúc tổng quan của coprocessor Dilithium tích hợp với core RISC-V qua custom instruction.}
   \label{fig:overview}
 \end{figure}
 
-Kiến trúc tổng quát của core RISC-V (pipeline, bộ nhớ đệm, bus) và accelerator TinyLLM được trình bày ở các phần khác của báo cáo chung và không nhắc lại ở đây. Đề tài dừng ở mô phỏng RTL và tổng hợp logic; place-and-route, tạo bitstream và đo đạc trên bo mạch nằm ngoài phạm vi.
+%Kiến trúc tổng quát của core RISC-V (pipeline, bộ nhớ đệm, bus) và accelerator TinyLLM được trình bày ở các phần khác của báo cáo chung và không nhắc lại ở đây. Đề tài dừng ở mô phỏng RTL và tổng hợp logic; place-and-route, tạo bitstream và đo đạc trên bo mạch nằm ngoài phạm vi.
 
 \subsubsection{Đóng góp của đề tài}
 \label{sec:donggop}
@@ -679,7 +719,9 @@ Việc lưu trạng thái Keccak trong context sau mỗi lệnh cho phép một 
 \subsubsection{Giao diện MMIO}
 \label{sec:mmio}
 
-Dữ liệu polynomial và byte đi vào và ra qua cổng MMIO, với giao thức \sig{mmio_req_valid}/\sig{mmio_req_ready} cho yêu cầu và \sig{mmio_rsp_valid}/\sig{mmio_rsp_ready} cho phản hồi. Mỗi truy cập rộng 32 bit, địa chỉ căn lề 4 byte và có \sig{mmio_req_wstrb} cho ghi theo byte. Hai tín hiệu \sig{mmio_req_window} (2 bit) và \sig{mmio_req_offset} (18 bit) chọn vùng nhớ. Cổng chỉ nhận yêu cầu khi wrapper rảnh và không có lệnh đang được đưa vào, nên MMIO và lệnh CI không chạy chồng nhau.
+Dữ liệu polynomial và byte đi vào và ra qua cổng MMIO, với giao thức 
+
+\sig{mmio_req_valid}/\sig{mmio_req_ready} cho yêu cầu và \sig{mmio_rsp_valid}/\sig{mmio_rsp_ready} cho phản hồi. Mỗi truy cập rộng 32 bit, địa chỉ căn lề 4 byte và có \sig{mmio_req_wstrb} cho ghi theo byte. Hai tín hiệu \sig{mmio_req_window} (2 bit) và \sig{mmio_req_offset} (18 bit) chọn vùng nhớ. Cổng chỉ nhận yêu cầu khi wrapper rảnh và không có lệnh đang được đưa vào, nên MMIO và lệnh CI không chạy chồng nhau.
 
 Với hai cửa sổ polynomial (cửa sổ 0 và 1), offset được chia như \figref{fig:mmioaddr}: bit 17 chọn bank, bit 16 đến 10 chọn slot, bit 9 đến 4 chọn từ nhớ trong slot và bit 3 đến 2 chọn coefficient trong từ. Mỗi truy cập đọc hoặc ghi một coefficient 24 bit ở các bit thấp của từ dữ liệu 32 bit. Phản hồi đọc đến sau một chu kỳ, vì bộ nhớ có độ trễ đọc một chu kỳ. Cửa sổ 2 truy cập bảng descriptor (offset nhỏ hơn \sig{0x0800}, mỗi descriptor gồm hai từ 32 bit: địa chỉ và độ dài đầu vào, địa chỉ đầu ra) và byte buffer (từ offset \sig{0x1000}).
 
@@ -792,7 +834,7 @@ Khối \sig{keccak_control} nhận lệnh qua cặp \sig{cmd_valid}/\sig{cmd_rea
     \draw[arr] (sw) -- (sp);
     \draw[arr] (aw.north) -- ++(0,0.75) -| (dn.north west);
     \draw[arr] (fpm) -- (dn);
-    \draw[arr] (sp.east) -- ++(1.1,0) |- ($(dn.south)+(0,-0.4)$) -- (dn.south);
+    \draw[arr] (sp.east) -- (dn.south);
     \draw[arr] (dn.north east) -- ++(0,3.15) -| (idle.north);
   \end{tikzpicture}\end{adjustbox}
   \caption{FSM của \sig{keccak_control}.}

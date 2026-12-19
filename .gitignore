@@ -7,9 +7,6 @@ Thumbs.db
 *.swp
 *.swo
 
-# LaTeX build output
-docs/report/build/
-
 # LaTeX auxiliary files
 *.aux
 *.bbl
