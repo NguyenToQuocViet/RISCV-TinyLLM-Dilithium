@@ -2,6 +2,102 @@
 \section{Giới thiệu}
 \label{sec:introduction}
 
+\subsection{Tóm tắt}
+\subsubsection{Đặt vấn đề}
+\label{sec:datvande}
+
+Chữ ký số là cơ chế nền tảng để xác thực nguồn gốc và bảo đảm tính toàn vẹn của firmware, bản cập nhật và dữ liệu trên các hệ thống nhúng. Các sơ đồ đang được dùng rộng rãi như RSA và ECDSA dựa trên độ khó của bài toán phân tích số nguyên và bài toán logarit rời rạc. Thuật toán của Shor \cite{shor1994} giải được cả hai bài toán này trong thời gian polynomial trên máy tính lượng tử đủ lớn. Rủi ro không chỉ nằm ở tương lai: dữ liệu được thu thập hôm nay có thể bị khai thác khi máy tính lượng tử xuất hiện, và nguy cơ này được gọi là \emph{harvest now, decrypt later} \cite{mascelli2025}. Các khung đánh giá rủi ro lượng tử cũng chỉ ra sự cần thiết của một lộ trình chuyển đổi sang mật mã an toàn lượng tử \cite{baseri2025}.
+
+Để đáp ứng yêu cầu đó, NIST đã công bố các tiêu chuẩn mật mã hậu lượng tử đầu tiên vào năm 2024, gồm FIPS 203 cho cơ chế đóng gói khóa \cite{fips203} và FIPS 204 cho chữ ký số \cite{fips204}, kèm hướng dẫn chuyển đổi \cite{moody2024}. FIPS 204 chuẩn hóa sơ đồ ML-DSA, được phát triển từ CRYSTALS-Dilithium \cite{dilithium2018}. Độ an toàn của sơ đồ này dựa trên độ khó của bài toán học có nhiễu trên lưới module (Module-LWE) và bài toán tìm nghiệm ngắn trên lưới module (Module-SIS), vốn có cơ sở lý thuyết là các kết quả quy dẫn từ bài toán trên lưới trường hợp xấu nhất \cite{regev2009,brakerski2013,langlois2015,peikert2016}.
+
+Việc triển khai ML-DSA trên thiết bị biên đặt ra bài toán hiệu năng và tài nguyên \cite{jin2022}. Theo mô tả trong FIPS 204, một lần ký hoặc xác minh gồm nhiều phép nhân polynomial bậc 255 trên vành $R_q = \mathbb{Z}_q[X]/(X^{256}+1)$ với $q = 8380417$, thực hiện bằng biến đổi NTT (Number-Theoretic Transform), cùng nhiều lần gọi hàm hash mở rộng SHAKE dựa trên permutation Keccak-f[1600] \cite{fips202} để sinh ma trận công khai, vector bí mật và mặt nạ. NTT và Keccak là hai khối tính toán được các công trình gia tốc phần cứng tập trung tối ưu \cite{beckwith2021,zhou2021,wang2022}.
+
+\subsubsection{Mục tiêu nghiên cứu}
+\label{sec:muctieu}
+
+Mục tiêu tổng quát của đề tài là thiết kế và hiện thực phần cứng thuật toán chữ ký số ML-DSA (Dilithium) dưới dạng coprocessor ghép chặt với bộ xử lý RISC-V thông qua custom instruction. Các mục tiêu cụ thể gồm:
+\begin{itemize}
+  \item Thiết kế kiến trúc và hiện thực ở mức RTL bằng SystemVerilog các khối tính toán của ML-DSA theo FIPS 204: SHAKE/Keccak, sampling, NTT và số học polynomial, \fn{Power2Round}, \fn{Decompose}, \fn{MakeHint}, \fn{UseHint}, norm check, Pack và Unpack.
+  \item Xây dựng wrapper tích hợp các khối trên, với cổng lệnh theo giao thức handshake kiểu OBI, cổng MMIO để truyền dữ liệu, mô hình bộ nhớ polynomial hai bank và cơ chế quản lý context SHAKE.
+  \item Thiết kế cơ chế kết nối giữa core RISC-V và coprocessor: định dạng lệnh, cách truyền toán hạng, cách điều khiển thực thi và nhận kết quả, mã trạng thái.
+  \item Kiểm thử thiết kế bằng mô phỏng RTL và tổng hợp trên FPGA ZCU106 (Zynq UltraScale+ \sig{xczu7ev-ffvc1156-2-e}), từ đó đánh giá tài nguyên và phạm vi đã kiểm chứng.
+\end{itemize}
+
+\subsubsection{Phạm vi nghiên cứu}
+\label{sec:phamvi}
+
+Đề tài tập trung vào hai nội dung: (i) thiết kế và hiện thực phần cứng ML-DSA bằng SystemVerilog, và (ii) tích hợp phần cứng đó với core RISC-V thông qua custom instruction. Cụ thể:
+\begin{itemize}
+  \item Thuật toán ML-DSA theo FIPS 204 với ba tập tham số ML-DSA-44, ML-DSA-65 và ML-DSA-87, chọn bằng lệnh cấu hình.
+  \item Kiến trúc và RTL của coprocessor, giao diện lệnh và giao diện MMIO.
+  \item Cơ chế thực thi custom instruction nhìn từ phía coprocessor và ảnh hưởng của nó lên pipeline của core RISC-V.
+  \item Kiểm thử bằng mô phỏng RTL và tổng hợp logic trên FPGA ZCU106.
+\end{itemize}
+
+\figref{fig:overview} minh họa kiến trúc tổng quan của hệ thống được nghiên cứu: core RISC-V gửi lệnh CUSTOM-1 qua cổng \sig{dil_*} và truy cập dữ liệu qua cổng MMIO, còn coprocessor chứa các khối tính toán và bộ nhớ.
+
+\begin{figure}[!tbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=0.6cm,blk/.append style={minimum height=1.35cm,execute at begin node={\hyphenpenalty=10000 \exhyphenpenalty=10000 }}]
+    % ---- RISC-V core ----
+    \node[blkw,text width=3.6cm] (ci) at (1.9,3.9)
+      {CUSTOM-1 instruction\\{\footnotesize MEM stage, target\_router}};
+    \node[blkw,text width=3.6cm] (ls) at (1.9,-4.5)
+      {Load / Store\\{\footnotesize data OBI port}};
+    \begin{scope}[on background layer]
+      \node[draw,thick,rounded corners=3pt,fit=(ci)(ls),inner sep=10pt,
+            label={[font=\small\bfseries]above:RISC-V Core}] (core) {};
+    \end{scope}
+
+    % ---- Dilithium coprocessor ----
+    \node[blkg,text width=4.8cm] (dec) at (8.6,3.9)
+      {CI Decoder and Control FSM};
+    \node[blkg,text width=4.8cm] (ram) at (13.8,3.9)
+      {Polynomial RAM\\{\footnotesize 2 banks}};
+    \node[blkg,text width=4.8cm] (poly) at (8.6,1.8)
+      {Polynomial Engine\\{\footnotesize NTT, INTT, PWM,\\PWMACC, ADD, SUB}};
+    \node[blkg,text width=4.8cm] (shake) at (13.8,1.8)
+      {Keccak / SHAKE Engine\\{\footnotesize with context RAM}};
+    \node[blkg,text width=4.8cm] (samp) at (8.6,-0.3)
+      {Sampling Logic\\{\footnotesize ExpandA, ExpandS,\\ExpandMask, SampleInBall}};
+    \node[blkg,text width=4.8cm] (buf) at (13.8,-0.3)
+      {Byte Buffer\\{\footnotesize with descriptor table}};
+    \node[blkg,text width=4.8cm] (hint) at (8.6,-2.4)
+      {Rounding, Hint, Norm Check\\{\footnotesize Power2Round, Decompose,\\MakeHint, UseHint}};
+    \node[blkg,text width=4.8cm] (pack) at (13.8,-2.4)
+      {Encoder / Decoder\\{\footnotesize Pack, Unpack}};
+    \node[blkg,text width=10.0cm] (mmio) at (11.2,-4.5)
+      {MMIO Port: polynomial, NTT and SHAKE windows};
+
+    \begin{scope}[on background layer]
+      \node[scope,fit=(dec)(ram)(poly)(shake)(samp)(buf)(hint)(pack)(mmio),
+            label={[font=\small\bfseries,align=center]above:Dilithium Coprocessor (\sig{mldsa_ci_wrapper})}] (wrap) {};
+    \end{scope}
+
+    % ---- connections ----
+    \draw[darr] (ci.east) -- node[lbl,above,pos=0.75,xshift=-0.5cm] {CI port} node[lbl,below,pos=0.75,xshift=-0.5cm] {\sig{dil_*}} (dec.west);
+    \draw[darr] (ls.east) -- node[lbl,above,pos=0.75,xshift=-0.5cm] {MMIO} node[lbl,below,pos=0.75,xshift=-0.5cm] {\sig{mmio_*}} (mmio.west);
+  \end{tikzpicture}}
+  \caption{Kiến trúc tổng quan của coprocessor Dilithium tích hợp với core RISC-V qua custom instruction.}
+  \label{fig:overview}
+\end{figure}
+
+%Kiến trúc tổng quát của core RISC-V (pipeline, bộ nhớ đệm, bus) và accelerator TinyLLM được trình bày ở các phần khác của báo cáo chung và không nhắc lại ở đây. Đề tài dừng ở mô phỏng RTL và tổng hợp logic; place-and-route, tạo bitstream và đo đạc trên bo mạch nằm ngoài phạm vi.
+
+\subsubsection{Đóng góp của đề tài}
+\label{sec:donggop}
+
+Các đóng góp chính của đề tài gồm:
+\begin{itemize}
+  \item Hiện thực bằng SystemVerilog các core NTT 2$\times$2 với bộ Barrett reduction, Keccak và các khối sampling, kế thừa cấu trúc của \cite{beckwith2021}, và cập nhật chúng theo FIPS 204 (độ dài hash $\mu$, $\rho'$, $tr$ 512 bit, độ dài $\tilde{c}$ theo từng mức an toàn, loại bỏ hint sai định dạng).
+  \item Giao thức SHAKE có context, cho phép tạm dừng và tiếp tục phiên hash qua nhiều lệnh (INIT\_ABSORB, ABSORB, FINALIZE, SQUEEZE), phù hợp với việc hash dữ liệu có độ dài thay đổi và rejection sampling.
+  \item Wrapper \sig{mldsa_ci_wrapper} với 11 nhóm lệnh, mã trạng thái chuẩn hóa, mô hình hai bank polynomial có hoán đổi vai trò, và cổng MMIO ba cửa sổ.
+  \item Phát hiện và sửa lỗi trong quá trình kiểm thử.
+  \item Kết quả mô phỏng và tổng hợp trên ZCU106, kèm đánh giá phạm vi kiểm chứng của từng khối (mục~\ref{sec:dilithium-verification}).
+\end{itemize}
+
+
 \subsection{Đặt vấn đề}
 \label{sec:introduction-motivation}
 Viết nội dung tại đây.
