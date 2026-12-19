@@ -192,8 +192,8 @@ module Barrett (
 
     assign rem = stg1_io_out_bits_ul - stg1_io_out_bits_quo_times_q;
     assign rem_minus_q = rem - 24'h7fe001;
-    assign remainder_selected = rem[23] ? rem : rem_minus_q;
-    assign quotient_selected = rem[23] ? stg1_io_out_bits_quo : stg1_io_out_bits_quo + 24'd1;
+    assign remainder_selected = rem_minus_q[23] ? rem : rem_minus_q;
+    assign quotient_selected = rem_minus_q[23] ? stg1_io_out_bits_quo : stg1_io_out_bits_quo + 24'd1;
 
     DecoupledStage stg0 (
         .clock(clock),

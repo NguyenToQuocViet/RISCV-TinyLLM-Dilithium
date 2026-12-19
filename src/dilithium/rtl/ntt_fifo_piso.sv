@@ -18,9 +18,7 @@ module ntt_fifo_piso #(
     output logic [95:0] fifo_out,
     output logic [23:0] data_out
 );
-    logic [23:0] fifo [0:DEPTH-1];
-
-    initial fifo = '{default: '0};
+    logic [23:0] fifo [0:DEPTH-1] = '{default: '0};
 
     always_comb begin
         fifo_out = {fifo[DEPTH-4], fifo[DEPTH-3], fifo[DEPTH-2], fifo[DEPTH-1]};

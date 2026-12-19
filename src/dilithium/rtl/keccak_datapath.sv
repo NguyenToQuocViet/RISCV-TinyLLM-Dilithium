@@ -30,78 +30,28 @@ module keccak_datapath (
     logic [1599:0] round_state;
     logic [63:0]   round_constant;
 
-    function automatic logic [1599:0] xor_input_bytes(
-        input logic [1599:0] state_in,
-        input logic [7:0]    start_byte,
-        input logic [63:0]   input_word,
-        input logic [3:0]    input_bytes
-    );
-        logic [1599:0] result;
-        int absolute_byte;
-        int lane_index;
-        int lane_byte;
-        begin
-            result = state_in;
-            for (int i = 0; i < 8; i++) begin
-                if (i < input_bytes) begin
-                    absolute_byte = start_byte + i;
-                    lane_index = absolute_byte / 8;
-                    lane_byte = absolute_byte % 8;
-                    result[1599 - lane_index*64 - lane_byte*8 -: 8] =
-                        result[1599 - lane_index*64 - lane_byte*8 -: 8] ^
-                        input_word[8*i +: 8];
-                end
-            end
-            return result;
-        end
-    endfunction
+    logic [1599:0] linear_state;
+    logic [63:0] aligned_input;
+    logic [8:0] input_end;
+    assign input_end = {1'b0, byte_pos} + word_bytes;
 
-    function automatic logic [1599:0] xor_one_byte(
-        input logic [1599:0] state_in,
-        input logic [7:0]    byte_index,
-        input logic [7:0]    value
-    );
-        logic [1599:0] result;
-        int lane_index;
-        int lane_byte;
-        begin
-            result = state_in;
-            lane_index = byte_index / 8;
-            lane_byte = byte_index % 8;
-            result[1599 - lane_index*64 - lane_byte*8 -: 8] =
-                result[1599 - lane_index*64 - lane_byte*8 -: 8] ^ value;
-            return result;
-        end
-    endfunction
-
-    function automatic logic [63:0] read_state_word(
-        input logic [1599:0] state_in,
-        input logic [7:0]    start_byte
-    );
-        logic [63:0] result;
-        int absolute_byte;
-        int lane_index;
-        int lane_byte;
-        begin
-            result = '0;
-            for (int i = 0; i < 8; i++) begin
-                absolute_byte = start_byte + i;
-                lane_index = absolute_byte / 8;
-                lane_byte = absolute_byte % 8;
-                result[8*i +: 8] =
-                    state_in[1599 - lane_index*64 - lane_byte*8 -: 8];
-            end
-            return result;
-        end
-    endfunction
-
-    always_comb begin
-        xor_state = xor_input_bytes(state_r, byte_pos, word_i, word_bytes);
-        final_state = xor_one_byte(
-            xor_one_byte(state_r, byte_pos, 8'h1f), rate_bytes - 1'b1, 8'h80
-        );
-        squeeze_word = read_state_word(state_r, byte_pos);
+    for (genvar b = 0; b < 8; b++) begin : input_bytes
+        wire [2:0] source_byte = 3'(b) - byte_pos[2:0];
+        assign aligned_input[8*b +: 8] = word_i[8*source_byte +: 8];
     end
+
+    for (genvar b = 0; b < 200; b++) begin : state_bytes
+        localparam int BIT_POS = 1536 - (b/8)*64 + (b%8)*8;
+        wire absorb_byte = b >= byte_pos && b < input_end;
+        wire [7:0] pad_byte = (b == byte_pos ? 8'h1f : 8'd0) ^
+                              (b+1 == rate_bytes ? 8'h80 : 8'd0);
+        assign linear_state[8*b +: 8] = state_r[BIT_POS +: 8];
+        assign xor_state[BIT_POS +: 8] = state_r[BIT_POS +: 8] ^
+            (absorb_byte ? aligned_input[8*(b%8) +: 8] : 8'd0);
+        assign final_state[BIT_POS +: 8] = state_r[BIT_POS +: 8] ^ pad_byte;
+    end
+
+    assign squeeze_word = linear_state[8*byte_pos +: 64];
 
     keccak_cons round_constants (.addr(round_index), .rc(round_constant));
     keccak_round round_function (.rin(state_r), .rc(round_constant), .rout(round_state));

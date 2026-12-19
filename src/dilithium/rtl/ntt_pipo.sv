@@ -15,9 +15,7 @@ module NTT_PIPO #(
     input  logic [95:0] datai,
     output logic [95:0] data0
 );
-    logic [95:0] pipo [0:DEPTH-1];
-
-    initial pipo = '{default: '0};
+    logic [95:0] pipo [0:DEPTH-1] = '{default: '0};
 
     always_comb data0 = pipo[DEPTH-1];
 

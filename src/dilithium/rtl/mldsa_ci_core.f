@@ -4,6 +4,8 @@ sha3_pkg.sv
 keccak_pkg.sv
 mldsa_params_pkg.sv
 mldsa_ci_pkg.sv
+mldsa_ci_poly_bank.sv
+mldsa_ci_byte_buffer.sv
 address_resolver.sv
 address_unit.sv
 Barrett_8380417.sv

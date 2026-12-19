@@ -21,7 +21,8 @@ module tb_uncenter_coeff;
         if (dout !== 23'd8380415) $fatal(1, "eta failed");
         mode = 2; di = 23'd5000;
         #1;
-        if (dout !== 23'd3192) $fatal(1, "t0 failed");
+        // di=5000: t1=1, t0=5000-8192=-3192; FIPS 204 stores 2^12 - t0 = 7288
+        if (dout !== 23'd7288) $fatal(1, "t0 failed");
         mode = 3;
         #1;
         if (dout !== 23'd1) $fatal(1, "t1 failed");

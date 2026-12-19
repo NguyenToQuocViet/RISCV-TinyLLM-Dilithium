@@ -43,7 +43,7 @@ package mldsa_params_pkg;
             default:    return 0;
         endcase
     endfunction
-
+    
     function automatic int unsigned profile_eta(input logic [2:0] profile);
         return profile == ML_DSA_65 ? 4 : 2;
     endfunction

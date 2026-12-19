@@ -79,7 +79,7 @@ module tb_keccak_top;
         end
     endtask
 
-    always_ff @(posedge clk) begin
+    always @(posedge clk) begin
         if (out_valid && out_ready && !saw_first_word) begin
             first_squeeze_word <= out_data;
             saw_first_word <= 1'b1;
@@ -121,7 +121,7 @@ module tb_keccak_top;
         issue(KECCAK_OP_SQUEEZE, 16'd0, saved_state, saved_mode, saved_phase, saved_pos);
         collect_context();
         if (!saw_first_word || first_squeeze_word !== 64'h7d82_8fe8_a42b_9c7f)
-            $fatal(1, "SHAKE128 empty-string output byte order/value mismatch");
+            $fatal(1, "SHAKE128 empty-string output mismatch: %h", first_squeeze_word);
 
         issue(KECCAK_OP_ABSORB, 16'd8, saved_state, saved_mode, saved_phase, saved_pos);
         while (!done) @(posedge clk);

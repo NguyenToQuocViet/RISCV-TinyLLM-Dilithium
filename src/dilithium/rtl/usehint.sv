@@ -48,7 +48,28 @@ module usehint #(
     logic [5:0] w1_modulus;
     logic malformed_candidate, malformed_latched;
     logic [7:0] hint_position, previous_position;
-    int unsigned previous_count;
+    logic index_starts_poly;
+    logic [7:0] validation_byte [0:79];
+
+    for (genvar i = 0; i < 80; i++) begin : hint_bytes
+        wire [7:0] byte65, byte87;
+        if (i < 55) assign byte65 = hint_addr[8*(60-i) +: 8];
+        else assign byte65 = '0;
+        if (i < 75) assign byte87 = hint_addr[8*(82-i) +: 8];
+        else assign byte87 = '0;
+        assign validation_byte[i] = sec_lvl == ML_DSA_44 ? hint_addr[8*(83-i) +: 8] :
+                                    sec_lvl == ML_DSA_65 ? byte65 : byte87;
+    end
+
+    for (genvar i = 0; i < 8; i++) begin : hint_counts
+        wire [7:0] count44, count65;
+        if (i < 4) assign count44 = hint_addr[8*(3-i) +: 8];
+        else assign count44 = '0;
+        if (i < 6) assign count65 = hint_addr[8*(5-i) +: 8];
+        else assign count65 = '0;
+        assign hint_cnt[i] = sec_lvl == ML_DSA_44 ? count44 :
+                             sec_lvl == ML_DSA_65 ? count65 : hint_addr[8*(7-i) +: 8];
+    end
 
     always_comb begin
         k_count = profile_k(sec_lvl);
@@ -57,9 +78,7 @@ module usehint #(
         gamma2 = profile_gamma2(sec_lvl);
         w1_modulus = profile_w1_modulus(sec_lvl);
         num_hints = k_count;
-        for (int i = 0; i < 8; i++)
-            hint_cnt[i] = i < k_count ? hint_addr[8*(k_count-i-1) +: 8] : '0;
-        next_hint = hint_addr[hint_len - pos*8 -: 8];
+        next_hint = pos < 80 ? validation_byte[pos] : 8'd0;
 
         hint_offset = '0;
         for (int i = 0; i < 8; i++) begin
@@ -67,29 +86,29 @@ module usehint #(
                 hint_offset = 256*(i+1);
         end
 
-        // Algorithm 21: cumulative counts must be monotonic and bounded, and
-        // every index in a polynomial must be strictly increasing and < 256.
+        // Check cumulative counts and adjacent indices within each polynomial.
         malformed_candidate = 1'b0;
-        previous_count = 0;
         previous_position = '0;
         hint_position = '0;
+        index_starts_poly = 1'b0;
         for (int poly = 0; poly < 8; poly++) begin
             if (poly < k_count) begin
-                if (hint_cnt[poly] < previous_count || hint_cnt[poly] > hint_addr_len) begin
+                if (hint_cnt[poly] > hint_addr_len)
                     malformed_candidate = 1'b1;
-                end else begin
-                    previous_position = '0;
-                    for (int index = 0; index < 80; index++) begin
-                        if (index < hint_cnt[poly] - previous_count) begin
-                            hint_position = hint_addr[hint_len - (previous_count + index)*8 -: 8];
-                            if (hint_position >= MLDSA_N || (index != 0 && hint_position <= previous_position))
-                                malformed_candidate = 1'b1;
-                            previous_position = hint_position;
-                        end
-                    end
-                    previous_count = hint_cnt[poly];
-                end
+                if (poly > 0 && hint_cnt[poly] < hint_cnt[poly-1])
+                    malformed_candidate = 1'b1;
             end
+        end
+        for (int index = 0; index < 80; index++) begin
+            hint_position = validation_byte[index];
+            index_starts_poly = index == 0;
+            for (int poly = 0; poly < 7; poly++)
+                if (poly < k_count-1 && index == hint_cnt[poly])
+                    index_starts_poly = 1'b1;
+            if (index < hint_cnt[k_count-1] && !index_starts_poly &&
+                hint_position <= previous_position)
+                malformed_candidate = 1'b1;
+            previous_position = hint_position;
         end
 
         ready_i = 1'b0;
