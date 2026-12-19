@@ -834,7 +834,7 @@ Khối \sig{keccak_control} nhận lệnh qua cặp \sig{cmd_valid}/\sig{cmd_rea
     \draw[arr] (sw) -- (sp);
     \draw[arr] (aw.north) -- ++(0,0.75) -| (dn.north west);
     \draw[arr] (fpm) -- (dn);
-    \draw[arr] (sp.east) -- (dn.south);
+    \draw[arr] (sp.east) -| (dn.south);
     \draw[arr] (dn.north east) -- ++(0,3.15) -| (idle.north);
   \end{tikzpicture}\end{adjustbox}
   \caption{FSM của \sig{keccak_control}.}
@@ -988,11 +988,11 @@ Các phép toán trong mục này nằm ngoài NTT nhưng cần cho việc nén 
     \node[blkg,text width=3.6cm,minimum height=1.1cm] (mk) at (5.2,-2.8) {\sig{makehint}\\{\footnotesize position and count tables}};
     \node[blkg,text width=3.6cm,minimum height=1.1cm] (uh) at (5.2,-4.6) {\sig{usehint}\\{\footnotesize 5-state FSM}};
     \node[blkg,text width=2.4cm,minimum height=1.1cm] (st) at (10.8,-1.0) {Status\\{\footnotesize OK or REJECT}};
-    \node[blkg,text width=2.4cm,minimum height=1.1cm] (bb) at (10.8,-3.7) {Byte buffer\\{\footnotesize hint bytes}};
+    \node[blkg,text width=2.4cm,minimum height=1.1cm] (bb) at (10.8,-2.8) {Byte buffer\\{\footnotesize hint bytes}};
     \foreach \u in {p2r,dc,nc,mk,uh} {\draw[arr] (pb.east |- \u.west) -- (\u.west);}
     \draw[arr] (nc.east) -- node[lbl,above] {\sig{rej}} (st.west);
-    \draw[arr] (mk.east) -- ++(0.7,0) |- (bb.west);
-    \draw[arr] (bb.south) -- ++(0,-1.35) -| (uh.south);
+    \draw[arr] (mk.east) -- (bb.west);
+    \draw[arr] (bb.south) -- (10.8,-4.6) -- (uh.east);
     \node[lbl,align=left,anchor=west] at (7.4,3.1) {Power2Round, Decompose and UseHint\\write results back to the polynomial memory};
   \end{tikzpicture}\end{adjustbox}
   \caption{Các khối rounding, hint và norm check.}
