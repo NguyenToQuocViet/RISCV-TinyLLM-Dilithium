@@ -18,6 +18,8 @@
 \renewcommand{\floatpagefraction}{0.75}
 \newcolumntype{R}{>{\raggedleft\arraybackslash}X}
 
+Core của đề tài là 1 core RV32I, 5-Stage Pipeline, in-order, viết bằng SystemVerilog và nối với memory qua 2 port OBI. Trong hệ thống, core chạy firmware và gọi Accelerator bằng Custom Instruction. Chương gồm 4 phần: cơ sở lý thuyết, thiết kế, kiểm thử và kết quả.
+
 \subsection{Cơ sở lý thuyết và các công trình liên quan}
 \label{sec:riscv-background}
 
@@ -109,8 +111,10 @@ RV32I có 40 instruction. Core hỗ trợ 38, gồm 37 integer instruction và \
   \item Load và store có địa chỉ misaligned.
 \end{itemize}
 
+Khi gặp instruction thuộc 2 nhóm đầu, core không ghi register, không truy cập memory và không redirect, tức là coi nó như \sig{NOP}.
+
 \paragraph{5-Stage Pipeline}
-Core dựa trên 5-Stage Pipeline trong sách Patterson\supercite{patterson2020}. Việc của từng stage nằm ở \tabref{tab:riscv-stages}.
+Core dựa trên 5-Stage Pipeline trong sách Patterson\supercite{patterson2020}. Chức năng của từng stage nằm ở \tabref{tab:riscv-stages}.
 
 \begin{table}[!htbp]
   \centering
@@ -119,7 +123,7 @@ Core dựa trên 5-Stage Pipeline trong sách Patterson\supercite{patterson2020}
   \small\renewcommand{\arraystretch}{1.2}
   \begin{tabularx}{\linewidth}{@{}L{1.8cm} L{3.8cm} Y@{}}
     \toprule
-    Stage & Tên đầy đủ & Việc của stage \\
+    Stage & Tên đầy đủ & Chức năng \\
     \midrule
     IF & Instruction Fetch & Lấy instruction từ instruction memory \\
     ID & Instruction Decode & Decode instruction và đọc Register File \\
@@ -134,7 +138,7 @@ Pipeline này gặp 3 loại hazard. Sách Patterson xử lý từng loại như
 \begin{itemize}
   \item \textbf{Structural hazard:} 2 instruction cần cùng 1 khối hardware trong cùng 1 cycle. Cách xử lý là tách riêng instruction memory và data memory.
   \item \textbf{Data hazard:} 1 instruction cần kết quả mà instruction trước chưa ghi vào Register File. Cách xử lý là forwarding. Riêng load-use phải stall thêm 1 cycle.
-  \item \textbf{Control hazard:} branch chưa có kết quả mà pipeline đã fetch các instruction sau nó. Cách xử lý là flush các instruction này nếu branch nhảy.
+  \item \textbf{Control hazard:} branch chưa có kết quả mà pipeline đã fetch các instruction sau nó. Cách xử lý là flush các instruction này nếu branch nhảy. Sách đưa việc quyết định branch về ID, nên mỗi branch nhảy chỉ flush 1 instruction.
 \end{itemize}
 
 Core khác sách Patterson ở cách truy cập memory. Trong sách, IF và MEM nhận được data ngay trong cycle đưa địa chỉ ra. Core nối với memory qua OBI (\secref{sec:riscv-obi}), và data về sau địa chỉ ít nhất 1 cycle. Vì vậy core có cách làm riêng cho fetch (\secref{sec:riscv-fetch}) và cho load, store (\secref{sec:riscv-memory}).
@@ -244,7 +248,7 @@ Tên signal thật có thêm prefix của port, \sig{instr_} hoặc \sig{data_}.
   \label{fig:riscv-obi}
 \end{figure}
 
-Theo 2 rule này, core không hủy được 1 request đã gửi. Đây là gốc của bài toán stale response ở \secref{sec:riscv-fetch}. Cả 2 port của core dùng address và data 32 bit, mỗi port có nhiều nhất 1 transaction chưa có response, và ngoài \sig{rready}, không port nào dùng signal tùy chọn của OBI.
+Theo 2 rule này, core không hủy được 1 request đã gửi. Đây là gốc của bài toán stale response ở \secref{sec:riscv-fetch}. Cả 2 port của core dùng address và data 32 bit, mỗi port có nhiều nhất 1 transaction chưa có response, và ngoài \sig{rready}, không port nào dùng signal tùy chọn của OBI. Ở data port, core tự giữ giới hạn 1 transaction này (\secref{sec:riscv-memory}). Ở instruction port, đây là yêu cầu đối với memory: memory chỉ grant request kế tiếp khi response của request trước đã về, hoặc về trong cùng cycle đó.
 
 \subsubsection{Các công trình liên quan}
 \label{sec:riscv-related}
@@ -379,19 +383,20 @@ Mọi module đều được thiết kế và viết spec trước khi viết RT
   \label{fig:riscv-core}
 \end{figure}
 
-So với pipeline ở \secref{sec:riscv-pipeline}, core có 2 điểm riêng. Branch và jump đều resolve ở EX. Fetch có buffer riêng, trình bày ở \secref{sec:riscv-fetch}.
+So với pipeline ở \secref{sec:riscv-pipeline}, core có 2 điểm khác. Điểm thứ nhất là branch và jump resolve ở EX, không phải ở ID như trong sách Patterson. Ở EX, Branch Comparator dùng giá trị \sig{rs1}, \sig{rs2} đã forward, cùng nguồn với ALU. Nhờ vậy core không cần forwarding về ID và không thêm trường hợp stall do data hazard nào ngoài load-use. Đổi lại, mỗi redirect bỏ 2 instruction thay vì 1. Điểm thứ hai là fetch có buffer riêng, trình bày ở \secref{sec:riscv-fetch}.
 
+\paragraph{Valid bit}
 Mỗi pipeline register có 1 valid bit đi cùng payload. Payload là toàn bộ data và control signal của instruction. Valid bằng 1 nghĩa là stage đang giữ 1 instruction thật. Valid bằng 0 nghĩa là stage đang trống, đang giữ bubble, hoặc instruction ở đó đã bị flush. Flush, chèn bubble và reset chỉ xóa valid bit, còn payload giữ nguyên giá trị cũ. Đổi lại, mọi side effect đều phải có valid của stage đó, gồm ghi Register File, đưa request ra memory và redirect. Vì vậy 1 entry invalid không gây được side effect nào, dù payload của nó đang là gì.
 
 Cách trong sách Patterson là flush bằng cách xóa các control signal để instruction thành NOP\supercite{patterson2020}. Cách này chỉ đúng khi mọi control signal gây side effect đều đã được xóa. Với valid bit, hủy 1 instruction chỉ là xóa 1 bit, nên không phải lo xóa sót signal nào. Cái giá là 1 lớp logic mỏng: mỗi signal gây side effect phải AND thêm với valid. Quy ước này cũng là nền cho selective reset ở \secref{sec:riscv-reset}: với pipeline register, reset chỉ cần đưa valid bit về 0.
 
-\subsubsection{Xử lý Data Hazard}
+\subsubsection{Data Hazard và Pipeline Control}
 \label{sec:riscv-hazard}
 Core forward kết quả từ EX/MEM và MEM/WB về EX (\figref{fig:riscv-core}). Giá trị ở EX/MEM được ưu tiên, rồi tới MEM/WB, cuối cùng mới là giá trị đọc từ Register File. Register File có bypass từ WB về ID, nên ID đọc đúng giá trị mà WB đang ghi trong cùng cycle.
 
 Với load-use, core stall 1 cycle, vì data của load chưa về khi load còn ở EX/MEM. Core chỉ stall khi instruction ở ID thật sự đọc register đó, vì các bit ở vị trí \sig{rs1} và \sig{rs2} không phải lúc nào cũng là số register.
 
-\tabref{tab:riscv-hcu} là thứ tự ưu tiên khi điều khiển pipeline. Reset đi thẳng vào các pipeline register, không qua Hazard Control Unit. Các hàng còn lại, tức mọi stall và flush, đều do Hazard Control Unit quyết định, và đây là 1 khối combinational. MEM wait là lúc transaction của instruction ở MEM chưa xong (\secref{sec:riscv-memory}). MEM wait đứng trên redirect vì instruction ở EX chỉ được redirect khi nó được phép đi tiếp. Redirect đứng trên load-use vì lúc đó instruction ở ID thuộc đường sai, không cần stall cho nó.
+\tabref{tab:riscv-hcu} là thứ tự ưu tiên khi điều khiển pipeline. Reset đi thẳng vào các pipeline register, không qua Hazard Control Unit. Các hàng còn lại, tức mọi stall và flush, đều do Hazard Control Unit quyết định, và đây là 1 khối combinational. MEM wait là lúc transaction của instruction ở MEM chưa xong (\secref{sec:riscv-memory}).
 
 \begin{table}[!htbp]
   \centering
@@ -410,6 +415,8 @@ Với load-use, core stall 1 cycle, vì data của load chưa về khi load còn
     \bottomrule
   \end{tabularx}
 \end{table}
+
+MEM wait đứng trên redirect vì instruction ở EX chỉ được redirect khi nó được phép đi tiếp. Redirect đứng trên load-use vì lúc đó instruction ở ID thuộc đường sai, không cần stall cho nó.
 
 \subsubsection{Fetch Stage và Stale Response}
 \label{sec:riscv-fetch}
@@ -449,9 +456,11 @@ Fetch gồm 3 khối (\figref{fig:riscv-fetch}). Fetch Controller Unit giữ to�
   \label{fig:riscv-fetch}
 \end{figure}
 
-Mỗi entry đi qua 4 state (\figref{fig:riscv-fetch-life}). \sig{FREE} là entry trống. Khi được cấp 1 địa chỉ, entry sang \sig{QUEUED} và chờ request được grant. Khi request đã được grant, entry sang \sig{OUTSTANDING}, và từ lúc này response bắt buộc phải về. Response về thì entry sang \sig{READY}, giữ instruction cho tới khi IF/ID nhận rồi trở lại \sig{FREE}.
+Request ra bus chỉ đi từ state đã nằm trong register. \sig{instr_req} và \sig{instr_addr} không phụ thuộc combinational vào \sig{instr_gnt}, \sig{instr_rvalid}, hay vào redirect từ EX. Lý do là redirect từ EX nằm trên critical path của core (\secref{sec:riscv-synthesis}). Nếu nối thẳng redirect ra port thì path này kéo dài ra tới memory.
 
-\begin{figure}[!htbp]
+Mỗi entry đi qua 4 state (\figref{fig:riscv-fetch-life}). \sig{FREE} là entry trống. Khi được cấp 1 địa chỉ, entry sang \sig{QUEUED} và chờ request được grant. Khi request đã được grant, entry sang \sig{OUTSTANDING}, và từ lúc này response bắt buộc phải về. Response về thì entry sang \sig{READY}, giữ instruction cho tới khi IF/ID nhận rồi trở lại \sig{FREE}. Các mũi tên nét đứt là trường hợp redirect, giải thích ngay sau hình.
+
+\begin{figure}[H]
   \centering
   \begin{tikzpicture}[st/.style={draw,thick,rounded corners=8pt,minimum width=3.0cm,minimum height=0.95cm,font=\small},
                       kil/.style={-{Stealth[length=2.2mm]},thick,dashed}]
@@ -472,8 +481,6 @@ Mỗi entry đi qua 4 state (\figref{fig:riscv-fetch-life}). \sig{FREE} là entr
   \caption{Vòng đời của 1 fetch entry.}
   \label{fig:riscv-fetch-life}
 \end{figure}
-
-Request ra bus chỉ đi từ state đã nằm trong register. \sig{instr_req} và \sig{instr_addr} không phụ thuộc combinational vào \sig{instr_gnt}, \sig{instr_rvalid}, hay vào redirect từ EX. Lý do là redirect từ EX nằm trên critical path của core (\secref{sec:riscv-synthesis}). Nếu nối thẳng redirect ra port thì path này kéo dài ra tới memory.
 
 Bài toán khó của fetch là stale response. Theo OBI (\secref{sec:riscv-obi}), request đã đưa ra thì không được rút, và request đã được grant thì response phải về. Khi có redirect, những request fetch đã gửi trước đó thuộc về đường sai. Memory không biết điều này nên vẫn trả response như thường. Response của đường sai gọi là stale response, và core phải tự bỏ nó.
 
@@ -526,13 +533,13 @@ Core giải bài toán này bằng 1 bit \sig{killed} cho mỗi entry. Lúc redi
   \label{fig:riscv-stale}
 \end{figure}
 
-3 entry là vừa đủ cho cách làm này. Lúc redirect, nhiều nhất 2 entry phải giữ lại: 1 entry \sig{OUTSTANDING} và 1 entry có request đang đưa trên bus. Entry thứ 3 luôn trống hoặc giải phóng được, nên đích của redirect luôn có chỗ ở cycle sau. Nhờ vậy core không cần thêm 1 state kiểu ``redirect đang chờ''.
+3 entry là vừa đủ cho cách làm này. Lúc redirect, nhiều nhất 2 entry phải giữ lại: 1 entry \sig{OUTSTANDING}, vì instruction port có nhiều nhất 1 transaction chưa có response (\secref{sec:riscv-obi}), và 1 entry có request đang đưa trên bus. Entry thứ 3 luôn trống hoặc giải phóng được, nên đích của redirect luôn có chỗ ở cycle sau. Nhờ vậy core không cần thêm 1 state kiểu ``redirect đang chờ''.
 
-Cùng bài toán này, Ibex dùng 1 vector discard bit\supercite{ibexrtl}, còn CV32E40P dùng 1 flush counter\supercite{cv32e40prtl}.
+Ibex và CV32E40P giải cùng bài toán theo cùng 1 ý: đánh dấu request đã ra bus, rồi bỏ response khi nó về. Ibex ghi dấu bằng 1 vector discard bit\supercite{ibexrtl}, còn CV32E40P đếm số response phải bỏ bằng 1 flush counter\supercite{cv32e40prtl}. Core của đề tài ghi 1 bit \sig{killed} ngay trong entry.
 
 \subsubsection{Tối ưu Redirect Latency}
 \label{sec:riscv-redirect}
-Version 1 là bản đầu tiên của core, trong đó mỗi redirect tốn 5 cycle. Version 2 và Version 3 là 2 lần upgrade để giảm con số này. Resolve ở EX chỉ đáng tốn 2 cycle, ứng với 2 instruction đường sai đang ở IF và ID. Redirect lại chiếm gần một nửa số cycle của CoreMark (\secref{sec:riscv-cpi}), nên bớt được phần thừa này thì lợi nhiều.
+Version 1 là bản đầu tiên của core. Version 2 và Version 3 là 2 lần upgrade để giảm redirect latency. Khi resolve ở EX, mỗi redirect chỉ cần mất 2 cycle, ứng với 2 instruction đường sai ở IF và ID. Version 1 mất 5 cycle, tức thừa 3 cycle. Ở version này, redirect chiếm 45,1\% số cycle của CoreMark (\secref{sec:riscv-cpi}), nên đây là phần được ưu tiên tối ưu.
 
 Để tìm nguyên nhân, đề tài viết 3 chương trình probe nhỏ, mỗi chương trình cho 1 loại redirect: \sig{BEQ}, \sig{JAL} và \sig{JALR}. Signal của fetch được ghi lại theo từng cycle quanh mỗi redirect. Trace cho thấy 3 cycle thừa ứng với 3 register trên đường refetch:
 \begin{enumerate}
@@ -541,7 +548,7 @@ Version 1 là bản đầu tiên của core, trong đó mỗi redirect tốn 5 c
   \item Entry ở state \sig{READY}: response về được ghi vào entry, cycle sau mới đưa cho IF/ID.
 \end{enumerate}
 
-Đây là hệ quả của contract ở \secref{sec:riscv-fetch}, không phải bug.
+Cả 3 là giới hạn của design, không phải bug: 2 register đầu có từ quy tắc request chỉ đi từ state trong register (\secref{sec:riscv-fetch}), register thứ 3 giữ response trước khi đưa cho IF/ID.
 
 \paragraph{Version 2, direct presentation}
 Khi entry kế tiếp còn \sig{FREE}, Fetch Controller Unit đưa \sig{next_fetch_pc} ra OBI ngay trong cycle allocate entry đó, không qua state \sig{QUEUED}. Mỗi redirect còn 4 cycle. Quy tắc này áp dụng cho mọi lần allocate, không riêng đích của redirect. Nếu không, instruction ngay sau đích vẫn đi qua \sig{QUEUED} và để lại 1 bubble.
@@ -549,27 +556,52 @@ Khi entry kế tiếp còn \sig{FREE}, Fetch Controller Unit đưa \sig{next_fet
 \paragraph{Version 3, response bypass}
 Response của entry cũ nhất được đưa thẳng vào IF/ID trong cycle nó về, không qua state \sig{READY}. Mỗi redirect còn 3 cycle. Nếu IF/ID đang giữ thì entry vẫn thành \sig{READY} như cũ.
 
-\tabref{tab:riscv-redirect} so mốc cycle của 3 version, với N là cycle mà instruction gây redirect đang ở EX.
+\figref{fig:riscv-redirect} là đường đi của đích redirect trong 3 version, với N là cycle mà instruction gây redirect đang ở EX.
 
-\begin{table}[!htbp]
+\begin{figure}[!htbp]
   \centering
-  \caption{Mốc cycle của 1 redirect qua 3 version.}
-  \label{tab:riscv-redirect}
-  \small\renewcommand{\arraystretch}{1.2}
-  \begin{tabularx}{\linewidth}{@{}L{7cm} R R R@{}}
-    \toprule
-    Mốc & Version 1 & Version 2 & Version 3 \\
-    \midrule
-    Đích được ghi vào \sig{next_fetch_pc} & N & N & N \\
-    Request với địa chỉ đích ra OBI & N+2 & N+1 & N+1 \\
-    Response về & N+3 & N+2 & N+2 \\
-    Fetch đưa instruction đích cho IF/ID & N+4 & N+3 & N+2 \\
-    Instruction đích ở EX & N+6 & N+5 & N+4 \\
-    \midrule
-    Số cycle mất & 5 & 4 & 3 \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[cel/.style={draw,thick,fill=white,align=center,font=\small,minimum height=2.15cm,inner sep=0pt}]
+    \node[font=\small\bfseries] at (1.50,0.35) {N};
+    \node[font=\small\bfseries] at (3.88,0.35) {N+1};
+    \node[font=\small\bfseries] at (5.62,0.35) {N+2};
+    \node[font=\small\bfseries] at (7.38,0.35) {N+3};
+    \node[font=\small\bfseries] at (9.12,0.35) {N+4};
+    \node[font=\small\bfseries] at (10.88,0.35) {N+5};
+    \node[font=\small\bfseries] at (12.62,0.35) {N+6};
+    \foreach \p in {0.00,3.00,4.75,6.50,8.25,10.00,11.75,13.50} {\draw[dashed,black!50] (\p,0.1) -- (\p,-6.95);}
+    \node[anchor=east,font=\small] at (-0.1,-1.15) {Version 1};
+    \node[cel,minimum width=2.92cm] at (1.50,-1.15) {ghi\\\sig{next_fetch_pc}};
+    \node[cel,fill=black!10,minimum width=1.67cm] at (3.88,-1.15) {cấp entry\\\sig{QUEUED}};
+    \node[cel,minimum width=1.67cm] at (5.62,-1.15) {request\\ra OBI};
+    \node[cel,minimum width=1.67cm] at (7.38,-1.15) {response\\về};
+    \node[cel,fill=black!10,minimum width=1.67cm] at (9.12,-1.15) {entry\\\sig{READY},\\đưa cho\\IF/ID};
+    \node[cel,minimum width=1.67cm] at (10.88,-1.15) {ID};
+    \node[cel,minimum width=1.67cm] at (12.62,-1.15) {EX};
+    \node[font=\small\bfseries] at (14.05,-1.15) {5};
+    \node[anchor=east,font=\small] at (-0.1,-3.45) {Version 2};
+    \node[cel,minimum width=2.92cm] at (1.50,-3.45) {ghi\\\sig{next_fetch_pc}};
+    \node[cel,minimum width=1.67cm] at (3.88,-3.45) {request\\ra OBI};
+    \node[cel,minimum width=1.67cm] at (5.62,-3.45) {response\\về};
+    \node[cel,fill=black!10,minimum width=1.67cm] at (7.38,-3.45) {entry\\\sig{READY},\\đưa cho\\IF/ID};
+    \node[cel,minimum width=1.67cm] at (9.12,-3.45) {ID};
+    \node[cel,minimum width=1.67cm] at (10.88,-3.45) {EX};
+    \node[font=\small\bfseries] at (14.05,-3.45) {4};
+    \node[anchor=east,font=\small] at (-0.1,-5.75) {Version 3};
+    \node[cel,minimum width=2.92cm] at (1.50,-5.75) {ghi\\\sig{next_fetch_pc}};
+    \node[cel,minimum width=1.67cm] at (3.88,-5.75) {request\\ra OBI};
+    \node[cel,minimum width=1.67cm] at (5.62,-5.75) {response\\về, đưa\\cho IF/ID};
+    \node[cel,minimum width=1.67cm] at (7.38,-5.75) {ID};
+    \node[cel,minimum width=1.67cm] at (9.12,-5.75) {EX};
+    \node[font=\small\bfseries] at (14.05,-5.75) {3};
+    \node[font=\small\bfseries,align=center] at (14.05,0.55) {Cycle\\mất};
+  \end{tikzpicture}}
+
+  \smallskip
+  {\footnotesize Ô xám là cycle chờ trong register mà version sau bỏ được.}
+  \caption{Đường đi của đích redirect qua 3 version, với memory lý tưởng.}
+  \label{fig:riscv-redirect}
+\end{figure}
 
 \paragraph{Phương án bị loại}
 Nếu nối thẳng địa chỉ đích từ EX ra bus thì mỗi redirect chỉ còn 2 cycle. Phương án này bị loại vì critical path của core vốn là đường control từ EX về IF (\secref{sec:riscv-synthesis}), và nối thẳng sẽ kéo path đó ra tới port. Vì vậy register \sig{next_fetch_pc} được giữ lại có chủ đích. Ở Version 3, \sig{instr_req} và \sig{instr_addr} vẫn chỉ phụ thuộc vào state đã nằm trong register.
@@ -582,7 +614,7 @@ Mỗi lúc MEM chỉ có 1 transaction. Data OBI Controller là khối điều k
 
 Core coi data memory là synchronous: response về sau request ít nhất 1 cycle. Load lấy data từ response rồi sang WB, và store cũng chờ response rồi mới sang WB. Trong lúc chờ, Hazard Control Unit giữ cả 4 pipeline register (\tabref{tab:riscv-hcu}). Memory trả muộn bao nhiêu thì cả pipeline chờ bấy nhiêu. \figref{fig:riscv-load} là trường hợp nhanh nhất: load vào MEM và được grant ở cycle 1, response về ở cycle 2, rồi load sang WB.
 
-\begin{figure}[!htbp]
+\begin{figure}[H]
   \centering
   \resizebox{0.72\linewidth}{!}{%
   \begin{tikzpicture}[y=0.75cm,sig/.style={thick}]
@@ -621,14 +653,14 @@ Cycle chờ này là đánh đổi có chủ đích. Core được thiết kế 
 \label{sec:riscv-reset}
 Reset phải đưa được core về state an toàn cả khi clock chưa chạy hoặc đang dừng. Vì vậy core dùng reset assert asynchronous và release synchronous. \tabref{tab:riscv-reset} so lựa chọn này với 2 phương án bị loại. Cái giá là thêm FF của reset synchronizer và vài cycle trễ lúc release. Recovery và removal trong bảng là khoảng thời gian tối thiểu giữa lúc release reset và cạnh clock.
 
-\begin{table}[!htbp]
+\begin{table}[H]
   \centering
   \caption{3 phương án reset.}
   \label{tab:riscv-reset}
   \small\renewcommand{\arraystretch}{1.2}
   \begin{tabularx}{\linewidth}{@{}L{4.2cm} Y Y@{}}
     \toprule
-    Phương án & Được gì & Mất gì \\
+    Phương án & Ưu điểm & Nhược điểm \\
     \midrule
     Synchronous hoàn toàn & Đơn giản, map tốt lên FPGA & Không có clock thì không reset được \\
     Asynchronous cả assert và release & Reset được khi không có clock, không cần synchronizer & Release sát cạnh clock gây vi phạm recovery và removal \\
@@ -697,9 +729,9 @@ Trạng thái tích hợp và phần chưa làm nằm ở \secref{sec:riscv-futu
 
 \subsubsection{Phương pháp kiểm thử}
 \label{sec:riscv-vmethod}
-Test đi theo 1 đường: spec, rồi Verification Plan, rồi test viết theo plan. Pass condition của mỗi test lấy từ spec. Verification Plan được trình bày ở \secref{sec:riscv-vplan}.
+Test được xây theo 1 chuỗi: spec, Verification Plan, rồi test viết theo plan. Pass condition của mỗi test lấy từ spec. Verification Plan được trình bày ở \secref{sec:riscv-vplan}.
 
-Test đi từ trong ra ngoài, gồm 6 nhóm (\tabref{tab:riscv-testgroups}). Logic bên trong 1 module phải đúng trước khi test phần bao quanh nó.
+Thứ tự test đi từ module nhỏ nhất ra cả core, gồm 6 nhóm (\tabref{tab:riscv-testgroups}). Logic bên trong 1 module phải đúng trước khi test phần bao quanh nó.
 
 \begin{table}[!htbp]
   \centering
@@ -749,9 +781,7 @@ Test được viết bằng Python với cocotb, chạy trên simulator Verilato
   \label{fig:riscv-tb}
 \end{figure}
 
-Trong lúc chạy, testbench tự kiểm một số rule của OBI và của pipeline ở mỗi cycle.
-
-Chương trình báo kết thúc bằng cách ghi vào địa chỉ status 0x0001\_FFFC: 1 là pass, 2 là fail. Nếu chương trình bị treo, watchdog dừng test và báo fail.
+Ở mỗi cycle, testbench tự kiểm các rule của OBI và của pipeline, như request giữ nguyên tới khi được grant (rule 1 ở \secref{sec:riscv-obi}), entry invalid không gây side effect (\secref{sec:riscv-architecture}), và valid của 4 pipeline register đổi đúng theo \tabref{tab:riscv-hcu}. Chương trình báo kết thúc bằng cách ghi vào địa chỉ status 0x0001\_FFFC: 1 là pass, 2 là fail. Nếu chương trình bị treo, watchdog dừng test và báo fail.
 
 \subsubsection{Testbench Self-Test}
 \label{sec:riscv-selftest}
@@ -780,7 +810,7 @@ Verification Plan là danh sách các test của core. Mỗi test có kịch b�
   \end{tabularx}
 \end{table}
 
-Plan có 301 test, 295 test đã pass (\tabref{tab:riscv-vplan}). Blocked là test phải chờ 1 phần chưa có, Planned là test chưa viết. Ở nhóm ISA, cả bộ 40 test rv32ui (\secref{sec:riscv-isatest}) chỉ tính là 1 test.
+Plan có 301 test, 295 test đã pass (\tabref{tab:riscv-vplan}). Blocked là test phải chờ 1 phần chưa có, Planned là test chưa viết. Nhóm ISA có 2 test. Test thứ nhất là cả bộ 40 test rv32ui. Test thứ hai kiểm rằng 2 test rv32ui không chạy đều có lý do cụ thể (\secref{sec:riscv-isatest}).
 
 \begin{table}[!htbp]
   \centering
@@ -805,12 +835,12 @@ Plan có 301 test, 295 test đã pass (\tabref{tab:riscv-vplan}). Blocked là te
 
 3 test Blocked chờ reset synchronizer (\secref{sec:riscv-reset}). 3 test Planned thuộc nhóm SW, là 3 kịch bản chưa có chương trình nào kiểm:
 \begin{itemize}
-  \item load và store đường sai sau redirect không được gây request ra memory;
-  \item MMIO có giá trị đổi sau mỗi lần đọc;
-  \item các biến thể của \sig{FENCE}.
+  \item Load và store đường sai sau redirect không được gây request ra memory.
+  \item MMIO có giá trị đổi sau mỗi lần đọc.
+  \item Các biến thể của \sig{FENCE}.
 \end{itemize}
 
-Các chương trình ở \secref{sec:riscv-swtest} đều đã pass, nhưng không tính vào bảng này.
+Plan chỉ giữ dòng SW cho kịch bản chưa có test nào kiểm. Các chương trình ở \secref{sec:riscv-swtest} chạy lại những hành vi đã có test ở nhóm khác, nên không có dòng riêng.
 
 Ở Version 2 và Version 3 (\secref{sec:riscv-redirect}), các test về timing của fetch được cập nhật theo spec mới. Toàn bộ test sau đó được chạy lại và đều pass.
 
@@ -822,7 +852,7 @@ Ngoài Verification Plan, đề tài đo code coverage của RTL bằng Verilato
   \item Toggle: từng bit đã đổi từ 0 lên 1 và từ 1 về 0.
 \end{itemize}
 
-\tabref{tab:riscv-coverage} có 2 cột với ý nghĩa khác nhau. Cột đầu chỉ tính test chạy trên cả core, tức nhóm Core, ISA và SW. Cột sau tính mọi test, tức thêm nhóm Direct và Integrated.
+\tabref{tab:riscv-coverage} có 2 cột với ý nghĩa khác nhau. Cột ``Test chạy trên cả core'' chỉ tính nhóm Core, ISA và SW. Cột ``Mọi test'' tính thêm nhóm Direct và Integrated.
 
 \begin{table}[!htbp]
   \centering
@@ -841,10 +871,10 @@ Ngoài Verification Plan, đề tài đo code coverage của RTL bằng Verilato
   \end{tabularx}
 
   \smallskip
-  {\footnotesize Cột đầu đo ở profile BASE.}
+  {\footnotesize Cột ``Test chạy trên cả core'' đo ở profile BASE.}
 \end{table}
 
-Cột đầu cho biết phần RTL chạm tới được khi core chạy chương trình. Phần còn thiếu ở line, branch và expression gồm 2 chỗ. Chỗ thứ nhất là nhánh \sig{default} của các \sig{case}, chỉ gặp khi có instruction không hợp lệ. Chỗ thứ hai là nhánh flush của EX/MEM và MEM/WB, vốn không bao giờ bật trong core. Test Direct lái thẳng input của từng module nên chạm tới được các nhánh này, vì vậy cột sau đạt 100\% ở cả 3 loại.
+Cột ``Test chạy trên cả core'' cho biết phần RTL chạm tới được khi core chạy chương trình. Line, branch và expression còn thiếu ở 2 loại nhánh. Loại thứ nhất là nhánh \sig{default} của các \sig{case}, chỉ gặp khi có instruction không hợp lệ. Loại thứ hai là nhánh flush của EX/MEM và MEM/WB, vốn không bao giờ bật trong core. Test Direct lái thẳng input của từng module nên chạm tới được các nhánh này, vì vậy cột ``Mọi test'' đạt 100\% ở cả 3 loại.
 
 Toggle chưa đạt 100\% vì 3 nhóm signal:
 \begin{itemize}
@@ -863,37 +893,39 @@ Build gồm 4 bước (\figref{fig:riscv-buildflow}): compile file C, assemble s
 
 \begin{figure}[!htbp]
   \centering
-  \resizebox{\linewidth}{!}{%
+  \resizebox{0.92\linewidth}{!}{%
   \begin{tikzpicture}[
-      fl/.style={draw,thick,fill=white,align=center,minimum height=1.2cm,inner sep=4pt},
+      fl/.style={draw,thick,fill=white,align=center,minimum height=1.1cm,inner sep=4pt},
       stp/.style={align=center}]
-    \node[fl,minimum width=2.4cm] (c) at (0,1.5) {File C};
-    \node[fl,minimum width=2.4cm] (s) at (0,-1.5) {Startup\\code};
-    \node[fl,minimum width=2.1cm] (o1) at (4.6,1.5) {Object file};
-    \node[fl,minimum width=2.1cm] (o2) at (4.6,-1.5) {Object file};
-    \node[blkw,font=\normalsize,minimum width=1.5cm,minimum height=1.2cm] (ld) at (7.6,0) {link};
-    \node[fl,minimum width=2.1cm] (ls) at (7.6,2.9) {Linker\\script};
-    \node[fl,minimum width=1.4cm] (elf) at (10.0,0) {ELF};
-    \node[fl,minimum width=1.4cm] (hex) at (13.3,0) {Hex};
-    \node[blkw,font=\normalsize,minimum width=2.9cm,minimum height=1.3cm] (im) at (17.4,1.5) {Memory model\\của code};
-    \node[blkw,font=\normalsize,minimum width=2.9cm,minimum height=1.3cm] (dm) at (17.4,-1.5) {Memory model\\của data};
-    \node[draw,very thick,fill=white,minimum width=1.6cm,minimum height=4.3cm] (core) at (21.2,0) {\textbf{Core}};
-    \node[stp] (res) at (23.9,0) {pass\\hoặc fail};
+    % build
+    \node[fl,minimum width=2.1cm] (c) at (0,1.0) {File C};
+    \node[fl,minimum width=2.1cm] (s) at (0,-1.0) {Startup\\code};
+    \node[fl,minimum width=2.3cm] (o1) at (4.4,1.0) {Object file};
+    \node[fl,minimum width=2.3cm] (o2) at (4.4,-1.0) {Object file};
+    \node[blkw,font=\normalsize,minimum width=1.4cm,minimum height=1.1cm] (ld) at (7.4,0) {link};
+    \node[fl,minimum width=2.0cm] (ls) at (7.4,2.1) {Linker\\script};
+    \node[fl,minimum width=1.4cm] (elf) at (9.8,0) {ELF};
+    \node[fl,minimum width=1.4cm] (hex) at (13.6,0) {Hex};
     \draw[arr] (c) -- node[stp,above] {compile} (o1);
     \draw[arr] (s) -- node[stp,above] {assemble} (o2);
-    \draw[arr] (o1.east) -- (6.2,1.5) -- (6.2,0.25) -- (6.85,0.25);
-    \draw[arr] (o2.east) -- (6.2,-1.5) -- (6.2,-0.25) -- (6.85,-0.25);
+    \draw[arr] (o1.east) -- (6.1,1.0) -- (6.1,0.25) -- (6.7,0.25);
+    \draw[arr] (o2.east) -- (6.1,-1.0) -- (6.1,-0.25) -- (6.7,-0.25);
     \draw[arr] (ls) -- (ld);
     \draw[arr] (ld) -- (elf);
     \draw[arr] (elf) -- node[stp,above] {đổi\\định dạng} (hex);
-    \draw[thick] (hex.east) -- (14.9,0);
-    \draw[arr] (14.9,0) -- (14.9,1.5) -- (im.west);
-    \draw[arr] (14.9,0) -- (14.9,-1.5) -- (dm.west);
-    \draw[darr] (im.east) -- (20.4,1.5);
-    \draw[darr] (dm.east) -- (20.4,-1.5);
+    % simulation
+    \node[blkw,font=\normalsize,minimum width=3.3cm,minimum height=1.3cm] (im) at (2.2,-4.2) {Memory model\\của code};
+    \node[draw,very thick,fill=white,minimum width=2.6cm,minimum height=1.3cm] (core) at (6.8,-4.2) {\textbf{Core}};
+    \node[blkw,font=\normalsize,minimum width=3.3cm,minimum height=1.3cm] (dm) at (11.4,-4.2) {Memory model\\của data};
+    \node[stp] (res) at (6.8,-6.2) {pass hoặc fail};
+    \draw[dashed] (-1.05,-5.2) rectangle (14.3,-2.75);
+    \node[stp,anchor=north west] at (-1.0,-2.8) {Simulation};
+    \draw[thick] (hex.south) -- (13.6,-2.2);
+    \draw[arr] (13.6,-2.2) -- (2.2,-2.2) -- (im.north);
+    \draw[arr] (11.4,-2.2) -- (dm.north);
+    \draw[darr] (im) -- (core);
+    \draw[darr] (core) -- (dm);
     \draw[arr] (core) -- (res);
-    \draw[dashed] (15.4,-3.1) rectangle (22.4,3.1);
-    \node[stp,above] at (18.9,3.1) {Simulation};
   \end{tikzpicture}}
   \caption{Flow từ file C tới simulation.}
   \label{fig:riscv-buildflow}
@@ -901,14 +933,14 @@ Build gồm 4 bước (\figref{fig:riscv-buildflow}): compile file C, assemble s
 
 Memory map đi theo 2 port của core (\figref{fig:riscv-memmap}). Vùng code bắt đầu từ 0x0000\_0000 và được đọc qua instruction port. Vùng data bắt đầu từ 0x0001\_0000 và được truy cập qua data port. Stack nằm ở cuối vùng data và mọc xuống. Word status nằm trên đỉnh stack, nên dữ liệu và stack của chương trình không đè lên nó.
 
-\begin{figure}[!htbp]
+\begin{figure}[H]
   \centering
   \begin{tikzpicture}[
       seg/.style={draw,thick,fill=white,minimum width=4.2cm,align=center,font=\small,inner sep=0pt},
       adr/.style={font=\footnotesize\ttfamily}]
     % CODE column, x = 0
     \node[font=\small\bfseries,align=center] at (0,6.55) {CODE\\[-1pt]{\footnotesize\normalfont (instruction port)}};
-    \node[seg,minimum height=0.9cm,anchor=south] at (0,0) {Code khởi động};
+    \node[seg,minimum height=0.9cm,anchor=south] at (0,0) {Startup code};
     \node[seg,minimum height=2.0cm,anchor=south] at (0,0.9) {\sig{.text}};
     \node[seg,minimum height=3.0cm,anchor=south,dashed] at (0,2.9) {trống};
     \node[adr,anchor=east] at (-2.2,0.12) {0x0000\_0000};
@@ -933,13 +965,13 @@ Memory map đi theo 2 port của core (\figref{fig:riscv-memmap}). Vùng code b�
 Layout này là hệ quả của cách core được thiết kế:
 \begin{itemize}
   \item \textbf{\sig{.rodata} phải nằm ở vùng data.} Hằng số của chương trình được đọc bằng load, mà load đi qua data port. Data port chỉ phục vụ vùng data. Nếu để \sig{.rodata} cạnh code như layout thường gặp thì core không đọc được.
-  \item \textbf{Code khởi động phải nằm ở địa chỉ 0.} Reset PC của core bằng 0, nên instruction đầu tiên được fetch luôn ở địa chỉ này. Linker script vì vậy đặt startup code lên trước phần code còn lại.
+  \item \textbf{Startup code phải nằm ở địa chỉ 0.} Reset PC của core bằng 0, nên instruction đầu tiên được fetch luôn ở địa chỉ này. Linker script vì vậy đặt startup code lên trước phần code còn lại.
   \item \textbf{\sig{.bss} phải được xóa lúc chạy.} File hex chỉ chứa những byte có giá trị ban đầu, nên không có byte nào của \sig{.bss}. Startup code phải tự ghi 0 vào vùng này trước khi gọi \sig{main}.
 \end{itemize}
 
 Startup code làm 4 việc theo thứ tự: đặt stack pointer, xóa \sig{.bss}, gọi \sig{main}, rồi ghi giá trị \sig{main} trả về vào địa chỉ status. Sau đó nó chạy 8 \sig{NOP} rồi đứng ở 1 self-loop.
 
-8 \sig{NOP} cần có vì core luôn fetch trước. Khi instruction ghi status đang ở MEM, có thể đã có 3 instruction theo sau ở EX, ID, IF và 3 instruction nữa trong Fetch Buffer. 2 \sig{NOP} còn lại là dự phòng. Nếu sau instruction ghi status là vùng memory trống, core sẽ lấy phải word rác và chạy tiếp, vì nó không có trap cho illegal instruction.
+8 \sig{NOP} cần có vì core luôn fetch trước. Khi instruction ghi status đang ở MEM, core có thể đã fetch tới 5 instruction sau nó: 2 instruction ở EX và ID, và 3 instruction trong Fetch Buffer. 8 \sig{NOP} phủ hết số này và còn dư. Nếu sau instruction ghi status là vùng memory chưa nạp, core sẽ chạy tiếp các word ở đó như instruction, vì core không có trap.
 
 Core không có M extension, nên phép nhân và phép chia trong C được thay bằng hàm software của libgcc. \sig{memset} và \sig{memcpy} lấy từ newlib. Linker chỉ đưa những hàm chương trình cần vào ELF, nên file C không phải khai báo gì thêm.
 
@@ -947,7 +979,7 @@ Với flow này, thêm 1 chương trình test chỉ là thêm 1 file C có hàm 
 
 \subsubsection{ISA Test}
 \label{sec:riscv-isatest}
-riscv-tests\supercite{riscvtests} là bộ test do cộng đồng RISC-V duy trì, trong đó rv32ui là phần kiểm các integer instruction của RV32I. Core pass cả 40 test rv32ui đã chạy, với cả memory lý tưởng lẫn memory chậm ngẫu nhiên. 40 test này phủ đủ 38 instruction của BASE, gồm 37 integer instruction và \sig{FENCE}.
+riscv-tests\supercite{riscvtests} là bộ test do cộng đồng RISC-V duy trì, trong đó rv32ui là phần kiểm các integer instruction của RV32I. Core pass cả 40 test rv32ui đã chạy, với cả memory lý tưởng lẫn memory chậm ngẫu nhiên. 37 integer instruction đều có test riêng trong 40 test này. rv32ui không có test riêng cho \sig{FENCE}; \sig{FENCE} được chạy trong phần báo kết quả của mỗi test.
 
 2 test của rv32ui không chạy. \sig{fence_i} cần extension Zifencei. \sig{ma_data} kiểm truy cập misaligned, còn core không có exception.
 
@@ -964,7 +996,7 @@ Phần khởi động và báo kết quả của bộ test được viết lại
   \small\renewcommand{\arraystretch}{1.2}
   \begin{tabularx}{\linewidth}{@{}L{2.5cm} Y Y r@{}}
     \toprule
-    Chương trình & Kiểm gì & So với & Số cycle \\
+    Chương trình & Nội dung kiểm & Giá trị đối chiếu & Số cycle \\
     \midrule
     Phép nhân & \sig{a * b} qua libgcc, vì core không có M & 42 & 77 \\
     Tổng vòng lặp & Tổng từ 1 đến 10 & 55 & 102 \\
@@ -985,7 +1017,7 @@ Chương trình Custom Instruction được viết bằng assembly, vì compiler
 
 \subsubsection{Bug và giới hạn kiểm thử}
 \label{sec:riscv-limits}
-Test tìm ra nhiều bug trong RTL. Tất cả đều là RTL viết sai so với spec, và thường lộ ra ngay ở test đầu tiên của module. Lý do là code lệch khỏi spec thì thường sai rất xa, nên output đầu tiên đã không khớp. Chưa tìm ra bug nào do design hay do kiến trúc. Đây là kết quả của việc design kỹ và viết spec trước khi viết RTL (\secref{sec:riscv-requirements}).
+Test tìm ra nhiều bug trong RTL. Tất cả đều là RTL viết sai so với spec, và thường lộ ra ngay ở test đầu tiên của module. Lý do là RTL lệch khỏi spec thường cho output sai ngay, nên test đầu tiên đã không khớp. Chưa tìm ra bug nào do design hay do kiến trúc. Đây là kết quả của việc design kỹ và viết spec trước khi viết RTL (\secref{sec:riscv-requirements}).
 
 Phần test còn 3 giới hạn:
 \begin{itemize}
@@ -999,7 +1031,7 @@ Phần test còn 3 giới hạn:
 
 \subsubsection{Điều kiện đo}
 \label{sec:riscv-setup}
-Mọi con số ở mục này, kể cả số của Ibex\supercite{ibexdoc}, được đo trong cùng 1 cấu hình, ghi ở \tabref{tab:riscv-setup}. Performance đo bằng simulation, còn resource và Fmax lấy từ synthesis.
+Số đo của core và của Ibex\supercite{ibexdoc} ở mục này lấy với cùng tool, cùng chip và cùng chương trình (\tabref{tab:riscv-setup}). Performance đo bằng simulation, còn resource và Fmax lấy từ synthesis.
 
 \begin{table}[!htbp]
   \centering
@@ -1016,7 +1048,9 @@ Mọi con số ở mục này, kể cả số của Ibex\supercite{ibexdoc}, đ�
     Compiler & GCC 13.4.0, \sig{-march=rv32i -mabi=ilp32} \\
     CoreMark & 10 iteration, bộ flag CoreMark của Ibex: \sig{-O3 -falign-functions=16 -funroll-all-loops -finline-functions -falign-jumps=4 -mtune=sifive-3-series -mcmodel=medlow} \\
     Dhrystone 2.1 & 500 run, \sig{-O2 -ffast-math -fno-common}, không inline \\
-    Synthesis & Vivado 2026.1, out-of-context, số lấy sau route; Fmax ước lượng từ WNS \\
+    Synthesis & Vivado 2026.1, out-of-context, số lấy sau route \\
+    Clock period & Core: 3,5 ns và 3,0 ns; Ibex: 5,0 ns, 4,0 ns và 3,0 ns \\
+    Fmax ước lượng & 1 / (clock period - WNS), tính ở clock period nhỏ nhất mà design còn đạt timing \\
     Chip & \sig{xczu7ev-ffvc1156-2-e} \\
     \bottomrule
   \end{tabularx}
@@ -1042,6 +1076,9 @@ Core chưa được đo trên board. Simulation dùng memory lý tưởng, nghĩ
     Fmax ước lượng (MHz) & 307 & 337 & 335 \\
     \bottomrule
   \end{tabularx}
+
+  \smallskip
+  {\footnotesize Version 1 đạt timing ở 3,5 ns và không đạt ở 3,0 ns. Version 2 và Version 3 đạt ở 3,0 ns. LUT và FF lấy ở 3,5 ns.}
 \end{table}
 
 Critical path của core là đường control từ EX về IF, không phải ALU. Path này đi từ forwarding, qua quyết định redirect ở EX, rồi tới \sig{next_fetch_pc} của Fetch Controller Unit.
@@ -1050,7 +1087,7 @@ Critical path của core là đường control từ EX về IF, không phải AL
 \label{sec:riscv-benchmark}
 Khi mỗi redirect giảm từ 5 xuống 3 cycle, CoreMark/MHz tăng từ 0,670 lên 0,818, tức 22,0\%. DMIPS/MHz tăng từ 0,436 lên 0,510, tức 17,0\%. \tabref{tab:riscv-benchmark} ghi kết quả của từng version.
 
-\begin{table}[!htbp]
+\begin{table}[H]
   \centering
   \caption{Kết quả benchmark của 3 version.}
   \label{tab:riscv-benchmark}
@@ -1072,10 +1109,11 @@ Cả 3 version chạy cùng 1 binary CoreMark, với 7.279.206 instruction và 1
 
 \subsubsection{Phân tích CPI}
 \label{sec:riscv-cpi}
-Pipeline lý tưởng cần 1 cycle cho mỗi instruction. Core mất thêm cycle ở đúng 3 chỗ: mỗi redirect mất 3 cycle, mỗi load hoặc store mất 1 cycle chờ data memory, và mỗi load-use mất 1 cycle stall. Vì vậy:
-\[
+Pipeline lý tưởng cần 1 cycle cho mỗi instruction. Core mất thêm cycle vì đúng 3 nguyên nhân: mỗi redirect mất 3 cycle, mỗi load hoặc store mất 1 cycle chờ data memory, và mỗi load-use mất 1 cycle stall. Vì vậy:
+\begin{equation}
   \text{số cycle} = \text{số instruction} + 3 \times \text{số redirect} + \text{số cycle chờ data} + \text{số load-use stall}
-\]
+  \label{eq:riscv-cycles}
+\end{equation}
 
 Thay số của CoreMark ở Version 3 vào công thức:
 \[
@@ -1084,14 +1122,14 @@ Thay số của CoreMark ở Version 3 vào công thức:
 
 Kết quả đúng bằng số cycle mà simulation đo được, nên không còn cycle nào chưa giải thích. Chia cho số instruction thì CPI bằng 1,68.
 
-\figref{fig:riscv-cpi} cho thấy redirect là chỗ mất nhiều cycle nhất. Trên CoreMark, khoảng 18,5\% số instruction gây redirect. Redirect chiếm 45,1\% số cycle ở Version 1 và còn 33,0\% ở Version 3. Lý do mỗi redirect vẫn mất 3 cycle đã nêu ở \secref{sec:riscv-redirect}.
+\figref{fig:riscv-cpi} cho thấy redirect là nguyên nhân mất nhiều cycle nhất. Trên CoreMark, khoảng 18,5\% số instruction gây redirect. Redirect chiếm 45,1\% số cycle ở Version 1 và còn 33,0\% ở Version 3. Lý do mỗi redirect vẫn mất 3 cycle đã nêu ở \secref{sec:riscv-redirect}.
 
 \begin{figure}[!htbp]
   \centering
   \begin{tikzpicture}[num/.style={font=\footnotesize,inner sep=1.5pt}]
     \begin{axis}[
       ybar stacked, bar width=1.5cm,
-      width=0.95\linewidth, height=8.6cm,
+      width=0.95\linewidth, height=7.2cm,
       ymin=0, ymax=108, ytick={0,20,40,60,80,100},
       ylabel={\% số cycle},
       symbolic x coords={cb,c2,db,d2},
@@ -1113,8 +1151,8 @@ Kết quả đúng bằng số cycle mà simulation đo được, nên không c�
         \node[num,fill=white] at (axis cs:c2,76.0) {33,0};
         \node[num,fill=white] at (axis cs:db,64.3) {36,4};
         \node[num,fill=white] at (axis cs:d2,66.8) {25,6};
-        \node[num] at (axis cs:cb,96.3) {4,8};
-        \node[num] at (axis cs:c2,95.4) {5,8};
+        \node[num,anchor=west,xshift=0.78cm] at (axis cs:cb,96.3) {4,8};
+        \node[num,anchor=west,xshift=0.78cm] at (axis cs:c2,95.4) {5,8};
         \node[num] at (axis cs:db,90.25) {15,5};
         \node[num] at (axis cs:d2,88.65) {18,1};
         \node[num,above] at (axis cs:cb,100.1) {1,4};
@@ -1134,11 +1172,11 @@ Kết quả đúng bằng số cycle mà simulation đo được, nên không c�
   \label{fig:riscv-cpi}
 \end{figure}
 
-Cycle chờ data của load và store là đánh đổi có chủ đích. Core được thiết kế theo cách BRAM hoạt động: địa chỉ đưa ra ở 1 cycle, data về ở cycle sau. Core không giả định memory trả data ngay trong cùng cycle với địa chỉ. Nhờ vậy, ở giai đoạn 2, core có thể thêm cache dùng BRAM (\secref{sec:riscv-future}). Cái giá là 5,8\% số cycle trên CoreMark và 18,1\% trên Dhrystone.
+Cycle chờ data của load và store là đánh đổi có chủ đích, lý do ở \secref{sec:riscv-memory}. Cái giá là 5,8\% số cycle trên CoreMark và 18,1\% trên Dhrystone.
 
 \subsubsection{So sánh với các core khác}
 \label{sec:riscv-comparison}
-Ibex được đo lại trong cùng điều kiện với core của đề tài và chạy cùng chương trình. Cấu hình dùng để so là micro-I: RV32IC, không có M extension, 2 stage.
+Ibex được đo lại trong cùng điều kiện với core của đề tài. Cấu hình dùng để so là micro-I, tức cấu hình ``micro'' của lowRISC, đổi RV32E thành RV32I để chạy cùng chương trình với core của đề tài. Cấu hình này là RV32IC, không có M extension, 2 stage.
 
 \begin{table}[!htbp]
   \centering
@@ -1160,11 +1198,14 @@ Ibex được đo lại trong cùng điều kiện với core của đề tài v
     FF & 427 & 792 \\
     \bottomrule
   \end{tabularx}
+
+  \smallskip
+  {\footnotesize Ibex đạt timing ở 4,0 ns và không đạt ở 3,0 ns. LUT và FF của Ibex lấy ở 4,0 ns.}
 \end{table}
 
-Theo \tabref{tab:riscv-ibex}, nếu tính theo MHz thì core thua Ibex khoảng 15\%. Bù lại, Fmax ước lượng của core cao hơn khoảng 33\%. Khi mỗi core chạy ở Fmax của mình, core của đề tài nhanh hơn khoảng 14\%.
+Theo \tabref{tab:riscv-ibex}, nếu tính theo MHz thì core thấp hơn Ibex khoảng 15\%. Bù lại, Fmax ước lượng của core cao hơn khoảng 33\%. Khi mỗi core chạy ở Fmax của mình, core của đề tài nhanh hơn khoảng 14\%.
 
-CPI của Ibex thấp hơn vì mỗi redirect của Ibex mất ít cycle hơn. Ibex mất 1 cycle cho jump và 2 cycle cho taken branch, còn core của đề tài mất 3 cycle cho cả 2 loại (\tabref{tab:riscv-penalty}). Với load và store, core và Ibex đều mất 1 cycle, còn CV32E40P\supercite{cv32e40pdoc} không mất cycle nào. Core chấp nhận cycle này vì lý do đã nêu ở \secref{sec:riscv-cpi}.
+CPI của Ibex thấp hơn vì mỗi redirect của Ibex mất ít cycle hơn. Ibex mất 1 cycle cho jump và 2 cycle cho taken branch, còn core của đề tài mất 3 cycle cho cả 2 loại (\tabref{tab:riscv-penalty}). Với load và store, core và Ibex đều mất 1 cycle, còn CV32E40P\supercite{cv32e40pdoc} không mất cycle nào. Core chấp nhận cycle này vì lý do đã nêu ở \secref{sec:riscv-memory}.
 
 \begin{table}[!htbp]
   \centering
@@ -1194,12 +1235,14 @@ Core mới hỗ trợ RV32I. Core chưa có M extension nên phép nhân và ph�
 
 Performance mới được đo bằng simulation với memory lý tưởng, và core chưa chạy trên board. Verification Plan vẫn còn item chưa test, trình bày ở \secref{sec:riscv-vplan}.
 
-Phần Custom Instruction đã có contract giữa core và Accelerator, RTL phía core, test ở mức core với model của Accelerator, và SoC top nối core với wrapper của Accelerator. Phần còn thiếu là kết quả simulation của SoC top, firmware gọi Custom Instruction, và số đo với Accelerator thật. Lý do là wrapper của Accelerator ở bản dùng để ghép chưa synthesis được. Các memory array của bản này bị đọc và ghi qua nhiều port hơn 2 port của BRAM, nên Vivado không infer được BRAM và synthesis không chạy xong. Vì cấu trúc memory phải đổi, việc test tích hợp được để lại cho bản đã sửa, tránh phải làm 2 lần. Wrapper đã được sửa để dùng true dual-port RAM (\secref{sec:ketqua_synth}), nhưng bản sửa hoàn thành sát hạn nộp báo cáo, nên SoC top chưa được chạy lại với bản này.
+Phần Custom Instruction đã có contract giữa core và Accelerator, RTL phía core, test ở mức core với model của Accelerator, và SoC top nối core với wrapper của Accelerator. Phần còn thiếu là kết quả simulation của SoC top, firmware gọi Custom Instruction, và số đo với Accelerator thật.
+
+Lý do là wrapper của Accelerator ở bản dùng để ghép chưa synthesis được. Các memory array của bản này bị đọc và ghi qua nhiều port hơn 2 port của BRAM, nên Vivado không infer được BRAM và synthesis không chạy xong. Vì cấu trúc memory phải đổi, việc test tích hợp được để lại cho bản đã sửa, tránh phải làm 2 lần. Wrapper đã được sửa để dùng true dual-port RAM (\secref{sec:ketqua_synth}), nhưng bản sửa hoàn thành sát hạn nộp báo cáo, nên SoC top chưa được chạy lại với bản này.
 
 \paragraph{Hướng phát triển}
 Việc đầu tiên là chạy firmware Dilithium trên SoC top và đo số cycle của từng Custom Instruction. Sau đó là external interrupt: phần này đã có spec ở mức đề xuất nhưng chưa implement.
 
-Giai đoạn 2 của core gồm 3 phần đi cùng nhau: cache, 7-Stage Pipeline và Branch Predictor. Cache sẽ dùng BRAM, và core hiện tại đã được thiết kế sẵn cho loại memory này (\secref{sec:riscv-cpi}). Ở khoảng 300 MHz, việc đọc cache từ BRAM không gói gọn được trong 1 cycle, nên pipeline cần thêm stage cho fetch và cho data access. Pipeline dài hơn lại làm mỗi redirect tốn nhiều cycle hơn, trong khi redirect đang là chỗ mất nhiều cycle nhất, chiếm 33,0\% số cycle của CoreMark. Vì vậy core cần thêm Branch Predictor.
+Giai đoạn 2 của core gồm 3 phần đi cùng nhau: cache, 7-Stage Pipeline và Branch Predictor. Cache sẽ dùng BRAM, và core hiện tại đã được thiết kế sẵn cho loại memory này (\secref{sec:riscv-memory}). Ở khoảng 300 MHz, việc đọc cache từ BRAM không gói gọn được trong 1 cycle, nên pipeline cần thêm stage cho fetch và cho data access. Pipeline dài hơn lại làm mỗi redirect tốn nhiều cycle hơn, trong khi redirect đang là nguyên nhân mất nhiều cycle nhất, chiếm 33,0\% số cycle của CoreMark. Vì vậy core cần thêm Branch Predictor.
 
 \clearpage
 \endgroup
