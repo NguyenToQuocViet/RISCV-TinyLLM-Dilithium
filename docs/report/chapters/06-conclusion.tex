@@ -2,14 +2,92 @@
 \section{Kết luận}
 \label{sec:conclusion}
 
+% Looser spacing instead of overfull lines (closed by \endgroup at the end).
+\begingroup\emergencystretch=3em
+
 \subsection{Kết quả đạt được}
 \label{sec:conclusion-achievements}
-Viết nội dung tại đây.
+
+Giai đoạn 1 đã hoàn thành RTL của cả ba khối trong SoC, kiểm thử riêng từng khối bằng simulation và
+synthesis, và thiết kế cách ghép chúng thành hệ thống.
+
+\begin{itemize}
+  \item \textbf{RISC-V core.}
+    Core RV32I, 5-Stage Pipeline đã có RTL cho 2 profile BASE và BASE\_CI.
+    Verification Plan có 301 test, trong đó 295 test đã pass.
+    Core đạt 0,818 CoreMark/MHz và 0,510 DMIPS/MHz trong simulation với memory lý tưởng, Fmax ước lượng
+    335~MHz sau route, với 1157 LUT và 427 FF.
+  \item \textbf{Dilithium Accelerator.}
+    Wrapper hiện thực 16 Custom Instruction của ML-DSA theo FIPS 204 với 3 tập tham số.
+    Cả 46 testbench mức module và mức wrapper đều pass.
+    Qua port Custom Instruction, NTT, INTT, ADD, SUB và PWM khớp cài đặt tham chiếu FIPS 204, còn SHAKE
+    khớp \texttt{hashlib}.
+    NTT mất 306 cycle, INTT 298 cycle, còn ADD, SUB và PWM 75 cycle.
+    Sau synthesis ở 100~MHz trên xczu7ev, wrapper dùng 60.187 LUT, 22 RAMB36 và 8 DSP48E2.
+  \item \textbf{TinyLLM Accelerator.}
+    Quy tắc số học W8A12KV8 chạy SmolLM2-135M hoàn toàn bằng số nguyên, làm PPL tăng 3,65\% trên
+    selection và 3,81\% trên heldout so với bản FP32, đạt mọi ngưỡng chất lượng đã đặt.
+    RTL của compute core khớp từng bit với golden model khi prefill và decode qua 30 layer, ở context
+    tối đa 512 token, trong vòng sinh token và khi phục hồi sau lỗi.
+    Trong simulation với mô hình DDR ở cấu hình điển hình, mỗi token decode mất 2.500.766 cycle, tức
+    khoảng 120 token/s ở 300~MHz.
+    Sau synthesis trên U200, compute core dùng 661 DSP48E2, 282 URAM, 78 BRAM36 và 122.413 LUT.
+  \item \textbf{Tích hợp.}
+    Kiến trúc SoC và cách ghép từng Accelerator đã được chọn: Dilithium Accelerator được gọi bằng Custom
+    Instruction, còn TinyLLM Accelerator được điều khiển qua MMIO và tự đọc trọng số từ DDR4.
+    Ở mức RTL, SoC top đã nối core với Dilithium Accelerator qua port Custom Instruction.
+\end{itemize}
 
 \subsection{Hạn chế}
 \label{sec:conclusion-limitations}
-Viết nội dung tại đây.
+
+\begin{itemize}
+  \item \textbf{SoC chưa chạy được như một hệ thống.}
+    SoC top chưa được chạy simulation.
+    Port MMIO của Dilithium Accelerator chưa được nối, wrapper của TinyLLM Accelerator và firmware cho
+    hai Accelerator chưa có, còn clock và reset của cả SoC chưa chốt (\secref{sec:integration-status}).
+  \item \textbf{Chưa có số đo trên board.}
+    Performance mới được đo bằng simulation, với memory lý tưởng cho RISC-V core và mô hình DDR theo
+    giả định cho TinyLLM Accelerator.
+    Số tài nguyên của hai Accelerator lấy sau synthesis, trước place and route, và trên chip khác với
+    XCVU9P của board mục tiêu.
+  \item \textbf{TinyLLM Accelerator chưa đạt timing ở 300~MHz.}
+    Sau synthesis, WNS của compute core là $-9{,}435$~ns, với đường dài nhất bắt đầu từ DMA và đi qua
+    logic kiểm tra bảng mô tả mô hình (\secref{sec:tinyllm-synthesis}).
+    Chất lượng của quy tắc số học mới được đánh giá trên WikiText-2 và PIQA, và thiết kế chưa được so
+    sánh bằng phép đo với các Accelerator khác.
+  \item \textbf{Dilithium Accelerator mới kiểm một phần ở mức wrapper.}
+    SAMPLE, DECOMP, MKHINT, USEHINT, CHECK, PACK và UNPACK mới được kiểm ở mức module, chưa được chạy
+    qua wrapper (\secref{sec:gioihan}).
+  \item \textbf{RISC-V core mới hỗ trợ RV32I.}
+    Core chưa có M extension, CSR, trap và interrupt.
+    Kiểm thử mới gồm directed test, và Verification Plan còn 6 test chưa pass (\secref{sec:riscv-limits}).
+\end{itemize}
 
 \subsection{Hướng phát triển}
 \label{sec:conclusion-future-work}
-Viết nội dung tại đây.
+
+Giai đoạn 2 trước hết hướng tới việc chạy cả SoC trên VCU118, rồi nâng cấp các khối, theo thứ tự:
+\begin{enumerate}
+  \item \textbf{Hoàn thành tích hợp.}
+    Nối port MMIO của Dilithium Accelerator qua Protocol Converter, chạy simulation SoC top với bản
+    Accelerator đã sửa memory, và viết RTL cho wrapper của TinyLLM Accelerator.
+    Viết firmware cho \fn{KeyGen}, \fn{Sign}, \fn{Verify} và cho vòng sinh văn bản có tokenizer, rồi
+    chốt clock và reset của SoC.
+  \item \textbf{Hoàn thiện từng khối.}
+    Kiểm các nhóm lệnh còn lại của Dilithium Accelerator qua wrapper.
+    Rút ngắn các đường dài của TinyLLM Accelerator để đạt 300~MHz.
+    Bổ sung external interrupt cho RISC-V core, đã có spec ở mức đề xuất.
+  \item \textbf{Chạy và đo trên board.}
+    Synthesis, place and route cả SoC trên XCVU9P, chạy trên VCU118, đo số cycle của từng Custom
+    Instruction và tốc độ sinh token với DDR4 thật, rồi so sánh với các thiết kế khác trong cùng điều
+    kiện đo.
+  \item \textbf{Nâng cấp RISC-V core.}
+    Thêm cache dùng BRAM, 7-Stage Pipeline và Branch Predictor, vì đọc cache từ BRAM ở khoảng 300~MHz
+    cần thêm stage, và pipeline dài hơn làm mỗi redirect tốn thêm cycle (\secref{sec:riscv-future}).
+  \item \textbf{Mở rộng TinyLLM Accelerator sang mô hình lớn hơn.}
+    Nâng cấp Accelerator để chạy các mô hình lớn hơn trong cùng họ kiến trúc, như các phiên bản SmolLM2
+    lớn hơn hoặc mô hình Llama.
+\end{enumerate}
+
+\endgroup
