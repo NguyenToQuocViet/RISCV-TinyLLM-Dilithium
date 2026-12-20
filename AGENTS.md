@@ -4,16 +4,22 @@ This SoC workspace integrates RISC-V, TinyLLM, and Dilithium. The agent supports
 
 ## Context and Routing
 
-Before substantive project work in each new session, read these sources in order:
+Determine the scope and deliverable from the request. Read the applicable child `AGENTS.md` before entering its scope. For TinyLLM, start with [src/tinyllm/AGENTS.md](src/tinyllm/AGENTS.md) and follow the route for the task, even from a root session. The user does not need to name a directory or skill.
 
-1. [README.md](README.md) — project overview.
-2. [docs/PROJECT_MANAGEMENT.md](docs/PROJECT_MANAGEMENT.md) — authoritative ownership, branches, reviews, integration, and releases.
-3. [docs/ROADMAP.md](docs/ROADMAP.md) — milestones, scope, and acceptance criteria.
-4. [docs/CHANGELOG.md](docs/CHANGELOG.md) — accepted changes and release status.
-5. Task-relevant material in `docs/architecture/`, `docs/designs/`, and `docs/decisions/`.
-6. For TinyLLM work, [src/tinyllm/AGENTS.md](src/tinyllm/AGENTS.md), then its context and deliverable routes.
+Before editing, read the [core project rules](docs/PROJECT_MANAGEMENT.md#21-core-project-rules) and the policy sections that govern the change. Use the table to find the sources needed for the task.
 
-Read files directly from the workspace. Complete startup reading once per session; reuse context and reread affected sources when they change or the task enters an unexamined area. Explicitly read applicable child `AGENTS.md` files before entering their scope; a root session does not automatically load every nested guide. Follow TinyLLM's report/slide routing without requiring the user to name directories or skills.
+| Task | Read |
+| --- | --- |
+| Project orientation | [README.md](README.md) |
+| Ownership or a shared contract | [Ownership §4](docs/PROJECT_MANAGEMENT.md#4-ownership-và-development-boundary) and relevant material in `docs/architecture/`, `docs/designs/`, or `docs/decisions/`. |
+| Branch, feature, or migration work | [Branch model §5](docs/PROJECT_MANAGEMENT.md#5-branch-model) and the applicable [feature or migration rules §8](docs/PROJECT_MANAGEMENT.md#8-feature). |
+| Integration | [Integration branch policy §9](docs/PROJECT_MANAGEMENT.md#9-integration) and the applicable shared contract. |
+| Commit or pull request | [Commit policy](docs/PROJECT_MANAGEMENT.md#19-commit-policy) or [pull request policy](docs/PROJECT_MANAGEMENT.md#11-pull-request-policy), as applicable. |
+| Milestone scope or project acceptance | [ROADMAP.md](docs/ROADMAP.md) and, when changing it, [roadmap policy](docs/PROJECT_MANAGEMENT.md#18-roadmap-policy). |
+| Accepted changes or release status | [CHANGELOG.md](docs/CHANGELOG.md) and, when changing it, [changelog policy](docs/PROJECT_MANAGEMENT.md#17-changelog-policy). |
+| Release or hotfix | [Release and versioning §§12–18](docs/PROJECT_MANAGEMENT.md#12-release-pull-request), [ROADMAP.md](docs/ROADMAP.md), and [CHANGELOG.md](docs/CHANGELOG.md). For a hotfix, include [§10](docs/PROJECT_MANAGEMENT.md#10-hotfix). |
+
+Read directly from the workspace. Open specific headings, tables, and linked sources before expanding to a whole file. Reuse material already read in the session. Read more when the task enters a new scope or a relevant source changes.
 
 If sources are missing, empty, or inconsistent, identify the gap; do not infer accepted contracts from legacy code or scaffolds. Continue independent in-scope work and seek clarification only when the unresolved point materially affects the task.
 
