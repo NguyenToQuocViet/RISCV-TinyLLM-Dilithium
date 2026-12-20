@@ -64,30 +64,38 @@ synthesis, và thiết kế cách ghép chúng thành hệ thống.
     Kiểm thử mới gồm directed test, và Verification Plan còn 6 test chưa pass (\secref{sec:riscv-limits}).
 \end{itemize}
 
-\subsection{Hướng phát triển}
+\subsection{Kế hoạch thực hiện giai đoạn 2}
 \label{sec:conclusion-future-work}
 
-Giai đoạn 2 trước hết hướng tới việc chạy cả SoC trên VCU118, rồi nâng cấp các khối, theo thứ tự:
+% Công việc chính của giai đoạn 2 kéo dài khoảng 8 tuần, gồm 3 việc theo thứ tự dưới đây, và dự kiến kết thúc vào cuối tháng 2/2027.
 \begin{enumerate}
-  \item \textbf{Hoàn thành tích hợp.}
+  \item \textbf{Tích hợp hệ thống SoC (4 tuần).}
     Nối port MMIO của Dilithium Accelerator qua Protocol Converter, chạy simulation SoC top với bản
-    Accelerator đã sửa memory, và viết RTL cho wrapper của TinyLLM Accelerator.
-    Viết firmware cho \fn{KeyGen}, \fn{Sign}, \fn{Verify} và cho vòng sinh văn bản có tokenizer, rồi
-    chốt clock và reset của SoC.
-  \item \textbf{Hoàn thiện từng khối.}
-    Kiểm các nhóm lệnh còn lại của Dilithium Accelerator qua wrapper.
-    Rút ngắn các đường dài của TinyLLM Accelerator để đạt 300~MHz.
-    Bổ sung external interrupt cho RISC-V core, đã có spec ở mức đề xuất.
-  \item \textbf{Chạy và đo trên board.}
-    Synthesis, place and route cả SoC trên XCVU9P, chạy trên VCU118, đo số cycle của từng Custom
-    Instruction và tốc độ sinh token với DDR4 thật, rồi so sánh với các thiết kế khác trong cùng điều
-    kiện đo.
+    Accelerator đã sửa memory. Kiểm các nhóm lệnh còn lại của Dilithium Accelerator qua wrapper, rút ngắn các đường dài của
+    TinyLLM Accelerator để đạt 300~MHz. Chốt clock và reset của SoC, hiện thực System Bus, Address Decoder và UART để demo.
+    Viết firmware cho \fn{KeyGen}, \fn{Sign}, \fn{Verify} và cho vòng sinh văn bản có tokenizer.
+  \item \textbf{Triển khai lên FPGA VCU118, debug và đánh giá hiệu năng (2 tuần).}
+    Synthesis, Implementation cả SoC trên FPGA VCU118 và debug trên board.
+    Đo số cycle của từng Custom Instruction và tốc độ sinh token với DDR4 thật, rồi so sánh với các
+    thiết kế khác trong cùng điều kiện đo.
+  \item \textbf{Viết bài báo nghiên cứu khoa học (2 tuần).}
+    Tổng hợp kiến trúc SoC, kết quả đo trên board và so sánh với các công trình liên quan thành bài báo.
+\end{enumerate}
+
+Sau khi hoàn thành 3 việc trên, đề tài có thể phát triển nâng cao theo các hướng sau:
+\begin{itemize}
   \item \textbf{Nâng cấp RISC-V core.}
     Thêm cache dùng BRAM, 7-Stage Pipeline và Branch Predictor, vì đọc cache từ BRAM ở khoảng 300~MHz
     cần thêm stage, và pipeline dài hơn làm mỗi redirect tốn thêm cycle (\secref{sec:riscv-future}).
+    Bổ sung thêm external interrupt, đã có spec ở mức đề xuất.
   \item \textbf{Mở rộng TinyLLM Accelerator sang mô hình lớn hơn.}
     Nâng cấp Accelerator để chạy các mô hình lớn hơn trong cùng họ kiến trúc, như các phiên bản SmolLM2
     lớn hơn hoặc mô hình Llama.
-\end{enumerate}
+  \item \textbf{Nâng cao hiệu năng Dilithium Accelerator.}
+    Bổ sung DMA kết hợp bộ đệm kép để giảm thao tác truyền dữ liệu qua MMIO
+    và chồng lấp quá trình truyền với xử lý dữ liệu.
+    Mở rộng giao diện điều khiển theo hướng thực thi bất đồng bộ, cho phép
+    core RISC-V tiếp tục thực hiện tác vụ khác trong khi Accelerator hoạt động.
+\end{itemize}
 
 \endgroup
