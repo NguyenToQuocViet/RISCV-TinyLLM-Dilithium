@@ -162,8 +162,8 @@ Các đóng góp chính của đề tài gồm:
     Wrapper có mã trạng thái chuẩn hóa, bộ nhớ polynomial hai bank có hoán đổi vai trò và cổng MMIO ba
     cửa sổ.
   \item \textbf{TinyLLM Accelerator} chạy SmolLM2-135M hoàn toàn bằng số nguyên.
-    Quy tắc số học W8A12KV8 dựa trên SmoothQuant, với các hàm phi tuyến tính bằng số nguyên, làm PPL
-    tăng 3,65\% so với bản FP32 (\secref{sec:tinyllm-quality}).
+    Quy tắc số học W8A12KV8 dựa trên SmoothQuant \cite{tinyllm-smoothquant}, với các hàm phi tuyến
+    tính bằng số nguyên, làm PPL tăng 3,65\% so với bản FP32 (\secref{sec:tinyllm-quality}).
     Compute core dùng mảng 9$\times$64 PE output-stationary, giữ KV cache trên chip và tự đọc trọng số
     từ DDR.
     RTL khớp từng bit với golden model qua cả 30 layer, và đạt khoảng 120 token/s ở 300~MHz trong
