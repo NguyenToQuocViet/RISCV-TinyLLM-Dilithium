@@ -2,12 +2,12 @@
 % thời gian, không theo tỉ lệ. Mảng chạy QK(t), PV(t), QK(t+1); bộ đệm điểm và thanh
 % ghi chuẩn hóa mỗi lúc chỉ giữ một token.
 \begin{tikzpicture}[x=0.85cm, y=1cm,
-  bk/.style={draw=hcmutdark!70, fill=hcmutblue!14, line width=0.4pt},
-  bh/.style={draw=accentamber!85!black, fill=accentamber!25, line width=0.4pt},
-  bm/.style={draw=accentteal!80!black, fill=accentteal!15, line width=0.4pt},
-  bw/.style={draw=neutralgray, fill=white, dashed, line width=0.4pt},
-  rl/.style={font=\footnotesize, text=hcmutdark, anchor=east, align=right},
-  cx/.style={font=\footnotesize, text=hcmutdark},
+  bk/.style={draw, fill=white, line width=0.4pt},
+  bh/.style={draw, fill=black!20, line width=0.4pt},
+  bm/.style={draw, fill=black!10, line width=0.4pt},
+  bw/.style={draw, fill=white, dashed, line width=0.4pt},
+  rl/.style={font=\footnotesize, anchor=east, align=right},
+  cx/.style={font=\footnotesize},
 ]
   \newcommand{\tlbar}[5]{\draw[#1] (#2,#3) rectangle (#4,#3-0.55); \node[cx] at ({(#2+#4)/2},#3-0.275) {#5};}
   \node[rl] at (-0.2,-0.275) {Mảng};
@@ -19,11 +19,12 @@
   \tlbar{bk}{12.6}{0}{15.4}{PV$(t + 1)$}
 
   \node[rl] at (-0.2,-1.075) {Khối QK};
-  \tlbar{bh}{0.6}{-0.8}{3.6}{drain QK$(t)$, tìm max}
+  \tlbar{bh}{0.6}{-0.8}{3.6}{drain QK$(t)$, max}
   \tlbar{bh}{9.4}{-0.8}{12.4}{drain QK$(t + 1)$}
 
   \node[rl] at (-0.2,-1.875) {Bộ đệm điểm};
-  \tlbar{bm}{0.6}{-1.6}{6.5}{giữ hàng $t$}
+  \tlbar{bm}{0.6}{-1.6}{6.5}{}
+  \node[cx] at (2.0,-1.875) {giữ hàng $t$};
   \tlbar{bm}{9.4}{-1.6}{15.3}{giữ hàng $t + 1$}
 
   \node[rl] at (-0.2,-2.675) {Khối tạo E};
@@ -36,9 +37,9 @@
 
   \node[rl] at (-0.2,-4.275) {Drain PV};
   \tlbar{bw}{6.9}{-4.0}{7.5}{}
-  \tlbar{bh}{7.5}{-4.0}{9.3}{drain PV$(t)$}
+  \tlbar{bh}{7.5}{-4.0}{9.3}{PV$(t)$}
   \tlbar{bh}{16.3}{-4.0}{18.1}{PV$(t{+}1)$}
 
   \draw[ctl] (3.6,-1.35) -- (3.7,-2.4);
-  \node[sub, anchor=west] at (0,-4.95) {Ô trắng là lúc chờ dữ liệu. Entry drain PV$(t)$ đứng trong FIFO drain tới khi có $(R, k)$ của token $t$.};
+  \node[sub, anchor=west] at (0,-4.95) {Ô nét đứt là lúc chờ dữ liệu. Entry drain PV$(t)$ đứng trong FIFO drain tới khi có $(R, k)$ của token $t$.};
 \end{tikzpicture}

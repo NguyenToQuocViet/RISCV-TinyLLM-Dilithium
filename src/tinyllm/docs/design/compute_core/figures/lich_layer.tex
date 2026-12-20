@@ -1,8 +1,8 @@
 \begin{tikzpicture}[x=.93cm,y=1cm,
-  run/.style={draw=hcmutdark,fill=hcmutblue!10},
-  buf/.style={draw=accentteal,fill=accentteal!12},
-  gap/.style={draw=neutralgray,dashed},
-  focus/.style={draw=accentamber!80!black,fill=accentamber!18}]
+  run/.style={draw,fill=white},
+  buf/.style={draw,fill=black!10},
+  gap/.style={draw,dashed},
+  focus/.style={draw,fill=black!20}]
   \newcommand{\stagebox}[5]{\draw[#1] (#2,#3) rectangle (#4,#3-.58);
     \node[lbl] at ({(#2+#4)/2},#3-.29) {#5};}
   \node[lbl,anchor=east] at (-.15,-.29) {Mảng};
@@ -20,7 +20,7 @@
   \stagebox{run}{10.95}{0}{13.05}{gate/up}
   \stagebox{gap}{13.05}{0}{13.5}{}
   \stagebox{run}{13.5}{0}{14.6}{down}
-  \draw[<->,hcmutdark] (4.25,.24) -- node[lbl,above]{ngừng lấy W} (8.35,.24);
+  \draw[<->] (4.25,.24) -- node[lbl,above]{ngừng lấy W} (8.35,.24);
   \node[lbl,anchor=east] at (-.15,-1.24) {Hậu xử lý};
   \stagebox{run}{0}{-.95}{1.2}{Norm}
   \stagebox{buf}{1.2}{-.95}{2.65}{chép}
@@ -39,7 +39,7 @@
   \stagebox{buf}{0}{-1.9}{14.95}{Nạp W và hệ số khi đích còn chỗ, kể cả qua ranh giới layer}
   \node[lbl,anchor=east] at (-.15,-3.25) {Đệm W};
   \draw[arr] (0,-3.65) -- (14.95,-3.65);
-  \draw[draw=accentteal,very thick] (0,-3.57) -- (1.2,-2.95) -- (1.75,-3.57) -- (4.25,-3.57)
+  \draw[very thick] (0,-3.57) -- (1.2,-2.95) -- (1.75,-3.57) -- (4.25,-3.57)
     -- (8.35,-2.7) -- (9.12,-3.57) -- (9.45,-3.57) -- (10.95,-3.04) -- (11.38,-3.57)
     -- (13.05,-3.57) -- (13.5,-3.28) -- (13.74,-3.57) -- (14.6,-3.57);
   \node[sub,anchor=west] at (4.5,-2.83) {prefetch};

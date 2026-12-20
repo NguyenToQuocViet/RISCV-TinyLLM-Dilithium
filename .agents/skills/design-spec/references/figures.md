@@ -20,23 +20,27 @@
 | Trường bit, định dạng lệnh, bố trí bộ nhớ | `bytefield`; dùng `\bitheader[endianness=big]` để bit cao nằm bên trái |
 | Biểu đồ số liệu | `tikzpicture` + `axis` (gói `pgfplots`) |
 
-File `.tex` chỉ chứa thân hình. Màu, thư viện và style nằm trong
-`scripts/spec_style.tex`; không định nghĩa màu mới trong từng hình.
+File `.tex` chỉ chứa thân hình. Thư viện và style nằm trong
+`scripts/spec_style.tex`.
 
-## Màu và chữ
+## Kiểu hình
 
-Xanh HCMUT là màu chủ đạo, màu phụ dùng tiết chế và giữ cùng một nghĩa trong
-toàn đặc tả:
+Hình theo cùng mẫu với [báo cáo đồ án](../../../../docs/report/commands.tex): chỉ
+dùng đen, trắng và xám. Mỗi kiểu giữ cùng một nghĩa trong toàn đặc tả:
 
-| Màu | Dùng cho |
+| Style hoặc nền | Dùng cho |
 |---|---|
-| `hcmutdark` | Viền, chữ, mũi tên dữ liệu |
-| `hcmutblue` (và tint `!10`, `!25`) | Khối tính toán, bus rộng |
-| `accentteal` | Bộ nhớ (style `mem`) |
-| `accentamber` | Một điểm cần chú ý trong hình (style `hot`) |
-| `accentred` | Lỗi, cảnh báo |
-| `neutralgray` | Nhãn phụ, đường điều khiển, khối ngoài phạm vi (`ext`, `ctl`) |
+| `blk`: nền trắng, viền liền | Khối tính toán, điều khiển |
+| `mem`: nền `black!10` | Bộ nhớ, bộ đệm, FIFO |
+| `hot`: viền đậm | Khối được nhấn mạnh trong hình |
+| `ext`, `grp`: viền nét đứt | Khối ngoài phạm vi; vùng nhóm các khối |
+| `arr`: nét liền | Dữ liệu |
+| `ctl`: nét đứt | Điều khiển, đường lỗi hoặc đường có điều kiện; chú thích nêu nghĩa |
+| `bus`: nét liền, đậm | Bus rộng |
+| Nền `black!20` | Ô, hàng hoặc cột đang được nói tới |
 
+- Không đặt màu trong file hình và không nhắc tới màu trong chú thích. Các màu
+  `hcmut…` trong `spec_style.tex` chỉ dùng cho đề mục và khung trang của PDF.
 - Chữ trong hình tối thiểu cỡ `\footnotesize` (style đã đặt sẵn).
 - Chiều rộng hình không quá khoảng 16 cm để vừa trang A4 mà không bị thu nhỏ.
 - Phân biệt các loại đường bằng nét liền/nét đứt và nhãn, không chỉ bằng màu.
@@ -69,5 +73,5 @@ Script thêm nền trắng vào mỗi SVG, nên hình đọc được cả khi V
 diện tối; không thêm nền trong file `.tex`.
 
 Sau `--figures`, mở `figures/build/<ten>.svg` trong xem trước Markdown và
-`figures/build/<ten>.pdf` để kiểm tra chữ tiếng Việt, ký hiệu toán, màu và
+`figures/build/<ten>.pdf` để kiểm tra chữ tiếng Việt, ký hiệu toán, nền xám và
 khoảng cách. Sửa `.tex` rồi dựng lại; không sửa tay file trong `figures/build/`.

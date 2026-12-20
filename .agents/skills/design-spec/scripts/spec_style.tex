@@ -1,6 +1,6 @@
 % Kiểu dùng chung cho hình vẽ và bản PDF của đặc tả thiết kế.
 % Được nạp bởi template.tex và bởi khung biên dịch từng hình (build_spec.py).
-% Bảng màu: xanh HCMUT làm chủ đạo, cùng mã màu với skill technical-note-pdf.
+% Bảng màu của trang: xanh HCMUT làm chủ đạo, cùng mã màu với skill technical-note-pdf.
 \usepackage{xcolor}
 \definecolor{hcmutdark}{HTML}{032B91}   % viền, chữ, mũi tên chính
 \definecolor{hcmutblue}{HTML}{1488DB}   % khối chính, nhấn
@@ -17,28 +17,28 @@
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
 
+% Kiểu hình theo mẫu hình của báo cáo đồ án (docs/report/commands.tex): chỉ dùng
+% đen, trắng và xám. Các màu ở trên chỉ dùng cho đề mục và khung trang.
 \tikzset{
   % Khối phần cứng (module).
-  blk/.style={draw=hcmutdark, fill=hcmutblue!10, rounded corners=2pt,
-    line width=0.6pt, align=center, font=\footnotesize, text=hcmutdark,
-    inner sep=3pt, minimum height=8mm},
+  blk/.style={draw, thick, rectangle, rounded corners=1.5pt, fill=white,
+    align=center, font=\footnotesize, inner sep=3pt, minimum height=8mm},
   % Bộ nhớ: SRAM, URAM, FIFO, DDR.
-  mem/.style={blk, draw=accentteal!80!black, fill=accentteal!12},
+  mem/.style={blk, fill=black!10},
   % Khối được nhấn mạnh trong hình (tối đa một loại mỗi hình).
-  hot/.style={blk, draw=accentamber!85!black, fill=accentamber!20},
+  hot/.style={blk, line width=1.6pt},
   % Khối nằm ngoài phạm vi đang mô tả.
-  ext/.style={blk, draw=neutralgray, fill=white, dashed, text=neutralgray},
+  ext/.style={blk, dashed},
   % Vùng nhóm các khối.
-  grp/.style={draw=hcmutblue!60, fill=hcmutblue!4, rounded corners=3pt,
-    dashed, inner sep=4mm},
+  grp/.style={draw, thick, dashed, rounded corners=3pt, inner sep=4mm},
   % Đường dữ liệu, đường điều khiển, bus rộng.
-  arr/.style={-{Stealth[length=2mm,width=1.6mm]}, draw=hcmutdark, line width=0.7pt},
-  ctl/.style={arr, dashed, draw=neutralgray},
-  bus/.style={arr, line width=1.6pt, draw=hcmutblue},
+  arr/.style={-{Stealth[length=2.2mm]}, thick},
+  ctl/.style={arr, dashed},
+  bus/.style={arr, line width=1.6pt},
   % Nhãn trên hình.
-  lbl/.style={font=\footnotesize, text=hcmutdark, align=center, inner sep=1pt},
-  sub/.style={font=\footnotesize, text=neutralgray, align=center, inner sep=1pt},
-  % Máy trạng thái (thư viện automata).
-  st/.style={state, draw=hcmutdark, fill=hcmutblue!10, text=hcmutdark,
-    font=\footnotesize, minimum size=11mm, line width=0.6pt},
+  lbl/.style={font=\footnotesize, align=center, inner sep=2.5pt},
+  sub/.style={lbl},
+  % Máy trạng thái.
+  st/.style={draw, thick, rectangle, rounded corners=3pt, fill=white,
+    align=center, font=\footnotesize\ttfamily, minimum width=17mm, minimum height=8mm},
 }

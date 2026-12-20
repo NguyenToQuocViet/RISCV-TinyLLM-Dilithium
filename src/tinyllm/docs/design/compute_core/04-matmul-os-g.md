@@ -1,6 +1,6 @@
 ---
-trang_thai: rà soát
-ngay_chot:
+trang_thai: đã chốt
+ngay_chot: 2026-12-20
 ---
 
 # Phần 4. Matmul engine OS-G
@@ -216,27 +216,42 @@ cột $n$ trong cùng chu kỳ.
 
 ### 4.4.3. Thời điểm
 
+Thời điểm của một bước được tính theo hai mốc khác nhau.
+
+- **Cạnh issue** $n$ là cạnh mà mảng quyết định đưa bước đó vào đầu đường căn
+  chỉnh, tức các tầng trễ làm hai toán hạng tới mảng cùng lúc (mục 9.4).
+- **Mốc phát** $f$ là cạnh mà bộ cấp activation đưa toán hạng của bước đó ra, tức
+  cạnh nạp thanh ghi gốc của bộ cấp. Mốc phát muộn hơn cạnh issue $H$ chu kỳ:
+  $f=n+H$, với $H$ là độ trễ của đường căn chỉnh.
+
+Hai toán hạng của một bước tới PE theo các quy tắc sau.
+
 1. **DR-04-19** Trong mỗi nhóm, cả 3 hàng và 64 cột nhận cặp toán hạng cùng chỉ số $k$
-   trong cùng chu kỳ, bắt đầu và kết thúc tile cùng lúc.
-2. Ở cả hai chế độ, trọng số tới nhóm $g$ muộn hơn nhóm 0 đúng $g$ chu kỳ. Để
-   activation cũng tới đúng lúc đó, sau thanh ghi gốc `left`, activation của ba
-   hàng nhóm $g$ và bản sao `acc, first, cap` của nhóm được làm trễ đúng $g$ chu
-   kỳ trước khi vào cây broadcast. Chu kỳ trống cũng được dịch qua các tầng trễ này. Tại thanh ghi lá
-   không có độ trễ nào khác ngoài các tầng nêu ở bước 4.
-3. Tại nhóm 0, từ đầu ra bộ cấp đến AREG có 2 tầng (thanh ghi đầu nhóm,
-   AREG), đến BREG có `A_TREE_LAT` + 1 tầng. Để AREG và BREG nạp cùng lúc,
-   bộ cấp trọng số phát muộn hơn bộ cấp activation `A_TREE_LAT` − 1 chu kỳ (mặc
-   định là 0).
+   trong cùng chu kỳ. Chúng bắt đầu và kết thúc tile cùng lúc.
+2. Ở cả hai chế độ, trọng số tới nhóm $g$ muộn hơn nhóm 0 đúng $g$ chu kỳ.
+   Activation phải tới nhóm $g$ cùng lúc với trọng số. Vì vậy, sau thanh ghi gốc
+   `left`, activation của ba hàng nhóm $g$ và bản sao `acc, first, cap` của nhóm
+   được làm trễ đúng $g$ chu kỳ trước khi vào cây broadcast. Chu kỳ trống cũng
+   được dịch qua các tầng trễ này. Tại thanh ghi lá không có độ trễ nào khác
+   ngoài các tầng nêu ở bước 4.
+3. Tại nhóm 0, trọng số đi từ đầu ra bộ cấp đến AREG qua 2 tầng (thanh ghi đầu
+   nhóm, AREG). Activation đi từ đầu ra bộ cấp đến BREG qua `A_TREE_LAT` + 1
+   tầng. Để AREG và BREG nạp cùng lúc, bộ cấp trọng số phát muộn hơn bộ cấp
+   activation `A_TREE_LAT` − 1 chu kỳ (mặc định là 0).
 4. Ba bit điều khiển đến thanh ghi lá cùng lúc với activation. Từ đó, `acc` và
-   `first` được làm trễ thêm 1 tầng để OPMODEREG nạp cùng lúc với MREG; `cap`
+   `first` được làm trễ thêm 1 tầng để OPMODEREG nạp cùng lúc với MREG. `cap`
    được làm trễ thêm 2 tầng để thanh ghi drain nạp cùng lúc với PREG.
 
-Mốc phát $f$ là cạnh nạp thanh ghi gốc của bộ cấp activation. Với nhóm $g$, thanh
-ghi lá cuối nạp tại cạnh $f+g+$ `A_TREE_LAT`, AREG và BREG nạp ở cạnh kế tiếp,
-MREG và OPMODEREG nạp sau thêm một cạnh, rồi PREG nạp ở cạnh tiếp theo. Vì vậy,
-từ khi bộ cấp activation phát tới khi P của nhóm 0 chứa tích mất $D$ =
-`A_TREE_LAT` + 3 = 4 chu kỳ (cây, BREG, MREG, PREG). Với nhóm $g$, độ trễ này là
-$D + g$.
+Với nhóm $g$, một bước có mốc phát $f$ đi qua bốn cạnh nạp liên tiếp, bắt đầu từ
+cạnh $f+g+$ `A_TREE_LAT`:
+
+1. Thanh ghi lá cuối nạp.
+2. AREG và BREG nạp.
+3. MREG và OPMODEREG nạp.
+4. PREG nạp.
+
+Vì vậy, từ mốc phát tới khi P của nhóm 0 chứa tích mất $D$ = `A_TREE_LAT` + 3 =
+4 chu kỳ (cây, BREG, MREG, PREG). Với nhóm $g$, độ trễ này là $D + g$.
 
 | Tham số | Ý nghĩa | Giá trị | Khoảng hợp lệ |
 |--------|------------------|----|----------|
@@ -252,34 +267,31 @@ cặp toán hạng hoặc cùng chèn một chu kỳ trống. Chu kỳ trống p
 hai trường hợp sau.
 
 - Nguồn activation hoặc nguồn trọng số chưa có dữ liệu cho chỉ số $k$ kế tiếp.
-- Bước sắp phát mang `cap = 1` nhưng chưa đủ điều kiện ở mục 4.7.4.
+- Bước kế tiếp mang `cap = 1` nhưng chưa đủ điều kiện ở mục 4.7.4.
 
-Ở chế độ tách, cả ba nhóm cùng tiến theo $k$, nên chỉ cần một luồng thiếu dữ
+Ở chế độ tách, cả ba nhóm cùng tiến theo $k$. Vì vậy, chỉ cần một luồng thiếu dữ
 liệu thì cả mảng phải chèn chu kỳ trống. Trong chu kỳ trống, cây broadcast nhận mã
 điều khiển `000`; không được giữ lại giá trị `cap` cũ. Các tầng đang có dữ liệu
-và chuỗi thanh ghi drain đang đẩy dữ liệu vẫn tiến bình thường, nên toán hạng đã phát vẫn
-đi tiếp và được cộng.
+và chuỗi thanh ghi drain đang đẩy dữ liệu vẫn tiến bình thường. Nhờ đó, toán
+hạng đã phát vẫn đi tiếp và được cộng.
 
 ### 4.4.5. Đổi phép và đổi chế độ
 
 **DR-04-22** Mỗi **descriptor** (bộ cấu hình của một phép) ứng với một lần chạy của mảng, như
-Linear Q của một layer hay QK của một token. Mảng **issue** một bước khi quyết
-định đưa bước đó vào đầu đường căn chỉnh (các tầng trễ làm hai toán hạng tới
-mảng cùng lúc, mục 9.4). Việc chuyển sang phép kế được xét ở đầu đường căn
-chỉnh, sau khi chu kỳ kết thúc của phép trước đã được issue. Cấu hình mới có
-hiệu lực theo các quy tắc sau, tính tại cạnh issue.
+Linear Q của một layer hay QK của một token. Mảng xét việc chuyển sang phép kế ở
+đầu đường căn chỉnh, sau khi đã issue chu kỳ kết thúc của phép trước. Cấu hình mới
+có hiệu lực theo các quy tắc sau, tính tại cạnh issue.
 
-- **Giữ nguyên chế độ và `row_en`:** mảng có thể issue toán hạng đầu của phép kế
-  ngay ở cạnh sau cạnh issue chu kỳ kết thúc, nếu đủ điều kiện ở
-  [mục 9.4](09-giao-dien-noi-bo.md#94-ghép-hai-toán-hạng).
-- **Thời điểm drain xong phép cũ:** gọi $n$ là cạnh issue chu kỳ kết thúc, $H$ là độ
-  trễ của đường căn chỉnh và $f=n+H$ là cạnh bộ cấp activation phát bước đó. Nhóm $g$
-  nạp chuỗi drain tại cạnh $f+D+g$. Cột $c$ tới FIFO ở cạnh
-  $f+D+g+1+c+(2-g)=f+D+3+c$, trong đó số 1 là cạnh lấy kết quả đầu tiên sau khi
-  nạp. Do đó cột 63 được ghi tại $f+D+66$, tức $f+70$ với $D=4$.
+- **Giữ nguyên chế độ và `row_en`:** nếu đủ điều kiện ở
+  [mục 9.4](09-giao-dien-noi-bo.md#94-ghép-hai-toán-hạng), mảng có thể issue toán
+  hạng đầu của phép kế ngay ở cạnh sau cạnh issue chu kỳ kết thúc.
+- **Thời điểm drain xong phép cũ:** gọi $n$ là cạnh issue chu kỳ kết thúc và
+  $f=n+H$ là mốc phát của bước đó. Nhóm $g$ nạp chuỗi drain tại cạnh $f+D+g$. Kết
+  quả đầu tiên được lấy ra ở cạnh kế tiếp. Vì vậy, cột $c$ tới FIFO ở cạnh
+  $f+D+g+1+c+(2-g)=f+D+3+c$. Cột 63 được ghi tại $f+D+66$, tức $f+70$ với $D=4$.
 - **Đổi chế độ hoặc đổi `row_en`:** mảng được coi là **rỗi** từ cạnh $f+D+67$.
-  Từ cạnh này mới được đổi cấu hình và issue bước mới. Các entry đã vào FIFO vẫn
-  giữ tag cũ, nên không cần chờ khối hậu xử lý lấy hết. Nếu chưa có phép nào
+  Chỉ từ cạnh này, mảng mới được đổi cấu hình và issue bước mới. Mảng không cần
+  chờ khối hậu xử lý lấy hết FIFO, vì các entry đã vào FIFO vẫn giữ tag cũ. Nếu chưa có phép nào
   chạy kể từ reset hoặc từ lần hủy gần nhất, mảng rỗi ngay.
 
 Khi chuyển giữa Linear và attention, mảng chỉ đổi chế độ, `row_en` và nguồn của
@@ -316,7 +328,7 @@ trống, làn cấp $m$ đưa ra một toán hạng S12 cùng ba bit điều khi
 - Mỗi chu kỳ, [bộ đệm activation](03-du-lieu-bo-nho.md#323-bộ-đệm-activation)
   trả 9 phần tử theo thứ tự làn sau độ trễ `A_LAT`, không có xung đột cổng. Linear
   chung đọc 9 token cùng kênh; QK đọc 9 head cùng chiều.
-- Ở QK, chỉ số $d = k$ là chiều vật lý của Q, cùng thứ tự với K trong KV
+- Ở QK, chỉ số $d = k$ là chiều sau hoán vị của Q, cùng thứ tự với K trong KV
   cache.
 - Toán hạng của PV là giá trị mũ $E$ unsigned 8 bit, chưa chuẩn hóa (numerical
   contract). [Khối tạo E](06-hau-xu-ly.md#6102-khối-tạo-e) đưa 9 giá trị mỗi
@@ -352,7 +364,7 @@ lần.
 
 **DR-04-25** Trong khối key cuối của QK, bộ cấp thay dữ liệu KV bằng 0 ở các cột có
 $64b + n \ge L$, nên điểm ở các cột này bằng 0.
-[Khối QK](06-hau-xu-ly.md#6101-khối-qk-mặt-nạ-max-và-bộ-đệm-điểm) loại các cột
+[Khối QK](06-hau-xu-ly.md#6101-khối-qk-mask-max-và-bộ-đệm-điểm) loại các cột
 đó khỏi softmax theo $L$.
 
 ## 4.7. Drain kết quả
@@ -412,7 +424,7 @@ kiện sau.
 2. **DR-04-30** **FIFO drain còn ít nhất một slot trống.** Mỗi slot gồm 64 entry. Mỗi lần
    issue một bước có `cap` chiếm đúng một slot.
 
-Chỗ đã giữ được lấp dần bằng dữ liệu khi từng entry được ghi vào FIFO. Chỗ chỉ
+Slot đã giữ chỗ được lấp dần bằng dữ liệu khi từng entry được ghi vào FIFO. Chỗ chỉ
 được cấp lại theo **cả slot**, sau khi khối hậu xử lý lấy xong cột 63. Nhờ đã
 giữ chỗ trước, chuỗi đang drain không bao giờ phải dừng.
 
@@ -485,7 +497,7 @@ Gọi $J$ là tập token mà layer đang chạy phải tính attention (mục 4
 token $t\in J$, QK chạy các khối key $b = 0 \ldots \lceil L / 64 \rceil - 1$
 theo thứ tự tăng dần:
 
-- Mỗi khối key là một tile dài 64 chu kỳ, mỗi chu kỳ một chiều vật lý
+- Mỗi khối key là một tile dài 64 chu kỳ, mỗi chu kỳ một chiều sau hoán vị
   $d = 0 \ldots 63$. Q và K dùng cùng hoán vị chiều nên điểm không đổi.
 - Hàng $m$ nhận $Q[t, h = m, d]$.
 - Cột $n$ của nhóm $g$ nhận $K_g[64b + n, d]$.

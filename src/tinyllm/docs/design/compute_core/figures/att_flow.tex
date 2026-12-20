@@ -1,10 +1,10 @@
 % Attention trong một layer (phần 6, mục 6.7). Hàng trên: chiếu Q, K, V; RoPE là
-% khối theo phép của Q, K. Hai hàng dưới: mỗi token chạy QK rồi PV; khối QK tìm max,
+% khối chuyên dụng cho Q, K. Hai hàng dưới: mỗi token chạy QK rồi PV; khối QK tìm max,
 % khối tạo E cấp giá trị mũ cho PV, bộ chia tạo (R, k) cho làn drain PV.
 \begin{tikzpicture}[x=1cm, y=1cm,
   w/.style={minimum width=20mm, minimum height=10mm},
-  oa/.style={arr, draw=accentamber!85!black},
-  ta/.style={arr, draw=accentteal!85!black},
+  oa/.style={arr},
+  ta/.style={arr},
 ]
   % ---- Hàng 1: chiếu Q, K, V
   \node[sub, anchor=west] at (-1.0,1.0) {Chiếu Q, K, V: mỗi layer một lần};

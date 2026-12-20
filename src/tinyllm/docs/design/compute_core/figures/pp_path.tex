@@ -1,15 +1,15 @@
 % Đường hậu xử lý (phần 6, mục 6.1): FIFO drain, lấy mục, requant và bão hòa
-% 9 làn, điểm quan sát, khối theo phép, bộ đệm ra, chọn đích; nguồn hệ số ở trên,
+% 9 làn, điểm quan sát, khối chuyên dụng, bộ đệm ra, chọn đích; nguồn hệ số ở trên,
 % gồm thanh ghi head và residual và hệ số chuẩn hóa (R, k) của PV.
 \begin{tikzpicture}[x=1cm, y=1cm,
-  oa/.style={arr, draw=accentamber!85!black},
-  ca/.style={arr, draw=accentteal!85!black},
+  oa/.style={arr},
+  ca/.style={arr},
 ]
   % ---- hàng chính
   \node[ext, minimum height=1.1cm] (fifo) at (0,0) {FIFO drain};
   \node[blk, minimum height=1.1cm] (take) at (2.7,0) {lấy entry\\địa chỉ hệ số};
   \node[blk, minimum height=1.1cm] (rq) at (5.7,0) {requant\\bão hòa\\9 làn};
-  \node[ext, minimum height=1.1cm] (slot) at (9.3,0) {khối\\theo phép};
+  \node[ext, minimum height=1.1cm] (slot) at (9.3,0) {khối\\chuyên dụng};
   \node[mem, minimum height=1.1cm] (out) at (12.0,0) {bộ đệm ra\\32 entry};
   \draw[oa] (fifo) -- node[above, lbl, font=\scriptsize] {entry} (take);
   \draw[oa] (take) -- node[above, lbl, font=\scriptsize] {30 bit} (rq);
@@ -17,7 +17,7 @@
   \draw[oa] (slot) -- (out);
 
   % ---- điểm quan sát
-  \fill[accentamber!85!black] (7.5,0) circle (2.2pt);
+  \fill[black] (7.5,0) circle (2.2pt);
   \node[hot] (obs) at (7.5,-1.75) {điểm quan sát\\(testbench so golden)};
   \draw[oa] (7.5,0) -- (obs.north);
 

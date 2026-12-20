@@ -43,7 +43,7 @@ tổng hợp các thay đổi trước khi viết RTL.
   RMSNorm, kết thúc, phụ thuộc ghi, LM head, argmax, chờ dữ liệu và
   chờ nhận kết quả. Không cộng cơ học các khoảng có thể chồng lấp.
 - **Decode.** Nếu giữ được luồng đọc liên tục, lấy
-  [số byte mỗi token](../../design/compute_core/03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển)
+  [số byte mỗi token](../../design/compute_core/03-du-lieu-bo-nho.md#35-các-đường-truyền-dữ-liệu)
   chia cho băng thông S2 (13,4–17,3 GB/s) được 7,9–10,2 ms/token.
   Ở 300 MHz và 57,7 byte mỗi chu kỳ, mảng có thể ngừng nhận trọng số
   tổng cộng khoảng 43.000 chu kỳ mỗi layer nếu bộ đệm còn chỗ.
@@ -585,7 +585,7 @@ trên nền `0a34fe8`. Mỗi quyết định dưới đây có thể đọc đ�
   $32+257+1.024+193+576+2=2.084$ từ cần ghi, 158 lỗ trong 2.242
   vị trí đầu và 830 từ đuôi. Vẫn phải nhận và kiểm lỗi tới cuối.
   Tương tự, ngăn embedding dành cho một ID xuyên cả hai đoạn.
-- **P0.1, P2.3.** [Nửa hệ số và SiLU](../../design/compute_core/05-dma.md#55-hệ-số-layer-và-nạp-sẵn-layer-0)
+- **P0.1, P2.3.** [Nửa hệ số và SiLU](../../design/compute_core/05-dma.md#55-hệ-số-layer-và-prefetch-layer-0)
   có cùng vòng đời. Chỉ yêu cầu đầu cần nửa trống, mọi lần ghi cần
   nửa đang nạp. Mở đọc sau khi ghi cặp SiLU cuối để không lẫn hai
   layer. Dùng lại trạng thái và số layer của nửa 0 khi nhận lệnh
@@ -639,7 +639,7 @@ trên nền `0a34fe8`. Mỗi quyết định dưới đây có thể đọc đ�
   phát 576 bước của mảng làm khoảng cách giữa hai lần đầy. Mỗi bank
   xả nửa đầy cũ nhất độc lập. Hai cờ K và V cuối phân biệt hết việc
   với lúc bộ gom còn trống trước khi nhận dữ liệu.
-- **P1.11.** [Bảng giới hạn pipeline](../../design/compute_core/09-giao-dien-noi-bo.md#962-thời-điểm-trả-chỗ)
+- **P1.11.** [Bảng giới hạn pipeline](../../design/compute_core/09-giao-dien-noi-bo.md#962-thời-điểm-giải-phóng-chỗ)
   phân biệt số cạnh thực của từng đường với ngân sách của cả lịch.
   Khi FIFO đã ghi còn cần một cạnh để lấy và một cạnh để tái cấp.
   Đường chỉ trả chỗ cần ít hơn một cạnh. Độ trễ của các khối dựa trên

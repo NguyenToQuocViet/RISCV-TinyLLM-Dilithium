@@ -2,7 +2,7 @@
 % các đường dữ liệu chính (nét liền) và đường điều khiển (nét đứt).
 \begin{tikzpicture}[x=1cm, y=1cm]
   % Các khối của lõi
-  \node[blk, minimum width=18mm, minimum height=9mm] (dma) at (1.4,0) {Bộ máy\\DMA};
+  \node[blk, minimum width=18mm, minimum height=9mm] (dma) at (1.4,0) {DMA};
   \node[mem, minimum width=20mm, minimum height=9mm] (pf) at (4.6,1.7) {Bộ đệm\\trọng số};
   \node[mem, minimum width=20mm, minimum height=9mm] (act) at (4.6,0) {Bộ đệm\\activation};
   \node[mem, minimum width=20mm, minimum height=9mm] (coef) at (4.6,-2.2) {Hệ số và\\bảng tra};
@@ -46,8 +46,8 @@
   \draw[arr] ($(pp.south)+(0.9,0)$) -- ++(0,-2.4) -| node[lbl, pos=0.25, above] {logits} ($(dma.south)+(-0.4,0)$);
 
   % Token
-  \draw[arr] ($(tok.south)+(-0.6,0)$) |- node[lbl, pos=0.15, left] {vào} ($(ctrl.east)+(0,0.2)$);
-  \draw[arr] ($(pp.north)+(0.6,0)$) -- node[lbl, pos=0.9, right] {ra} ($(tok.south)+(0.6,0)$);
+  \draw[arr] ($(tok.south)+(-0.6,0)$) |- node[lbl, pos=0.07, left] {vào} ($(ctrl.east)+(0,0.2)$);
+  \draw[arr] ($(pp.north)+(0.6,0)$) -- node[lbl, pos=0.95, right] {ra} ($(tok.south)+(0.6,0)$);
 
   % Lệnh và trạng thái
   \draw[arr] (cmd.south) -- ($(ctrl.north)+(-1.2,0)$);

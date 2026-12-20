@@ -1,6 +1,6 @@
 ---
-trang_thai: rà soát
-ngay_chot:
+trang_thai: đã chốt
+ngay_chot: 2026-12-20
 ---
 
 # Phần 9. Giao diện giữa các khối bên trong
@@ -21,7 +21,7 @@ phần tử.
   rộng 32 bit. Ký hiệu S chỉ số có dấu. Mặc định là số không dấu. Tín hiệu
   một bit có thể được ghi bằng tên.
 - **DR-09-02** Các trường của descriptor và tag mà phép không dùng được đặt bằng 0. Làn bị
-  che (bit mặt nạ bằng 0) có thể vẫn cho ra một giá trị vật lý, nhưng giá trị này
+  che (bit mask bằng 0) có thể vẫn cho ra một giá trị vật lý, nhưng giá trị này
   không được làm thay đổi trạng thái số học của token.
 
 | Kiểu truyền | Tín hiệu điều khiển của nhóm `x` | Cạnh chuyển |
@@ -37,7 +37,7 @@ phần tử.
   nhóm ở cùng một cạnh.
 - **DR-09-04** Một yêu cầu đọc kiểu cố định phát ở cạnh $n$ trả đúng một kết quả ở cạnh $n+D$
   nếu chưa bị hủy, với $D$ là độ trễ của đường đọc. Bit valid vẫn được dịch qua
-  các tầng khi bên phát ngừng phát. Chỉ số và mặt nạ phải được làm trễ cùng với
+  các tầng khi bên phát ngừng phát. Chỉ số và mask phải được làm trễ cùng với
   dữ liệu.
 - **DR-09-05** Quyết định nhận hay không nhận ở một cạnh dựa trên trạng thái ngay trước cạnh
   đó.
@@ -48,8 +48,8 @@ phần tử.
 phát `kill` trong một chu kỳ. Tại cạnh đó, thứ tự ưu tiên là reset, hủy, rồi cập
 nhật bình thường. `kill` xóa bit valid của cả các lần đọc đã phát nhưng chưa trả
 dữ liệu. Nội dung các bộ nhớ dữ liệu không bị reset. DMA và slot logits giữ lại
-phần giao dịch đã cam kết theo [mục 5.9](05-dma.md#59-lỗi-phản-hồi). Bộ đếm hiệu
-năng vẫn quan sát các giao dịch ở cổng ngoài tới khi dọn giao dịch xong.
+phần giao dịch chưa hoàn tất theo [mục 5.9](05-dma.md#59-lỗi-phản-hồi). Bộ đếm hiệu
+năng vẫn quan sát các giao dịch ở cổng ngoài tới khi xong bước hoàn tất giao dịch.
 
 **DR-09-07** Các cổng ngoài ở phần 0 được nối như sau.
 
@@ -65,12 +65,12 @@ sự kiện nào làm trạng thái đó thay đổi.
 
 | Đối tượng | Khối cập nhật | Khi nào cập nhật |
 |---|---|---|
-| Yêu cầu đọc hoặc ghi ở cổng bộ nhớ | DMA | Bắt đầu theo dõi tại cạnh chọn yêu cầu. Kết thúc theo dõi khi nhận nhịp đọc cuối hoặc phản hồi ghi, kể cả khi lượt bị hủy. |
+| Yêu cầu đọc hoặc ghi ở cổng bộ nhớ | DMA | Bắt đầu theo dõi tại cạnh chọn yêu cầu. Kết thúc theo dõi khi nhận beat đọc cuối hoặc phản hồi ghi, kể cả khi lượt bị hủy. |
 | Nửa bộ đệm hệ số layer và SiLU | DMA | Đánh dấu nửa trống là `LOADING` khi chọn yêu cầu nạp đầu tiên. Tầng đọc hệ số phát `half_free` tại cạnh chốt dữ liệu đọc cho entry drain cuối của down. DMA có thể dùng lại nửa đó từ chu kỳ sau. |
-| Bộ đệm trọng số W | DMA | Giữ chỗ khi chọn yêu cầu đọc. Chỉ tính một từ là sẵn sàng khi từ đó đã được ghi vào bộ đệm. Ở chế độ tách, giải phóng slot khi nhóm 2 đọc từ cuối của slot. Ở chế độ chung, giải phóng vùng của tile khi `last_use = 1`. |
-| Slot của FIFO drain | Matmul engine | Giữ một slot khi issue bước có `cap`. Slot dùng lại được từ chu kỳ sau cạnh tầng lấy entry nhận cột 63. |
-| Tài nguyên hậu xử lý | Tầng lấy entry | Giữ tài nguyên tại cạnh `drn_valid` và `drn_ready` cùng bằng 1. Thời điểm dùng lại tùy từng đường xử lý, theo mục 9.6. |
-| Ô tổng bình phương | Bảng tổng bình phương | Khi `square_valid = 1`, nhận phần đóng góp cho các bank được bật. Phát `sum_done` tại cạnh ghi thật của entry có `last = 1`. |
+| Bộ đệm trọng số W | DMA | Giữ chỗ khi chọn yêu cầu đọc. Chỉ tính một word là sẵn sàng khi word đó đã được ghi vào bộ đệm. Ở chế độ tách, giải phóng slot khi nhóm 2 đọc word cuối của slot. Ở chế độ chung, giải phóng vùng của tile khi `last_use = 1`. |
+| Slot của FIFO drain | Matmul engine | Giữ chỗ một slot khi issue bước có `cap`. Slot dùng lại được từ chu kỳ sau cạnh tầng lấy entry nhận cột 63. |
+| Tài nguyên hậu xử lý | Tầng lấy entry | Giữ chỗ tài nguyên tại cạnh `drn_valid` và `drn_ready` cùng bằng 1. Thời điểm dùng lại tùy từng đường xử lý, theo mục 9.6. |
+| Ô tổng bình phương | Bảng tổng bình phương | Khi `square_valid = 1`, nhận giá trị cộng thêm cho các bank được bật. Phát `sum_done` tại cạnh ghi thật của entry có `last = 1`. |
 | Cờ hoàn tất công việc | Bộ điều phối | Xét cả xung hoàn tất vừa tới và cờ đã ghi từ chu kỳ trước. Nếu đã dùng để chuyển bước thì xóa cờ. Nếu chưa dùng thì ghi nhớ để xét ở chu kỳ sau, theo mục 8.4.3. |
 
 : Thời điểm cập nhật các trạng thái dùng chung.
@@ -111,7 +111,7 @@ tục cập nhật theo [Phần 10](10-quan-sat.md#1032-chỉ-số-toàn-lượt
 | Tín hiệu của `mm` | Bit | Giá trị tại cạnh nhận |
 |-------|----|-------------------------------|
 | `mm_op`, `mm_layer` | 4, 5 | Mã phép của [mục 8.5.3](08-bo-dieu-phoi.md#853-mã-và-vị-trí-lỗi), layer của phép |
-| `mm_split`, `mm_row_en` | 1, 9 | Chế độ và mặt nạ hàng, được bộ điều phối giải mã một lần từ `mm_op` và `mm_count` theo mục 4.2.3 và 4.8.6 |
+| `mm_split`, `mm_row_en` | 1, 9 | Chế độ và mask hàng, được bộ điều phối giải mã một lần từ `mm_op` và `mm_count` theo mục 4.2.3 và 4.8.6 |
 | `mm_first`, `mm_count` | 9, 10 | $t_0,C$ của phép. QK và PV có $C=1$ |
 | `mm_k_len`, `mm_keys` | 11, 10 | Số bước tích $K$; số key $L$, chỉ dùng cho QK và PV |
 | `mm_base`, `mm_span` | 5, 9 | Chỉ số đầu và **số lượng** tile chung, vòng tách hoặc khối key |
@@ -126,7 +126,7 @@ tục cập nhật theo [Phần 10](10-quan-sat.md#1032-chỉ-số-toàn-lượt
   phải được tính đủ rộng trước khi thu hẹp.
 - Số khối token ở chế độ chung là $\lceil C/9\rceil$.
 - Hai nguồn toán hạng được giải mã từ `mm_op` theo
-  [mục 8.4.1](08-bo-dieu-phoi.md#841-mô-tả-công-việc).
+  [mục 8.4.1](08-bo-dieu-phoi.md#841-descriptor).
 
 - **DR-09-11** **`norm`:** bộ điều phối đặt `norm_valid` khi residual và tổng bình phương đã
   được ghi đủ. Khối RMSNorm đặt `norm_ready` khi khối đang rỗi, đã có quyền dùng
@@ -160,7 +160,7 @@ tục cập nhật theo [Phần 10](10-quan-sat.md#1032-chỉ-số-toàn-lượt
 
 Mỗi xung xác nhận phát ngay tại cạnh hoàn thành, đúng một lần cho mỗi công việc
 không bị hủy. Khối nguồn xác định công việc theo tag của entry đang ghi và các
-cờ ở mục 8.4.3, không suy ra từ phép đang phát. Dữ liệu vừa ghi, chỗ vừa trả và
+cờ ở mục 8.4.3, không suy ra từ phép đang phát. Dữ liệu vừa ghi, chỗ vừa giải phóng và
 quyền vừa cấp chỉ được dùng từ cạnh sau, trừ những đường được nêu riêng là được
 dùng ngay trong cùng cạnh.
 
@@ -171,7 +171,7 @@ dùng ngay trong cùng cạnh.
 - `kv_done` phát tại lần ghi vật lý cuối, khi bộ gom đã nhận hết K và V.
   `arg_done` phát tại cạnh cập nhật ứng viên cuối; giá trị `best_id` mới được
   dùng từ cạnh kế tiếp.
-- **DR-09-16** `global_done` phát khi bộ tách từ xuất từ 32 bit thứ 3.071. `dma_done` phát tại cạnh đầu tiên
+- **DR-09-16** `global_done` phát khi bộ tách word xuất word 32 bit thứ 3.071. `dma_done` phát tại cạnh đầu tiên
   thỏa điều kiện ở mục 5.10, tính cả giao dịch xảy ra ở cạnh đó. Khi lượt bị
   hủy, cả hai xung này không được phát.
 - **DR-09-17** `drain_done` phát trong trạng thái `DRAIN`, tại cạnh giao dịch cuối cùng hoàn
@@ -183,7 +183,7 @@ dùng ngay trong cùng cạnh.
 
 | Kênh | Nguồn → đích | Loại và trường |
 |--------|------------|--------------------------|
-| `desc` | DMA → điều phối | Cố định, `data:32`. Bộ điều phối đếm chỉ số từ theo `desc_valid`, liên tục qua ranh giới 4 KiB |
+| `desc` | DMA → điều phối | Cố định, `data:32`. Bộ điều phối đếm chỉ số word theo `desc_valid`, liên tục qua ranh giới 4 KiB |
 | `desc_ok` | Điều phối → DMA | Xung phát tại cạnh rời `DESC` khi bảng đúng, cho phép đọc khối toàn cục |
 | `root` | Điều phối → DMA | Mức, `addr:4 × MEM_AW`, theo thứ tự loại toàn cục ở mục 8.2.1 |
 | `lookup` | DMA → bảng địa chỉ | Handshake, `u:8`, mỗi lần một yêu cầu |
@@ -198,8 +198,8 @@ dùng ngay trong cùng cạnh.
 | `lm_free` | Đọc hệ số → DMA | Xung tăng $F$ |
 | `log_full` | Argmax → DMA | Xung kèm `slot` khi ghi xong cột 63 |
 | `log_sel` | DMA → bộ đệm logits | Mức, `slot, word:2` |
-| `log_data` | Bộ đệm logits → DMA | Mức, 512 bit, là từ 0…2 của slot đã đầy |
-| `log_free` | DMA → argmax | Xung kèm `slot`, tại nhịp dữ liệu cuối khi đã gửi đủ 192 byte |
+| `log_data` | Bộ đệm logits → DMA | Mức, 512 bit, là word 0…2 của slot đã đầy |
+| `log_free` | DMA → argmax | Xung kèm `slot`, tại beat dữ liệu cuối khi đã gửi đủ 192 byte |
 
 : **DR-09-18** Các kênh giữa DMA và các bộ đệm. `slot` là bit thấp của $t$ (embedding) hoặc
 $p$ (logits).
@@ -215,7 +215,7 @@ giữ trạng thái đầy của từng slot và vị trí byte tới khi gửi 
 slot phải ổn định trong chu kỳ và được giữ nguyên trong mọi lần chờ. Khi hủy
 lượt, áp dụng mục 5.9.
 
-**DR-09-21** **Kênh `param`.** `index` là chỉ số từ 32 bit tính từ gốc của từng bảng theo mục
+**DR-09-21** **Kênh `param`.** `index` là chỉ số word 32 bit tính từ gốc của từng bảng theo mục
 5.6.2.
 
 | `param_kind` | Dữ liệu | Khoảng `index` |
@@ -227,12 +227,12 @@ lượt, áp dụng mục 5.9.
 
 : Các loại dữ liệu của kênh `param`.
 
-- Khi bỏ từ đệm của khối toàn cục, chỉ số của các từ sau không bị dồn lại. Với
+- Khi bỏ word đệm của khối toàn cục, chỉ số của các word sau không bị dồn lại. Với
   hệ số LM head, `index` là chỉ số trong cả bảng, trước khi lấy modulo theo kích
   thước bộ đệm.
 - `param_half` chỉ có nghĩa với loại 1 và 2. `half_ok[h]` bằng 1 khi nửa $h$
   đang `READY`.
-- `global_done` tính cả các từ đệm.
+- `global_done` tính cả các word đệm.
 
 **DR-09-22** `root` được giữ từ `desc_ok` tới lần nạp lại model. Nếu bảng sai, bộ điều phối
 phát `kill` thay cho `desc_ok`.
@@ -257,52 +257,56 @@ phát `kill` thay cho `desc_ok`.
 
 **DR-09-24** Mã vùng activation (`region`) 0…4 lần lượt là residual, đầu vào Linear, Q,
 context và product. `act_a_first` là token đầu của các làn đọc; riêng với QK, đó
-là token chung của cả 9 làn và `act_a_k` là chiều vật lý. `act_a_mask` chỉ bật
+là token chung của cả 9 làn và `act_a_k` là chiều sau hoán vị. `act_a_mask` chỉ bật
 các nguồn cần đọc, trước khi nhân bản làn cho các hàng.
 
 Với QK, cổng A thực hiện cả hoán vị $F$ ở mục 3.2.3 trong thời gian `A_LAT`. Làn
 $h$ của `act_q` đã là head $h$, nên bộ cấp activation không hoán vị lại. Với
 RMSNorm, dữ liệu theo thứ tự làn ở mục 6.12.2.
 
-Một bước toán hạng đi qua đường ghép như sau.
+Một bước toán hạng được xử lý như sau.
 
-1. **DR-09-25** **Issue bước.** Mảng issue một bước khi thỏa tất cả các điều kiện sau: cả hai
-   nguồn có dữ liệu; nếu bước cần cổng A thì cổng A đang thuộc về bên đọc; nếu
-   bước mang `cap` thì giữ được slot drain theo mục 4.7.4.
-   - Cổng A luôn sẵn sàng cho khối đang có quyền dùng nó. Mảng chỉ phát `act_a`
-     khi nguồn toán hạng còn lại và slot drain đã sẵn sàng.
-   - Mảng chỉ lấy W, hoặc chỉ phát lệnh đọc K, ở cùng cạnh handshake `act_a`.
-   - Với PV, mảng lấy $E$ và phát lệnh đọc V ở cùng một cạnh.
-2. **DR-09-26** **Lấy W.** Ở chế độ tách, DMA đặt `present[g]` bằng 1 khi $c_g>0$, và mảng
-   chỉ lấy W khi cả ba bit bằng 1. Ở chế độ chung, bit 0 bằng 1 khi $n_{moi}>0$, hai bit
-   kia bằng 0; mảng chỉ kiểm tra bit 0 trong lần đọc đầu của tile.
-   - `w_take` chỉ được phát khi chế độ của mảng khớp với chế độ của bộ đệm.
-     `k_len` bằng $K_j$.
-   - Ở chế độ chung, `repeat` bằng 1 **suốt** từng lần đọc lại, còn `last_use`
-     chỉ bằng 1 ở từ cuối của lần đọc cuối, kể cả khi tile chỉ được đọc một lần.
-     Ở chế độ tách, cả hai bằng 0.
-   - DMA tự tạo các lần đọc RAM trễ theo từng làn và tự trả slot.
-3. **DR-09-27** **Căn chỉnh hai toán hạng.** `A_LAT`, `W_LAT`, `KV_LAT` là số chu kỳ từ cạnh
-   phát lệnh đọc vật lý tới khi có dữ liệu, mỗi giá trị ít nhất 1. Gọi $H$ là
-   giá trị lớn nhất trong ba tham số này. Mọi bước, kể cả chu kỳ kết thúc, đều
-   đi qua đường căn chỉnh với cùng độ trễ $H$; $E$, tín hiệu điều khiển và các
-   nguồn có độ trễ nhỏ hơn được làm trễ thêm cho đủ $H$.
-   - Bộ cấp activation phát sau $H$ chu kỳ. Bộ cấp trọng số phát cho nhóm 0 muộn
-     hơn bộ cấp activation `A_TREE_LAT` − 1 chu kỳ.
-   - Để tạo độ lệch $g$ chu kỳ cho nhóm $g$, W ở chế độ tách đã được làm trễ ở
-     địa chỉ đọc. KV được đọc cùng lúc cho cả ba nhóm, nên dữ liệu KV của nhóm
-     $g$ phải được làm trễ thêm $g$ chu kỳ. W ở chế độ chung được truyền lần lượt
-     qua các nhóm.
-4. **DR-09-28** **Chu kỳ trống và chu kỳ kết thúc.** Khi không issue được bước nào, mảng chèn
-   một chu kỳ trống, với cả ba bit điều khiển ở đầu ra bằng 0. Chu kỳ kết thúc chỉ
-   cần đủ điều kiện ở mục 4.7.4, không lấy toán hạng.
-   - Điều kiện khoảng cách 64 và việc giữ slot drain được áp dụng ở đầu đường căn chỉnh, trước khi tăng bộ đếm. Mốc phát $f$ ở mục 4.4 là đầu ra của bộ cấp activation.
+1. **DR-09-25** **Issue bước.** Mảng issue một bước khi thỏa tất cả các điều kiện sau.
+   - Cả hai nguồn có dữ liệu.
+   - Nếu bước cần cổng A thì cổng A đang thuộc về bên đọc.
+   - Nếu bước mang `cap` thì đã giữ chỗ được một slot drain theo mục 4.7.4.
+
+   Cổng A luôn sẵn sàng cho khối đang có quyền dùng nó. Mảng chỉ phát `act_a` khi
+   nguồn toán hạng còn lại và slot drain đã sẵn sàng. Mảng chỉ lấy W, hoặc chỉ phát
+   lệnh đọc K, ở đúng cạnh handshake `act_a`. Với PV, mảng lấy $E$ và phát lệnh đọc
+   V ở cùng một cạnh.
+2. **DR-09-26** **Lấy W.** Mảng chỉ phát `w_take` khi chế độ của mảng khớp với chế độ
+   của bộ đệm. `k_len` bằng $K_j$. DMA tự tạo các lần đọc RAM trễ theo từng làn và
+   tự giải phóng slot. Các tín hiệu còn lại phụ thuộc chế độ.
+   - **Chế độ tách:** DMA đặt `present[g]` bằng 1 khi $c_g>0$. Mảng chỉ lấy W khi
+     cả ba bit bằng 1. `repeat` và `last_use` bằng 0.
+   - **Chế độ chung:** bit 0 của `present` bằng 1 khi $n_{moi}>0$, hai bit kia bằng
+     0. Mảng chỉ kiểm tra bit 0 trong lần đọc đầu của tile. `repeat` bằng 1
+     **suốt** từng lần đọc lại. `last_use` chỉ bằng 1 ở word cuối của lần đọc cuối,
+     kể cả khi tile chỉ được đọc một lần.
+3. **DR-09-27** **Căn chỉnh hai toán hạng.** `A_LAT`, `W_LAT`, `KV_LAT` là số chu kỳ từ
+   cạnh phát lệnh đọc vật lý tới khi có dữ liệu. Mỗi giá trị ít nhất bằng 1. Gọi
+   $H$ là giá trị lớn nhất trong ba tham số này. Mọi bước, kể cả chu kỳ kết thúc,
+   đều đi qua đường căn chỉnh với cùng độ trễ $H$. $E$, tín hiệu điều khiển và các
+   nguồn có độ trễ nhỏ hơn $H$ được làm trễ thêm cho đủ $H$.
+   - Bộ cấp activation phát bước đó sau cạnh issue $H$ chu kỳ. Bộ cấp trọng số phát
+     cho nhóm 0 muộn hơn bộ cấp activation `A_TREE_LAT` − 1 chu kỳ.
+   - Trọng số phải tới nhóm $g$ muộn hơn nhóm 0 đúng $g$ chu kỳ. Với W ở chế độ
+     tách, độ lệch này đã có sẵn do địa chỉ đọc được làm trễ. Với W ở chế độ chung,
+     trọng số được truyền lần lượt qua các nhóm. KV được đọc cùng lúc cho cả ba
+     nhóm, nên dữ liệu KV của nhóm $g$ phải được làm trễ thêm $g$ chu kỳ.
+4. **DR-09-28** **Chu kỳ trống và chu kỳ kết thúc.** Khi không issue được bước nào, mảng
+   chèn một chu kỳ trống, với cả ba bit điều khiển ở đầu ra bằng 0. Chu kỳ kết thúc
+   chỉ cần đủ điều kiện ở mục 4.7.4, không lấy toán hạng.
+   - Điều kiện khoảng cách 64 cạnh và việc giữ chỗ slot drain được xét tại cạnh
+     issue, tức ở đầu đường căn chỉnh, trước khi tăng bộ đếm. Chúng không tính theo
+     mốc phát $f$ ở mục 4.4.3.
    - Khi đợi mảng rỗi, phải tính cả các bước còn nằm trên đường căn chỉnh.
 
 **DR-09-29** **Bit valid khi đọc W.** `w_rd_valid` bằng OR của các bit cho phép `en`. Từng bit
 cho phép được dịch cùng địa chỉ riêng của nó, kể cả khi không có `w_take` mới. Ở
-chế độ chung, làn vật lý được chọn theo `en` đã làm trễ và chỉ `w_0_valid` được
-dùng. Ở chế độ tách, mỗi `w_g_valid` bằng bit cho phép tương ứng trễ `W_LAT`
+chế độ chung, làn vật lý được chọn theo `en` đã làm trễ, và chỉ `w_0_valid`
+được dùng. Ở chế độ tách, mỗi `w_g_valid` bằng bit cho phép tương ứng trễ `W_LAT`
 cạnh.
 
 **DR-09-30** **Thời điểm của `left` và `top_g`.** Hai kênh này được tính tại cạnh nạp thanh
@@ -310,8 +314,8 @@ ghi ra của bộ cấp tương ứng.
 
 - `left` là một bước chung cho cả mảng, **trước** khi được làm trễ theo nhóm ở
   mục 4.4.3. `left_valid = acc || cap`.
-- `top_g` đã được căn theo nhóm $g$, ở trước thanh ghi đầu nhóm. Riêng W ở chế
-  độ chung chỉ cấp `top_0`, rồi truyền qua các thanh ghi đầu nhóm. `top_g_valid`
+- `top_g` nằm trước thanh ghi đầu nhóm và đã được căn theo nhóm $g$. Riêng W ở
+  chế độ chung chỉ được cấp qua `top_0`, rồi truyền qua các thanh ghi đầu nhóm. `top_g_valid`
   chỉ báo trọng số của bước có `acc`, sau khi đã căn theo nhóm.
 - Theo thứ tự `acc,first,cap`, mã `011` là chu kỳ kết thúc; mã này đi qua đủ các
   độ trễ $H$, $D$, $g$ và mang tag của tile cũ. Mã `000` là chu kỳ trống.
@@ -361,43 +365,44 @@ lệ hay không. Ví dụ, ở layer cuối với $T=512$, entry drain Q của v
 511, và ba làn 0, 3, 6 ứng với ba head 0, 1, 2 của **cùng** token 511. K và V ở
 layer này vẫn được tính cho cả lượt.
 
-### 9.5.2. Lưu và trả chỗ
+### 9.5.2. Lưu và giải phóng chỗ
 
-**DR-09-34** Khi issue bước đầu của tile, mảng chốt tag và mặt nạ của tile đó. Bước có `cap`
+**DR-09-34** Khi issue bước đầu của tile, mảng chốt tag và mask của tile đó. Bước có `cap`
 gửi **tag cũ** cùng tổng cũ xuống đường drain, kể cả khi tag mới được chốt ở ngay
 cạnh đó.
 
 **DR-09-35** FIFO drain được tổ chức thành bộ đệm vòng gồm $B=$ `DRN_FIFO_DEPTH` $/64$ slot. Mỗi slot
-chứa 64 từ 270 bit, cùng một bản tag và mặt nạ dài 36 bit.
+chứa 64 word 270 bit, cùng một bản tag và mask dài 36 bit.
 
-- **Giữ chỗ và ghi.** Mỗi bước có `cap` giữ trọn một slot trống ở cuối hàng
-  đợi. Tag và mặt nạ được ghi một lần cho cả slot. Sau khâu deskew, cột 0…63
-  được ghi vào slot đó, mỗi chu kỳ một từ. FIFO đếm riêng số slot đã giữ và số
-  từ đang chờ.
+- **Giữ chỗ và ghi.** Mỗi bước có `cap` giữ chỗ trọn một slot trống ở cuối hàng
+  đợi. Tag và mask được ghi một lần cho cả slot. Sau khâu deskew, cột 0…63
+  được ghi vào slot đó, mỗi chu kỳ một word. FIFO đếm riêng số slot đã giữ chỗ và số
+  word đang chờ.
 - **DR-09-36** **Đọc trước.** RAM trả dữ liệu sau một chu kỳ, nên FIFO có một thanh ghi đầu
-  chứa từ sắp được lấy. Xét theo trạng thái ngay trước cạnh, gọi:
-  - $u$ là số từ đã ghi nhưng chưa phát lệnh đọc, $v$ là bit hợp lệ của thanh
+  chứa word sắp được lấy. Xét theo trạng thái ngay trước cạnh, gọi:
+  - $u$ là số word đã ghi nhưng chưa phát lệnh đọc, $v$ là bit hợp lệ của thanh
     ghi đầu.
   - $w$ là lần ghi ở cạnh này, $a=v\land\texttt{drn\_ready}$ là lần lấy, và
     $r=(u>0)\land(\neg v\lor a)$ là lần phát lệnh đọc.
 
   Trạng thái mới là $u'=u+w-r$ và $v'=(v\land\neg a)\lor r$. Con trỏ đọc tăng
-  khi $r$ bằng 1. Số từ chưa lấy phải tính cả $v$. Không được đọc từ vừa ghi ở
+  khi $r$ bằng 1. Số word chưa lấy phải tính cả $v$. Không được đọc word vừa ghi ở
   cùng cạnh.
-- **DR-09-37** **Lấy và trả slot.** `drn_col` là bộ đếm 6 bit ở phía lấy; `drn_last` là kết
+- **DR-09-37** **Lấy và giải phóng slot.** `drn_col` là bộ đếm 6 bit ở phía lấy; `drn_last` là kết
   quả so sánh bộ đếm này với 63. Khi phải chờ, toàn bộ entry được giữ nguyên. Chỉ
-  khi handshake cột 63, FIFO mới trả slot và chuyển sang tag của slot kế. Khi đọc
-  trước qua biên slot, từ mới phải được ghép với đúng tag của nó. Số slot trống
-  được xét theo trạng thái trước cạnh; slot vừa trả được dùng lại từ chu kỳ sau.
+  khi handshake cột 63, FIFO mới giải phóng slot và chuyển sang tag của slot kế. Khi đọc
+  trước qua biên slot, word mới phải được ghép với đúng tag của nó. Số slot trống
+  được xét theo trạng thái trước cạnh; slot vừa giải phóng được dùng lại từ chu kỳ sau.
 
-Vì chỗ luôn được giữ theo đơn vị 64 từ, khi slot đầu mới được lấy $c<64$ từ thì
-$c$ chỗ đã trống đó chưa đủ để giữ cho một tile mới. Do đó, kiểm tra còn một slot trống
+Chỗ luôn được giữ theo cả slot 64 word, và slot chỉ được giải phóng khi đã lấy đủ
+64 word. Khi slot đầu mới được lấy $c<64$ word, $c$ chỗ đã trống chưa dùng được
+cho tile mới. Do đó, kiểm tra còn một slot trống
 tương đương với kiểm tra còn 64 chỗ chưa giữ. **DR-09-38** Sau reset hoặc hủy, mọi slot
 trống, hai con trỏ và số cột về 0, và không còn lần ghi hay đọc trước nào hợp
 lệ.
 
-**DR-09-39** **Thời gian dùng lại slot.** Nếu đích luôn nhận, slot được giữ tại cạnh $n$ được
-ghi cột cuối ở cạnh $n+H+D+66$; lệnh đọc từ này được phát sớm nhất ở cạnh kế
+**DR-09-39** **Thời gian dùng lại slot.** Nếu đích luôn nhận, slot được giữ chỗ tại cạnh $n$ được
+ghi cột cuối ở cạnh $n+H+D+66$; lệnh đọc word này được phát sớm nhất ở cạnh kế
 tiếp, và handshake xảy ra sau thêm một cạnh. Vì vậy slot có thể được dùng lại từ cạnh $n+H+D+69$.
 
 Độ sâu 64 ($B=1$) vẫn cho kết quả đúng nhưng buộc mảng phải chờ. Để phát liên
@@ -410,12 +415,12 @@ theo kịp. Giá trị mặc định là $B=2$.
 
 | Trạng thái | Điều kiện và chuyển tiếp |
 |------|--------------------------------------|
-| Xét đầu | Nếu không có entry, giữ nguyên trạng thái. Nếu có entry, xét các điều kiện ở mục 6.4. Khi cần đợi đường xử lý cũ rỗng, sang Chờ hết. Khi đủ mọi điều kiện, handshake lấy entry và xét entry đầu mới ở chu kỳ sau |
-| Chờ hết | Giữ nguyên entry đầu và chưa giữ chỗ cho entry này. Khi chuyển sang phép có độ trễ nhỏ hơn, đợi $n_{giu}=0$. Riêng entry đầu của up phải đợi điều kiện ở mục 6.13.2. Ngay ở chu kỳ đủ điều kiện, xét các điều kiện còn lại như ở Xét đầu |
+| Xét entry đầu | Nếu không có entry, giữ nguyên trạng thái. Nếu có entry, xét các điều kiện ở mục 6.4. Khi cần đợi đường xử lý cũ rỗng, sang Chờ pipeline rỗng. Khi đủ mọi điều kiện, handshake lấy entry và xét entry đầu mới ở chu kỳ sau |
+| Chờ pipeline rỗng | Giữ nguyên entry đầu và chưa giữ chỗ cho entry này. Khi chuyển sang phép có độ trễ nhỏ hơn, đợi $n_{giu}=0$. Riêng entry đầu của up phải đợi điều kiện ở mục 6.13.2. Ngay ở chu kỳ đủ điều kiện, xét các điều kiện còn lại như ở Xét entry đầu |
 
 : **DR-09-40** Máy trạng thái của tầng lấy entry.
 
-Sau reset, tầng lấy entry ở trạng thái Xét đầu và chưa có phép trước. Hai trạng
+Sau reset, tầng lấy entry ở trạng thái Xét entry đầu và chưa có phép trước. Hai trạng
 thái này có thể được giải mã trực tiếp từ entry đầu và các cờ đang giữ, không bắt
 buộc có thanh ghi trạng thái. Chỉ khi `drn_valid` và `drn_ready` cùng bằng 1,
 tầng lấy entry mới cập nhật phép trước, lấy entry, đọc hệ số và giữ chỗ.
@@ -423,25 +428,25 @@ tầng lấy entry mới cập nhật phép trước, lấy entry, đọc hệ s
 **DR-09-41** Gọi $P$ là tổng của `COEF_LAT` và `PP_LANE_LAT`. `COEF_LAT` tính từ cạnh lấy entry
 tới đầu vào làn requant, gồm cả đọc và chọn hệ số. Các đường lấy hệ số từ
 thanh ghi cũng được làm trễ đủ `COEF_LAT`. Vì vậy, entry lấy ở cạnh $n$ tới khối
-theo phép ở cạnh $n+P$.
+chuyên dụng ở cạnh $n+P$.
 
-Tầng lấy entry phải bảo đảm trước rằng khối theo phép nhận được entry ở cạnh $n+P$,
+Tầng lấy entry phải bảo đảm trước rằng khối chuyên dụng nhận được entry ở cạnh $n+P$,
 không đợi tới cạnh đó mới kiểm tra. Để làm được việc này, tầng lấy entry giữ một
-bản dự báo trạng thái của khối theo phép và cập nhật nó ngay khi lấy entry.
+bản dự báo trạng thái của khối chuyên dụng và cập nhật nó ngay khi lấy entry.
 
-| Phép | Điều kiện và tài nguyên giữ trước |
+| Phép | Điều kiện và tài nguyên cần giữ chỗ trước |
 |-------|-------------------------------------|
 | Q, K | Một bit dự báo cho biết thanh ghi chờ cột chẵn đang bận. Bit được đặt khi lấy cột chẵn và xóa khi lấy cột lẻ của cùng cặp. Chỉ lấy cột chẵn khi bit bằng 0. Gốc thời gian của cột lẻ và khoảng cách (số chẵn, ít nhất 18 chu kỳ) được duy trì suốt layer |
-| O, down, gate, up | Sau mỗi lần lấy, khóa 5 chu kỳ tiếp theo đối với entry của cùng khối. O, down và up giữ trước lượt đọc cổng B đúng ở cạnh $n+P$ |
-| QK | Cột 0 của khối key 0 chỉ được lấy khi bộ đệm điểm trống, và chiếm quyền ghi bộ đệm này. Quyền được trả khi khối tạo E phát lệnh đọc key cuối |
-| PV | 9 cặp chuẩn hóa của đúng layer và token được chép đi cùng entry. Thanh ghi chuẩn hóa được trả sau khi lấy cột 63 |
-| LM head | Nếu bật ghi logits, entry cột 0 chỉ được lấy khi chiếm được một slot trống. Slot được giữ qua cả 64 cột, chuyển sang đầy khi cột 63 được ghi thật và được trả bởi `log_free` |
+| O, down, gate, up | Sau mỗi lần lấy, khóa 5 chu kỳ tiếp theo đối với entry của cùng khối. O, down và up đặt trước chu kỳ đọc cổng B, đúng ở cạnh $n+P$ |
+| QK | Cột 0 của khối key 0 chỉ được lấy khi bộ đệm điểm trống, và chiếm quyền ghi bộ đệm này. Quyền được giải phóng khi khối tạo E phát lệnh đọc key cuối |
+| PV | 9 cặp chuẩn hóa của đúng layer và token được chép đi cùng entry. Thanh ghi chuẩn hóa được giải phóng sau khi lấy cột 63 |
+| LM head | Nếu bật ghi logits, entry cột 0 chỉ được lấy khi chiếm được một slot trống. Slot được giữ qua cả 64 cột, chuyển sang đầy khi cột 63 được ghi thật và được giải phóng bởi `log_free` |
 | V | Không cần tài nguyên nào ngoài chỗ trong bộ đệm ra và hệ số |
 
-: **DR-09-42** Điều kiện và tài nguyên tầng lấy entry phải giữ trước.
+: **DR-09-42** Điều kiện và tài nguyên tầng lấy entry phải giữ chỗ trước.
 
 - Các khoảng cách được tính giữa hai cạnh lấy entry. Vì $P$ chung cho mọi phép,
-  chúng cũng bằng khoảng cách giữa hai cạnh nhận ở khối theo phép.
+  chúng cũng bằng khoảng cách giữa hai cạnh nhận ở khối chuyên dụng.
 - Trạng thái chờ ghép cặp của Q, K đi theo thứ tự FIFO. Tag của cặp được kiểm
   tra tại thanh ghi chờ cột chẵn.
 - Khối residual và khối FFN không bao giờ cùng đọc cổng B, vì giữa O và FFN có
@@ -449,7 +454,7 @@ bản dự báo trạng thái của khối theo phép và cập nhật nó ngay 
 - **DR-09-43** Trong lúc tầng lấy entry chờ, các entry đã phát, bộ đếm khoảng cách, đường ghi
   đích và DMA vẫn tiến.
 
-### 9.6.2. Thời điểm trả chỗ
+### 9.6.2. Thời điểm giải phóng chỗ
 
 **DR-09-44** `PP_OUT_DEPTH` tính cả entry đang được ghi dở ra đích. FIFO ra không cho entry vừa
 ghi đi thẳng tới đích trong cùng cạnh (không bypass). Số chỗ được xét theo trạng thái
@@ -482,8 +487,8 @@ cùng phép Q hoặc K, cột chẵn không ghi FIFO nên các entry lẻ luôn 
 `QK_LAT` và `ARG_LAT` tính từ lúc nhận mã bão hòa đến lúc cập nhật trạng thái
 tương ứng.
 
-**DR-09-47** Nếu đích luôn nhận, entry lấy ở cạnh $n$ trả chỗ ở cạnh $n+D_{PP}$ nếu không vào
-FIFO, hoặc sớm nhất ở cạnh $n+D_{PP}+1$ nếu có vào FIFO. Chỗ vừa trả chỉ được
+**DR-09-47** Nếu đích luôn nhận, entry lấy ở cạnh $n$ giải phóng chỗ ở cạnh $n+D_{PP}$ nếu không vào
+FIFO, hoặc sớm nhất ở cạnh $n+D_{PP}+1$ nếu có vào FIFO. Chỗ vừa giải phóng chỉ được
 dùng từ chu kỳ tiếp theo. Để việc lấy entry liên tục không bị ngắt vì thiếu chỗ
 trong bộ đệm ra, cần
 
@@ -516,7 +521,7 @@ cùng cạnh, $n_{giu}$ phải giảm 2 trong cùng một lần cập nhật.
 | Tạo E, embedding | **DR-09-51** `EG_LAT` $\ge$ `SCORE_LAT` $\ge1$, `EMB_LAT` $\ge1$. Độ sâu mỗi FIFO ít nhất bằng độ trễ từ phát lệnh đọc tới ghi FIFO cộng 2 |
 | Chia | **DR-09-52** `DIV_LAT` $\ge1$ từ `div_in` tới `div_out`, nhận chín head liên tiếp |
 | RoPE | **DR-09-53** `ROPE_LAT` tính từ lúc nhận cột lẻ tới khi có entry ra. Giá trị ít nhất bằng 16 cộng độ trễ của một làn tới mã thứ hai và thời gian ghép entry ra, tối đa 64. `P0_DELAY` phải thỏa điều kiện ở mục 6.9.5 |
-| Residual | **DR-09-54** `B_LAT` $\ge1$. `RES_LAT` gồm đọc cổng B, căn nhánh, cộng và làm tròn, tối đa 64. `SQUARE_LAT` gồm đường tính tới $y$, bình phương và gộp. `SUM_LAT` từ 1 tới 6. Cả hai đường nhận được một entry mỗi 6 cạnh |
+| Residual | **DR-09-54** `B_LAT` $\ge1$. `RES_LAT` gồm đọc cổng B, đổi scale hai nhánh, cộng và làm tròn, tối đa 64. `SQUARE_LAT` gồm đường tính tới $y$, bình phương và gộp. `SUM_LAT` từ 1 tới 6. Cả hai đường nhận được một entry mỗi 6 cạnh |
 | FFN | **DR-09-55** `SILU_LAT` $\ge1$. `MUL_LAT` gồm cả hai tích, dịch và bão hòa. `FFN_LAT` ít nhất bằng số cạnh đóng gói cộng với giá trị lớn hơn trong hai giá trị $4+$ `SILU_LAT` và `B_LAT` $+4+$ `MUL_LAT`, tối đa 64 |
 | RMSNorm | **DR-09-56** `N1_LAT` gồm một cạnh đọc tổng và toàn bộ bước 1. `N2_LAT` gồm giá trị lớn nhất trong `A_LAT`, 1 và `COEF_RD_LAT`, cộng với đường tính bước 2. Cả hai bước nhận dữ liệu liên tiếp ở mỗi cạnh |
 
@@ -535,18 +540,18 @@ Ngoài các điều kiện trên, phải kiểm tra khoảng dừng của toàn 
 | `coef_q` | Hệ số layer → bên đọc | Cố định, `data:9 × 32` |
 | `lm_rd`, `lm_q` | Tầng lấy → hệ số LM head, trả về tầng chọn | Cố định, `addr:10` chung ba bank, trả `data:3 × 32` |
 | `lane` | Chọn hệ số → 9 làn | Cố định, `acc:9 × S30, mul:9 × 16, shift:9 × 4, recip:9 × 17, power:9 × 5` |
-| `sat` | 9 làn → khối theo phép | Cố định, `data:9 × S16` mở rộng dấu |
+| `sat` | 9 làn → khối chuyên dụng | Cố định, `data:9 × S16` mở rộng dấu |
 | `prod` | Chọn hệ số → FFN | Cố định, `mul:3 × 16, shift:3 × 3` cùng `sat` của up |
 | `scale` | Khối chép → chọn hệ số, RoPE, residual | Mức, `ok, layer:5, data:25 × 32` theo mục 6.3.2 |
 | `pv` | Thanh ghi chuẩn hóa → tầng lấy | Mức, `ok, layer:5, t:9, recip:9 × 17, power:9 × 5` |
-| `result` | Khối theo phép hoặc đường thẳng → FIFO ra | Cố định, `data:9 × 16` |
+| `result` | Khối chuyên dụng hoặc đường đi thẳng (bypass) → FIFO ra | Cố định, `data:9 × 16` |
 | `out` | FIFO ra → chọn đích | Handshake, cùng trường với `result` |
 
 : **DR-09-57** Các kênh hệ số và làn. `lane`, `sat`, `result` và `out` mang thêm
 `tag:27, mask:9, col:6`.
 
 - **DR-09-58** `lane_shift` là $s-18$ (U4). `lane_power` là giá trị thật của $k$ (U5); phép
-  trừ 12 để ra độ lệch số dịch chỉ được thực hiện ở đầu bản chuẩn hóa PV.
+  trừ 12 để ra độ lệch số dịch chỉ được thực hiện ở đầu instance chuẩn hóa PV.
 - **DR-09-59** `prod_valid` bằng 1 cùng lúc với `sat_valid` của up. Mỗi phần tử của `prod`
   mang $M_k$ và $s_k-20$, sau khi chặn $s_k$ vào $[20,27]$. Ở chế độ chung, mọi
   làn dùng phần tử 0 và hai phần tử còn lại bằng 0. Ở chế độ tách, nhóm $g$ dùng
@@ -554,12 +559,12 @@ Ngoài các điều kiện trên, phải kiểm tra khoảng dừng của toàn 
 - **DR-09-60** Trong `result`, khối RoPE trả hai byte ở mỗi làn.
 - `out_ready` chỉ bằng 1 khi toàn bộ entry hoàn thành, kể cả lần ghi chiều thứ hai
   của Q và K.
-- `scale` mô tả các từ hệ số ở mức logic; trong RTL, mỗi nơi dùng chỉ cần nối
+- `scale` mô tả các word hệ số ở mức logic; trong RTL, mỗi nơi dùng chỉ cần nối
   tập con của mình.
 - **DR-09-61** Các cặp của `pv` được chốt theo head tại cạnh lấy entry PV, kể cả entry cột 63.
   Khi entry đã vào pipeline, không được đọc lại thanh ghi chuẩn hóa.
 - **DR-09-62** `coef_rd_valid` bằng OR của các bit `en`. Theo lịch, mỗi cạnh chỉ có một khối
-  được đọc bộ đệm hệ số. Thông tin về khối đọc, mặt nạ bank và chỉ số được làm
+  được đọc bộ đệm hệ số. Thông tin về khối đọc, mask bank và chỉ số được làm
   trễ cùng dữ liệu qua `COEF_RD_LAT` cạnh, nên `coef_q` luôn được trả cho khối
   đã phát lệnh đọc, kể cả khi quyền đọc đã chuyển sang khối khác. `lm_q` có cùng
   độ trễ.
@@ -567,7 +572,7 @@ Ngoài các điều kiện trên, phải kiểm tra khoảng dừng của toàn 
   ứng, không đợi `sat`.
 - **DR-09-64** Mỗi bảng toàn cục nằm trong khối dùng nó, theo mục 6.9.2 và 6.12.3. Bảng mũ
   thuộc khối tạo E.
-- Khối chép chuyển từng từ của bảng mũ tới khối tạo E qua kênh cố định `lut_wr`,
+- Khối chép chuyển từng word của bảng mũ tới khối tạo E qua kênh cố định `lut_wr`,
   gồm `index:9, data:32`, với chỉ số 0…287 theo thứ tự đọc. `scale_ok` được đặt
   sau lần ghi cuối và bị xóa theo mục 6.3.2.
 
@@ -586,7 +591,7 @@ Ngoài các điều kiện trên, phải kiểm tra khoảng dừng của toàn 
 : **DR-09-65** Các kênh ghi và đọc lại. Tọa độ theo mục 9.5.1.
 
 - **DR-09-66** Mỗi lần chuyển trên `write` hoặc `collect` mang đúng một chiều.
-- Các trường của `square` được đánh chỉ số theo bank. Độ rộng mỗi phần đóng góp
+- Các trường của `square` được đánh chỉ số theo bank. Độ rộng mỗi giá trị cộng thêm
   là số bit unsigned đủ chứa $\max(3\cdot 2^{30},576\cdot 2^{14})$ ở cấu hình
   này. Khi mở rộng, phải tính lại theo số nhóm, độ rộng mã và chiều embedding.
 - **DR-09-67** `write_ready` bằng 0 khi `act_b_valid` bằng 1; `old_valid` trả về sau `B_LAT`
@@ -641,7 +646,7 @@ Thời điểm của các kênh này như sau.
 - **DR-09-74** Bước 1 chỉ phát lệnh đọc tổng sau khi đã có hệ số vô hướng.
 - Bước 2 chỉ phát sau lần ghi `norm_u` cuối. Ba nguồn của bước 2 (`act_q`,
   `norm_vec`, `gamma`) được căn trễ với nhau, rồi kết quả được ghi liên tục theo
-  từng kênh. Token được khôi phục từ số khối `block` và mặt nạ theo mục 6.12.2.
+  từng kênh. Token được khôi phục từ số khối `block` và mask theo mục 6.12.2.
 - Gamma của RMSNorm cuối được đọc bằng chỉ số kênh của `act_a`. Gamma của layer
   được chọn theo bank từ dữ liệu `coef_q` đã căn trễ. Cả hai trường hợp đều trả
   dữ liệu đúng thời điểm của `gamma`.

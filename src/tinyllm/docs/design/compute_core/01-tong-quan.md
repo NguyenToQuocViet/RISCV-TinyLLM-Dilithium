@@ -1,13 +1,13 @@
 ---
-trang_thai: rà soát
-ngay_chot:
+trang_thai: đã chốt
+ngay_chot: 2026-12-20
 ---
 
 # Phần 1. Tổng quan kiến trúc lõi
 
 ## 1.1. Sơ đồ khối
 
-![Sơ đồ khối của lõi. Khối xanh lục là các nhóm bộ nhớ thuộc khối bộ nhớ trên chip. Nét liền là đường dữ liệu; nét đứt là đường điều khiển (cấu hình, bắt đầu, báo xong, báo lỗi). Hình chỉ vẽ các đường chính.](figures/build/so_do_khoi_loi.svg)
+![Sơ đồ khối của lõi. Khối nền xám là các nhóm bộ nhớ thuộc khối bộ nhớ trên chip. Nét liền là đường dữ liệu; nét đứt là đường điều khiển (cấu hình, bắt đầu, báo xong, báo lỗi). Hình chỉ vẽ các đường chính.](figures/build/so_do_khoi_loi.svg)
 
 **DR-01-01** Matmul engine nhận hai toán hạng, tính tích ma trận, rồi **drain** (đẩy ra) các
 tổng đã cộng xong sang khối hậu xử lý.
@@ -29,7 +29,7 @@ contract.
 
 - DMA phát các yêu cầu trên [cổng bộ nhớ ngoài của lõi](05-dma.md#51-cấu-trúc).
 - **DR-01-03** Đích của dữ liệu đọc từ DDR là bộ nhớ trên chip hoặc bộ điều phối.
-  Bộ điều phối nhận các từ của bảng mô tả model qua FIFO chuyển độ rộng của DMA.
+  Bộ điều phối nhận các word của bảng mô tả model qua FIFO chuyển độ rộng của DMA.
 - **DR-01-04** Dữ liệu ghi ra DDR được DMA lấy từ bộ nhớ trên chip.
 - **DR-01-05** Mọi kết quả của matmul engine đi qua khối hậu xử lý trước khi được lưu hoặc
   dùng tiếp.
@@ -76,7 +76,7 @@ contract.
 | `ARR_GROUP_ROWS` | $R$ | Số hàng mỗi nhóm | 3 | $n_h / n_{kv}$ |
 | `L_MAX` | $L_{max}$ | Số vị trí của KV cache; giới hạn của $L_{prev} + T$ | 512 | 512 |
 | `PREFETCH_BYTES` | — | Dung lượng bộ đệm trọng số, byte | 196.608 (192 KiB) | 196.608 |
-| `DMA_STAGE_WORDS` | — | Số từ 512 bit của FIFO chuyển độ rộng trong DMA | 64 | $\ge 64$, độ dài yêu cầu lớn nhất |
+| `DMA_STAGE_WORDS` | — | Số word 512 bit của FIFO chuyển độ rộng trong DMA | 64 | $\ge 64$, độ dài yêu cầu lớn nhất |
 
 : **DR-01-08** Tham số lúc tổng hợp.
 

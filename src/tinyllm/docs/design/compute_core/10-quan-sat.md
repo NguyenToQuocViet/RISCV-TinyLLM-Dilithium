@@ -1,6 +1,6 @@
 ---
-trang_thai: rà soát
-ngay_chot:
+trang_thai: đã chốt
+ngay_chot: 2026-12-20
 ---
 
 # Phần 10. Quan sát, gỡ lỗi và hiệu năng
@@ -26,8 +26,8 @@ nhau dù chuỗi được chạy trong một lệnh hay chia thành nhiều lệ
 ### 10.3.1. Cửa sổ đo
 
 **DR-10-04** Toàn bộ thống kê được xóa về mặt logic tại cạnh reset hoặc cạnh nhận lệnh, kể cả
-lệnh sai. Từ cạnh sau cạnh nhận lệnh, bộ đếm tính mọi cạnh mà ngay trước cạnh
-đó `st_busy` bằng 1.
+lệnh sai. Bắt đầu từ cạnh ngay sau cạnh nhận lệnh, bộ đếm tính mỗi cạnh lên có
+`st_busy = 1` ngay trước cạnh đó.
 
 - **DR-10-05** Cửa sổ đo gồm cả cạnh nhận token ra hoặc cạnh kết thúc `DRAIN`.
 - Cửa sổ đo không gồm chu kỳ phát `st_done`, thời gian chờ `err_clr` và thời
@@ -88,7 +88,7 @@ kiện đúng đầu tiên trong thứ tự sau.
 6. `issue` (1) khi issue một cặp toán hạng. Bước này không được đếm lần nữa khi
    ra khỏi đường căn chỉnh sau $H$ cạnh.
 
-**DR-10-21** Số byte đọc và ghi gồm cả byte đệm, nhịp đọc báo lỗi và các giao dịch hoàn tất
+**DR-10-21** Số byte đọc và ghi gồm cả byte đệm, beat đọc báo lỗi và các giao dịch hoàn tất
 trong `DRAIN`. Số này không gồm địa chỉ, phản hồi ghi hay thời gian giữ `valid`
 khi chưa handshake.
 
@@ -129,9 +129,9 @@ một pha được cộng, và tối đa một ô BRAM được ghi theo thứ t
    một phép được giữ qua các lần ghi, áp dụng cho QK, PV, gate và up.
 4. **Các cạnh khác:** chỉ cập nhật thanh ghi, không ghi BRAM.
 
-**DR-10-28** Số đếm theo layer nằm trong một BRAM36 $1.024\times36$. Một mặt nạ 11 bit đánh
+**DR-10-28** Số đếm theo layer nằm trong một BRAM36 $1.024\times36$. Một mask 11 bit đánh
 dấu các ô đã ghi của layer đang chạy và được xóa khi sang layer mới. **DR-10-29** Đọc một ô
-chưa ghi trả về 0, kể cả ô của layer chưa chạy, nên không cần xóa từng từ trong
+chưa ghi trả về 0, kể cả ô của layer chưa chạy, nên không cần xóa từng word trong
 RAM. Các pha ngoài layer dùng bộ đếm riêng.
 
 ## 10.4. Đọc bộ đếm
@@ -140,13 +140,13 @@ RAM. Các pha ngoài layer dùng bộ đếm riêng.
 ở cùng cạnh. Các yêu cầu khác bị bỏ, không được xếp hàng. Mỗi chu kỳ lõi nhận
 tối đa một yêu cầu. Đúng một chu kỳ sau khi nhận yêu cầu, `perf_valid` bằng 1
 cùng với `perf_data` và `perf_overflow`. Nếu chỉ số chưa được dùng, `perf_data`
-bằng 0. Phần vỏ phải luôn sẵn sàng nhận kết quả. Reset hủy cả kết quả đang chờ
+bằng 0. Wrapper phải luôn sẵn sàng nhận kết quả. Reset hủy cả kết quả đang chờ
 trả.
 
 **DR-10-31** Giá trị được chốt tại cạnh đọc. Nếu lõi nhận lệnh mới ở đúng cạnh trả kết quả,
-phần vỏ vẫn nhận giá trị cũ ở cạnh đó. Cổng đọc RAM chỉ được bật khi truy vấn
+wrapper vẫn nhận giá trị cũ ở cạnh đó. Cổng đọc RAM chỉ được bật khi truy vấn
 một ô có hiệu lực. Địa chỉ thanh ghi cho CPU và việc chuyển miền xung nhịp
-nằm ở phần vỏ.
+nằm ở wrapper.
 
 ## 10.5. Quan hệ giữa các số đếm
 
@@ -156,4 +156,4 @@ Khi bộ đếm không tràn, các số đếm phải thỏa các điều kiện
   Tổng các chỉ số 1…7 không được vượt `busy`.
 - **DR-10-33** Với lượt thành công, `out` bằng `out_wait` cộng 1. Số byte
   đọc và ghi của lượt phải khớp với lưu lượng theo cấu hình ở
-  [mục 3.5](03-du-lieu-bo-nho.md#35-các-đường-vận-chuyển).
+  [mục 3.5](03-du-lieu-bo-nho.md#35-các-đường-truyền-dữ-liệu).

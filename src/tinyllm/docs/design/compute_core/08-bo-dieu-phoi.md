@@ -1,6 +1,6 @@
 ---
-trang_thai: rà soát
-ngay_chot:
+trang_thai: đã chốt
+ngay_chot: 2026-12-20
 ---
 
 # Phần 8. Bộ điều phối
@@ -15,7 +15,7 @@ trí dữ liệu.
 | Khối giữ trạng thái | Phạm vi điều khiển |
 |------------|--------------------------------|
 | Máy trạng thái của lệnh | Lệnh đang chạy, bảng hợp lệ, `cache_len`, nhận token, trả kết quả và lỗi |
-| Bộ đọc bảng | Nhận từ 32 bit của DMA, kiểm tra bảng mô tả model và lập bảng địa chỉ trên chip |
+| Bộ đọc bảng | Nhận word 32 bit của DMA, kiểm tra bảng mô tả model và lập bảng địa chỉ trên chip |
 | Scheduler | Layer, bước trong layer, token attention, cặp gate/up, descriptor kế tiếp và điều kiện chuyển bước |
 | DMA | Vị trí prefetch, yêu cầu đang chờ, chỗ đã giữ và trạng thái từng đích nạp |
 | Matmul engine | Tile, khối token, khối key, kênh vào, đổi chế độ, giữ chỗ trong FIFO drain và tag |
@@ -30,17 +30,17 @@ của mình.
 
 ### 8.2.1. Định dạng trong DDR
 
-**DR-08-02** Phiên bản định dạng 1 dài đúng 4.096 byte, gồm 1.024 từ unsigned 32 bit,
-little-endian. Từ $i$ nằm ở địa chỉ `cmd_model_addr` $+4i$. DMA luôn đọc độ dài
+**DR-08-02** Phiên bản định dạng 1 dài đúng 4.096 byte, gồm 1.024 word unsigned 32 bit,
+little-endian. Word $i$ nằm ở địa chỉ `cmd_model_addr` $+4i$. DMA luôn đọc độ dài
 cố định này, không dựa vào trường độ dài trong bảng. Địa chỉ bảng chỉ cần căn
-theo từ của [cổng bộ nhớ](00-ranh-gioi.md#024-cổng-bộ-nhớ), không cần căn 4 KiB.
+theo word của [cổng bộ nhớ](00-ranh-gioi.md#024-cổng-bộ-nhớ), không cần căn 4 KiB.
 
-| Từ | Giá trị |
+| Word | Giá trị |
 |-----|---------------------------------------|
 | 0 | `0x4D4C4C54`, bốn byte ASCII `TLLM` theo địa chỉ tăng |
 | 1 | Phiên bản định dạng, bằng 1 |
 | 2 | Độ dài bảng theo byte, bằng 4.096 |
-| 3 | Số mục, bằng $8n_L+4=244$ |
+| 3 | Số mục DDR, bằng $8n_L+4=244$ |
 | 4…10 | Lần lượt `N_LAYER`, `D_MODEL`, `D_FF`, `N_HEAD`, `N_KV_HEAD`, `D_HEAD`, `VOCAB` |
 | 11…15 | 0 |
 | 16…991 | 244 bản ghi theo địa chỉ đầu tăng dần |
@@ -54,15 +54,15 @@ thích về cách giải mã phải đi kèm một phiên bản định dạng m
 bản định dạng; phiên bản của công cụ đóng gói được công cụ ghi riêng trong hồ sơ
 tạo dữ liệu.
 
-**DR-08-04** Bản ghi thứ $i=0\ldots243$ bắt đầu ở từ $16+4i$.
+**DR-08-04** Bản ghi thứ $i=0\ldots243$ bắt đầu ở word $16+4i$.
 
-| Từ tương đối | Nội dung |
+| Word tương đối | Nội dung |
 |---|---|
 | 0 | Bit [7:0] là loại, [15:8] là layer, [31:16] bằng 0 |
-| 1, 2 | Địa chỉ byte $A$ unsigned 64 bit, từ thấp trước |
+| 1, 2 | Địa chỉ byte $A$ unsigned 64 bit, word thấp trước |
 | 3 | Độ dài $S$ theo byte, kể cả đệm đến bội số 4 KiB |
 
-: Bốn từ của một bản ghi. Với loại 0…7, layer là $\ell=0\ldots n_L-1$. Loại 8…11
+: Bốn word của một bản ghi. Với loại 0…7, layer là $\ell=0\ldots n_L-1$. Loại 8…11
 dùng layer `0xFF`.
 
 | Loại | Dữ liệu | $S$ (byte) | Chỉ số tra $u$ |
@@ -76,31 +76,30 @@ dùng layer `0xFF`.
 | 10 | Bản embedding | 31.457.280 | 242 |
 | 11 | Khối hệ số toàn cục | 12.288 | 243 |
 
-: Các loại mục và chỉ số tra $u$ trong bảng địa chỉ trên chip.
+: Các loại mục DDR và chỉ số tra $u$ trong bảng địa chỉ trên chip.
 
-Chỉ số tra $u$ không phụ thuộc vào thứ tự đặt các mục trong DDR hay thứ tự thực
+Chỉ số tra $u$ không phụ thuộc vào thứ tự đặt các mục DDR hay thứ tự thực
 thi.
 
-Ví dụ, W của K tại layer 2 đặt ở địa chỉ `0x0100_0000` có bản ghi gồm bốn từ
+Ví dụ, W của K tại layer 2 đặt ở địa chỉ `0x0100_0000` có bản ghi gồm bốn word
 `0x0000_0201`, `0x0100_0000`, `0x0000_0000`, `0x0001_B000`. Bộ đọc ghi địa chỉ
 này vào ô $u=17$.
 
 ### 8.2.2. Kiểm tra và giữ bảng
 
-**DR-08-05** Bộ đọc nhận một từ 32 bit ở mỗi chu kỳ mà [bộ tách từ của DMA](05-dma.md#562-bộ-tách-từ)
-có dữ liệu. Chỉ số từ chỉ tăng khi nhận được từ và không bị đặt lại ở ranh giới giữa
+**DR-08-05** Bộ đọc nhận một word 32 bit ở mỗi chu kỳ mà [bộ tách word của DMA](05-dma.md#562-bộ-tách-word)
+có dữ liệu. Chỉ số word chỉ tăng khi nhận được word và không bị đặt lại ở ranh giới giữa
 hai yêu cầu đọc.
 
 **DR-08-06** Tại cạnh nhận lệnh hợp lệ có yêu cầu nạp lại, bộ đọc xóa `model_valid`, cờ báo
-bảng sai và 244 bit đánh dấu mục đã gặp. Sau đó, bộ đọc thực hiện từng kiểm tra
-dưới đây ngay khi đã nhận đủ các từ cần thiết.
+bảng sai và 244 bit đánh dấu mục DDR đã gặp. Sau đó, bộ đọc thực hiện từng kiểm tra
+dưới đây ngay khi đã nhận đủ các word cần thiết.
 
-1. **DR-08-07** **Phần đầu bảng.** So các từ đầu bảng với mục 8.2.1 và so cả bảy tham số với
+1. **DR-08-07** **Phần đầu bảng.** So các word đầu bảng với mục 8.2.1 và so cả bảy tham số với
    giá trị ở [mục 1.3.2](01-tong-quan.md#132-tham-số-model). Mọi bit dành riêng
-   và mọi từ đệm của bảng phải bằng 0.
+   và mọi word đệm của bảng phải bằng 0.
 2. **DR-08-08** **Loại và layer.** Kiểm tra loại và layer trước khi tính $u$. Lỗi xảy ra khi
-   loại nằm ngoài bảng, layer sai, hoặc bit đánh dấu của $u$ đã bằng 1 (mục bị
-   lặp). Mỗi bản ghi đúng đặt bit đánh dấu của nó.
+   loại nằm ngoài bảng, layer sai, hoặc bit đánh dấu của $u$ đã bằng 1 (mục DDR bị lặp). Mỗi bản ghi đúng đặt bit đánh dấu của nó.
 3. **DR-08-09** **Độ dài và địa chỉ.** $S$ phải đúng theo loại, $A$ phải chia hết cho 4.096
    và $A+S$ không được vượt $2^{\texttt{MEM\_AW}}$; được phép bằng đúng giá trị
    này. $A+S$ được tính trên ít nhất $\max(64,\texttt{MEM\_AW})+1$ bit, với hai
@@ -109,24 +108,21 @@ dưới đây ngay khi đã nhận đủ các từ cần thiết.
    cùng cách, tại mục 8.3.1.
 4. **DR-08-10** **Chồng lấp.** Khoảng $[A,A+S)$ phải nằm ngoài vùng của bảng mô tả model. Từ
    bản ghi thứ hai, $A$ phải lớn hơn hoặc bằng cuối khoảng của bản ghi trước;
-   hai mục không bắt buộc liền nhau. RTL không kiểm tra vùng ghi logits có chồng
-   lên các mục hay không; phần mềm chịu trách nhiệm cấp phát vùng này không
+   hai mục DDR không bắt buộc liền nhau. RTL không kiểm tra vùng ghi logits có chồng lên các mục DDR hay không; phần mềm chịu trách nhiệm cấp phát vùng này không
    chồng lấp.
-5. **DR-08-11** **Kết luận.** Sau từ 1.023, khi mọi kiểm tra đã có kết quả, bộ đọc chỉ báo
-   bảng hợp lệ nếu đã gặp đủ mọi mục và không có lỗi. Nếu gặp sai lệch định dạng
-   giữa chừng, bộ đọc giữ cờ sai và chỉ báo lỗi sau khi đã kiểm tra hết bảng. Độ
-   dài, số mục hay địa chỉ chưa qua kiểm tra không được dùng để phát yêu cầu bộ
+5. **DR-08-11** **Kết luận.** Sau word 1.023, khi mọi kiểm tra đã có kết quả, bộ đọc chỉ báo
+   bảng hợp lệ nếu đã gặp đủ mọi mục DDR và không có lỗi. Nếu gặp sai lệch định dạng
+   giữa chừng, bộ đọc giữ cờ sai và chỉ báo lỗi sau khi đã kiểm tra hết bảng. Độ dài, số mục DDR hay địa chỉ chưa qua kiểm tra không được dùng để phát yêu cầu bộ
    nhớ.
 
 **DR-08-12** Sau khi bảng qua kiểm tra, DMA nạp khối hệ số toàn cục. `model_valid` chỉ được
-đặt sau khi mọi từ hữu ích đã vào đích và DMA đã xuất hết các từ đệm mà không
+đặt sau khi mọi word hữu ích đã vào đích và DMA đã xuất hết các word đệm mà không
 gặp lỗi. Nếu lỗi đọc xảy ra khi đọc bảng hoặc khi đọc khối toàn cục, cả model mất
 hiệu lực; lõi không khôi phục bảng cũ. Lõi không kiểm tra nội dung tensor, hệ số
 và LUT; việc này thuộc trách nhiệm của công cụ đóng gói.
 
-**DR-08-13** **Lưu trên chip.** Lõi giữ bảy tham số đã kiểm tra và số trang $A/4096$ của từng
-mục. Với `MEM_AW` = 31, bảng địa chỉ theo layer có $240\times19$ bit, dùng một
-BRAM18 dạng $512\times36$. Bốn địa chỉ của các mục toàn cục nằm trong bốn thanh
+**DR-08-13** **Lưu trên chip.** Lõi giữ bảy tham số đã kiểm tra và số trang $A/4096$ của từng mục DDR. Với `MEM_AW` = 31, bảng địa chỉ theo layer có $240\times19$ bit, dùng một
+BRAM18 dạng $512\times36$. Bốn địa chỉ của các mục DDR toàn cục nằm trong bốn thanh
 ghi 19 bit. 244 bit đánh dấu chỉ được cập nhật trong lúc nạp. Lõi không giữ bản
 sao của độ dài hay của toàn bộ bảng 4 KiB. Với độ rộng địa chỉ khác, lõi phải
 giữ đủ các bit trang hữu ích, tới bit 63 của định dạng, và mở rộng bằng 0 nếu
@@ -138,8 +134,8 @@ cần.
   được chọn giữ nguyên yêu cầu.
 - **DR-08-15** DMA giữ địa chỉ gốc của ma trận đang đọc; trong đoạn xen kẽ gate/up, DMA giữ
   cả hai địa chỉ gốc. Khi đã có địa chỉ gốc hiện tại, DMA tra trước địa chỉ gốc
-  kế tiếp. Địa chỉ gốc được đổi khi yêu cầu cuối của mục hiện tại đã được nhận;
-  riêng gate/up đổi theo cặp. Nhờ vậy không phải tra bảng cho từng từ W.
+  kế tiếp. Địa chỉ gốc được đổi khi yêu cầu cuối của mục DDR hiện tại đã được nhận;
+  riêng gate/up đổi theo cặp. Nhờ vậy không phải tra bảng cho từng word W.
 - Từ lúc model hợp lệ đến khi nạp lại, dữ liệu model trong DDR phải được giữ
   nguyên, kể cả trong thời gian giữa các lệnh. Nếu phần mềm đổi dữ liệu này,
   phần mềm phải nạp lại bảng bằng một lệnh có $L_{prev}=0$.
@@ -170,7 +166,7 @@ không được kiểm tra.
 
 ### 8.3.2. Chuyển trạng thái
 
-![Máy trạng thái của lệnh. Hình bỏ qua các chu kỳ giữ trạng thái và đường reset về IDLE. Đường lỗi trong lượt áp dụng cho DESC, GLOBAL, EMB, RUN và HEAD.](figures/build/dieu_phoi_lenh.svg)
+![Máy trạng thái của lệnh. Nét đứt là đường lỗi. Hình bỏ qua các chu kỳ giữ trạng thái và đường reset về IDLE. Đường lỗi trong lượt áp dụng cho DESC, GLOBAL, EMB, RUN và HEAD.](figures/build/dieu_phoi_lenh.svg)
 
 | Trạng thái | Hành động và chuyển khi không lỗi |
 |------|-------------------------------------|
@@ -205,17 +201,17 @@ chính là $t$.
 
 **DR-08-23** Ở mỗi lần handshake, bộ điều phối so ID với $n_V$.
 
-- Nếu ID sai, ID này không được đưa vào DMA và lõi báo lỗi; phần vỏ phải hủy các
+- Nếu ID sai, ID này không được đưa vào DMA và lõi báo lỗi; wrapper phải hủy các
   token đang chờ.
 - **DR-08-24** Nếu ID đúng, bộ điều phối tăng bộ đếm và giữ $(t,\mathrm{ID})$ tới khi DMA
   nhận.
 
-DMA chỉ lấy ID khi giữ được slot $t\bmod2$ cho cả bản ghi. Khối ghi embedding xử
+DMA chỉ lấy ID khi đã giữ chỗ slot $t\bmod2$ cho cả bản ghi. Khối ghi embedding xử
 lý theo thứ tự $t$ và không đợi nhận đủ $T$ ID.
 
 ## 8.4. Scheduler
 
-### 8.4.1. Mô tả công việc
+### 8.4.1. Descriptor
 
 **DR-08-25** Scheduler giữ một descriptor kế tiếp và không có hàng đợi vi lệnh. Scheduler đặt
 `valid` khi descriptor đã sẵn sàng và đủ điều kiện phát, rồi giữ nguyên các
@@ -311,11 +307,11 @@ Các bộ đếm của scheduler như sau.
 
 ### 8.4.3. Xác nhận kết quả
 
-**DR-08-33** Bộ điều phối dùng các cờ để ghi nhớ xung báo hoàn tất từ các khối. Mỗi nhóm cờ
-được mở tại một cạnh handshake trong bảng dưới đây; khi mở, giá trị cũ của nhóm
-bị xóa.
+**DR-08-33** Bộ điều phối dùng các cờ để ghi nhớ xung báo hoàn tất từ các khối. Bộ điều phối
+bắt đầu theo dõi mỗi nhóm cờ tại một cạnh handshake trong bảng dưới đây; tại
+cạnh đó, giá trị cũ của nhóm bị xóa.
 
-| Cạnh mở | Xác nhận cần giữ tới khi dùng |
+| Cạnh bắt đầu theo dõi | Xác nhận cần giữ tới khi dùng |
 |--------------|---------------------------|
 | `start_valid` | DMA xong, kể cả trước HEAD |
 | Nhận `emb` | Hai xác nhận cuối của embedding, do khối ghi embedding tự giữ |
@@ -325,16 +321,16 @@ bị xóa.
 | Nhận `mm` O hoặc down | Ghi residual và tổng cuối của phép đó |
 | Nhận `mm` LM head | Argmax xong |
 
-: Thời điểm mở từng nhóm cờ.
+: Thời điểm bắt đầu theo dõi từng nhóm cờ.
 
-**DR-08-34** Ở mỗi cạnh, giá trị hiệu dụng của một cờ là OR của xung vừa tới và giá trị đang
-giữ; ngay tại cạnh mở nhóm, giá trị đang giữ được coi là 0. Bộ điều phối dùng
-giá trị hiệu dụng này để xét chuyển bước ngay trong cạnh đó. Nếu cờ đã được dùng
-để chuyển bước thì xóa cờ, kể cả khi xung vừa tới. Nếu chưa dùng thì giữ giá trị
-hiệu dụng.
+**DR-08-34** Ở mỗi cạnh, giá trị dùng để xét của một cờ là OR của xung vừa tới và giá trị đang
+giữ; ngay tại cạnh bắt đầu theo dõi nhóm, giá trị đang giữ được coi là 0. Bộ điều phối dùng
+giá trị này để xét chuyển bước ngay trong cạnh đó. Nếu cờ đã được dùng
+để chuyển bước thì xóa cờ, kể cả khi xung vừa tới. Nếu chưa dùng thì giữ
+giá trị dùng để xét.
 
 **DR-08-35** Reset và `kill` xóa mọi cờ công việc. Mô phỏng phải kiểm tra bằng assertion rằng
-không có nhóm nào bị mở lại khi còn đang chờ, và không có xung nào đến trùng
+không có nhóm nào bị bắt đầu theo dõi lại khi còn đang chờ, và không có xung nào đến trùng
 hoặc đến ngoài công việc tương ứng.
 
 | Sự kiện | Khối phát và cạnh xác nhận |
@@ -344,7 +340,7 @@ hoặc đến ngoài công việc tương ứng.
 | Context đủ | Đã ghi cột 63 của PV tại $(\ell,z)$ |
 | Tích đủ | Đã ghi cột 63 của up ở cặp cuối; ở chế độ chung, đó là cột 63 của khối token cuối |
 | Residual đủ | Cả lần ghi cuối của O hoặc down và lần cập nhật tổng bình phương cuối của phép đó đều đã xong. Hai xác nhận này được giữ độc lập |
-| Trả nửa hệ số | Tầng đọc hệ số đã đọc xong hệ số cho entry cuối của down trong layer. DMA nhận sự kiện này kèm $\ell$, độc lập với cờ residual |
+| Giải phóng nửa hệ số | Tầng đọc hệ số đã đọc xong hệ số cho entry cuối của down trong layer. DMA nhận sự kiện này kèm $\ell$, độc lập với cờ residual |
 | Argmax xong | Đã cập nhật kết quả với ứng viên cuối, và đã ghi đủ slot logits cuối nếu bật ghi logits |
 
 : **DR-08-36** Các sự kiện hoàn tất.
@@ -372,22 +368,22 @@ chu kỳ này. `st_done` không được phát khi có lỗi hoặc reset.
 **DR-08-40** Tại mỗi cạnh lên, thứ tự ưu tiên là reset, lỗi mới của lượt đang chạy, rồi
 chuyển trạng thái bình thường. Trong `DRAIN` và `ERROR`, lỗi đã chốt không bị
 ghi đè. `err_clr` chỉ được lấy mẫu trong `ERROR`. Reset đồng bộ được phép hủy cả
-giao dịch đang dở ở ngoài lõi, vì phần vỏ được reset cùng lúc.
+giao dịch đang dở ở ngoài lõi, vì wrapper được reset cùng lúc.
 
 Khi có lỗi trong lượt, lõi dừng và phục hồi theo các bước sau.
 
 1. **DR-08-41** **Phát hiện lỗi.** Tại cạnh phát hiện, bộ điều phối chốt nguyên nhân và vị
    trí lỗi rồi chuyển sang `DRAIN`. Mọi handshake với bên ngoài xảy ra ở cạnh đó
-   vẫn được ghi nhận. `kill` không được nằm trên đường tổ hợp quay lại chặn chính
-   tín hiệu handshake hoặc `valid` đã gây ra lỗi. Kết quả thành công đến trùng cạnh
+   vẫn được ghi nhận. Không được dùng `kill` để chặn tổ hợp chính tín hiệu
+   handshake hoặc `valid` đã gây ra lỗi, vì sẽ tạo vòng lặp tổ hợp. Kết quả thành công đến trùng cạnh
    lỗi không được công nhận.
 2. **DR-08-42** **Hủy công việc nội bộ.** Ngay tại cạnh phát hiện, `kill` cấm DMA chọn yêu
    cầu mới. `kill` cũng vô hiệu đồng bộ công việc nội bộ, chỗ đã giữ và các lần
    ghi đang chờ trên đường tính, gồm cả FIFO drain, bộ gom KV, FIFO E, bộ chia,
    bản ghi embedding và các cờ hoàn tất. Kết quả cũ không được phép ghi muộn vào
-   lượt sau. Dữ liệu và trạng thái mà DMA còn cần để dọn giao dịch được giữ
-   nguyên.
-3. **DR-08-43** **Vào `ERROR`.** Bộ điều phối vào `ERROR` khi DMA đã dọn giao dịch xong và
+   lượt sau. Dữ liệu và trạng thái mà DMA cần cho bước hoàn tất giao dịch
+   được giữ nguyên.
+3. **DR-08-43** **Vào `ERROR`.** Bộ điều phối vào `ERROR` khi DMA đã xong bước hoàn tất giao dịch và
    không còn lần ghi nội bộ nào của lượt bị hủy. Lõi không chờ đủ số token, số vòng LM
    head hay số yêu cầu của một lượt thành công. Phần mềm phải bỏ toàn bộ vùng
    logits của lượt lỗi, kể cả khi một phần đã được ghi.
@@ -398,8 +394,8 @@ Khi có lỗi trong lượt, lõi dừng và phục hồi theo các bước sau.
 
 Từ chu kỳ sau cạnh lỗi, lõi không nhận thêm token và không phát công việc mới.
 Việc hủy đồng bộ cũng giải phóng các handshake nội bộ của công việc bị bỏ. Các
-yêu cầu bộ nhớ đã được chọn vẫn phải hoàn tất, và lõi bận tới khi dọn giao dịch
-xong.
+yêu cầu bộ nhớ đã được chọn vẫn phải hoàn tất, và lõi bận tới khi xong bước hoàn
+tất giao dịch.
 
 ### 8.5.3. Mã và vị trí lỗi
 
@@ -458,7 +454,7 @@ Vị trí này chỉ cho biết tiến độ của bộ điều phối. DMA pref
 cầu bị lỗi có thể thuộc layer khác; khi đó phải xác định layer theo
 `st_err_addr`.
 
-## 8.6. Cho phép hoạt động theo khối
+## 8.6. Clock enable theo khối
 
 **DR-08-49** Để giảm hoạt động chuyển mạch, các khối dùng tín hiệu cho phép cập nhật (clock
 enable) trong miền `clk` của lõi, không tạo xung nhịp mới. Reset và hủy có ưu
@@ -473,8 +469,9 @@ tiên cao hơn việc giữ trạng thái.
   nhưng bit valid vẫn tiếp tục dịch để mọi entry đã phát đi hết pipeline. Không được dừng
   riêng một tầng và không được đổi giao diện của
   [phép tính cơ bản](02-so-hoc.md#234-hiện-thực-các-phép-tính-cơ-bản).
-- **DR-08-50** Cả khối chỉ được nghỉ khi không còn entry trong pipeline, yêu cầu chưa được trả
-  lời hay kết quả chờ chuyển. Tín hiệu khởi động phải đánh thức được khối ngay
+- **DR-08-50** Cả khối chỉ được nghỉ khi thỏa đủ ba điều kiện: không còn entry
+  trong pipeline, không còn yêu cầu chưa được trả lời và không còn kết quả chờ
+  chuyển. Tín hiệu khởi động phải đánh thức được khối ngay
   khi có việc.
 - Trong mảng, việc tắt clock enable phải theo quy tắc
   [tắt hàng](04-matmul-os-g.md#423-tắt-hàng) và quy tắc của

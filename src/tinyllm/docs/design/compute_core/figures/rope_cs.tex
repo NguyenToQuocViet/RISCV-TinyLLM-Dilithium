@@ -3,7 +3,7 @@
 % nội suy tuyến tính, lấy sàn và sửa bit thấp để ra đúng mã của ROM contract.
 \begin{tikzpicture}[x=1cm, y=1cm,
   w/.style={minimum height=10mm},
-  fld/.style={draw=hcmutdark!70, fill=hcmutblue!8, line width=0.4pt},
+  fld/.style={draw, fill=white, line width=0.4pt},
 ]
   % ---- Hàng 1: pha
   \node[lbl, align=left] (in) at (0,0) {$p$ (U9)\\$j$ (U5)};
@@ -29,7 +29,7 @@
     \node[sub] at (\x,-1.2) {\b};
   }
   \node[sub] at (3.4,-2.35) {dấu};
-  \node[sub] at (4.2,-2.35) {gương};
+  \node[sub] at (4.2,-2.35) {mirror};
 
   % ---- Hàng 3: tra bảng và nội suy
   \node[blk, w, align=left] (ad) at (1.5,-3.6) {$\mu = 0$: $(i_0, i_1) = (i, i + 1)$\\$\mu = 1$: $(i_0, i_1) = (256 - i, 255 - i)$};

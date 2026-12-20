@@ -1,11 +1,11 @@
 % Cộng residual và RMSNorm (phần 6, mục 6.11 và 6.12). Hàng trên: khối residual là
-% khối theo phép của O, down; đọc mã cũ, ghi mã mới vào vùng residual và cộng bình
+% khối chuyên dụng cho O, down; đọc mã cũ, ghi mã mới vào vùng residual và cộng bình
 % phương vào bảng của token. Hàng dưới: bước 1 tạo (u, e) cho mỗi token; bước 2 đọc
 % lại vùng residual, nhân gamma và ghi A12 vào vùng đầu vào Linear.
 \begin{tikzpicture}[x=1cm, y=1cm,
   w/.style={minimum width=20mm, minimum height=10mm},
-  oa/.style={arr, draw=accentamber!85!black},
-  ta/.style={arr, draw=accentteal!85!black},
+  oa/.style={arr},
+  ta/.style={arr},
 ]
   % ---- Hàng 1: cộng residual khi drain O, down
   \node[sub, anchor=west] at (-1.0,1.0) {Khi drain O hoặc down};

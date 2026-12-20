@@ -1,15 +1,15 @@
 % Hoán vị cặp RoPE trong một head Q hoặc K (phần 3, mục 3.1.3; phần 6, mục 6.9.1).
-% Hàng trên: chiều gốc d của head. Hàng dưới: cột vật lý c sau khi công cụ đóng gói
+% Hàng trên: chiều gốc d của head. Hàng dưới: cột c sau khi công cụ đóng gói
 % xếp lại hàng W, với chiều pi(c). Hai chiều của một cặp RoPE ra ở hai cột liền nhau.
 \begin{tikzpicture}[x=1cm, y=1cm,
-  ca/.style={draw=accentteal!80!black, fill=accentteal!15, line width=0.4pt,
-    minimum width=9mm, minimum height=6.5mm, font=\footnotesize, text=hcmutdark, inner sep=0pt},
-  cb/.style={ca, draw=hcmutdark!70, fill=hcmutblue!15},
-  cg/.style={ca, draw=neutralgray, fill=white, text=neutralgray},
-  brc/.style={decorate, decoration={brace, amplitude=3pt, mirror}, draw=hcmutdark, line width=0.5pt},
+  ca/.style={draw, fill=black!10, line width=0.4pt,
+    minimum width=9mm, minimum height=6.5mm, font=\footnotesize, inner sep=0pt},
+  cb/.style={ca, draw, fill=white},
+  cg/.style={ca, draw, fill=white},
+  brc/.style={decorate, decoration={brace, amplitude=3pt, mirror}, draw, line width=0.5pt},
 ]
   \node[lbl, anchor=east, align=right] at (-0.15,0) {Chiều gốc $d$\\của head};
-  \node[lbl, anchor=east, align=right] at (-0.15,-2.2) {Cột vật lý $c$\\chứa chiều $\pi(c)$};
+  \node[lbl, anchor=east, align=right] at (-0.15,-2.2) {Cột $c$\\chứa chiều $\pi(c)$};
   % hàng gốc: nửa đầu (xanh ngọc), nửa sau (xanh)
   \foreach \i/\t/\s in {0/0/ca, 1/1/ca, 2/2/ca, 3/{\ldots}/cg, 4/31/ca,
                         5/32/cb, 6/33/cb, 7/34/cb, 8/{\ldots}/cg, 9/63/cb} {
@@ -26,7 +26,7 @@
   \node[sub, anchor=east] at (-0.15,-2.75) {$c$};
   % đường nối
   \foreach \a/\b in {0/0, 5/1, 1/2, 6/3, 2/4, 7/5, 4/8, 9/9} {
-    \draw[arr, draw=neutralgray, line width=0.5pt] (o\a.south) -- (p\b.north);
+    \draw[arr, draw, line width=0.5pt] (o\a.south) -- (p\b.north);
   }
   % cặp
   \foreach \a/\b/\j in {0/1/0, 2/3/1, 4/5/2, 8/9/31} {

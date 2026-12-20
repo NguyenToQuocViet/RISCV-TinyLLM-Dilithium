@@ -3,12 +3,12 @@
 % cộng dồn S; cuối hàng, bộ chia tạo (R, k) cho làn drain PV.
 \begin{tikzpicture}[x=1cm, y=1cm,
   w/.style={minimum height=10mm, minimum width=24mm},
-  ta/.style={arr, draw=accentteal!85!black},
+  ta/.style={arr},
 ]
   % ---- Hàng 1: đọc điểm
   \node[blk, w] (rr) at (0.4,0) {Thanh ghi hàng\\$t$, $L$, $m_0 \ldots m_8$};
   \node[blk, w] (ad) at (3.7,0) {$l = 0 \ldots L - 1$\\một key mỗi chu kỳ};
-  \node[mem, w] (sb) at (7.0,0) {Bộ đệm điểm\\đọc từ $l$};
+  \node[mem, w] (sb) at (7.0,0) {Bộ đệm điểm\\đọc word $l$};
   \node[blk, w] (df) at (10.6,0) {$d_h = m_h - x_h$\\U8, 9 head};
   \draw[arr] (rr) -- (ad);
   \draw[arr] (ad) -- node[lbl, above] {$l$} (sb);

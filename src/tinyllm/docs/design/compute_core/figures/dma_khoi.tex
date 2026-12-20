@@ -12,20 +12,20 @@
 
   % Bộ sinh luồng
   \node[blk, minimum width=34mm, align=left, font=\footnotesize] (gen) at (7.0,2.6)
-    {Bộ sinh luồng theo ưu tiên:\\1 mô tả\quad 2 embedding\\3 hệ số layer\quad 4 hệ số LM head\\5 W};
+    {Bộ sinh luồng theo ưu tiên:\\1 bảng mô tả\quad 2 embedding\\3 hệ số layer\quad 4 hệ số LM head\\5 W};
 
   % Đích của dữ liệu đọc
   \node[mem, minimum width=30mm, minimum height=7mm] (pf) at (7.0,0.5) {Bộ đệm trọng số};
   \node[mem, minimum width=30mm, minimum height=7mm] (rec) at (7.0,-0.55) {Bộ đệm bản ghi};
-  \node[mem, minimum width=30mm, minimum height=9mm] (stg) at (7.0,-1.7) {FIFO chuyển độ rộng\\$64 \times 512$ bit, bộ tách từ};
+  \node[mem, minimum width=30mm, minimum height=9mm] (stg) at (7.0,-1.7) {FIFO chuyển độ rộng\\$64 \times 512$ bit, bộ tách word};
   \node[mem, minimum width=30mm, minimum height=7mm] (lg) at (7.0,-2.7) {Bộ đệm logits};
-  \node[mem, minimum width=33mm, align=left, font=\footnotesize] (nar) at (11.3,-1.7)
+  \node[mem, minimum width=33mm, align=left, font=\footnotesize] (nar) at (12.0,-1.7)
     {Bộ đệm hệ số layer\\Bảng SiLU\\Bộ đệm hệ số LM head\\Bảng toàn cục\\Bộ điều phối (bảng mô tả)};
 
   % Yêu cầu đọc
   \draw[arr] (gen.west) -- (arb.east);
-  \draw[arr] (arb.west) -| node[lbl, pos=0.25, above] {yêu cầu đọc} ($(port.east)+(0.25,0.3)$);
-  \draw[arr] (arb.south) -- node[lbl, right, align=left] {ghi khi\\handshake} (pend.north);
+  \draw[arr] (arb.west) -| node[lbl, pos=0.75, left] {yêu cầu\\đọc} ($(port.east)+(0.25,0.3)$);
+  \draw[arr] (arb.south) -- node[lbl, right] {handshake} (pend.north);
   \draw[arr] (pend.south) -- node[lbl, right] {đích, vị trí} (rt.north);
   % Dữ liệu đọc
   \draw[bus] ($(port.east)+(0.25,-0.6)$) -- node[lbl, above, pos=0.45] {512 bit} (rt.west);

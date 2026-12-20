@@ -109,9 +109,9 @@ Ngưỡng và protocol theo [PTQ plan](../quantize/plans/ptq_plan.md).
 
 ## D07. Thời điểm chốt đặc tả nội bộ lõi tính toán TinyLLM
 
-**Đặc tả nội bộ chưa chốt.** Chặng 4 đã hoàn thành tại `3c119d6`. Dùng phần 0–10 và phụ lục của [đặc tả lõi](design/compute_core/README.md) làm căn cứ hiện thực RTL và kiểm thử trong Chặng 5–6. Trong thời gian này, các phần giữ trạng thái `rà soát` và để trống ngày chốt.
+**Đã chốt đặc tả nội bộ ngày 2026-12-20.** Chủ thiết kế TinyLLM chấp nhận phần 0–10 và phụ lục của [đặc tả lõi](design/compute_core/README.md) sau khi đạt các tiêu chí bàn giao [Chặng 5](verification/compute_core_evidence.md#kết-quả-bàn-giao-chặng-5) và [Chặng 6](plans/compute_core_rtl.md#chặng-6--kiểm-toàn-lõi-và-chuẩn-bị-quyết-định-tích-hợp). Các tiêu chí đó gồm mô phỏng chức năng, đo hiệu năng trong mô phỏng với mô hình DDR và kiểm ánh xạ tài nguyên bằng tổng hợp OOC trên U200. Timing 300 MHz trên VCU118 cần được kiểm sau đặt và định tuyến.
 
-Ngày 2026-12-15, chủ thiết kế TinyLLM xác nhận mốc chốt chính thức là sau khi kiểm thử Chặng 6 đạt. Trước khi chốt, đối chiếu đặc tả với RTL đã kiểm từ từng khối, một decoder layer đến toàn lõi theo [Chặng 5](PLAN.md#5-viết-rtl-và-kiểm-tra-từng-khối) và [Chặng 6](PLAN.md#6-ghép-và-kiểm-tra-toàn-bộ-tinyllm). Nếu phát hiện điểm cần sửa, cập nhật đặc tả và các phép kiểm liên quan, rồi chạy lại các ca bị ảnh hưởng.
+Chặng 4 hoàn thành tại `3c119d6`. Bản đã rà soát của đặc tả là căn cứ hiện thực RTL và kiểm thử Chặng 5–6 trước khi chốt. Khi cần sửa đặc tả đã chốt, đối chiếu các phần bị ảnh hưởng với RTL, cập nhật các phép kiểm liên quan và chạy lại các ca bị ảnh hưởng trước khi chốt lại.
 
 Trong Chặng 5–6, dùng pipeline mặc định theo [DR-02-19](design/compute_core/02-so-hoc.md#234-hiện-thực-các-phép-tính-cơ-bản) và tuân thủ các cận độ trễ và FIFO. Quy tắc này thay cách chọn `LAT` theo số tầng tối thiểu đạt 300 MHz khi tổng hợp ở bản Chặng 4. Dùng timing OOC để báo cáo và chẩn đoán. Chỉ xem xét thêm tầng để cải thiện timing khi kết quả sau đặt và định tuyến trên VCU118 không đạt yêu cầu. Mục tiêu xung và các giả định S1–S6 giữ theo đặc tả.
 

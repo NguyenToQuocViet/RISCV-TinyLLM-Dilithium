@@ -1,6 +1,6 @@
 \begin{tikzpicture}[x=.95cm,y=1cm,every state/.append style={minimum size=1.6cm},
-  sm/.style={st,minimum size=1.65cm,inner sep=1pt,font=\footnotesize\ttfamily},
-  err/.style={sm,draw=accentred,fill=accentred!6}]
+  sm/.style={st},
+  err/.style={sm}]
   \node[sm] (i) at (0,0) {IDLE};
   \node[sm] (d) at (3.45,0) {DESC};
   \node[sm] (g) at (6.9,0) {GLOBAL};
@@ -14,14 +14,14 @@
   \draw[arr] (d) -- node[lbl,above]{bảng đúng} (g);
   \draw[arr] (g) -- node[lbl,above]{đã nạp} (e);
   \draw[arr] (e) -- node[lbl,above]{đã ghi} (r);
-  \draw[arr] (r) -- node[lbl,left]{nhận mô tả\\LM head} (h);
+  \draw[arr] (r) -- node[lbl,left]{nhận descriptor\\LM head} (h);
   \draw[arr] (h) -- node[lbl,above]{DMA và\\argmax\\xong} (o);
   \draw[arr] (i.north) -- (0,1.5) -| node[lbl,above,pos=.25]{dùng lại model} (e.north);
   \draw[arr] (o.north) -- (10.35,-1.52) -| node[lbl,above,pos=.25]{đã nhận token ra} (i.305);
-  \draw[arr,draw=accentred] (i.240) -- node[lbl,right,pos=.67]{lệnh sai} (x.120);
+  \draw[arr,dashed] (i.240) -- node[lbl,right,pos=.67]{lệnh sai} (x.120);
   \draw[arr] (x.west) -- (-1.55,-3.3) |- (i.west);
   \node[lbl,rotate=90] at (-1.26,-1.65) {\texttt{err\_clr}};
-  \node[lbl,draw=accentred,dashed,inner sep=5pt] (f) at (7.08,-3.3) {Lỗi trong lượt\\từ DESC đến HEAD};
-  \draw[arr,draw=accentred] (f) -- (b);
-  \draw[arr] (b) -- node[lbl,above]{đã dọn giao dịch} (x);
+  \node[lbl,draw,dashed,inner sep=5pt] (f) at (7.08,-3.3) {Lỗi trong lượt\\từ DESC đến HEAD};
+  \draw[arr,dashed] (f) -- (b);
+  \draw[arr] (b) -- node[lbl,above]{đã hoàn tất\\giao dịch} (x);
 \end{tikzpicture}

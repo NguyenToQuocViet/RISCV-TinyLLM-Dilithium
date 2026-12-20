@@ -1,6 +1,6 @@
 ---
-trang_thai: rà soát
-ngay_chot:
+trang_thai: đã chốt
+ngay_chot: 2026-12-20
 ---
 
 # Phần 7. Lịch thực thi
@@ -48,10 +48,10 @@ token đó.
 
 | Phép | Vòng lặp từ ngoài vào trong | Số lần với model đích |
 |------|----------------|---------------------|
-| Linear chung | Tile $j$, khối token $i$, kênh $k$ | Mỗi tile dùng cho $\lceil T/9\rceil$ khối trước khi trả chỗ |
+| Linear chung | Tile $j$, khối token $i$, kênh $k$ | Mỗi tile dùng cho $\lceil T/9\rceil$ khối trước khi giải phóng chỗ |
 | Linear tách | Vòng $p$, kênh $k$ | Ba tile $3p+g$ chạy song song; mọi nhóm $g$ nhận cùng dãy token |
 | gate, up | $a$, nhánh, rồi các vòng bên trong tile hoặc vòng tách | $a=j=0\ldots23$ khi chung, $a=p=0\ldots7$ khi tách |
-| QK | Khối key $b$, chiều vật lý | $\lceil L/64\rceil$ khối, 64 chiều mỗi khối |
+| QK | Khối key $b$, chiều sau hoán vị | $\lceil L/64\rceil$ khối, 64 chiều mỗi khối |
 | PV | Key hợp lệ | $L$ tích mỗi hàng và cột, kéo dài tới ít nhất 64 chu kỳ |
 | LM head | Vòng, kênh | 256 vòng tách, chỉ $z$ |
 
@@ -86,7 +86,7 @@ kết quả đó được đọc sớm nhất ở cạnh kế tiếp.
 | O | Context cuối của $J$ đã được ghi. Đường drain O đọc residual qua cổng B trong lúc mảng đọc context qua cổng A |
 | up của $a$ | Phát ngay sau gate của $a$. Chỉ entry drain up đầu tiên phải chờ tới khi mã SiLU đã được ghi xong |
 | gate kế | Phát sau up của cặp trước. Không cần chờ ghi tích của cặp trước, vì hai cặp dùng các kênh khác nhau |
-| down | Tích cuối của up cuối đã được ghi. Sau down, nửa hệ số được trả mà không chờ ghi đích, nhưng RMSNorm kế tiếp vẫn phải đợi ghi xong residual và tổng bình phương |
+| down | Tích cuối của up cuối đã được ghi. Sau down, nửa hệ số được giải phóng mà không chờ ghi đích, nhưng RMSNorm kế tiếp vẫn phải đợi ghi xong residual và tổng bình phương |
 | LM head | A12 của token cuối đã được ghi. Argmax xử lý ngay trên đường drain; nếu bật ghi logits, DMA ghi từng vòng |
 
 : **DR-07-05** Phụ thuộc giữa các bước, ngoài điều kiện nhận cục bộ của từng khối.
@@ -109,44 +109,46 @@ chỉ bật hàng 0, 3, 6, nhưng địa chỉ activation vẫn tính với $t=3
 Mục này xét lượt decode ($T=1$) ở 300 MHz với cấu hình mặc định, model đã nạp,
 hệ số layer 0 có sẵn từ lượt trước và không xuất logits.
 
-**DR-07-07** Khoảng dừng là số chu kỳ trống giữa hai lần mảng lấy W liên tiếp, không tính hai
-chu kỳ lấy W ở hai đầu. Mốc đo của cả ba nhóm là thời điểm issue từ của nhóm 0.
+**DR-07-07** Khoảng dừng là số chu kỳ trống giữa hai lần mảng lấy W liên tiếp, không tính
+hai chu kỳ lấy W ở hai đầu. Thời điểm lấy W của cả ba nhóm được tính theo cạnh
+issue word của nhóm 0.
 Gọi $t_w$ là khoảng dừng dài nhất do **lịch bên trong** lõi gây ra khi DDR cấp
 dữ liệu kịp.
 
-- Các khoảng được tính vào $t_w$: thời gian chờ đường drain, đổi cấu hình hàng và
+- Tính vào $t_w$: thời gian chờ đường drain, đổi cấu hình hàng và
   ghi vào đích.
-- Các khoảng được đo riêng, không tính vào $t_w$: chờ W chưa về, chờ hệ số do
-  DMA chưa nạp, khởi động, chờ token và nghẽn khi ghi logits. Các khoảng này vẫn
-  được tính vào thời gian cả lượt; khi có chúng, phải kiểm tra mức đầy thực tế
-  của bộ đệm trọng số.
+- Đo riêng, không tính vào $t_w$: thời gian chờ W chưa về, chờ hệ số do DMA chưa
+  nạp, khởi động, chờ token và nghẽn khi ghi logits. Các khoảng này vẫn được tính
+  vào thời gian cả lượt. Khi có chúng, phải kiểm tra mức đầy thực tế của bộ đệm
+  trọng số.
 
 ![Một layer decode, thời gian và mức đầy đệm W chỉ minh họa. Ô nét đứt là lúc mảng chờ. Chép là nạp hệ số theo head, residual và bảng mũ. V là ghi V, C là ghi context, dấu cộng là cộng residual.](figures/build/lich_layer.svg)
 
 **DR-07-08** Bảng dưới đây là ngân sách cho đoạn từ V tới O ở $L=512$. QK và PV được tính
 theo mốc phát của mảng. Khoảng đầu tiên gồm cả độ trễ từ lúc đọc W cuối của V
-tới lúc phát toán hạng. Khoảng cuối dừng ngay trước lúc issue W đầu của O, không
-gồm độ trễ đọc W đầu của O.
+tới lúc phát toán hạng. Khoảng cuối kết thúc ngay trước cạnh issue W đầu
+của O, nên không gồm độ trễ đọc của W này.
 
 | Khoảng | Cách đếm | Ngân sách chu kỳ |
 |-----------|--------------------------|-------|
-| Sau W cuối V tới trước QK | Phần K còn lại qua RoPE, drain V, ghi KV, đổi cấu hình hàng và chuẩn bị đọc | 320 |
+| Từ sau W cuối của V tới trước QK | Phần K còn lại qua RoPE, drain V, ghi KV, đổi cấu hình hàng và chuẩn bị đọc | 320 |
 | QK | Từ toán hạng đầu tới toán hạng cuối, 8 khối key liên tiếp | 512 |
-| Sau QK tới trước PV | Chu kỳ kết thúc, drain điểm cuối, chốt max, đọc điểm, tạo $E$ đầu tiên và căn với V | 160 |
+| Từ sau QK tới trước PV | Chu kỳ kết thúc, drain điểm cuối, chốt max, đọc điểm, tạo $E$ đầu tiên và căn chỉnh với V | 160 |
 | PV | 512 cặp E và V liên tiếp | 512 |
-| Sau PV tới trước W đầu O | Chu kỳ kết thúc, phần chia còn lại, drain, chuẩn hóa, ghi context và đổi cấu hình hàng | 224 |
+| Từ sau PV tới trước W đầu của O | Chu kỳ kết thúc, phần chia còn lại, drain, chuẩn hóa, ghi context và đổi cấu hình hàng | 224 |
 
 : Ngân sách chu kỳ của đoạn từ V tới O. Đây là ngân sách thiết kế, chưa phải số
 đo.
 
-Mỗi khoảng chuyển phép trong bảng không tính chu kỳ đầu của phép kế tiếp. Khi drain
-và đổi cấu hình hàng diễn ra đồng thời, chỉ tính khoảng thời gian thực tế trôi
-qua, không cộng hai lần.
+Mỗi khoảng chuyển phép trong bảng không tính chu kỳ đầu của phép kế tiếp. Drain
+và đổi cấu hình hàng có thể diễn ra đồng thời. Khi đó, chỉ tính khoảng thời gian
+thực tế trôi qua, không cộng hai lần.
 
 Với $L$ nhỏ hơn, hai số 512 được thay bằng $64\lceil L/64\rceil$ cho QK và
-$\max(L,64)$ cho PV; phần kéo dài của PV chỉ được tính một lần. Mọi chu kỳ trống
+$\max(L,64)$ cho PV. Giá trị cho PV đã gồm phần kéo dài của tile ngắn, nên không
+cộng thêm phần này. Mọi chu kỳ trống
 phát sinh thêm trong QK hoặc PV phải được cộng vào tổng. Giới hạn cần kiểm tra
-là **1.728 chu kỳ** cho cả đoạn từ V tới O; một khoảng trong bảng được phép vượt
+là **1.728 chu kỳ** cho cả đoạn từ V tới O. Một khoảng trong bảng được phép vượt
 ngân sách của nó nếu các khoảng khác bù lại.
 
 | Khoảng còn lại | Ngân sách chu kỳ | Thành phần chính |
@@ -160,8 +162,8 @@ ngân sách của nó nếu các khoảng khác bù lại.
 **DR-07-12** Trong cùng một Linear, mảng phải phát liên tục nếu toán hạng sẵn sàng và FIFO drain
 đủ chỗ.
 
-**DR-07-13** Khi decode, mỗi layer có 21 descriptor Linear ($3+1+16+1$), trong đó 17 lần
-chuyển phép chỉ cần chu kỳ kết thúc. Tổng ngân sách dừng nội bộ của mỗi layer,
+**DR-07-13** Khi decode, mỗi layer có 21 descriptor Linear ($3+1+16+1$). Trong các lần
+chuyển phép, có 17 lần chỉ cần chu kỳ kết thúc. Tổng ngân sách dừng nội bộ của mỗi layer,
 kể cả lần chuyển sang layer sau hoặc LM head, là
 $17+1.728+2\cdot1.280+576=4.881$ chu kỳ. Cộng thêm 18.432 chu kỳ lấy W được
 23.313 chu kỳ, vẫn nhỏ hơn 55.296 chu kỳ cần để đọc W của layer ngay cả ở tốc độ
@@ -170,8 +172,7 @@ bộ thời gian dừng này vào thời gian đọc DDR.
 
 Các ngân sách trên là giới hạn khi chọn độ trễ pipeline của RTL. Ví dụ với mức
 1.280 chu kỳ: 64 entry residual cách nhau 6 chu kỳ chiếm $1+63\cdot6=379$ chu kỳ,
-tính cả hai đầu. Sau 379 chu kỳ này và $1+576$ chu kỳ nhận dữ liệu của RMSNorm,
-còn 324 chu kỳ cho phần không chồng lấp của đường drain, ghi, pipeline và điều
+tính cả hai đầu. RMSNorm nhận dữ liệu trong $1+576$ chu kỳ. Phần còn lại là 324 chu kỳ cho phần không chồng lấp của đường drain, ghi, pipeline và điều
 khiển.
 
 Phải kiểm tra ngân sách với $L=1,63,64,65,511,512$ và trong trường hợp đường drain
@@ -184,10 +185,10 @@ $196.608/(192-64)=1.536$ chu kỳ lượng dữ liệu giảm đi đã bằng c�
 đệm. Nếu bộ đệm không có đủ dữ liệu từ trước, mảng phải chờ W sớm hơn thời điểm
 này.
 
-**DR-07-14** Chỗ giữ trong bộ đệm phải được kiểm tra theo
+**DR-07-14** Việc giữ chỗ trong bộ đệm phải được kiểm tra theo
 [mục 5.4.5](05-dma.md#545-điều-kiện-để-ddr-không-phải-chờ), kể cả khi luồng W bị
 ngắt giữa các mẩu. Với $T>1$, bộ đệm được phép đầy trong lúc chạy attention hoặc
-khi đọc lại tile. Khi đó DMA chờ trả chỗ và không đọc lại W từ DDR.
+khi đọc lại tile. Khi đó DMA chờ chỗ được giải phóng và không đọc lại W từ DDR.
 
 ## 7.2. Gộp phép và tensor không lưu
 
@@ -200,7 +201,7 @@ $z$, kể cả khi golden xuất thêm token.
 |----------|---------------------------------|
 | Embedding, O và down | Residual và tổng bình phương. O và down được cộng trực tiếp vào residual khi drain rồi ghi đè mã cũ |
 | RMSNorm | A12 cho nhóm Linear kế tiếp; ở lần cuối chỉ cho token $z$. Linear đọc trực tiếp A12, không đổi scale lần nữa |
-| Q, K và V | Đầu ra Q và K đi thẳng sang RoPE; chỉ Q và K sau khi quay được lưu, theo chiều vật lý. KV cache lưu V theo thứ tự gốc |
+| Q, K và V | Đầu ra Q và K đi thẳng sang RoPE; chỉ Q và K sau khi quay được lưu, theo chiều sau hoán vị. KV cache lưu V theo thứ tự gốc |
 | QK và PV | Một hàng điểm QK, FIFO E, tổng $S$ và cặp chuẩn hóa. PV ghi context cho O |
 | Gate và up | Gate ghi mã SiLU vào vùng product. Up ghi tích đè lên cùng ô, làm đầu vào cho down |
 | LM head | Argmax giữ ID được chọn tới khi token ra được nhận. Logits chỉ được gom và ghi ra DDR khi lệnh yêu cầu |
