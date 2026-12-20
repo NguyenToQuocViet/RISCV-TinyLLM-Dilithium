@@ -310,10 +310,10 @@ Các phép phi tuyến gây khó cho một datapath số nguyên vì bốn lý d
   \item \textbf{Phép chia.}
     Softmax chia cho tổng các giá trị mũ, RMSNorm chia cho căn của trung bình bình phương.
     Một bộ chia tổng quát tốn nhiều tài nguyên hoặc nhiều chu kỳ hơn hẳn một bộ nhân.
-  \item \textbf{Phép rút gọn trên cả hàng.}
+  \item \textbf{Phép gộp cả hàng (reduction).}
     Mỗi đầu ra của softmax phụ thuộc vào giá trị lớn nhất và tổng của cả hàng, mỗi đầu ra của
     RMSNorm phụ thuộc vào tổng bình phương của cả vector.
-    Phép này tạo một điểm chắn (barrier) giữa hai phép nhân ma trận: dữ liệu phải được giữ lại hoặc
+    Phép này tạo một điểm đồng bộ (barrier) giữa hai phép nhân ma trận: dữ liệu phải được giữ lại hoặc
     đọc lại, và khối nhân ma trận có thể phải chờ.
   \item \textbf{Miền giá trị rộng.}
     Giá trị mũ, nghịch căn và các tổng trên hàng biến thiên qua nhiều bậc độ lớn, trong khi số
@@ -365,7 +365,7 @@ chỉ chọn scale.
 Scale của trọng số được tính từ chính trọng số, còn scale của activation được tính từ thống kê, ví
 dụ giá trị tuyệt đối lớn nhất, khi chạy mô hình trên một tập dữ liệu nhỏ gọi là tập calibration.
 Lượng tử hóa trong lúc huấn luyện (quantization-aware training, QAT) huấn luyện tiếp mô hình với
-phép lượng tử hóa nằm trong đường tính thuận, để trọng số thích nghi với sai số lượng tử hóa
+phép lượng tử hóa nằm trong lượt forward, để trọng số thích nghi với sai số lượng tử hóa
 \cite{tinyllm-integeronly}.
 QAT thường cho chất lượng tốt hơn ở số bit thấp, nhưng cần dữ liệu và chi phí huấn luyện.
 Cả hai cách thường dùng fake-quant: lượng tử hóa rồi tái dựng ngay giá trị theo

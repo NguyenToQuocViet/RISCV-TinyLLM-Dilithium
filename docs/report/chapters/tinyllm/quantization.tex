@@ -192,7 +192,7 @@ Activation 8 bit vẫn là hướng giảm bit cho các bước sau; nếu PTQ k
 theo đúng quy tắc số học của datapath.
 
 \FloatBarrier
-\subsubsection{Biểu diễn số và các phép tính nền}
+\subsubsection{Biểu diễn số và các phép tính cơ bản}
 \label{sec:tinyllm-number-format}
 \suppressfloats[t]
 
@@ -246,7 +246,7 @@ embedding, đầu ra RMSNorm cuối và logits: 122 tensor S8, 211 tensor S12 v�
     \draw[arr] ($(kv.west)+(0,0.18)$) -- (1.95,-5.37) |- (aqk.east);
     \draw[arr] ($(kv.west)+(0,-0.18)$) -- (1.95,-5.73) |- (apv.east);
     \draw[arr] (ra0.west) -- (-2.0,0) |- (aadd.west);
-    \node[font=\scriptsize,align=left,anchor=west] at (0.3,-10.15) {căn hai nhánh với 8 bit phần lẻ};
+    \node[font=\scriptsize,align=left,anchor=west] at (0.3,-10.15) {đưa hai nhánh về cùng scale với 8 bit phần lẻ};
     % ---------------- FFN branch ----------------
     \node[ttl] at (7.3,0.75) {Nhánh FFN};
     \node[lbl] (rb0) at (7.3,0) {residual S16};

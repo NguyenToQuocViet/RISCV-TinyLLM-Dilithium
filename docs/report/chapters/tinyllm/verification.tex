@@ -11,9 +11,9 @@ model.
 Mức thứ hai là đo hiệu năng trong cùng mô phỏng, với mô hình DDR được hiệu chuẩn theo băng thông và
 độ
 trễ giả định ở \tabref{tab:tinyllm-assumptions}.
-Mức thứ ba là tổng hợp ngoài ngữ cảnh (out-of-context, OOC) bằng Vivado trên linh kiện của Alveo
+Mức thứ ba là tổng hợp out-of-context (OOC) bằng Vivado trên chip FPGA của Alveo
 U200,
-trước bước đặt và định tuyến.
+trước bước place and route.
 
 \FloatBarrier
 \subsubsection{Phương pháp và môi trường kiểm thử}
@@ -78,7 +78,7 @@ Từ trường lệnh, hình dạng tensor và causal mask, nó lập trước t
 chiếu từng lần ghi của RTL với tập này.
 Coverage checker báo lỗi khi một phần tử bị thiếu, bị ghi hai lần, hoặc khi một lệnh nối thêm token
 ghi vào vùng KV của phần trước đó.
-Để chắc bộ kiểm không đạt một cách dễ dãi, năm testcase được cố ý làm sai: sửa một mã Q hoặc K kỳ vọng, bỏ
+Để chắc bộ kiểm thật sự bắt được lỗi, năm testcase được cố ý làm sai: sửa một mã Q hoặc K kỳ vọng, bỏ
 một phần tử, ghi lặp một phần tử và ghi đè tiền tố.
 Mỗi testcase này chỉ được tính là đạt khi mô phỏng dừng với đúng thông báo lỗi dự kiến.
 
@@ -88,7 +88,7 @@ Verilator 5.022 là trình mô phỏng RTL duy nhất.
 Mỗi testcase gồm một testbench C++ điều khiển từng cạnh xung và một top module SystemVerilog.
 Một khung dùng chung dựng mô hình, chạy các testcase và ghi cho mỗi lượt lệnh chạy, cấu hình, mã kết thúc, SHA-256 của nguồn và dữ liệu đầu vào; nhờ vậy mọi kết quả kiểm thử đều có thể
 được chạy lại.
-Testcase PE dùng mô hình mô phỏng do AMD cung cấp cho DSP48E2, testcase RAM dùng mô hình của URAM288. Các testcase ghép và toàn lõi dùng mô hình RAMB36E2 của AMD, còn PE và URAM được thay bằng mô hình chức năng theo chu kỳ cho nhanh; hai mô hình chức năng này được đối chiếu với mô hình của AMD bằng cùng testbench.
+Testcase PE dùng mô hình mô phỏng do AMD cung cấp cho DSP48E2, testcase RAM dùng mô hình của URAM288. Các testcase tích hợp và toàn lõi dùng mô hình RAMB36E2 của AMD, còn PE và URAM được thay bằng mô hình chức năng theo chu kỳ cho nhanh; hai mô hình chức năng này được đối chiếu với mô hình của AMD bằng cùng testbench.
 Ngoài ra còn có các assertion được chèn vào RTL từ testbench, ví dụ để phát hiện tràn số ở tổng S30 trong PE.
 
 \paragraph{Mô hình DDR và DDR image}
@@ -107,15 +107,15 @@ phát hiện.
 
 Mô hình DDR nạp image và phục vụ cổng bộ nhớ của lõi với word 512 bit, tối đa 8 yêu cầu đọc và 2 yêu cầu
 ghi đang chờ.
-Mặc định, mô hình trả một từ mỗi chu kỳ; testbench có thể chặn tiếp nhận, trì hoãn phản hồi hoặc trả
+Mặc định, mô hình trả một word mỗi chu kỳ; testbench có thể chặn tiếp nhận, trì hoãn phản hồi hoặc trả
 mã
-lỗi ở một nhịp chọn trước.
-Khi đo hiệu năng, mô hình giới hạn tốc độ trả nhịp đọc theo một tỷ lệ của băng thông tối đa và đặt
-nhịp
+lỗi ở một beat chọn trước.
+Khi đo hiệu năng, mô hình giới hạn tốc độ trả beat đọc theo một tỷ lệ của băng thông tối đa và đặt
+beat
 đầu của mỗi yêu cầu sau một độ trễ cố định (\secref{sec:tinyllm-performance}).
 
 \FloatBarrier
-\subsubsection{Kiểm thử các khối và đường ghép}
+\subsubsection{Kiểm thử khối và kiểm thử tích hợp}
 \label{sec:tinyllm-block-tests}
 \suppressfloats[t]
 
@@ -123,20 +123,20 @@ Các khối được kiểm riêng trước, rồi được ghép dần với DM
 toán
 hoàn chỉnh.
 \tabref{tab:tinyllm-block-tests} tóm tắt phạm vi.
-Trừ các phép tính nền dùng oracle riêng, mọi giá trị đều được so với golden model trên DDR image thật
+Trừ các phép tính cơ bản dùng oracle riêng, mọi giá trị đều được so với golden model trên DDR image thật
 của
 SmolLM2-135M.
 
 \begin{table}[!htb]
   \centering
-  \caption{Kiểm thử các khối và đường ghép bằng mô phỏng Verilator.}
+  \caption{Kiểm thử khối và kiểm thử tích hợp bằng mô phỏng Verilator.}
   \label{tab:tinyllm-block-tests}
   \small
   \begin{tabularx}{\linewidth}{@{}L{3.4cm} Y@{}}
     \toprule
     Khối hoặc đường & Nội dung đã kiểm \\
     \midrule
-    Phép tính nền & RNE, bão hòa và requant: 360.472 kết quả khớp từng bit, gồm mọi mã S8 với mọi số dịch 7
+    Phép tính cơ bản & RNE, bão hòa và requant: 360.472 kết quả khớp từng bit, gồm mọi mã S8 với mọi số dịch 7
       bit, bão hòa S8, S12, S16, độ trễ pipeline từ 0 đến 3 tầng, reset và hủy \\
     PE & Mô hình DSP48E2 của AMD với năm tổ hợp của \sig{acc}, \sig{first}, \sig{cap}, 63 lần dịch drain;
       assertion bắt tràn S30 \\
@@ -162,9 +162,9 @@ SmolLM2-135M.
   \end{tabularx}
 \end{table}
 
-\paragraph{Phép tính nền, PE và bộ nhớ}
+\paragraph{Phép tính cơ bản, PE và bộ nhớ}
 
-Các khối nền được kiểm với oracle viết riêng trong testbench, chưa cần golden model.
+Các phép tính cơ bản được kiểm với oracle viết riêng trong testbench, chưa cần golden model.
 Testcase PE dùng chính mô hình DSP48E2 của AMD để kiểm cấu hình thanh ghi và OPMODE mà mảng dựa vào, gồm
 việc
 nạp tích đầu của tile mới mà không mất chu kỳ xóa và việc chép tổng sang thanh ghi drain đúng cạnh.
@@ -178,7 +178,7 @@ các bộ đệm thật.
 Testbench so địa chỉ và dữ liệu của mọi yêu cầu đọc trong cả lượt với chuỗi suy ra từ bảng mô tả.
 Một lượt decode đọc đúng 136.028.800 byte khi dùng lại mô hình đã nạp và 136.090.240 byte khi nạp
 lại.
-Lỗi phản hồi được tiêm vào lúc đọc bảng, lúc nạp khối toàn cục, giữa lượt và lúc ghi logits, kể cả
+Testbench tạo lỗi phản hồi (fault injection) lúc đọc bảng, lúc nạp khối toàn cục, giữa lượt và lúc ghi logits, kể cả
 khi
 nhiều lỗi đến cùng lúc.
 Các bộ đếm hiệu năng được so với một bản đếm độc lập theo từng cạnh xung trong testbench.
@@ -187,7 +187,7 @@ Các bộ đếm hiệu năng được so với một bản đếm độc lập 
 
 Matmul engine được 
 ghép với DMA, bộ nhớ và đường hậu xử lý.
-Ở mức ghép này, testbench tự phát descriptor, tức là làm thay phần việc của scheduler, để chạy riêng
+Ở mức tích hợp này, testbench tự phát descriptor, tức là làm thay phần việc của scheduler, để chạy riêng
 từng nhánh tính toán: Linear tới KV cache, embedding và RMSNorm, RoPE, attention, residual và FFN, LM
 head và argmax.
 Sau mỗi nhánh, testbench so mã của mọi tensor trung gian với golden model.
@@ -205,7 +205,7 @@ Các testcase chặn và hủy kiểm rằng lõi vẫn đúng khi luồng dữ 
   \item khi lệnh bị hủy ngay sau lúc RoPE quay xong một chiều, KV cache vẫn giữ đúng 62 token đã có;
   \item QK của token kế được đưa vào mảng trong lúc PV của token trước còn chờ ghi, tức hai phép chạy
     chồng lên nhau mà kết quả vẫn khớp;
-  \item sau một lỗi ghi logits, DMA thu hồi các đoạn ghi đã cam kết, rồi testbench chạy lại đường ghép
+  \item sau một lỗi ghi logits, DMA thu hồi các đoạn ghi còn dang dở, rồi testbench chạy lại các khối đã ghép
     trên cùng mô phỏng mà không reset, và kết quả vẫn khớp golden model.
 \end{itemize}
 
@@ -218,7 +218,7 @@ Các testcase chặn và hủy kiểm rằng lõi vẫn đúng khi luồng dữ 
 Nó gửi lệnh và token qua các cổng của lõi, phục vụ cổng bộ nhớ bằng mô hình DDR và nhận token ra.
 Scheduler thật điều khiển cả 30 layer.
 Sau mỗi lệnh, testbench đọc lại toàn bộ KV cache hợp lệ và so với golden; trong lượt, nó so mã của
-các tensor trung gian trong từng layer như ở mức đường ghép.
+các tensor trung gian trong từng layer như ở mức kiểm thử tích hợp.
 
 \paragraph{Prefill và decode qua 30 layer}
 
@@ -260,7 +260,7 @@ Chương trình demo tokenize prompt trên máy tính, gửi một lệnh prefil
 mã
 token trả về thành văn bản.
 Số chu kỳ của token đầu tiên gồm cả việc nạp bảng mô tả mô hình và prefill prompt.
-Demo dùng mô hình DDR mặc định trả một từ mỗi chu kỳ, nên số chu kỳ trong hình không phải số đo hiệu
+Demo dùng mô hình DDR mặc định trả một word mỗi chu kỳ, nên số chu kỳ trong hình không phải số đo hiệu
 năng.
 
 \begin{figure}[!htb]
@@ -289,7 +289,7 @@ Sáu tình huống lỗi được kiểm, mỗi tình huống cùng lệnh phụ
 (\tabref{tab:tinyllm-faults}).
 Với mỗi lỗi xảy ra trong lượt, testbench kiểm từ cạnh phát hiện lỗi tới khi lõi vào trạng thái lỗi:
 DMA
-phải hoàn tất mọi giao dịch đã cam kết, và bốn trường lỗi phải đúng.
+phải hoàn tất mọi giao dịch còn dang dở, và bốn trường lỗi phải đúng.
 Lượt phục hồi phải khớp golden từng bit và giữ phần KV cache còn hợp lệ.
 
 \begin{table}[!htb]
@@ -332,10 +332,10 @@ Băng thông và độ trễ DDR được mô phỏng bằng bốn cấu hình p
 \tabref{tab:tinyllm-assumptions}: 70\% đỉnh với độ trễ 300 chu kỳ (1~$\mu$s), 85\% đỉnh với 150 chu
 kỳ, 90\% đỉnh với 30 chu kỳ và 90\% đỉnh với 300 chu kỳ.
 Cấu hình 85\% với 150 chu kỳ nằm giữa khoảng giả định và được dùng làm \emph{cấu hình điển hình}.
-Mô hình chỉ nhận một yêu cầu đọc khi xếp được mọi nhịp của nó đúng thứ tự, với nhịp đầu đúng độ trễ.
-Với một nguồn đọc liên tục các yêu cầu 4~KiB, mô hình trả đúng 7.000, 8.500, 9.000 và 9.000 nhịp
+Mô hình chỉ nhận một yêu cầu đọc khi xếp được mọi beat của nó đúng thứ tự, với beat đầu đúng độ trễ.
+Với một nguồn đọc liên tục các yêu cầu 4~KiB, mô hình trả đúng 7.000, 8.500, 9.000 và 9.000 beat
 trong
-cửa sổ 10.000 chu kỳ, và mọi yêu cầu có độ trễ nhịp đầu đúng cấu hình.
+cửa sổ 10.000 chu kỳ, và mọi yêu cầu có độ trễ beat đầu đúng cấu hình.
 
 \paragraph{Thời gian decode}
 
@@ -372,7 +372,7 @@ gian tối
 thiểu; số chu kỳ đo được chỉ vượt con số này 117--387 chu kỳ, dưới 0,02\%.
 Phần vượt tăng theo độ trễ của cấu hình, xấp xỉ độ trễ cộng thêm khoảng 90 chu kỳ, nên chủ yếu là
 thời gian
-chờ nhịp đầu ở đầu lượt.
+chờ beat đầu ở đầu lượt.
 Hai bộ đếm giải thích kết quả này.
 Bộ đệm trọng số không bao giờ đầy tới mức DMA phải ngừng phát yêu cầu, với mức giữ cao nhất 6--8
 trong 16
@@ -408,8 +408,8 @@ kỳ vì kênh ghi chạy song song với luồng đọc.
 
 \paragraph{Thiết lập}
 
-Toàn bộ lõi được tổng hợp OOC bằng Vivado 2023.2 cho linh kiện của Alveo U200
-(\nolinkurl{xcu200-fsgd2104-2-e}), vì giấy phép Vivado hiện có chưa cho phép tổng hợp cho XCVU9P của
+Toàn bộ lõi được tổng hợp OOC bằng Vivado 2023.2 cho chip FPGA của Alveo U200
+(\nolinkurl{xcu200-fsgd2104-2-e}), vì license Vivado hiện có chưa cho phép tổng hợp cho XCVU9P của
 VCU118.
 Ràng buộc chỉ gồm xung nhịp 300~MHz trên cổng \sig{clk}; danh sách nguồn và tham số giống bản đã mô
 phỏng.
@@ -436,7 +436,7 @@ Về LUT, phần vận chuyển và lưu trữ chiếm 63.681, trong đó riêng
   \small
   \begin{tabularx}{\linewidth}{@{}Y r r r r@{}}
     \toprule
-    Tài nguyên & Sử dụng & Ngân sách một SLR & Tỷ lệ ngân sách & Tỷ lệ cả linh kiện \\
+    Tài nguyên & Sử dụng & Ngân sách một SLR & Tỷ lệ ngân sách & Tỷ lệ cả chip \\
     \midrule
     DSP48E2 & 661 & $\approx$ 2.280 & 29,0\% & 9,7\% \\
     URAM288 & \textbf{282} & $\approx$ 320 & \textbf{88,1\%} & 29,4\% \\
@@ -466,10 +466,10 @@ Các bộ nhớ còn lại, gồm bộ đệm hệ số, bảng toàn cục, b�
 đúng
 loại và số khối dự tính; các bộ đệm nhỏ dùng LUTRAM.
 
-Khi để Vivado tự suy diễn từ RTL mô tả hành vi, mỗi PE ban đầu được ánh xạ thành hai DSP48E2, và RAM
+Khi để Vivado tự infer từ RTL mức behavioral, mỗi PE ban đầu được ánh xạ thành hai DSP48E2, và RAM
 ghi
 theo byte bị ánh xạ thành tám BRAM thay vì một URAM.
-Vì vậy, PE và vỏ URAM được viết bằng primitive của AMD để đạt đúng cấu hình đã đặc tả, và hai khối
+Vì vậy, PE và wrapper URAM được viết bằng primitive của AMD để đạt đúng cấu hình đã đặc tả, và hai khối
 này
 được kiểm chức năng bằng mô hình tương ứng của AMD trong Verilator.
 
@@ -483,23 +483,23 @@ này
 \end{figure}
 
 Sau tổng hợp, lõi chưa đạt 300~MHz (\figref{fig:tinyllm-timing}).
-Với setup, WNS bằng $-9{,}435$~ns, TNS bằng $-298.615{,}625$~ns, và 159.261 trong 328.393 điểm cuối
+Với setup, WNS bằng $-9{,}435$~ns, TNS bằng $-298.615{,}625$~ns, và 159.261 trong 328.393 endpoint
 vi
 phạm.
-Đường xấu nhất đi từ bộ đếm chỉ số của bộ tách từ trong DMA, qua logic kiểm tra bảng mô tả mô hình,
+Đường xấu nhất đi từ bộ đếm chỉ số của bộ tách word trong DMA, qua logic kiểm tra bảng mô tả mô hình,
 tới
 cổng dữ liệu ghi của bộ đệm activation.
-Đường này có 48 tầng logic với độ trễ 12,471~ns, trong đó 8,857~ns là trễ dây ước tính.
-Hold đạt với WHS $+0{,}045$~ns và không có điểm cuối vi phạm.
+Đường này có 48 tầng logic với độ trễ 12,471~ns, trong đó 8,857~ns là net delay ước tính.
+Hold đạt với WHS $+0{,}045$~ns và không có endpoint vi phạm.
 
 Kết quả tổng hợp riêng từng khối (\tabref{tab:tinyllm-block-timing}) cho thấy các đường tính toán
 chính,
 gồm mảng OS-G và đường hậu xử lý chung, đạt 300~MHz khi đứng riêng, còn RMSNorm và RoPE thiếu khoảng
 1,6~ns.
-Slack sau tổng hợp OOC chỉ dùng để chẩn đoán: nó dựa trên trễ dây ước tính và chưa có ràng buộc vào
+Slack sau tổng hợp OOC chỉ dùng để chẩn đoán: nó dựa trên net delay ước tính và chưa có ràng buộc vào
 ra ở
 biên lõi.
-Timing ở 300~MHz chỉ được kết luận sau khi đặt và định tuyến toàn thiết kế trên VCU118, bước chưa
+Timing ở 300~MHz chỉ được kết luận sau khi place and route toàn thiết kế trên VCU118, bước chưa
 thực
 hiện.
 
@@ -541,16 +541,16 @@ hiện.
     \midrule
     Quy tắc số học & Golden model đối chiếu runtime tham chiếu & Khớp từng bit ở 453 tensor trung gian trong 7 lượt prefill và
       decode; chất lượng đạt ngưỡng trên selection và heldout \\
-    Khối và đường ghép & Verilator 5.022; mô hình AMD hoặc mô hình chức năng; testbench phát descriptor & Khớp golden
+    Khối và tích hợp khối & Verilator 5.022; mô hình AMD hoặc mô hình chức năng; testbench phát descriptor & Khớp golden
       hoặc oracle từng bit ở mọi tensor trung gian của từng nhánh; hành vi handshake, giữ chỗ, hủy và lỗi theo đặc tả \\
     Toàn lõi, chức năng & Verilator; cổng lõi, 30 layer, cổng DDR 512 bit, mô hình DDR có chặn và lỗi & Prefill, decode,
       nối lệnh, context 512, vòng sinh token, sáu tình huống lỗi và phục hồi đều khớp golden \\
     Toàn lõi, hiệu năng & Verilator; mô hình DDR hiệu chuẩn theo bốn cấu hình & Decode 7,87--10,12~ms/token, sát
       giới hạn băng thông DDR; prefill 512 token 347,2~ms \\
-    Tổng hợp & Vivado 2023.2, OOC trên U200, trước đặt và định tuyến & Ánh xạ đúng DSP, BRAM, URAM; tài nguyên trong
+    Tổng hợp & Vivado 2023.2, OOC trên U200, trước place and route & Ánh xạ đúng DSP, BRAM, URAM; tài nguyên trong
       ngân sách một SLR; setup chưa đạt 300~MHz \\
-    Chưa thực hiện & --- & Wrapper và tích hợp SoC; đặt và định tuyến, timing và bitstream trên VCU118; chạy trên
-      bo mạch; đo điện năng \\
+    Chưa thực hiện & --- & Wrapper và tích hợp SoC; place and route, timing và bitstream trên VCU118; chạy trên
+      bo mạch; đo công suất \\
     \bottomrule
   \end{tabularx}
 \end{table}
