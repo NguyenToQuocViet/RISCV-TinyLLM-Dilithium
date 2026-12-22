@@ -66,7 +66,7 @@ module core_run_tb (
     input logic [9:0] seed_previous,
     input string seed_directory,
     output logic emb_fire, norm_fire, copy_fire, mm_fire, emb_done, norm_done,
-    output logic attn_end, layer_end, kill, dma_done, arg_done, half_free, mm_offer, norm_offer,
+    output logic attn_end, layer_end, fault_detect, kill, dma_done, arg_done, half_free, mm_offer, norm_offer,
     output logic [4:0] layer, half_free_layer, copy_layer,
     output logic [3:0] op, command_state,
     output tinyllm_pkg::mm_desc_t mm,
@@ -255,6 +255,7 @@ module core_run_tb (
     assign norm_done = dut.norm_done;
     assign attn_end = dut.attn_end;
     assign layer_end = dut.layer_end;
+    assign fault_detect = dut.transport.command_control.detected;
     assign kill = dut.compute_rsp.kill;
     assign dma_done = dut.transport.dma_done;
     assign arg_done = dut.compute_req.arg_done;

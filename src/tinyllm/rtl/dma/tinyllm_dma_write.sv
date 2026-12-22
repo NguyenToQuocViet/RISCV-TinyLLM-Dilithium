@@ -1,10 +1,10 @@
 module tinyllm_dma_write #(
     parameter int MEM_DW = 512, MEM_AW = 31, WR_OUTSTANDING = 2,
-    localparam int MEM_LEN_W = $clog2(32768/MEM_DW)
+    localparam int MEM_LEN_W = $clog2(32768/MEM_DW), SPAN_W = tinyllm_pkg::SPAN_W
 ) (
-    input logic clk, rst_n, start_valid, start_logits, kill, draining,
+    input logic clk, rst_n, cmd_fire, start_valid, start_logits, halt,
     input logic [MEM_AW-1:0] start_logits_addr,
-    input logic [8:0] lm_rounds,
+    input logic [SPAN_W-1:0] lm_rounds,
     input logic log_full, log_full_slot,
     output logic [1:0] log_occupied,
     output logic log_slot,
@@ -22,28 +22,30 @@ module tinyllm_dma_write #(
     input logic mem_wr_resp_valid,
     output logic mem_wr_resp_ready,
     input logic [1:0] mem_wr_resp_err,
-    output logic wr_fire, wr_fault, quiet_after, issued_all,
+    output logic wr_fire, wr_fault, quiet, issued_all,
     output logic [MEM_AW-1:0] wr_addr
 );
     localparam int BEAT_BYTES = MEM_DW/8;
     localparam int PTR_W = WR_OUTSTANDING == 1 ? 1 : $clog2(WR_OUTSTANDING);
     localparam int COUNT_W = $clog2(WR_OUTSTANDING + 1);
     localparam int ALIGN = $clog2(BEAT_BYTES);
+    localparam int ROUND_BYTES = tinyllm_pkg::ARR_GROUPS * tinyllm_pkg::ARR_COLS;
     localparam int SUB_W = MEM_DW == 512 ? 1 : $clog2(512/MEM_DW);
 
     logic enabled;
-    logic [8:0] round;
+    logic [SPAN_W-1:0] round;
     logic [MEM_AW-1:0] next_addr, addr_queue[WR_OUTSTANDING];
     logic [7:0] byte_pos, last_byte, segment_bytes;
     logic [12:0] page_left;
     logic [PTR_W-1:0] head, tail;
-    logic [COUNT_W-1:0] count, count_next;
+    logic [COUNT_W-1:0] count;
     logic [SUB_W-1:0] subword;
     logic select_req, addr_fire, data_end, resp_fire, round_last;
 
     assign page_left = 13'd4096 - {1'b0,next_addr[11:0]};
-    assign segment_bytes = page_left < 13'd192 - 13'(byte_pos) ? 8'(page_left) : 8'd192 - byte_pos;
-    assign select_req = rst_n && !kill && !draining && enabled && round < lm_rounds
+    assign segment_bytes = page_left < 13'(ROUND_BYTES) - 13'(byte_pos)
+                          ? 8'(page_left) : 8'(ROUND_BYTES) - byte_pos;
+    assign select_req = rst_n && !halt && !issued_all
         && log_occupied[round[0]] && !mem_wr_req_valid && !mem_wr_valid
         && count < COUNT_W'(WR_OUTSTANDING);
 
@@ -55,17 +57,15 @@ module tinyllm_dma_write #(
     assign addr_fire = mem_wr_req_valid && mem_wr_req_ready;
     assign wr_fire = mem_wr_valid && mem_wr_ready && rst_n;
     assign data_end = wr_fire && mem_wr_last;
-    assign round_last = wr_fire && byte_pos == 8'(192 - BEAT_BYTES);
-    assign log_free = round_last && !kill && !draining;
+    assign round_last = wr_fire && byte_pos == 8'(ROUND_BYTES - BEAT_BYTES);
+    assign log_free = round_last && !halt;
     assign log_free_slot = log_slot;
     assign mem_wr_resp_ready = rst_n;
     assign resp_fire = mem_wr_resp_valid && mem_wr_resp_ready;
     assign wr_fault = resp_fire && mem_wr_resp_err != 0;
     assign wr_addr = addr_queue[head];
-    assign count_next = count + COUNT_W'(select_req) - COUNT_W'(resp_fire);
-    assign quiet_after = count_next == 0 && (!mem_wr_req_valid || addr_fire)
-                                        && (!mem_wr_valid || data_end);
-    assign issued_all = !enabled || round == lm_rounds || (round == lm_rounds - 9'd1 && round_last);
+    assign quiet = count == 0 && !mem_wr_req_valid && !mem_wr_valid;
+    assign issued_all = !enabled || round == lm_rounds;
 
     always_ff @(posedge clk) begin
         if (!rst_n) begin
@@ -79,14 +79,14 @@ module tinyllm_dma_write #(
             mem_wr_req_valid <= 1'b0;
             mem_wr_valid <= 1'b0;
         end else begin
-            count <= count_next;
+            count <= count + COUNT_W'(select_req) - COUNT_W'(resp_fire);
+            if (cmd_fire) next_addr <= start_logits_addr;
             if (start_valid) begin
                 enabled <= start_logits;
-                next_addr <= start_logits_addr;
                 round <= '0;
                 byte_pos <= '0;
                 log_occupied <= '0;
-            end else if (kill || draining) begin
+            end else if (halt) begin
                 log_occupied <= '0;
                 if (mem_wr_valid && !data_end) log_occupied[log_slot] <= 1'b1;
             end else begin

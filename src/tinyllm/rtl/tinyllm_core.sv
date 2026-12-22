@@ -6,22 +6,24 @@ module tinyllm_core #(
     parameter int DMA_STAGE_WORDS = tinyllm_pkg::DMA_STAGE_WORDS,
     parameter int A_TREE_LAT = tinyllm_pkg::A_TREE_LAT,
     parameter int DRN_FIFO_DEPTH = tinyllm_pkg::DRN_FIFO_DEPTH,
-    localparam int MEM_LEN_W = $clog2(32768 / MEM_DW)
+    localparam int MEM_LEN_W = $clog2(32768 / MEM_DW),
+    localparam int COUNT_W = tinyllm_pkg::COUNT_W, ID_W = tinyllm_pkg::ID_W,
+    localparam int LAYER_W = tinyllm_pkg::LAYER_W, PERF_W = tinyllm_pkg::PERF_W
 ) (
     input  logic cmd_valid,
     output logic cmd_ready,
     input  logic cmd_load_desc,
     input  logic [MEM_AW-1:0] cmd_model_addr,
-    input  logic [9:0] cmd_l_prev,
-    input  logic [9:0] cmd_t,
+    input  logic [COUNT_W-1:0] cmd_l_prev,
+    input  logic [COUNT_W-1:0] cmd_t,
     input  logic cmd_logits_en,
     input  logic [MEM_AW-1:0] cmd_logits_addr,
     input  logic tok_in_valid,
     output logic tok_in_ready,
-    input  logic [15:0] tok_in_id,
+    input  logic [ID_W-1:0] tok_in_id,
     output logic tok_out_valid,
     input  logic tok_out_ready,
-    output logic [15:0] tok_out_id,
+    output logic [ID_W-1:0] tok_out_id,
     output logic mem_rd_req_valid,
     input  logic mem_rd_req_ready,
     output logic [MEM_AW-1:0] mem_rd_req_addr,
@@ -46,13 +48,13 @@ module tinyllm_core #(
     output logic st_done,
     output logic st_err,
     output logic [2:0] st_err_code,
-    output logic [4:0] st_err_layer,
+    output logic [LAYER_W-1:0] st_err_layer,
     output logic [3:0] st_err_op,
     output logic [MEM_AW-1:0] st_err_addr,
-    output logic [9:0] st_cache_len,
+    output logic [COUNT_W-1:0] st_cache_len,
     input  logic err_clr,
     input  logic perf_req,
-    input  logic [8:0] perf_index,
+    input  logic [PERF_W-1:0] perf_index,
     output logic perf_valid,
     output logic [31:0] perf_data,
     output logic perf_overflow,
@@ -62,7 +64,7 @@ module tinyllm_core #(
     import tinyllm_pkg::*;
     compute_req_t compute_req;
     compute_rsp_t compute_rsp;
-    logic [4:0] run_layer, copy_layer;
+    logic [LAYER_W-1:0] run_layer, copy_layer;
     op_t run_op;
     mm_desc_t mm;
     norm_desc_t norm;

@@ -279,6 +279,19 @@ module transport_tb #(
             end
         end
     end
+    // DR-05-36/42, DR-08-41/42. A fault never meets a completion, and between the
+    // fault and ERROR the core selects no request and moves no token.
+    always_ff @(posedge clk) begin
+        if (rst_n) begin
+            assert (!dut.dma_done || !(dut.rd_fault || dut.wr_fault));
+            if (dut.halt) begin
+                assert (dut.dma.select_req == 0 && !dut.dma.writer.select_req);
+                assert (!tok_in_ready && !tok_out_valid && !st_done && !dut.dma_done && !dut.id_ready);
+            end
+            if (dut.draining)
+                assert (!dut.command_control.arg_seen && !dut.command_control.dma_seen);
+        end
+    end
     assign observe_model_ok = compute_rsp.model_ok;
     assign observe_start_logits = compute_rsp.start_logits;
     assign observe_start_prev = compute_rsp.start_prev;

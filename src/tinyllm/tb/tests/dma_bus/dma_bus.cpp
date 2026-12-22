@@ -230,6 +230,7 @@ int main() {
         Clock<Vdma_bus_tb> c;
         auto& p=c.dut;
         p.rst_n=0;
+        c.settle();
         c.rising();
         p.rst_n=1;
         c.settle();

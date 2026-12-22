@@ -376,14 +376,10 @@ private:
                   bus.write_addresses.size()+unsigned(d.mem_wr_req_valid && d.mem_wr_req_ready) <=
                     writes_at_fault+expect_late_write, "new request selected during drain");
         }
-        if (d.kill) {
-            check(fault && !detected_edge && !d.layer_end && !d.attn_end &&
-                  !d.write_fire && !d.kv_wr_valid && !d.dma_write_internal, "unexpected commit on kill");
+        if (d.fault_detect) {
+            // The error registers take the address and the operation on this edge.
+            check(fault && !detected_edge,"unexpected fault");
             detected_edge=clock.edge;
-            reads_at_fault=bus.reads.size();
-            writes_at_fault=bus.write_addresses.size();
-            expect_late_read=d.mem_rd_req_valid;
-            expect_late_write=d.mem_wr_req_valid;
             if (stage_fault==Fault::global || stage_fault==Fault::read)
                 err_addr=bus.pending.front().req.addr;
             if (stage_fault==Fault::write) err_addr=bus.write_addresses.at(bus.replies).addr;
@@ -395,7 +391,15 @@ private:
                 err_op=std::min(last_accepted_mm+1,int(V));
                 check(d.op==err_op,"fault does not coincide with expected trio step");
             }
-            std::cout<<"kill edge="<<detected_edge<<" reads_pending="<<bus.pending.size()
+        }
+        if (d.kill) {
+            check(clock.edge==detected_edge+2 && !d.layer_end && !d.attn_end &&
+                  !d.write_fire && !d.kv_wr_valid && !d.dma_write_internal, "unexpected commit on kill");
+            reads_at_fault=bus.reads.size();
+            writes_at_fault=bus.write_addresses.size();
+            expect_late_read=d.mem_rd_req_valid;
+            expect_late_write=d.mem_wr_req_valid;
+            std::cout<<"kill edge="<<clock.edge<<" reads_pending="<<bus.pending.size()
                      <<" writes_pending="<<bus.write_addresses.size()-bus.replies;
             for (const auto& read:bus.pending)
                 std::cout<<" read="<<read.req<<" next_beat="<<read.beat;
@@ -453,15 +457,18 @@ private:
                 throw std::runtime_error("core error " + std::to_string(d.st_err_code) +
                     " layer " + std::to_string(d.st_err_layer) + " op " + std::to_string(d.st_err_op));
             trace.sample(d);
-            if (!stage6 && d.kill) {
-                check(fault && !saw_kill && !read_requests.empty(),"unexpected kill");
-                saw_kill=true;
+            if (!stage6 && d.fault_detect) {
+                check(fault && inject && !read_requests.empty(),"unexpected fault");
                 inject=false;
                 // The fault is scheduled during the first attention norm, before Q.
                 check(d.command_state==4 && !next_mm && !layers,"unexpected injection phase");
                 err_layer=0;
                 err_op=N_ATTN;
                 err_addr=read_requests.front();
+            }
+            if (!stage6 && d.kill) {
+                check(fault && !inject && !saw_kill,"unexpected kill");
+                saw_kill=true;
                 check(!d.layer_end && !d.attn_end && !d.arg_done && !d.tok_out_valid,
                       "commit on kill");
             }
@@ -583,15 +590,18 @@ private:
 
     void verify_perf() {
         uint64_t sum=0;
+        // Reads are pipelined: the response follows its request by two edges.
+        d.perf_req=1;
+        d.perf_index=0;
+        tick();
         for (int idx=0;idx<512;++idx) {
-            d.perf_req=1;
-            d.perf_index=idx;
+            d.perf_req=idx<511;
+            d.perf_index=idx+1;
             tick();
             check(d.perf_valid && !d.perf_overflow,"counter response timing or overflow");
             check(d.perf_data==trace.counters[idx],"perf mismatch at index "+std::to_string(idx));
             if (idx>=15) sum+=d.perf_data;
         }
-        d.perf_req=0;
         check(sum==trace.counters[0],"phase partition");
     }
 
@@ -823,7 +833,8 @@ public:
             check(d.tok_out_valid && d.tok_out_id==token && d.st_cache_len==prev && !d.st_done,
                   "token changed under backpressure");
         }
-        check(dmas==1 && args==1 && (!logits || dma_edge==final_reply) && ddr.idle(),
+        // dma_done comes from registers, one edge after the last response.
+        check(dmas==1 && args==1 && (!logits || dma_edge==final_reply+1) && ddr.idle(),
               "DMA or argmax completion");
         check(norms==61 && copies==30 && next_mm==expected.size() && layers==30 &&
               attns==30 && frees==30 && emb_pulses==1 && contexts==29*n+1,
@@ -1001,6 +1012,7 @@ public:
     void finish_fault(int code, int layer, int op, int cache, bool model, bool clear_early=false) {
         until([&]{return detected_edge!=0;},6000000,"fault injection timeout");
         if (clear_early) {
+            until([&]{return d.command_state==7;},3,"drain did not start");
             check(d.command_state==7 && !ddr.idle(),"early clear needs live DMA");
             d.err_clr=1;
             tick();

@@ -7,7 +7,7 @@ def bus(out, _artifact):
         name = f"dma-bus-{width}"
         base = "tb/tests/dma_bus"
         result[name] = simulate(name, f"{base}/dma_bus_tb.sv", f"{base}/dma_bus.cpp", [], out,
-                                match="PASS DMA bus", sources=["rtl/dma/tinyllm_dma_read.sv",
+                                match="PASS DMA bus", sources=["rtl/tinyllm_pkg.sv", "rtl/dma/tinyllm_dma_read.sv",
                                                                "rtl/dma/tinyllm_dma_write.sv"],
                                 verilator_args=(f"-GMEM_DW={width}",
                                                 f"-GRD_OUTSTANDING={outstanding}",

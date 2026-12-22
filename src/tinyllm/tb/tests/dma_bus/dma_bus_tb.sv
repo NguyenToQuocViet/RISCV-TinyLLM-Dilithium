@@ -2,7 +2,7 @@ module dma_bus_tb #(
     parameter int MEM_DW=128, RD_OUTSTANDING=1, WR_OUTSTANDING=1,
     localparam int MEM_AW=31, MEM_LEN_W=$clog2(32768/MEM_DW)
 ) (
-    input logic clk, rst_n, kill, draining,
+    input logic clk, rst_n, kill, halt,
     output logic [7:0] bus_bytes, rd_limit, wr_limit,
     input logic [4:0] eligible,
     input logic [4:0][MEM_AW-1:0] req_addr,
@@ -56,13 +56,13 @@ module dma_bus_tb #(
     assign bus_bytes = 8'(MEM_DW/8);
     assign rd_limit = 8'(RD_OUTSTANDING);
     assign wr_limit = 8'(WR_OUTSTANDING);
-    assign stage_pop = reader.stage_pop;
+    assign stage_pop = reader.stage_release;
     tinyllm_dma_read #(.MEM_DW(MEM_DW), .MEM_AW(MEM_AW), .RD_OUTSTANDING(RD_OUTSTANDING)) reader (
-        .clk, .rst_n, .kill, .draining, .eligible, .req_addr, .req_bytes, .req_offset, .req_bank, .req_narrow,
+        .clk, .rst_n, .kill, .halt, .eligible, .req_addr, .req_bytes, .req_offset, .req_bank, .req_narrow,
         .select_req, .w_full(), .w_wait_space(1'b0),
         .mem_rd_req_valid, .mem_rd_req_ready, .mem_rd_req_addr, .mem_rd_req_len,
         .mem_rd_valid, .mem_rd_last, .mem_rd_data, .mem_rd_err, .mem_rd_ready,
-        .rd_fire(), .rd_pending(), .rd_fault, .rd_addr, .quiet_after(rd_quiet),
+        .rd_fire(), .rd_pending(), .rd_fault, .rd_addr, .quiet(rd_quiet),
         .word_valid, .word_flow, .word_bank, .word_pos, .word_data,
         .narrow_valid, .narrow_flow, .narrow_bank, .narrow_index, .narrow_data
     );
@@ -73,11 +73,11 @@ module dma_bus_tb #(
                                      13'(reader.head.len)))) else $fatal(1, "Read response burst framing");
 
     tinyllm_dma_write #(.MEM_DW(MEM_DW), .MEM_AW(MEM_AW), .WR_OUTSTANDING(WR_OUTSTANDING)) writer (
-        .clk, .rst_n, .start_valid, .start_logits, .kill, .draining, .start_logits_addr, .lm_rounds(9'd256),
+        .clk, .rst_n, .start_valid, .start_logits, .cmd_fire(start_valid), .halt, .start_logits_addr, .lm_rounds(9'd256),
         .log_full, .log_full_slot, .log_occupied, .log_slot, .log_word, .log_data, .log_free, .log_free_slot,
         .mem_wr_req_valid, .mem_wr_req_ready, .mem_wr_req_addr, .mem_wr_req_len,
         .mem_wr_valid, .mem_wr_ready, .mem_wr_data, .mem_wr_last,
         .mem_wr_resp_valid, .mem_wr_resp_ready, .mem_wr_resp_err,
-        .wr_fire(), .wr_fault, .wr_addr, .quiet_after(wr_quiet), .issued_all
+        .wr_fire(), .wr_fault, .wr_addr, .quiet(wr_quiet), .issued_all
     );
 endmodule

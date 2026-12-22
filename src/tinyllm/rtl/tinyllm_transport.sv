@@ -4,22 +4,24 @@ module tinyllm_transport #(
     parameter int RD_OUTSTANDING = tinyllm_pkg::RD_OUTSTANDING,
     parameter int WR_OUTSTANDING = tinyllm_pkg::WR_OUTSTANDING,
     parameter int DMA_STAGE_WORDS = tinyllm_pkg::DMA_STAGE_WORDS,
-    localparam int MEM_LEN_W = $clog2(32768 / MEM_DW)
+    localparam int MEM_LEN_W = $clog2(32768 / MEM_DW),
+    localparam int COUNT_W = tinyllm_pkg::COUNT_W, ID_W = tinyllm_pkg::ID_W,
+    localparam int LAYER_W = tinyllm_pkg::LAYER_W, PERF_W = tinyllm_pkg::PERF_W
 ) (
     input  logic cmd_valid,
     output logic cmd_ready,
     input  logic cmd_load_desc,
     input  logic [MEM_AW-1:0] cmd_model_addr,
-    input  logic [9:0] cmd_l_prev,
-    input  logic [9:0] cmd_t,
+    input  logic [COUNT_W-1:0] cmd_l_prev,
+    input  logic [COUNT_W-1:0] cmd_t,
     input  logic cmd_logits_en,
     input  logic [MEM_AW-1:0] cmd_logits_addr,
     input  logic tok_in_valid,
     output logic tok_in_ready,
-    input  logic [15:0] tok_in_id,
+    input  logic [ID_W-1:0] tok_in_id,
     output logic tok_out_valid,
     input  logic tok_out_ready,
-    output logic [15:0] tok_out_id,
+    output logic [ID_W-1:0] tok_out_id,
     output logic mem_rd_req_valid,
     input  logic mem_rd_req_ready,
     output logic [MEM_AW-1:0] mem_rd_req_addr,
@@ -44,13 +46,13 @@ module tinyllm_transport #(
     output logic st_done,
     output logic st_err,
     output logic [2:0] st_err_code,
-    output logic [4:0] st_err_layer,
+    output logic [LAYER_W-1:0] st_err_layer,
     output logic [3:0] st_err_op,
     output logic [MEM_AW-1:0] st_err_addr,
-    output logic [9:0] st_cache_len,
+    output logic [COUNT_W-1:0] st_cache_len,
     input  logic err_clr,
     input  logic perf_req,
-    input  logic [8:0] perf_index,
+    input  logic [PERF_W-1:0] perf_index,
     output logic perf_valid,
     output logic [31:0] perf_data,
     output logic perf_overflow,
@@ -59,39 +61,43 @@ module tinyllm_transport #(
     input tinyllm_pkg::compute_req_t compute_req,
     output tinyllm_pkg::compute_rsp_t compute_rsp
 );
-    logic draining, desc_ok, desc_bad, desc_valid;
+    localparam int GROUPS = tinyllm_pkg::ARR_GROUPS;
+    localparam int POS_W = $clog2(tinyllm_pkg::PREFETCH_BYTES / 64 / GROUPS);
+    logic cmd_fire, start_load, halt, draining, desc_ok, desc_bad, desc_valid;
     logic [31:0] desc_data;
     logic [3:0][MEM_AW-1:0] root_addr;
     logic lookup_valid, page_valid;
-    logic [7:0] lookup_u;
+    logic [LAYER_W+2:0] lookup_u;
     logic [MEM_AW-1:0] page_addr, rd_addr, wr_addr;
     logic global_done, dma_done, drain_done, rd_fault, wr_fault;
     logic id_valid, id_ready;
-    logic [8:0] id_t;
-    logic [15:0] id_token;
+    logic [tinyllm_pkg::TOKEN_W-1:0] id_t;
+    logic [ID_W-1:0] id_token;
     logic [3:0] cmd_state;
     logic record_valid, record_slot, record_free, record_free_slot;
     logic [3:0] record_word;
     logic [511:0] record_data;
     logic param_valid, param_half;
     logic [1:0] param_kind;
-    logic [15:0] param_index;
+    logic [tinyllm_pkg::DMA_OFFSET_W-3:0] param_index;
     logic [31:0] param_data;
     logic log_full, log_full_slot, log_slot;
     logic [1:0] log_occupied, log_word;
     logic [511:0] log_data;
     logic weight_valid;
     logic [1:0] weight_lane;
-    logic [9:0] weight_pos;
+    logic [POS_W-1:0] weight_pos;
     logic [511:0] weight_data;
-    logic [2:0] w_rd_en;
-    logic [2:0][9:0] w_rd_pos;
+    logic [GROUPS-1:0] w_rd_en;
+    logic [GROUPS-1:0][POS_W-1:0] w_rd_pos;
     logic rd_fire, wr_fire, rd_pending, w_full;
+
+    assign start_load = cmd_state == 4'd1;
 
     tinyllm_model_table #(
         .MEM_AW(MEM_AW)
     ) model_table (
-        .clk, .rst_n, .reload(compute_rsp.start_valid && cmd_load_desc), .model_addr(cmd_model_addr),
+        .clk, .rst_n, .cmd_fire, .reload(compute_rsp.start_valid && start_load), .model_addr(cmd_model_addr),
         .desc_valid, .desc_data, .desc_ok, .desc_bad, .model(compute_rsp.model), .root_addr,
         .lookup_valid, .lookup_u, .page_valid,
         .page_addr
@@ -101,12 +107,12 @@ module tinyllm_transport #(
         .MEM_DW(MEM_DW),
         .MEM_AW(MEM_AW)
     ) command_control (
-        .clk, .rst_n, .cmd_valid, .cmd_load_desc, .cmd_logits_en, .cmd_model_addr, .cmd_logits_addr,
+        .clk, .rst_n, .cmd_valid, .cmd_fire, .cmd_load_desc, .cmd_logits_en, .cmd_model_addr, .cmd_logits_addr,
         .cmd_l_prev, .cmd_t, .cmd_ready, .tok_in_valid, .tok_in_id, .tok_in_ready, .tok_out_ready,
         .tok_out_valid, .tok_out_id, .err_clr, .st_busy, .st_done, .st_err, .st_err_code, .st_err_layer,
         .st_err_op, .st_err_addr, .st_cache_len, .start_valid(compute_rsp.start_valid),
         .kill(compute_rsp.kill), .model_ok(compute_rsp.model_ok), .run_enable(compute_rsp.run_enable),
-        .draining, .model_vocab(compute_rsp.model.vocab), .start_prev(compute_rsp.start_prev), .start_count(compute_rsp.start_count),
+        .halt, .draining, .model_vocab(compute_rsp.model.vocab), .start_prev(compute_rsp.start_prev), .start_count(compute_rsp.start_count),
         .start_logits(compute_rsp.start_logits), .cmd_state, .desc_ok, .desc_bad, .global_done, .dma_done,
         .drain_done, .rd_fault, .wr_fault, .rd_addr, .wr_addr, .id_valid, .id_ready, .id_t, .id_token,
         .emb_valid(compute_rsp.emb_valid), .emb_ready(compute_req.emb_ready),
@@ -123,8 +129,8 @@ module tinyllm_transport #(
         .WR_OUTSTANDING(WR_OUTSTANDING),
         .DMA_STAGE_WORDS(DMA_STAGE_WORDS)
     ) dma (
-        .clk, .rst_n, .kill(compute_rsp.kill), .draining, .start_valid(compute_rsp.start_valid),
-        .start_load(cmd_load_desc), .start_logits(compute_rsp.start_logits), .run_enable(compute_rsp.run_enable),
+        .clk, .rst_n, .kill(compute_rsp.kill), .halt, .draining, .cmd_fire, .start_valid(compute_rsp.start_valid),
+        .start_load, .start_logits(compute_rsp.start_logits), .run_enable(compute_rsp.run_enable),
         .start_count(compute_rsp.start_count), .start_model_addr(cmd_model_addr), .start_logits_addr(cmd_logits_addr),
         .model(compute_rsp.model), .desc_ok, .root_addr, .desc_valid, .desc_data, .lookup_valid, .lookup_u, .page_valid, .page_addr,
         .id_valid, .id_ready, .id_t, .id_token, .record_valid, .record_slot, .record_word, .record_data,
@@ -219,7 +225,7 @@ module tinyllm_transport #(
     tinyllm_perf #(
         .MEM_DW(MEM_DW)
     ) perf (
-        .clk, .rst_n, .cmd_fire(cmd_valid && cmd_ready), .st_busy, .kill(compute_rsp.kill), .cmd_state,
+        .clk, .rst_n, .cmd_fire, .st_busy, .kill(compute_rsp.kill), .cmd_state,
         .mm_valid(compute_req.mm_valid), .mm_ready(compute_req.mm_ready), .mm_layer(compute_req.mm_layer),
         .mm_op(compute_req.mm_op), .layer_end(compute_req.layer_end), .attn_end(compute_req.attn_end),
         .array_event(compute_req.array_event), .drn_valid(compute_req.drn_valid),

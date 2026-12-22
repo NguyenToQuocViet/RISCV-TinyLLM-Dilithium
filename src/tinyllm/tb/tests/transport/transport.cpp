@@ -165,8 +165,9 @@ struct Bus {
         p.perf_index = index;
         p.perf_req = 1;
         step();
-        check(p.perf_valid, "statistics read latency");
         p.perf_req = 0;
+        step();
+        check(p.perf_valid, "statistics read latency");
         return p.perf_data;
     }
 };
@@ -594,6 +595,12 @@ void commands(Bus& b) {
     b.token(49152);
     b.error(4,3);
     check(p.observe_model_ok && p.st_cache_len==0,"valid model preservation");
+    // The fault falls on the first busy edge, together with the start pulse.
+    b.command(false,0,1,false,3,5);
+    check(p.observe_start_valid && p.tok_in_ready,"start pulse and first token slot");
+    b.token(49152);
+    b.error(4,3);
+    check(p.observe_model_ok && p.st_cache_len==0,"valid model after a fault at the start pulse");
     b.command(false,0,2,false,3,5);
     b.token(49151);
     get_record(b,0,49151);
@@ -641,6 +648,15 @@ void read_fault(Bus& b) {
         check(!p.observe_model_ok && b.memory.idle(),"read fault retirement");
         b.reset();
     }
+    b.command(true,0,1,false);
+    b.until([&]{return p.command_state == 7;},5000,"enter DRAIN before reset");
+    check(!b.memory.idle(),"reset during drain needs a live transfer");
+    b.error_read = ~0u;
+    b.reset();
+    check(b.memory.idle(),"reset during drain");
+    b.command(true,0,1,false);
+    b.until([&]{return p.observe_model_ok;},7000,"model after a reset during drain");
+    b.reset();
 }
 
 
@@ -690,10 +706,12 @@ void drain_faults(Bus& b) {
     b.gates.write_reply=b.gates.read_reply=true;
     b.step();
     b.inject_read=b.inject_write=0;
-    check(p.command_state==7 && p.st_busy && !p.st_err,"simultaneous errors start drain");
     const auto pending_read=p.mem_rd_req_addr;
     const auto pending_data=Ddr::sample_word(p.mem_wr_data);
     for (unsigned i=0; i<4; ++i) {
+        // The flush leaves a register one cycle after the errors are recorded.
+        check((p.command_state==7)==(i>=2) && p.observe_kill==(i==1) && p.st_busy,
+              "simultaneous errors start drain");
         check(p.mem_rd_req_valid && p.mem_rd_req_addr==pending_read && p.mem_wr_valid &&
               Ddr::sample_word(p.mem_wr_data)==pending_data && !p.st_err, "committed channels stable during kill");
         b.step();
@@ -717,6 +735,37 @@ void drain_faults(Bus& b) {
     b.error(6,3,logits);
     b.inject_write=0;
     check(p.observe_model_ok && b.memory.idle(),"write fault drains");
+
+    // The argmax result arrives on the same edge as the failing response.
+    b.command(false,0,1,true);
+    b.until([&]{return p.observe_run_enable;},10,"run enable");
+    p.drive_emb_done=1;
+    b.step();
+    p.drive_emb_done=0;
+    p.drive_mm_layer=31;
+    p.drive_mm_op=15;
+    p.drive_mm_valid=p.drive_mm_ready=1;
+    b.step();
+    p.drive_mm_valid=0;
+    check(p.command_state==5,"HEAD state");
+    b.gates.write_reply=false;
+    const auto writes=b.writes.size();
+    p.drive_logits_valid=1;
+    for (unsigned c=0; c<64; ++c) {
+        p.drive_logits_col=c;
+        b.step();
+    }
+    p.drive_logits_valid=0;
+    b.until([&]{return b.writes.size()>writes && !p.mem_wr_valid;},100,"write before the last fault");
+    b.step();
+    b.inject_write=3;
+    b.gates.write_reply=true;
+    p.drive_arg_done=1;
+    b.step();
+    p.drive_arg_done=0;
+    b.inject_write=0;
+    b.error(6,15,logits);
+    check(p.observe_model_ok && b.memory.idle(),"argmax result on the fault edge is dropped");
     b.command(false,0,1,false);
     b.gates.read_reply=false;
     b.until([&]{return p.mem_rd_req_valid;},5000,"read for synchronous reset");
