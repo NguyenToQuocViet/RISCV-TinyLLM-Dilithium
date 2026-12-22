@@ -63,3 +63,36 @@ mỗi hàng đọc ra qua mux 64:1 có hai tầng thanh ghi. Mảng giảm từ 
 
 Lý do: chuỗi dịch cần một LUT cho mỗi bit và cả 17.280 bit cùng đổi giá trị ở mỗi chu kỳ
 drain, nên tốn cả LUT lẫn năng lượng.
+
+## Q08. Làm tròn RNE và dịch bit bằng DSP có sẵn
+
+Trước: mỗi làn tự dịch, so phần bị bỏ với một nửa rồi cộng bằng LUT. Sau: cộng sẵn nửa đơn
+vị ở cổng C của DSP, dịch, rồi xóa bit thấp nhất nếu phần bị bỏ đúng bằng một nửa. Hệ số dùng
+chung cho cả vector được dịch trước một lần. Kết quả giống từng bit so với cách cũ.
+
+Lý do: các bộ dịch và bộ cộng rộng là phần tốn LUT nhất của hậu xử lý. Hậu xử lý giảm từ
+17.526 xuống 3.746 LUT, vẫn dùng 18 DSP.
+
+## Q09. Residual và tổng bình phương dùng chung ba làn
+
+Trước: chín làn chạy song song, 27 DSP và 9 bank tổng, cần chia 9 để chọn bank. Sau: ba làn
+chạy ba đợt, 6 DSP cho residual và 3 DSP cho tổng, tổng nằm trong ba BRAM36.
+
+Lý do: các entry này chỉ tới mỗi 9 chu kỳ một lần nên chín làn phần lớn thời gian đứng chờ.
+Residual giảm từ 3.457 xuống 347 LUT, bảng tổng từ 5.306 xuống 187 LUT.
+
+## Q10. RMSNorm chia thành nhiều tầng và đếm token từ đầu phép
+
+Trước: 30 tầng logic trong một chu kỳ, có phép chia token cho 9. Sau: 18 tầng pipeline cho
+bước 1 và 21 tầng cho bước 2, token đếm từ `norm.first` nên không cần chia.
+
+Lý do: đây là khối không đạt 300 MHz kể cả khi đứng riêng. Slack của khối đổi từ −1,628 ns
+thành +1,338 ns sau synthesis, LUT giảm từ 8.368 xuống 1.911.
+
+## Q11. PV dùng ba bộ chia chạy ba vòng
+
+Trước: chín mẫu số đi lần lượt qua một bộ chia có pipeline riêng cho từng bit. Sau: ba bộ chia lặp, mỗi
+bộ làm ba mẫu số, mỗi vòng 18 chu kỳ.
+
+Lý do: kết quả chỉ cần mỗi 64 chu kỳ một lần, trong khi pipeline cũ có thể nhận mỗi chu kỳ
+một mẫu số. Attention giảm từ 1.991 xuống 1.041 FF.
