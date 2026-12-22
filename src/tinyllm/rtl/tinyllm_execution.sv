@@ -1,6 +1,7 @@
 // All compute consumers and destinations at the micro-operation boundary.
 module tinyllm_execution #(
-    parameter int A_LAT = 1, B_LAT = 1, W_LAT = 1, KV_LAT = 1,
+    parameter int A_LAT = tinyllm_pkg::A_LAT, B_LAT = tinyllm_pkg::B_LAT,
+    parameter int W_LAT = tinyllm_pkg::W_LAT, KV_LAT = tinyllm_pkg::KV_LAT,
     parameter int COEF_RD_LAT = 1, COEF_LAT = COEF_RD_LAT + 1,
     parameter int A_TREE_LAT = tinyllm_pkg::A_TREE_LAT,
     parameter int DRN_FIFO_DEPTH = tinyllm_pkg::DRN_FIFO_DEPTH,

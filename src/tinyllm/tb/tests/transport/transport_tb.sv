@@ -187,7 +187,8 @@ module transport_tb #(
     output logic [2:0] kv_wr_valid,
     output logic [2:0][14:0] kv_wr_addr,
     output logic [2:0][63:0] kv_wr_mask,
-    output logic [2:0][511:0] kv_wr_data
+    output logic [2:0][511:0] kv_wr_data,
+    output logic [7:0] act_a_latency, act_b_latency, weight_latency, kv_latency
 );
     unisim_globals glbl();
     tinyllm_pkg::compute_req_t compute_req;
@@ -405,8 +406,15 @@ module transport_tb #(
     assign lookup_u = dut.lookup_u;
     assign page_valid = dut.page_valid;
     assign page_addr = dut.page_addr;
-    assign kv_wr_valid = dut.kv.kv_wr_valid;
+    // Writes that the URAM itself accepts.
+    for (genvar g = 0; g < 3; ++g) begin : g_kv_write
+        assign kv_wr_valid[g] = dut.kv.cache.g_bank[g].ram.accept[1];
+    end
     assign kv_wr_addr = dut.kv.kv_wr_addr;
     assign kv_wr_mask = dut.kv.kv_wr_mask;
     assign kv_wr_data = dut.kv.kv_wr_data;
+    assign act_a_latency = 8'(tinyllm_pkg::A_LAT);
+    assign act_b_latency = 8'(tinyllm_pkg::B_LAT);
+    assign weight_latency = 8'(tinyllm_pkg::W_LAT);
+    assign kv_latency = 8'(tinyllm_pkg::KV_LAT);
 endmodule

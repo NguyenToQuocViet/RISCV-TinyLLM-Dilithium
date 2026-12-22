@@ -81,6 +81,7 @@ module execution_tb (
     input logic [14:0] kv_addr,
     output logic [15:0] read_data,
     output logic [2:0][511:0] kv_q,
+    output logic [7:0] act_b_latency, kv_latency,
     input logic head_mode, head_load, head_present,
     input logic [1:0] head_lane,
     input logic [9:0] head_pos,
@@ -218,7 +219,15 @@ module execution_tb (
     assign qk_item_done = execute.qk_done;
     assign arg_item_done = execute.arg_item_done;
     assign read_data = mem.old_data[0];
-    assign kv_q = mem.kv_q_data;
+    // Bank g answers g cycles after bank 0; line the banks up for the checker.
+    for (genvar g = 0; g < 3; ++g) begin : g_kv_align
+        tinyllm_pipe #(.WIDTH(512), .LAT(2-g)) data (
+            .clk, .rst_n, .kill(1'b0), .in_valid(1'b1), .in_data(mem.kv_q_data[g]),
+            .out_valid(), .out_data(kv_q[g])
+        );
+    end
+    assign act_b_latency = 8'(B_LAT);
+    assign kv_latency = 8'(KV_LAT);
     assign collect_valid = req.collect_valid && mem.collect_ready;
     assign write_valid = execution_req.write_valid;
     assign write_ready = mem.write_ready;
@@ -286,6 +295,26 @@ module execution_tb (
     for (genvar m = 0; m < 9; ++m) begin : g_lanes
         assign sums[m] = 32'($signed(execute.drn.data[m]));
         assign pv_u_data[m] = 32'($signed(execute.datapath.postprocess.lane_normalized[m]));
+    end
+
+    // Port B takes its layout from lanes 0, 1 and 3 (DR-03-31).
+    logic port_b;
+    logic [8:0] b_mask;
+    logic [8:0][8:0] b_t;
+    logic [8:0][10:0] b_k;
+    assign port_b = req.act_b_valid || req.write_valid;
+    assign {b_mask,b_t,b_k} = req.act_b_valid ? {req.act_b_mask,req.act_b_t,req.act_b_k} :
+                                                {req.write_mask,req.write_t,req.write_k};
+    for (genvar m = 0; m < 9; ++m) begin : g_layout
+        logic heads, split;
+        assign heads = b_k[1][6] != b_k[0][6];
+        assign split = !heads && b_k[3][6] != b_k[0][6];
+        always_ff @(posedge clk)
+            if (rst_n && !kill && port_b && b_mask[m] && !read_activation)
+                assert (32'(b_t[m]) == 32'(b_t[0]) + (heads ? 0 : split ? m % 3 : m) &&
+                        32'(b_k[m]) == 32'(b_k[0]) + (heads ? 64*m : split ? 64*(m/3) : 0) &&
+                        b_t[m] / 9 == b_t[0] / 9)
+                    else $fatal(1,"port B lanes do not match a layout");
     end
 
     always_ff @(posedge clk) begin

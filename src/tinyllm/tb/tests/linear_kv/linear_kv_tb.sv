@@ -98,7 +98,8 @@ module linear_kv_tb (
     output logic [31:0] observed_count,
     output logic pv_u_valid,
     output logic [5:0] pv_u_col,
-    output logic [8:0][31:0] pv_u_data
+    output logic [8:0][31:0] pv_u_data,
+    output logic [7:0] act_b_latency, kv_latency
 );
     import tinyllm_pkg::*;
     unisim_globals glbl();
@@ -186,8 +187,19 @@ module linear_kv_tb (
     assign a_q_valid = mem.old_valid;
     assign a_q_data = mem.old_data;
     assign collect_ready = mem.collect_ready;
-    assign kv_q_valid = mem.kv_q_valid;
-    assign kv_q_data = mem.kv_q_data;
+    // Bank g answers g cycles after bank 0; line the banks up for the checker.
+    assign act_b_latency = 8'(B_LAT);
+    assign kv_latency = 8'(KV_LAT);
+    tinyllm_pipe #(.LAT(2)) kv_q_pipe (
+        .clk, .rst_n, .kill(mem.kill), .in_valid(mem.kv_q_valid), .in_data(1'b0),
+        .out_valid(kv_q_valid), .out_data()
+    );
+    for (genvar g = 0; g < 3; ++g) begin : g_kv_align
+        tinyllm_pipe #(.WIDTH(512), .LAT(2-g)) data (
+            .clk, .rst_n, .kill(1'b0), .in_valid(1'b1), .in_data(mem.kv_q_data[g]),
+            .out_valid(), .out_data(kv_q_data[g])
+        );
+    end
     assign kv_done = mem.kv_done;
     assign collect_valid = req.collect_valid;
     assign collect_tag = req.collect_tag;
@@ -210,7 +222,7 @@ module linear_kv_tb (
     assign result_col = result.col;
     assign result_data = result.data;
     for (genvar g = 0; g < 3; ++g) begin : g_kv
-        assign ram_wr_valid[g] = transport.kv.kv_wr_valid[g];
+        assign ram_wr_valid[g] = transport.kv.cache.g_bank[g].ram.accept[1];
         assign ram_wr_addr[g] = transport.kv.kv_wr_addr[g];
         assign ram_wr_mask[g] = transport.kv.kv_wr_mask[g];
         assign ram_wr_data[g] = transport.kv.kv_wr_data[g];

@@ -80,8 +80,13 @@ module URAM288 #(
             if (CAS_IN_RDACCESS_B) up_b <= CAS_IN_DOUT_B;
         end
     end else begin : g_through
-        assign a = {CAS_IN_EN_A,CAS_IN_RDB_WR_A,CAS_IN_ADDR_A,CAS_IN_BWE_A,CAS_IN_DIN_A};
-        assign b = {CAS_IN_EN_B,CAS_IN_RDB_WR_B,CAS_IN_ADDR_B,CAS_IN_BWE_B,CAS_IN_DIN_B};
+        // Idle cascades carry zeros, which keeps long simulations fast.
+        always_comb begin
+            a = '0;
+            b = '0;
+            if (CAS_IN_EN_A) a = {1'b1,CAS_IN_RDB_WR_A,CAS_IN_ADDR_A,CAS_IN_BWE_A,CAS_IN_DIN_A};
+            if (CAS_IN_EN_B) b = {1'b1,CAS_IN_RDB_WR_B,CAS_IN_ADDR_B,CAS_IN_BWE_B,CAS_IN_DIN_B};
+        end
         assign {up_valid_a,up_a} = {CAS_IN_RDACCESS_A,CAS_IN_DOUT_A};
         assign {up_valid_b,up_b} = {CAS_IN_RDACCESS_B,CAS_IN_DOUT_B};
     end
@@ -91,14 +96,8 @@ module URAM288 #(
     assign hit_b = b.en && ((b.addr[22:12] ^ SELF_ADDR_B) & ~SELF_MASK_B) == 0;
 
     // Port A completes before port B within one cycle.
-    logic [71:0] lat_a, lat_b, after_a;
+    logic [71:0] lat_a, lat_b;
     logic lat_valid_a, lat_valid_b;
-    always_comb begin
-        after_a = mem[b.addr[11:0]];
-        if (hit_a && a.wr && a.addr[11:0] == b.addr[11:0])
-            for (int i = 0; i < 9; ++i)
-                if (a.bwe[i]) after_a[8*i+:8] = a.din[8*i+:8];
-    end
     always_ff @(posedge CLK) begin
         if (EN_A || EN_B || CAS_IN_EN_A || CAS_IN_EN_B)
             assert (!SLEEP && !RST_A && !RST_B && !INJECT_DBITERR_A && !INJECT_DBITERR_B &&
@@ -117,7 +116,12 @@ module URAM288 #(
             if (b.wr) begin
                 for (int i = 0; i < 9; ++i)
                     if (b.bwe[i]) mem[b.addr[11:0]][8*i+:8] <= b.din[8*i+:8];
-            end else lat_b <= after_a;
+            end else begin
+                lat_b <= mem[b.addr[11:0]];
+                if (hit_a && a.wr && a.addr[11:0] == b.addr[11:0])
+                    for (int i = 0; i < 9; ++i)
+                        if (a.bwe[i]) lat_b[8*i+:8] <= a.din[8*i+:8];
+            end
         end
     end
     if (OREG) begin : g_oreg
@@ -130,8 +134,10 @@ module URAM288 #(
     end else begin : g_latch
         assign {own_valid_a,own_a,own_valid_b,own_b} = {lat_valid_a,lat_a,lat_valid_b,lat_b};
     end
-    assign {RDACCESS_A,DOUT_A} = {own_valid_a || up_valid_a,own_valid_a || HEAD ? own_a : up_a};
-    assign {RDACCESS_B,DOUT_B} = {own_valid_b || up_valid_b,own_valid_b || HEAD ? own_b : up_b};
+    // Data without RDACCESS is not used by the design.
+    assign {RDACCESS_A,RDACCESS_B} = {own_valid_a || up_valid_a,own_valid_b || up_valid_b};
+    assign DOUT_A = own_valid_a ? own_a : up_valid_a ? up_a : '0;
+    assign DOUT_B = own_valid_b ? own_b : up_valid_b ? up_b : '0;
     assign {CAS_OUT_RDACCESS_A,CAS_OUT_DOUT_A} = {RDACCESS_A,DOUT_A};
     assign {CAS_OUT_RDACCESS_B,CAS_OUT_DOUT_B} = {RDACCESS_B,DOUT_B};
 endmodule

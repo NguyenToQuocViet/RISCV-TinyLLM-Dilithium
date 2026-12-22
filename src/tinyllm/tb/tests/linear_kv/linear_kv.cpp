@@ -191,8 +191,12 @@ public:
                     const int addr = get(dut.ram_wr_addr,15*g,15);
                     if (addr < 512) continue;
                     check(addr < 512+int(total_tokens), "V address in layer zero");
+                    int chunk = 0;
+                    while (chunk < 64 && !get(dut.ram_wr_mask,64*g+chunk,1)) ++chunk;
+                    check(chunk%16 == 0 && chunk < 64, "V write chunk alignment");
                     for (int c=0; c<64; ++c) {
-                        check(get(dut.ram_wr_mask,64*g+c,1), "V write byte mask");
+                        check(get(dut.ram_wr_mask,64*g+c,1) == (c>=chunk && c<chunk+16), "V write byte mask");
+                        if (c<chunk || c>=chunk+16) continue;
                         check(int8_t(get(dut.ram_wr_data,512*g+8*c,8)) == golden.value(v,addr-512,64*g+c),
                               "V write code");
                         ++v_bytes;
@@ -292,6 +296,7 @@ public:
         dut.perf_req = 1;
         tick();
         dut.perf_req = 0;
+        tick();
         check(dut.perf_valid,"perf response");
         return dut.perf_data;
     }
@@ -307,13 +312,18 @@ public:
             dut.kv_read = 1;
             dut.kv_addr = 512+n;
             tick();
+            dut.kv_read = 0;
+            // The testbench aligns the banks to the last one, two cycles after bank 0.
+            for (int i=1; i<dut.kv_latency+2; ++i) {
+                check(!dut.kv_q_valid,"early V read response");
+                tick();
+            }
             check(dut.kv_q_valid,"missing V read response");
             for (int h=0; h<3; ++h)
                 for (int d=0; d<64; ++d)
                     check(int8_t(get(dut.kv_q_data,512*h+8*d,8)) ==
                           (sentinel ? value_data(n,h,d) : golden.value(v,n,h*64+d)),"read back V");
         }
-        dut.kv_read = 0;
     }
 
     void run_linear(unsigned t, bool load) {
@@ -434,10 +444,11 @@ public:
                 }
                 dut.a_read_b = 1;
                 tick();
+                dut.a_read_b = 0;
+                for (int i=1; i<dut.act_b_latency; ++i) tick();
                 check(dut.a_q_valid,"context readback");
                 inspect_values((pv<<18)|(1<<17),col,511,false,dut.a_q_data);
             }
-            dut.a_read_b = 0;
             put(dut.pv_norm,212,1,0);
             std::cout << "PASS QK/PV L=" << keys << " QK columns=" << qk_cols << ", 576 U codes and 576 context codes\n";
         }

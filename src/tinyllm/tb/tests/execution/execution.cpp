@@ -37,7 +37,7 @@ struct Observations {
     std::string write_tensor = "embed";
 
     unsigned score_row=0, score_key=0, sigma_count=0;
-    std::deque<std::array<int,9>> sigma_due;
+    std::deque<std::pair<uint64_t,std::array<int,9>>> sigma_due;
 };
 
 class Test : private Observations {
@@ -196,13 +196,13 @@ class Test : private Observations {
                           int8_t(get(dut.score_point,8*h,8)));
                 if (++score_key == unsigned(previous)+score_row+1) { ++score_row; score_key=0; }
             }
-            // B_LAT=1. Derive expected addresses from the incoming up item.
+            // The up item reads its SiLU operand, which returns B_LAT cycles later.
             if (dut.kill) sigma_due.clear();
             else {
-                check(bool(dut.sigma_return)==!sigma_due.empty(),"SiLU read latency");
+                check(bool(dut.sigma_return)==(!sigma_due.empty() && sigma_due.front().first==clock.edge),"SiLU read latency");
                 if (dut.sigma_return) {
                     for (int lane=0; lane<9; ++lane) {
-                        const int offset=sigma_due.front()[lane];
+                        const int offset=sigma_due.front().second[lane];
                         if (offset<0) continue;
                         equal("silu",offset,int16_t(get(dut.sigma_data,16*lane,16)));
                         ++sigma_count;
@@ -218,7 +218,7 @@ class Test : private Observations {
                         const int k=64*(split ? tile*3+lane/3 : tile)+dut.sat_col;
                         offsets[lane]=(dut.sat_mask>>lane)&1 ? t*1536+k : -1;
                     }
-                    sigma_due.push_back(offsets);
+                    sigma_due.emplace_back(clock.edge+dut.act_b_latency,offsets);
                 }
             }
             if (dut.exp_take) {
@@ -297,6 +297,8 @@ class Test : private Observations {
             if (dut.log_full) {
                 ++logged;
                 last_log = clock.edge;
+                // The buffer stores the last column three cycles after argmax takes it.
+                check((logged == 256) == (arg_edge && last_log == arg_edge+3),"arg_done/log_full edge");
             }
             if (dut.log_free) {
                 check(dut.mem_wr_valid && dut.mem_wr_ready && dut.mem_wr_last,"log_free edge");
@@ -305,7 +307,7 @@ class Test : private Observations {
             if (dut.arg_done) {
                 ++arg_results;
                 arg_edge = clock.edge;
-                check(!logits || (logged == 256 && dut.log_full && last_log == arg_edge),"arg_done/log_full edge");
+                check(!logits || (logged == 255 && !dut.log_full),"arg_done before the last segment");
                 check(!dut.dma_done,"5E head completes before full-model DMA");
             }
             if (dut.log_occupied == 3) {
@@ -357,14 +359,16 @@ class Test : private Observations {
 
     void read_region(int region, int first, int tokens, int width, const std::string& tensor) {
         dut.read_region = region;
-        dut.read_activation = 1;
-        for (int t=first; t<first+tokens; ++t) {
-            dut.read_token = t;
-            for (int c=0; c<width; ++c) {
-                dut.read_channel = c;
-                tick();
-                equal(tensor,(tensor == "norm.final" ? 0 : t)*width+c,int16_t(dut.read_data));
-            }
+        const int reads = tokens*width;
+        for (int issue=0; issue<reads+dut.act_b_latency-1; ++issue) {
+            dut.read_activation = issue<reads;
+            dut.read_token = first+issue/width;
+            dut.read_channel = issue%width;
+            tick();
+            const int item = issue-(dut.act_b_latency-1);
+            if (item<0) continue;
+            const int t = first+item/width;
+            equal(tensor,(tensor == "norm.final" ? 0 : t)*width+item%width,int16_t(dut.read_data));
         }
         dut.read_activation = 0;
     }
@@ -395,29 +399,24 @@ class Test : private Observations {
 
     void check_kv(bool prefix_only=false) {
         const int length=previous+(prefix_only ? 0 : count);
-        dut.read_kv = 1;
-        for (int block=0; block<(length+63)/64; ++block) {
-            for (int dim=0; dim<64; ++dim) {
-                dut.kv_addr = 64*block + dim;
-                tick();
-                for (int h=0; h<3; ++h) {
-                    for (int c=0; c<64 && 64*block+c<length; ++c) {
-                        const int t=64*block+c;
-                        const auto code = int8_t(get(dut.kv_q,512*h+8*c,8));
-                        if (t < previous) equal("k.prefix",192*t+64*h+dim,code);
-                        else equal("k.ram",192*(t-previous)+64*h+dim,code);
-                    }
-                }
-            }
-        }
-        for (int t=0; t<length; ++t) {
-            dut.kv_addr = 512+t;
+        const int k_reads = 64*((length+63)/64), reads = k_reads+length;
+        // The testbench aligns the banks to the last one, two cycles after bank 0.
+        const int delay = dut.kv_latency+1;
+        for (int issue=0; issue<reads+delay; ++issue) {
+            dut.read_kv = issue<reads;
+            dut.kv_addr = issue<k_reads ? issue : 512+issue-k_reads;
             tick();
+            const int item = issue-delay;
+            if (item<0) continue;
             for (int h=0; h<3; ++h)
-                for (int dim=0; dim<64; ++dim) {
-                    const auto code = int8_t(get(dut.kv_q,512*h+8*dim,8));
-                    if (t < previous) equal("v.prefix",192*t+64*h+dim,code);
-                    else equal("v.sat",192*(t-previous)+64*h+dim,code);
+                for (int c=0; c<64; ++c) {
+                    const auto code = int8_t(get(dut.kv_q,512*h+8*c,8));
+                    const bool is_k = item<k_reads;
+                    const int t = is_k ? item/64*64+c : item-k_reads;
+                    const int dim = is_k ? item%64 : c;
+                    if (t >= length) continue;
+                    if (t < previous) equal(is_k ? "k.prefix" : "v.prefix",192*t+64*h+dim,code);
+                    else equal(is_k ? "k.ram" : "v.sat",192*(t-previous)+64*h+dim,code);
                 }
         }
         dut.read_kv = 0;

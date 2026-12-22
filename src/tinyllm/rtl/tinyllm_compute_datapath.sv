@@ -2,7 +2,7 @@
 module tinyllm_compute_datapath #(
     parameter int A_TREE_LAT = tinyllm_pkg::A_TREE_LAT,
     parameter int DRN_FIFO_DEPTH = tinyllm_pkg::DRN_FIFO_DEPTH,
-    parameter int A_LAT = 1, W_LAT = 1, KV_LAT = 1,
+    parameter int A_LAT = tinyllm_pkg::A_LAT, W_LAT = tinyllm_pkg::W_LAT, KV_LAT = tinyllm_pkg::KV_LAT,
     parameter int COEF_RD_LAT = 1,
     parameter int COEF_LAT = COEF_RD_LAT + 1,
     parameter int PP_OUT_DEPTH = 32,

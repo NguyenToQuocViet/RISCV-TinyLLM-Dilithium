@@ -238,6 +238,11 @@ void packed_put(Wide& data, unsigned width, unsigned index, uint32_t val) {
         data[bit/32+1] = (data[bit/32+1] & ~(mask >> shift)) | ((val & mask)>>shift);
     }
 }
+template<class Wide>
+uint64_t packed_get64(const Wide& data, unsigned index) {
+    return uint64_t(data[2*index+1])<<32 | data[2*index];
+}
+
 template <class Wide>
 unsigned packed_get(const Wide& data, unsigned width, unsigned index) {
     const unsigned bit = width*index;
@@ -285,7 +290,7 @@ void weight_step(Bus& b, const std::array<uint32_t,3>& addresses, unsigned k,
         (split ? p.observe_w_present == 7 : (repeat || (p.observe_w_present & 1)));
     if (take) {
         for (unsigned lane = 0; lane < (split ? 3u : 1u); ++lane)
-            expected[lane].emplace_back(b.clock.edge + lane + 1, addresses[lane] + 64*k);
+            expected[lane].emplace_back(b.clock.edge + p.weight_latency + lane, addresses[lane] + 64*k);
     }
     p.drive_w_take = take;
     p.drive_w_k_len = width;
@@ -353,7 +358,7 @@ void weights(Bus& b, unsigned layer, unsigned t, std::vector<Burst>& request_lis
         run(6,0,9,qcount);
     }
     p.drive_w_take = 0;
-    for (unsigned offset = 1; offset <= 2; ++offset) {
+    for (unsigned offset = 1; offset < p.weight_latency+3u; ++offset) {
         b.step();
         for (unsigned lane = 0; lane < 3; ++lane) {
             auto& queue = expected[lane];
@@ -806,12 +811,23 @@ void activation(Bus& b) {
         p.drive_act_a_mask = mask;
         p.drive_act_a_valid = 1;
         b.step();
+        p.drive_act_a_valid = 0;
+        for (unsigned n=1; n<p.act_a_latency; ++n) {
+            check(!p.observe_act_q_valid,"early activation A data");
+            b.step();
+        }
         check(p.observe_act_q_valid,"activation A latency");
         for (unsigned m=0; m<9; ++m)
             check(packed_get(p.observe_act_q_data,16,m) ==
                 ((mask>>m&1) ? value(region,first+(region==2 ? 0 : m),k+(region==2 ? 64*m : 0)) : 0),
                 "activation A map/mask/sign");
-        p.drive_act_a_valid = 0;
+    };
+    auto old_data = [&] {
+        for (unsigned n=1; n<p.act_b_latency; ++n) {
+            check(!p.observe_old_valid,"early activation B data");
+            b.step();
+        }
+        check(p.observe_old_valid,"activation B latency");
     };
     for (const auto region : {0u,1u,3u,4u}) {
         const auto last = region==4 ? 1535u : 575u;
@@ -831,10 +847,10 @@ void activation(Bus& b) {
         packed_put(p.drive_act_b_k,11,m,1535);
     }
     b.step();
-    check(p.observe_old_valid,"product read through port B");
+    p.drive_act_b_valid = 0;
+    old_data();
     for (unsigned m=0; m<8; ++m)
         check(packed_get(p.observe_old_data,16,m)==value(4,504+m,1535),"product readback order");
-    p.drive_act_b_valid = 0;
     for (unsigned d=0; d<64; ++d) {
         write(2,511,d,511,2);
         read_a(2,511,d,511);
@@ -856,17 +872,21 @@ void activation(Bus& b) {
     p.drive_write_mask = 1;
     b.clock.settle();
     check(!p.observe_write_ready,"activation port B read priority");
+    // Read, the write that it held back, then a second read of the same word.
     b.step();
-    check(p.observe_old_valid && packed_get(p.observe_old_data,16,0)==value(0,0,4),"port B read result");
     p.drive_act_b_valid = 0;
     b.step();
-    check(!p.observe_old_valid,"port B read pulse");
     p.drive_write_valid = 0;
     p.drive_act_b_valid = 1;
     b.step();
-    check(packed_get(p.observe_old_data,16,0)==0x5544 &&
-          packed_get(p.observe_old_data,16,1)==value(0,1,4),"B write handshake mask");
     p.drive_act_b_valid = 0;
+    for (unsigned n=3; n<p.act_b_latency; ++n) b.step();
+    check(p.observe_old_valid && packed_get(p.observe_old_data,16,0)==value(0,0,4),"port B read result");
+    b.step();
+    check(!p.observe_old_valid,"port B read pulse");
+    b.step();
+    check(p.observe_old_valid && packed_get(p.observe_old_data,16,0)==0x5544 &&
+          packed_get(p.observe_old_data,16,1)==value(0,1,4),"B write handshake mask");
     std::cout << "Checked activation regions, shared Q/product lifetime, A/B lane addresses and byte masks\n";
 }
 
@@ -899,7 +919,9 @@ void kv(Bus& b, unsigned prev, unsigned count, unsigned layer, bool split) {
                       "physical KV write data");
                 ++physical_bytes;
             }
-            check(mask_bytes>0 && (!is_v || mask_bytes==64),"KV byte mask");
+            // V arrives in aligned chunks of 16 dimensions.
+            const auto bytes=packed_get64(p.kv_wr_mask,g);
+            check(mask_bytes>0 && (!is_v || (mask_bytes==16 && bytes%0xffff==0)),"KV byte mask");
         }
         if (p.observe_kv_done) {
             check(p.kv_wr_valid!=0 && physical_bytes==2*3*64*count,"kv_done at final write");
@@ -934,23 +956,33 @@ void kv(Bus& b, unsigned prev, unsigned count, unsigned layer, bool split) {
     p.drive_collect_valid = 0;
     for (unsigned i=0; i<400 && done==0; ++i) step();
     check(done==1,"KV completion");
-    p.drive_kv_rd_valid = 1;
-    for (unsigned pos=0; pos<prev+count; ++pos) {
-        for (unsigned d=0; d<64; ++d) {
-            p.drive_kv_rd_addr=1024*layer+64*(pos/64)+d;
-            step();
-            check(p.observe_kv_q_valid,"KV K latency");
-            for (unsigned g=0; g<3; ++g)
-                check(packed_get(p.observe_kv_q_data,8,512/8*g+pos%64)==sample(6,g,pos,d),"KV K byte");
-        }
-        p.drive_kv_rd_addr=1024*layer+512+pos;
+    struct Read { uint64_t edge; bool value; unsigned pos, dim; };
+    std::array<std::deque<Read>,3> pending;
+    auto read = [&](bool enable, bool value, unsigned pos, unsigned dim) {
+        p.drive_kv_rd_valid=enable;
+        p.drive_kv_rd_addr=1024*layer+(value ? 512+pos : 64*(pos/64)+dim);
+        // Bank g answers g cycles after bank 0.
+        for (unsigned g=0; g<3 && enable; ++g)
+            pending[g].push_back({b.clock.edge+p.kv_latency+g,value,pos,dim});
         step();
-        check(p.observe_kv_q_valid,"KV V latency");
-        for (unsigned g=0; g<3; ++g)
-            for (unsigned d=0; d<64; ++d)
-                check(packed_get(p.observe_kv_q_data,8,512/8*g+d)==sample(7,g,pos,d),"KV V byte");
+        check(bool(p.observe_kv_q_valid)==(!pending[0].empty() && pending[0].front().edge==b.clock.edge),
+              "KV read latency");
+        for (unsigned g=0; g<3; ++g) {
+            if (pending[g].empty() || pending[g].front().edge!=b.clock.edge) continue;
+            const auto item=pending[g].front();
+            pending[g].pop_front();
+            if (!item.value)
+                check(packed_get(p.observe_kv_q_data,8,64*g+item.pos%64)==sample(6,g,item.pos,item.dim),"KV K byte");
+            else for (unsigned d=0; d<64; ++d)
+                check(packed_get(p.observe_kv_q_data,8,64*g+d)==sample(7,g,item.pos,d),"KV V byte");
+        }
+    };
+    for (unsigned pos=0; pos<prev+count; ++pos) {
+        for (unsigned d=0; d<64; ++d) read(true,false,pos,d);
+        read(true,true,pos,0);
     }
-    p.drive_kv_rd_valid=0;
+    for (unsigned n=0; n<p.kv_latency+3u; ++n) read(false,false,0,0);
+    check(pending[2].empty(),"missing KV read data");
     check(done==1,"KV done pulse count");
     std::cout << "KV layer=" << layer << " prev=" << prev << " count=" << count
               << " split=" << split << " collect stalls=" << stalls << '\n';
@@ -958,24 +990,30 @@ void kv(Bus& b, unsigned prev, unsigned count, unsigned layer, bool split) {
 
 void cancel_kv(Bus& b) {
     auto& p=b.p;
+    // Tokens 63..65 of a shared tile straddle a key-block boundary, so every column
+    // takes two writes in all three banks and the entry behind it has to wait.
     p.drive_collect_valid=1;
-    // The previous tile straddles a key-block boundary and takes 128 writes.
-    // Fill the other half of bank 0 while that tile drains.
-    for (const auto token : {63u,72u}) {
-        p.drive_collect_tag=(6u<<18)|(token<<8);
-        p.drive_collect_mask=token==63 ? 511 : 15;
-        for (unsigned dim=0; dim<64; ++dim) {
-            p.drive_collect_dim=dim;
-            b.clock.settle();
-            check(p.observe_collect_ready,"KV second half must accept a tile");
-            b.step();
+    p.drive_collect_tag=(6u<<18)|(1u<<17)|(63u<<8);
+    p.drive_collect_mask=511;
+    unsigned accepted=0, writes=0, waits=0;
+    for (unsigned cycle=0; cycle<40; ++cycle) {
+        p.drive_collect_dim=accepted;
+        b.clock.settle();
+        if (p.kv_wr_valid) {
+            check(p.kv_wr_valid==7,"KV banks must store a shared entry together");
+            const unsigned dim=writes/2, block=1+writes%2;
+            for (unsigned g=0; g<3; ++g) {
+                check(((p.kv_wr_addr>>(15*g))&32767)==64*(block-1)+dim,"KV split entry address");
+                check(packed_get64(p.kv_wr_mask,g)==(block==1 ? 1ull<<63 : 3ull),"KV split entry mask");
+            }
+            ++writes;
         }
+        if (p.observe_collect_ready) ++accepted;
+        else ++waits;
+        check(writes<=2*accepted,"KV write without an accepted entry");
+        b.step();
     }
-    p.drive_collect_tag=(6u<<18)|(1u<<17);
-    p.drive_collect_mask=73;
-    p.drive_collect_dim=0;
-    b.clock.settle();
-    check(!p.observe_collect_ready,"a blocked bank holds the multi-bank entry");
+    check(waits>=18 && accepted>=19 && writes>=2*accepted-6,"KV backpressure of a two-block entry");
     b.token(49152);
     p.drive_collect_valid=0;
     b.error(4,3);
@@ -983,7 +1021,7 @@ void cancel_kv(Bus& b) {
         check(!p.kv_wr_valid && !p.observe_kv_done,"late KV store or completion after cancellation");
         b.step();
     }
-    std::cout << "KV atomic collect under one-bank backpressure and cancellation\n";
+    std::cout << "KV atomic two-block writes, backpressure and cancellation\n";
 }
 }  // namespace
 

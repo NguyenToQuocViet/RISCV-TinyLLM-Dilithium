@@ -16,7 +16,7 @@ module tinyllm_weight_tail #(
     assign write_en = rst_n && !kill && wr_valid;
 
     RAMB36E2 #(
-        .CLOCK_DOMAINS("COMMON"), .DOA_REG(0), .DOB_REG(0),
+        .CLOCK_DOMAINS("COMMON"), .DOA_REG(0), .DOB_REG(LAT > 1 ? 1 : 0),
         .READ_WIDTH_A(36), .READ_WIDTH_B(36), .WRITE_WIDTH_A(36), .WRITE_WIDTH_B(36),
         .WRITE_MODE_A("READ_FIRST"), .WRITE_MODE_B("WRITE_FIRST"),
         .EN_ECC_READ("FALSE"), .EN_ECC_WRITE("FALSE"), .EN_ECC_PIPE("FALSE")
@@ -35,11 +35,17 @@ module tinyllm_weight_tail #(
         .CASOREGIMUXA(1'b0), .CASOREGIMUXB(1'b0), .CASOREGIMUXEN_A(1'b1), .CASOREGIMUXEN_B(1'b1),
         .ECCPARITY(), .ECCPIPECE(1'b1), .INJECTDBITERR(1'b0), .INJECTSBITERR(1'b0),
         .DBITERR(), .SBITERR(), .RDADDRECC(), .SLEEP(1'b0),
-        .REGCEAREGCE(1'b1), .REGCEB(1'b1), .RSTRAMARSTRAM(1'b0), .RSTRAMB(1'b0),
+        .REGCEAREGCE(1'b1), .REGCEB(rd_pending), .RSTRAMARSTRAM(1'b0), .RSTRAMB(1'b0),
         .RSTREGARSTREG(1'b0), .RSTREGB(1'b0)
     );
+    logic word_valid;
     always_ff @(posedge clk) rd_pending <= read_en;
-    tinyllm_pipe #(.WIDTH(8), .LAT(LAT-1)) output_pipe (
-        .clk, .rst_n, .kill, .in_valid(rd_pending), .in_data(read_word[7:0]), .out_valid, .out_data
+    if (LAT > 1) begin : g_output_register
+        always_ff @(posedge clk) word_valid <= rst_n && !kill && rd_pending;
+    end else begin : g_latch
+        assign word_valid = rd_pending;
+    end
+    tinyllm_pipe #(.WIDTH(8), .LAT(LAT > 1 ? LAT-2 : 0)) output_pipe (
+        .clk, .rst_n, .kill, .in_valid(word_valid), .in_data(read_word[7:0]), .out_valid, .out_data
     );
 endmodule
