@@ -6,7 +6,8 @@ from pathlib import Path
 import re
 
 from ...sim.case import require
-from ..foundation_mapping.check import ATTR, PRIMITIVE, connections, constant_pins, expect_params
+from ..foundation_mapping.check import (ATTR, PRIMITIVE, connections, constant_pins, expect_params,
+                                         uram_block, uram_ports)
 
 
 def check_pe(params, pins):
@@ -22,31 +23,28 @@ def check_pe(params, pins):
 
 
 def check_uram(module, params, pins):
-    for port in "AB":
-        expect_params(params, {f"BWE_MODE_{port}": '"PARITY_INDEPENDENT"',
-                               f"OREG_{port}": '"FALSE"', f"EN_ECC_RD_{port}": '"FALSE"',
-                               f"EN_ECC_WR_{port}": '"FALSE"'})
-        require(connections(pins[f"ADDR_{port}"])[:11] == ["1'b0"] * 11
-                and not constant_pins(pins[f"EN_{port}"], "0"),
-                "URAM depth or port enable")
-    enable = connections(pins["BWE_B"])
-    require(constant_pins(pins["BWE_A"], "0") and constant_pins(pins["RDB_WR_A"], "0")
-            and len(enable) == 2 and enable[0] == "1'b0"
-            and re.search(r"^\s*wire\s+\[7:0\]\s*" + re.escape(enable[1]) + r"\s*;",
-                          module, re.M),
-            "URAM read port or eight independent write-enable bits")
-    direction = pins["RDB_WR_B"]
-    require(not constant_pins(direction, "0"), "URAM B port cannot write")
-    return "write_only" if constant_pins(direction, "1") else "read_write"
+    """Return the cascade depth, block position, cascade register and, on a first block, port B use."""
+    blocks = int(params["NUM_URAM_IN_MATRIX"])
+    index, registered = uram_block(params, pins, blocks)
+    direction = None
+    if index == 0:
+        direction = uram_ports(pins, blocks)
+        enable = connections(pins["BWE_B"])
+        require(len(enable) == 2 and re.search(r"^\s*wire\s+\[7:0\]\s*" + re.escape(enable[1]) + r"\s*;",
+                                               module, re.M), "eight independent URAM write-enable bits")
+    return blocks, index, registered, direction
 
 
 def verify_ram_report(report):
     rows = [tuple(word.strip() for word in line.strip("|").split("|"))
             for line in report.splitlines() if line.startswith("|")]
-    geometry = Counter((row[0].split("/")[1], row[5], row[8], row[11], row[14])
-                       for row in rows if len(row) == 17 and row[1] == "URAM288_BASE")
-    require(geometry == {("activation", "4096", "64", "4096", "64"): 90,
-                         ("kv", "4096", "64", "4096", "64"): 192}, "URAM bank/depth geometry")
+    # The report leaves depth and width empty for instantiated cascades; the netlist check covers them.
+    paths = {row[0] for row in rows if len(row) == 17 and row[1] == "URAM288"}
+    expected = {f"transport/activation/g_bank[{b}].ram/g_depth[{d}].g_slice[0].ram/mem"
+                for b in range(9) for d in range(10)}
+    expected |= {f"transport/kv/cache/g_bank[{b}].ram/g_depth[{d}].g_slice[{s}].ram/mem"
+                 for b in range(3) for d in range(8) for s in range(8)}
+    require(paths == expected, "URAM bank/depth geometry")
     weights = Counter((row[5], row[8], row[11], row[14])
                       for row in rows if len(row) == 17 and row[1] == "RAMB36E2"
                       and row[0].startswith("transport/weight_buffer/"))
@@ -69,7 +67,9 @@ def verify(directory):
     require(bram36 + bram18/2 <= 720 and uram <= 320 and dsp <= 2280, "S4 resource budget")
 
     counts = Counter()
+    blocks = Counter()
     directions = Counter()
+    cascade_registers = 0
     pe_modules = 0
     netlist = (directory / "core.netlist.v").read_text()
     for module in re.finditer(r"^module (\S+)\b(.*?)^endmodule", netlist, re.M | re.S):
@@ -80,17 +80,25 @@ def verify(directory):
             pe_modules += 1
         for kind, config, _, pins in primitives:
             counts[kind] += 1
-            if kind == "URAM288_BASE":
-                directions[check_uram(module[2], dict(ATTR.findall(config)), dict(ATTR.findall(pins)))] += 1
+            if kind == "URAM288":
+                depth, index, registered, direction = check_uram(
+                    module[2], dict(ATTR.findall(config)), dict(ATTR.findall(pins)))
+                blocks[depth, index] += 1
+                cascade_registers += registered
+                if direction:
+                    directions[depth, direction] += 1
     require(pe_modules == 576, "PE definitions do not match hierarchical count")
-    require(directions == {"read_write": 90, "write_only": 192}, "URAM B port direction counts")
-    require(counts == {"URAM288_BASE": uram, "RAMB36E2": bram36, "RAMB18E2": bram18, "DSP48E2": dsp},
+    # Nine activation cascades of ten blocks and 24 KV cascades of eight, one register stage each.
+    require(blocks == {**{(10, i): 9 for i in range(10)}, **{(8, i): 24 for i in range(8)}}
+            and cascade_registers == 33, "URAM cascade geometry")
+    require(directions == {(10, "read_write"): 9, (8, "write_only"): 24}, "URAM B port direction counts")
+    require(counts == {"URAM288": uram, "RAMB36E2": bram36, "RAMB18E2": bram18, "DSP48E2": dsp},
             "hard primitive definitions do not match hierarchical counts")
     verify_ram_report((directory / "ram.rpt").read_text())
     return {"status": "PASS", "blackboxes": 0, "pe_dsp48e2": pe_modules, "dsp48e2": dsp,
             "uram288": uram, "ramb36e2": bram36, "ramb18e2": bram18,
             "bram36_equivalent": bram36 + bram18/2, "lut": lut, "logic_lut": logic,
-            "lutram": lutram, "srl": srl, "ff": ff, "uram_port_b": directions}
+            "lutram": lutram, "srl": srl, "ff": ff, "uram_port_b": {use: count for (_, use), count in directions.items()}}
 
 
 def main():

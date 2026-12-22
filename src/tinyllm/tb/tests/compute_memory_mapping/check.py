@@ -6,7 +6,8 @@ import json
 from pathlib import Path
 import re
 
-from ..foundation_mapping.check import ATTR, PRIMITIVE, connections, constant_pins, expect_params
+from ..foundation_mapping.check import (ATTR, PRIMITIVE, connections, constant_pins, expect_params,
+                                         uram_block, uram_ports)
 from ...sim.case import require
 
 EXPECTED = {
@@ -30,23 +31,19 @@ def resource_count(text, cell):
 
 
 def verify_uram(cells, text, banks, depths, slices):
-    require(len(cells) == banks * depths * slices, "URAM primitive geometry")
-    for _, params, _, pins in cells:
-        params = dict(ATTR.findall(params))
+    blocks = Counter()
+    registers = 0
+    for kind, params, _, pins in cells:
+        require(kind == "URAM288", f"unexpected {kind}")
         pins = dict(ATTR.findall(pins))
-        expect_params(params, {f"{name}_{port}": value for port in "AB" for name, value in
-                               (("BWE_MODE", '"PARITY_INDEPENDENT"'), ("EN_ECC_RD", '"FALSE"'),
-                                ("EN_ECC_WR", '"FALSE"'), ("OREG", '"FALSE"'))})
-        require(constant_pins(pins["BWE_A"], "0") and connections(pins["BWE_B"])[0] == "1'b0"
-                and not constant_pins(pins["BWE_B"], "0"), "URAM byte enables or parity bit")
-        require(constant_pins(pins["RDB_WR_A"], "0"), "URAM port A configured for reads")
-        require(constant_pins(pins["RDB_WR_B"], "1") if slices > 1 else
-                not any(constant_pins(pins["RDB_WR_B"], level) for level in ("0", "1")),
-                "URAM port B read/write direction")
-        for port in "AB":
-            require(not constant_pins(pins[f"EN_{port}"], "0") and
-                    not constant_pins(pins[f"EN_{port}"], "1") and
-                    connections(pins[f"ADDR_{port}"])[:11] == ["1'b0"] * 11, f"URAM port {port} depth/address selection")
+        index, registered = uram_block(dict(ATTR.findall(params)), pins, depths)
+        blocks[index] += 1
+        registers += registered
+        if index == 0:
+            require(uram_ports(pins, depths) == ("write_only" if slices > 1 else "read_write"),
+                    "URAM port B read/write direction")
+    require(blocks == {index: banks * slices for index in range(depths)}, "URAM primitive geometry")
+    require(registers == banks * slices, "expected one cascade register per bank slice")
     for label, count in (("bank", banks), ("depth", depths)):
         require(all(f"g_{label}[{i}]" in text for i in range(count)), f"missing {label} instance")
     if slices > 1:
@@ -75,10 +72,12 @@ def verify(directory, part, tops):
                 require(kinds["RAMB36E2"] > 0, "missing W BRAM36")
                 for _, params, _, pins in cells:
                     expect_params(dict(ATTR.findall(params)), dict(READ_WIDTH_A=36, READ_WIDTH_B=36,
-                                                                  WRITE_WIDTH_A=36, WRITE_WIDTH_B=36))
+                                                                  WRITE_WIDTH_A=36, WRITE_WIDTH_B=36, DOB_REG=1))
                     pins = dict(ATTR.findall(pins))
-                    require("[9:0]" in pins["ADDRARDADDR"] or "weight_pos" in pins["ADDRARDADDR"],
-                            "W write-address routing")
+                    write_addr, read_addr = (connections(pins[name]) for name in ("ADDRARDADDR", "ADDRBWRADDR"))
+                    require(write_addr[0] != read_addr[0] and all(
+                                addr[1:] == ["1'b1"] * 5 and not constant_pins(addr[0], "0")
+                                for addr in (write_addr, read_addr)), "W address routing")
                     require(not constant_pins(pins["WEA"], "0") and constant_pins(pins["WEBWE"], "0"),
                             "W independent read/write ports")
             elif not any(EXPECTED[top]):
