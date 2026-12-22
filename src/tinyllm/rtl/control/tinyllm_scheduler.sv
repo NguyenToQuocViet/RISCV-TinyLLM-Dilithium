@@ -1,15 +1,17 @@
-module tinyllm_scheduler (
+module tinyllm_scheduler #(
+    localparam int LAYER_W = tinyllm_pkg::LAYER_W, COUNT_W = tinyllm_pkg::COUNT_W
+) (
     input logic clk, rst_n, start, kill, emb_done,
-    input logic [9:0] previous, count,
+    input logic [COUNT_W-1:0] previous, count,
     input tinyllm_pkg::model_params_t model,
-    output logic [4:0] run_layer,
+    output logic [LAYER_W-1:0] run_layer,
     output tinyllm_pkg::op_t run_op,
     output logic norm_valid,
     input logic norm_ready, norm_done,
     output tinyllm_pkg::norm_desc_t norm,
     output logic copy_valid,
     input logic copy_ready,
-    output logic [4:0] copy_layer,
+    output logic [LAYER_W-1:0] copy_layer,
     output logic mm_valid,
     input logic mm_ready,
     output tinyllm_pkg::mm_desc_t mm,
@@ -22,24 +24,38 @@ module tinyllm_scheduler (
         WAIT_CTX, O, N_FFN, GATE, UP, WAIT_PRODUCT, DOWN, N_FINAL, HEAD
     } step_t;
     step_t step, next_step;
-    logic [4:0] layer, pair_index, pair_count;
-    logic [8:0] token, last_token, first_j;
-    logic [9:0] keys, count_j, key_blocks;
-    logic [8:0] tiles;
-    logic last_layer, final_prefill, attention, norm_step, issued, copied;
+    localparam logic [LAYER_W-1:0] NO_LAYER = '1;
+    localparam int BLOCK_W = $clog2(L_MAX/ARR_COLS + 1);
+    logic [LAYER_W-1:0] layer;
+    logic [PAIR_W-1:0] pair_index, pair_count;
+    logic [TOKEN_W-1:0] token, last_token, first_j;
+    logic [COUNT_W-1:0] keys, count_j;
+    logic [BLOCK_W-1:0] key_blocks;
+    logic [PAIR_W-1:0] tiles, hidden_tiles, ffn_tiles;
+    logic [SPAN_W-1:0] head_span;
+    logic last_layer, several, few, final_prefill, attention, norm_step, issued, copied;
     logic norm_fire, mm_fire, copy_fire, residual_complete;
     localparam int QKV = 0, CTX = 1, PRODUCT = 2, RESIDUAL = 3;
     logic [3:0] opening, consuming, outstanding;
     logic [3:0][1:0] confirmations, seen, effective;
 
-    assign last_layer = layer == model.layers - 5'd1;
-    assign final_prefill = last_layer && count > 1;
-    assign last_token = 9'(count - 10'd1);
-    assign first_j = final_prefill ? last_token : 9'd0;
-    assign count_j = final_prefill ? 10'd1 : count;
-    assign pair_count = count_j <= 3 ? 5'(32'(model.ffn[10:6]) / 3) : model.ffn[10:6];
-    assign key_blocks = ((keys - 10'd1) >> 6) + 10'd1;
-    assign run_layer = (step inside {IDLE, N_FINAL, HEAD}) ? 5'd31 : layer;
+    // These values depend only on the command and the layer. They settle while
+    // the embedding or the first normalization of the layer runs.
+    assign final_prefill = last_layer && several;
+    assign first_j = final_prefill ? last_token : '0;
+    assign count_j = final_prefill ? COUNT_W'(1) : count;
+    assign hidden_tiles = PAIR_W'(model.hidden >> COL_W);
+    assign ffn_tiles = PAIR_W'(model.ffn >> COL_W);
+    assign key_blocks = BLOCK_W'((keys - 1'b1) >> COL_W) + 1'b1;
+    always_ff @(posedge clk) begin
+        last_layer <= layer == model.layers - 1'b1;
+        several <= count > 1;
+        few <= count <= COUNT_W'(ARR_GROUP_ROWS);
+        last_token <= TOKEN_W'(count - 1'b1);
+        pair_count <= few || final_prefill ? ffn_tiles / PAIR_W'(ARR_GROUPS) : ffn_tiles;
+        head_span <= SPAN_W'((32'(model.vocab) >> COL_W) / ARR_GROUPS);
+    end
+    assign run_layer = (step inside {IDLE, N_FINAL, HEAD}) ? NO_LAYER : layer;
     assign copy_layer = layer;
     assign norm_step = step == N_ATTN || step == N_FFN || step == N_FINAL;
     assign norm_valid = norm_step && !issued;
@@ -69,9 +85,9 @@ module tinyllm_scheduler (
     end
 
     always_comb begin
-        norm = '{kind: NORM_ATTN, layer: layer, first: 9'd0, count: count};
+        norm = '{kind: NORM_ATTN, layer: layer, first: '0, count: count};
         if (step == N_FFN) norm = '{kind: NORM_FFN, layer: layer, first: first_j, count: count_j};
-        if (step == N_FINAL) norm = '{kind: NORM_FINAL, layer: 5'd31, first: last_token, count: 10'd1};
+        if (step == N_FINAL) norm = '{kind: NORM_FINAL, layer: NO_LAYER, first: last_token, count: COUNT_W'(1)};
     end
 
     always_comb begin
@@ -80,21 +96,21 @@ module tinyllm_scheduler (
         mm.layer = run_layer;
         mm.first = first_j;
         mm.count = count_j;
-        mm.k_len = 11'(model.hidden);
-        tiles = 9'(model.hidden[9:6]);
+        mm.k_len = KLEN_W'(model.hidden);
+        tiles = hidden_tiles;
         attention = run_op == OP_QK || run_op == OP_PV;
         case (run_op)
-            OP_Q: tiles = 9'(model.heads);
+            OP_Q: tiles = PAIR_W'(model.heads);
             OP_K, OP_V: begin
                 mm.first = 0;
                 mm.count = count;
-                tiles = 9'(model.kv_heads);
+                tiles = PAIR_W'(model.kv_heads);
             end
             OP_QK, OP_PV: begin
                 mm.first = token;
                 mm.count = 1;
                 mm.keys = keys;
-                mm.k_len = run_op == OP_QK ? 11'(model.dim) : 11'(keys);
+                mm.k_len = run_op == OP_QK ? KLEN_W'(model.dim) : KLEN_W'(keys);
             end
             OP_GATE, OP_UP: mm.base = pair_index;
             OP_DOWN: mm.k_len = model.ffn;
@@ -104,14 +120,14 @@ module tinyllm_scheduler (
             end
             default: ;
         endcase
-        mm.split = attention || mm.count <= 3;
+        mm.split = attention || run_op == OP_HEAD || few || (final_prefill && run_op != OP_K && run_op != OP_V);
         for (int row = 0; row < ARR_ROWS; ++row)
-            mm.row_en[row] = attention || !mm.split || 10'(row % ARR_GROUP_ROWS) < mm.count;
+            mm.row_en[row] = attention || !mm.split || COUNT_W'(row % ARR_GROUP_ROWS) < mm.count;
         case (run_op)
-            OP_QK: mm.span = 9'(key_blocks);
+            OP_QK: mm.span = SPAN_W'(key_blocks);
             OP_PV, OP_GATE, OP_UP: mm.span = 1;
-            OP_HEAD: mm.span = 9'(model.vocab / 16'd192);
-            default: mm.span = mm.split ? tiles / 9'd3 : tiles;
+            OP_HEAD: mm.span = head_span;
+            default: mm.span = SPAN_W'(mm.split ? 32'(tiles) / ARR_GROUPS : 32'(tiles));
         endcase
     end
 
@@ -127,7 +143,7 @@ module tinyllm_scheduler (
     assign consuming[CTX] = (step == WAIT_CTX || (step == PV && mm_fire && token == last_token))
                             && effective[CTX][0];
     assign consuming[PRODUCT] = (step == WAIT_PRODUCT ||
-        (step == UP && mm_fire && pair_index == pair_count - 5'd1)) && effective[PRODUCT][0];
+        (step == UP && mm_fire && pair_index == pair_count - 1'b1)) && effective[PRODUCT][0];
     assign residual_complete = (issued || mm_fire) && (&effective[RESIDUAL]);
     assign consuming[RESIDUAL] = (step == O || step == DOWN) && residual_complete;
     assign attn_end = rst_n && !kill && step == O && residual_complete;
@@ -166,7 +182,7 @@ module tinyllm_scheduler (
             N_FFN: if ((issued || norm_fire) && norm_done) next_step = GATE;
             GATE: if (mm_fire) next_step = UP;
             UP: if (mm_fire) begin
-                if (pair_index != pair_count - 5'd1) next_step = GATE;
+                if (pair_index != pair_count - 1'b1) next_step = GATE;
                 else next_step = consuming[PRODUCT] ? DOWN : WAIT_PRODUCT;
             end
             WAIT_PRODUCT: if (consuming[PRODUCT]) next_step = DOWN;
@@ -197,14 +213,14 @@ module tinyllm_scheduler (
             end
             if (step == TRIO_THIRD && mm_fire) begin
                 token <= first_j;
-                keys <= previous + 10'(first_j) + 10'd1;
+                keys <= previous + COUNT_W'(first_j) + 1'b1;
             end else if (step == PV && mm_fire && token != last_token) begin
-                token <= token + 9'd1;
-                keys <= keys + 10'd1;
+                token <= token + 1'b1;
+                keys <= keys + 1'b1;
             end
             if (step == N_FFN && next_step == GATE) pair_index <= 0;
-            else if (step == UP && next_step == GATE) pair_index <= pair_index + 5'd1;
-            if (layer_end && !last_layer) layer <= layer + 5'd1;
+            else if (step == UP && next_step == GATE) pair_index <= pair_index + 1'b1;
+            if (layer_end && !last_layer) layer <= layer + 1'b1;
         end
     end
 endmodule
