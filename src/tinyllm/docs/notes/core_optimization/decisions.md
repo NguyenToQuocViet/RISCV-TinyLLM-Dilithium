@@ -96,3 +96,16 @@ bộ làm ba mẫu số, mỗi vòng 18 chu kỳ.
 
 Lý do: kết quả chỉ cần mỗi 64 chu kỳ một lần, trong khi pipeline cũ có thể nhận mỗi chu kỳ
 một mẫu số. Attention giảm từ 1.991 xuống 1.041 FF.
+
+## Q12. Tham số hóa trong giới hạn của mảng hiện tại, vượt giới hạn thì báo lỗi
+
+Trước: một số độ rộng địa chỉ và bộ đếm còn cố định. Với model lớn hơn, lõi vẫn build được
+nhưng tính sai hoặc chờ mãi. Sau: các độ rộng này lấy từ `tinyllm_pkg.sv`. Kích thước mà lõi
+chưa hỗ trợ sẽ dừng ngay lúc elaborate bằng `$error` trong `tinyllm_core.sv`.
+
+Với mảng hiện tại, số layer tăng được tới 31, FFN tới 1.920, vocab theo bội của 3.072 và
+context tới 512 token. Số head (9), số KV head (3) và hidden (576) chưa đổi được, vì mảng, bank nhớ
+và attention được bố trí theo 9 head.
+
+Lý do: đổi số head là đổi kiến trúc mảng, cần chốt cùng số học của từng model theo D10. Báo lỗi
+sớm an toàn hơn là để lõi chạy ra kết quả sai.
