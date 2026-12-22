@@ -1,9 +1,18 @@
 package tinyllm_pkg;
-    localparam int ARR_ROWS = 9;
-    localparam int ARR_COLS = 64;
+    // Largest model held by this build. Runtime sizes come from model_params_t.
+    localparam int MAX_LAYERS = 30;
+    localparam int MAX_HIDDEN = 576;
+    localparam int MAX_FFN = 1536;
+    localparam int MAX_HEADS = 9;
+    localparam int MAX_KV_HEADS = 3;
+    localparam int HEAD_DIM = 64;
+    localparam int MAX_VOCAB = 49152;
+    localparam int L_MAX = 512;
+
     localparam int ARR_GROUPS = 3;
     localparam int ARR_GROUP_ROWS = 3;
-    localparam int L_MAX = 512;
+    localparam int ARR_ROWS = ARR_GROUPS * ARR_GROUP_ROWS;
+    localparam int ARR_COLS = HEAD_DIM;
     localparam int PREFETCH_BYTES = 192 * 1024;
     localparam int DMA_STAGE_WORDS = 64;
     localparam int A_TREE_LAT = 1;
@@ -12,6 +21,24 @@ package tinyllm_pkg;
     localparam int MEM_AW = 31;
     localparam int RD_OUTSTANDING = 8;
     localparam int WR_OUTSTANDING = 2;
+
+    // Widths derived from the capacities above. The all-ones layer value means "no layer".
+    localparam int LAYER_W = $clog2(MAX_LAYERS + 2);
+    localparam int TOKEN_W = $clog2(L_MAX);
+    localparam int COUNT_W = $clog2(L_MAX + 1);
+    localparam int HIDDEN_W = $clog2(MAX_HIDDEN);
+    localparam int CHAN_W = $clog2(MAX_FFN);
+    localparam int KLEN_W = $clog2((MAX_FFN > L_MAX ? MAX_FFN : L_MAX) + 1);
+    localparam int ID_W = $clog2(MAX_VOCAB);
+    localparam int ROW_W = $clog2(ARR_ROWS);
+    localparam int COL_W = $clog2(ARR_COLS);
+    localparam int HEAD_ROUNDS = MAX_VOCAB / (ARR_GROUPS * ARR_COLS);
+    localparam int FFN_TILES = MAX_FFN / ARR_COLS;
+    localparam int MAX_TILES = HEAD_ROUNDS > FFN_TILES ? HEAD_ROUNDS : FFN_TILES;
+    localparam int TILE_W = $clog2(MAX_TILES);
+    localparam int SPAN_W = $clog2(MAX_TILES + 1);
+    localparam int PAIR_W = $clog2(FFN_TILES + 1);
+    localparam int KV_ADDR_W = LAYER_W + 1 + TOKEN_W;
 
     typedef logic signed [7:0] s8_t;
     typedef logic signed [11:0] s12_t;
@@ -42,121 +69,123 @@ package tinyllm_pkg;
 
     typedef struct packed {
         op_t op;
-        logic [4:0] layer;
+        logic [LAYER_W-1:0] layer;
         logic split;
         logic [ARR_ROWS-1:0] row_en;
-        logic [8:0] first;
-        logic [9:0] count;
-        logic [10:0] k_len;
-        logic [9:0] keys;
-        logic [4:0] base;
-        logic [8:0] span;
+        logic [TOKEN_W-1:0] first;
+        logic [COUNT_W-1:0] count;
+        logic [KLEN_W-1:0] k_len;
+        logic [COUNT_W-1:0] keys;
+        logic [PAIR_W-1:0] base;
+        logic [SPAN_W-1:0] span;
     } mm_desc_t;
 
     typedef struct packed {
-        logic [4:0] layer;
+        logic [LAYER_W-1:0] layer;
         op_t op;
         logic split;
-        logic [8:0] token;
-        logic [7:0] index;
+        logic [TOKEN_W-1:0] token;
+        logic [TILE_W-1:0] index;
     } drain_tag_t;
     typedef struct packed {
         drain_tag_t tag;
-        logic [8:0] mask;
-        logic [5:0] col;
-        logic [8:0][29:0] data;
+        logic [ARR_ROWS-1:0] mask;
+        logic [COL_W-1:0] col;
+        logic [ARR_ROWS-1:0][29:0] data;
     } drain_t;
 
     typedef struct packed {
         drain_tag_t tag;
-        logic [8:0] mask;
-        logic [5:0] col;
-        logic [8:0][15:0] data;
+        logic [ARR_ROWS-1:0] mask;
+        logic [COL_W-1:0] col;
+        logic [ARR_ROWS-1:0][15:0] data;
     } pp_item_t;
 
     typedef enum logic [1:0] {NORM_ATTN, NORM_FFN, NORM_FINAL} norm_kind_t;
     typedef struct packed {
         norm_kind_t kind;
-        logic [4:0] layer;
-        logic [8:0] first;
-        logic [9:0] count;
+        logic [LAYER_W-1:0] layer;
+        logic [TOKEN_W-1:0] first;
+        logic [COUNT_W-1:0] count;
     } norm_desc_t;
 
     typedef struct packed {
         logic valid, replace, last;
-        logic [8:0] mask;
-        logic [8:0][8:0] token;
-        logic [8:0][31:0] data;
+        logic [ARR_ROWS-1:0] mask;
+        logic [ARR_ROWS-1:0][TOKEN_W-1:0] token;
+        logic [ARR_ROWS-1:0][31:0] data;
     } square_t;
 
-    function automatic logic [8:0] linear_token(input drain_tag_t tag, input int lane);
-        return tag.token + 9'(tag.split ? lane % 3 : lane);
+    function automatic logic [TOKEN_W-1:0] linear_token(input drain_tag_t tag, input int lane);
+        return tag.token + TOKEN_W'(tag.split ? lane % ARR_GROUP_ROWS : lane);
     endfunction
 
-    function automatic logic [10:0] linear_channel(input drain_tag_t tag,
-                                                   input logic [5:0] col, input int lane);
-        return {5'(tag.split ? 3 * int'(tag.index) + lane / 3 : int'(tag.index)), col};
+    function automatic logic [CHAN_W-1:0] linear_channel(input drain_tag_t tag,
+                                                         input logic [COL_W-1:0] col, input int lane);
+        return {(CHAN_W-COL_W)'(tag.split ? ARR_GROUPS * int'(tag.index) + lane / ARR_GROUP_ROWS
+                                             : int'(tag.index)), col};
     endfunction
 
-    function automatic logic linear_last(input drain_tag_t tag, input logic [5:0] col,
-                                         input logic [9:0] count, input logic [7:0] tiles);
-        return (&col) && (tag.split ? 3 * int'(tag.index) + 3 == int'(tiles) :
-             int'(tag.index) + 1 == int'(tiles) && int'(tag.token) + 9 >= int'(count));
+    function automatic logic linear_last(input drain_tag_t tag, input logic [COL_W-1:0] col,
+                                         input logic [COUNT_W-1:0] count,
+                                         input logic [TILE_W-1:0] tiles);
+        return (&col) && (tag.split ? ARR_GROUPS * int'(tag.index) + ARR_GROUPS == int'(tiles) :
+             int'(tag.index) + 1 == int'(tiles) && int'(tag.token) + ARR_ROWS >= int'(count));
     endfunction
 
     typedef struct packed {
         logic ok;
-        logic [4:0] layer;
-        logic [8:0] token;
-        logic [8:0][16:0] recip;
-        logic [8:0][4:0] power;
+        logic [LAYER_W-1:0] layer;
+        logic [TOKEN_W-1:0] token;
+        logic [ARR_ROWS-1:0][16:0] recip;
+        logic [ARR_ROWS-1:0][4:0] power;
     } pv_norm_t;
 
     typedef struct packed {
-        logic [4:0] layers;
-        logic [9:0] hidden;
-        logic [10:0] ffn;
-        logic [3:0] heads;
-        logic [1:0] kv_heads;
-        logic [6:0] dim;
-        logic [15:0] vocab;
+        logic [LAYER_W-1:0] layers;
+        logic [$clog2(MAX_HIDDEN+1)-1:0] hidden;
+        logic [$clog2(MAX_FFN+1)-1:0] ffn;
+        logic [$clog2(MAX_HEADS+1)-1:0] heads;
+        logic [$clog2(MAX_KV_HEADS+1)-1:0] kv_heads;
+        logic [$clog2(HEAD_DIM+1)-1:0] dim;
+        logic [$clog2(MAX_VOCAB+1)-1:0] vocab;
     } model_params_t;
 
     // Interfaces for the compute blocks attached to the transport and storage path.
     typedef struct packed {
         logic emb_ready, emb_done, arg_done;
-        logic [15:0] best_id;
-        logic [4:0] run_layer;
+        logic [ID_W-1:0] best_id;
+        logic [LAYER_W-1:0] run_layer;
         op_t run_op;
         logic mm_valid, mm_ready;
-        logic [4:0] mm_layer;
+        logic [LAYER_W-1:0] mm_layer;
         op_t mm_op;
         logic layer_end, attn_end;
         logic [2:0] array_event;
         logic drn_valid, drn_ready;
         logic half_free;
-        logic [4:0] half_free_layer;
+        logic [LAYER_W-1:0] half_free_layer;
         logic lm_free;
         logic w_take, w_repeat, w_last_use;
-        logic [10:0] w_k_len;
+        logic [KLEN_W-1:0] w_k_len;
         logic record_rd_valid, record_rd_slot;
-        logic [9:0] record_rd_index;
+        logic [HIDDEN_W-1:0] record_rd_index;
         logic logits_valid, logits_slot;
-        logic [5:0] logits_col;
-        logic [2:0][7:0] logits_data;
-        logic [4:0] coef_rd_layer;
-        logic [8:0] coef_rd_en;
-        logic [8:0][10:0] coef_rd_addr;
+        logic [COL_W-1:0] logits_col;
+        logic [ARR_GROUPS-1:0][7:0] logits_data;
+        logic [LAYER_W-1:0] coef_rd_layer;
+        logic [ARR_ROWS-1:0] coef_rd_en;
+        logic [ARR_ROWS-1:0][10:0] coef_rd_addr;
         logic lm_rd_valid;
         logic [9:0] lm_rd_addr;
-        logic [4:0] silu_rd_layer;
+        logic [LAYER_W-1:0] silu_rd_layer;
         logic silu_rd_half;
         logic [1:0] silu_rd_en;
         logic [1:0][11:0] silu_rd_addr;
         logic omega_rd_valid;
         logic [4:0] omega_rd_addr;
         logic [1:0] tau_rd_en;
-        logic [1:0][8:0] tau_rd_addr;
+        logic [1:0][TOKEN_W-1:0] tau_rd_addr;
         logic correction_rd_valid;
         logic [13:0] correction_rd_addr;
         logic r192_rd_valid;
@@ -165,44 +194,45 @@ package tinyllm_pkg;
         logic [9:0] gamma_rd_addr;
         logic act_a_valid, act_b_valid;
         logic [2:0] act_a_region, act_b_region;
-        logic [8:0] act_a_first, act_a_mask, act_b_mask;
-        logic [10:0] act_a_k;
-        logic [8:0][8:0] act_b_t;
-        logic [8:0][10:0] act_b_k;
+        logic [TOKEN_W-1:0] act_a_first;
+        logic [ARR_ROWS-1:0] act_a_mask, act_b_mask;
+        logic [CHAN_W-1:0] act_a_k;
+        logic [ARR_ROWS-1:0][TOKEN_W-1:0] act_b_t;
+        logic [ARR_ROWS-1:0][CHAN_W-1:0] act_b_k;
         logic write_valid;
         logic [2:0] write_region;
-        logic [8:0] write_mask;
-        logic [8:0][8:0] write_t;
-        logic [8:0][10:0] write_k;
-        logic [8:0][15:0] write_data;
+        logic [ARR_ROWS-1:0] write_mask;
+        logic [ARR_ROWS-1:0][TOKEN_W-1:0] write_t;
+        logic [ARR_ROWS-1:0][CHAN_W-1:0] write_k;
+        logic [ARR_ROWS-1:0][15:0] write_data;
         logic collect_valid;
         drain_tag_t collect_tag;
-        logic [8:0] collect_mask;
-        logic [5:0] collect_dim;
-        logic [8:0][7:0] collect_data;
+        logic [ARR_ROWS-1:0] collect_mask;
+        logic [COL_W-1:0] collect_dim;
+        logic [ARR_ROWS-1:0][7:0] collect_data;
         logic kv_rd_valid;
-        logic [14:0] kv_rd_addr;
+        logic [KV_ADDR_W-1:0] kv_rd_addr;
     } compute_req_t;
 
     typedef struct packed {
         logic start_valid, kill, emb_valid, run_enable, model_ok, start_logits;
-        logic [9:0] start_prev, start_count;
+        logic [COUNT_W-1:0] start_prev, start_count;
         model_params_t model;
         logic [1:0] half_ok;
-        logic [1:0][4:0] half_layer;
+        logic [1:0][LAYER_W-1:0] half_layer;
         logic [5:0] lm_written;
         logic w_split;
-        logic [2:0] w_present, w_g_valid;
-        logic [2:0][511:0] w_g_data;
+        logic [ARR_GROUPS-1:0] w_present, w_g_valid;
+        logic [ARR_GROUPS-1:0][8*ARR_COLS-1:0] w_g_data;
         logic [1:0] record_ready;
         logic record_q_valid;
         logic [7:0] record_q_data;
         logic [31:0] record_q_scale;
         logic logits_ready, log_free, log_free_slot;
-        logic [8:0] coef_q_en;
-        logic [8:0][31:0] coef_q_data;
+        logic [ARR_ROWS-1:0] coef_q_en;
+        logic [ARR_ROWS-1:0][31:0] coef_q_data;
         logic lm_q_valid;
-        logic [2:0][31:0] lm_q_data;
+        logic [ARR_GROUPS-1:0][31:0] lm_q_data;
         logic [1:0] silu_q_en;
         logic [1:0][11:0] silu_q_data;
         logic omega_q_valid;
@@ -217,9 +247,9 @@ package tinyllm_pkg;
         logic [31:0] gamma_q_data, final_scale;
         logic [23:0] epsilon;
         logic act_a_ready, act_q_valid, old_valid, write_ready;
-        logic [8:0][15:0] act_q_data, old_data;
+        logic [ARR_ROWS-1:0][15:0] act_q_data, old_data;
         logic collect_ready, kv_done, kv_q_valid;
-        logic [2:0][511:0] kv_q_data;
+        logic [ARR_GROUPS-1:0][8*ARR_COLS-1:0] kv_q_data;
     } compute_rsp_t;
 
     // DR-02-31: clamp in the signed domain before narrowing a shift or its offset.
