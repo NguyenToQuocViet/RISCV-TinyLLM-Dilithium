@@ -22,7 +22,7 @@ def execution(out, artifact):
     bram, bram_model = prepare_unisim(out, "RAMB36E2")
     dsp = "tb/sim/dsp_mac_functional.sv"
     result = {
-        "configuration": {"A_LAT": 9, "B_LAT": 9, "W_LAT": 9, "KV_LAT": 9, "A_TREE_LAT": 1,
+        "configuration": {"A_LAT": 12, "B_LAT": 12, "W_LAT": 12, "KV_LAT": 12, "A_TREE_LAT": 1,
                           "DRN_FIFO_DEPTH": 128, "COEF_RD_LAT": 2, "COEF_LAT": 8,
                           "PP_LANE_LAT": 11, "PP_OUT_DEPTH": 32, "EG_FIFO_DEPTH": 32},
         "bram_model": bram_model,

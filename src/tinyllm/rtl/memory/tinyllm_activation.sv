@@ -30,7 +30,7 @@ module tinyllm_activation #(
     input logic [LANES-1:0][15:0] write_data
 );
     localparam int URAM_LAT = tinyllm_pkg::URAM_LAT;
-    localparam int REQ_LAT = 4;                 // request register and address path
+    localparam int REQ_LAT = 5;                 // request register and address path
     localparam int BW = $clog2(LANES);
     localparam int DEPTH_BANKS = tinyllm_pkg::ACT_BANKS, BANK_AW = tinyllm_pkg::ACT_ADDR_W;
 
@@ -72,7 +72,7 @@ module tinyllm_activation #(
 
     for (genvar p = 0; p < 2; ++p) begin : g_port
         logic [BW-1:0] rotation, rotation_q;
-        logic [LANES-1:0][BW-1:0] lane_next;
+        logic [LANES-1:0][BW-1:0] bank_lane;
         logic [LANES-1:0] en;
         logic [LANES-1:0][BANK_AW-1:0] addr;
         always_ff @(posedge clk) begin
@@ -83,32 +83,32 @@ module tinyllm_activation #(
             .clk, .rst_n, .kill, .in_valid(held_valid[p]), .region(held[p].region),
             .heads(held[p].heads), .split(held[p].split), .token(held[p].token),
             .channel(held[p].channel), .mask(held[p].mask),
-            .rotation, .lane_next, .bank_en(en), .bank_addr(addr)
+            .rotation, .bank_lane, .bank_en(en), .bank_addr(addr)
         );
         for (genvar b = 0; b < LANES; ++b) begin : g_request
             assign bank_en[b][p] = en[b];
             assign bank_addr[b][p] = addr[b];
         end
-        if (p == 1) assign write_lane = lane_next;
+        if (p == 1) assign write_lane = bank_lane;
         tinyllm_pipe #(.LAT(REQ_LAT-1)) direction (
             .clk, .rst_n, .kill, .in_valid(held_valid[p]), .in_data(held[p].wr),
             .out_valid(), .out_data(is_write[p])
         );
 
-        // Return path: one code from each bank word, then banks back to lanes.
+        // Return path: one code from each bank word, then banks back to lanes. The banks
+        // span the die, so the rotation takes two steps: by threes, then by 0 to 2.
         localparam int LAT = p == 0 ? A_LAT : B_LAT;
-        localparam int EXTRA = LAT - REQ_LAT - URAM_LAT - 2;
+        localparam int EXTRA = LAT - REQ_LAT - URAM_LAT - 3;
         typedef struct packed {
             logic narrow, heads;
             logic [2:0] byte_sel;
             logic [LANES-1:0] mask;
         } return_t;
         return_t back;
-        logic back_valid, code_valid, lanes_valid;
-        logic [LANES-1:0][15:0] codes;
-        logic [LANES-1:0][BW-1:0] bank_of;
-        logic [LANES-1:0] lane_on;
-        logic narrow_q;
+        logic back_valid, code_valid, turned_valid, lanes_valid;
+        logic [LANES-1:0][15:0] codes, turned;
+        logic [1:0] threes, ones, ones_t;
+        return_t held_c, held_t;
         tinyllm_pipe #(.WIDTH($bits(return_t)), .LAT(REQ_LAT-1+URAM_LAT)) back_pipe (
             .clk, .rst_n, .kill, .in_valid(held_valid[p] && !held[p].wr),
             .in_data({held[p].region == 3'd2,held[p].heads,
@@ -116,26 +116,31 @@ module tinyllm_activation #(
                       held[p].mask}),
             .out_valid(back_valid), .out_data(back)
         );
-        tinyllm_pipe #(.WIDTH(BW), .LAT(URAM_LAT+1)) rotation_pipe (
+        tinyllm_pipe #(.WIDTH(BW), .LAT(URAM_LAT+2)) rotation_pipe (
             .clk, .rst_n, .kill, .in_valid(1'b1), .in_data(rotation),
             .out_valid(), .out_data(rotation_q)
         );
         for (genvar m = 0; m < LANES; ++m) begin : g_lane
             localparam int SWIZZLED = 3*(m % 3) + (m/3) % 3;
+            logic [15:0] code;
+            assign code = turned[((held_t.heads ? SWIZZLED : m) + int'(ones_t)) % LANES];
             always_ff @(posedge clk) begin
-                if (back_valid) begin
-                    codes[m] <= 16'(ram_data[m][p] >> {back.byte_sel,3'b0});
-                    bank_of[m] <= BW'((int'(rotation_q) + (back.heads ? SWIZZLED : m)) % LANES);
-                end
-                if (code_valid)
-                    lanes[p][m] <= !lane_on[m] ? '0 : narrow_q ? 16'($signed(codes[bank_of[m]][7:0])) :
-                                   codes[bank_of[m]];
+                if (back_valid) codes[m] <= 16'(ram_data[m][p] >> {back.byte_sel,3'b0});
+                if (code_valid) turned[m] <= codes[(m + 3*int'(threes)) % LANES];
+                if (turned_valid)
+                    lanes[p][m] <= !held_t.mask[m] ? '0 : held_t.narrow ? 16'($signed(code[7:0])) : code;
             end
         end
         always_ff @(posedge clk) begin
             code_valid <= rst_n && !kill && back_valid;
-            lanes_valid <= rst_n && !kill && code_valid;
-            if (back_valid) {narrow_q,lane_on} <= {back.narrow,back.mask};
+            turned_valid <= rst_n && !kill && code_valid;
+            lanes_valid <= rst_n && !kill && turned_valid;
+            if (back_valid) begin
+                held_c <= back;
+                threes <= 2'(int'(rotation_q) / 3);
+                ones <= 2'(int'(rotation_q) % 3);
+            end
+            if (code_valid) {held_t,ones_t} <= {held_c,ones};
         end
         if (p == 0) begin : g_a
             tinyllm_pipe #(.WIDTH(16*LANES), .LAT(EXTRA)) result (
@@ -151,25 +156,26 @@ module tinyllm_activation #(
     end
 
     // Write data waits for the address path, then each bank picks its lane.
-    logic [LANES-1:0][15:0] data_0, data_1, data_2;
-    logic [2:0] byte_0, byte_1, byte_2;
-    logic narrow_0, narrow_1, narrow_2;
+    logic [LANES-1:0][15:0] data_0, data_1, data_2, data_3;
+    logic [2:0] byte_0, byte_1, byte_2, byte_3;
+    logic narrow_0, narrow_1, narrow_2, narrow_3;
     logic [7:0] bank_mask;
     assign narrow_0 = held[1].region == 2;
     assign byte_0 = narrow_0 ? held[1].channel[2:0] : {held[1].channel[1:0],1'b0};
     always_ff @(posedge clk) begin
         if (write_valid && write_ready) data_0 <= write_data;
-        {data_2,data_1} <= {data_1,data_0};
-        {narrow_2,byte_2,narrow_1,byte_1} <= {narrow_1,byte_1,narrow_0,byte_0};
-        bank_mask <= (narrow_2 ? 8'b1 : 8'b11) << byte_2;
+        {data_3,data_2,data_1} <= {data_2,data_1,data_0};
+        {narrow_3,byte_3,narrow_2,byte_2,narrow_1,byte_1} <=
+            {narrow_2,byte_2,narrow_1,byte_1,narrow_0,byte_0};
+        bank_mask <= (narrow_3 ? 8'b1 : 8'b11) << byte_3;
     end
     for (genvar b = 0; b < LANES; ++b) begin : g_bank
         logic [15:0] code;
         always_ff @(posedge clk) begin
-            code <= data_2[write_lane[b]];
-            if (narrow_2) code[15:8] <= data_2[write_lane[b]][7:0];
+            code <= data_3[write_lane[b]];
+            if (narrow_3) code[15:8] <= data_3[write_lane[b]][7:0];
         end
-        tinyllm_uram_bank #(.DEPTH_BANKS(DEPTH_BANKS), .LAT(URAM_LAT)) ram (
+        tinyllm_uram_bank #(.DEPTH_BANKS(DEPTH_BANKS), .LAT(URAM_LAT), .WRITE_ALWAYS(1)) ram (
             .clk, .rst_n, .kill, .req_valid(bank_en[b]), .wr({is_write[1],1'b0}),
             .addr(bank_addr[b]), .wr_mask({bank_mask,8'b0}), .wr_data({{4{code}},64'b0}),
             .out_valid(), .out_data(ram_data[b])

@@ -17,8 +17,9 @@ package tinyllm_pkg;
     localparam int DMA_STAGE_WORDS = 64;
     localparam int A_TREE_LAT = 1;
     // Read latencies of the on-chip memories, from the request to the returned data.
-    localparam int URAM_LAT = 3;
-    localparam int A_LAT = URAM_LAT + 6, B_LAT = A_LAT;
+    // The activation memory adds five request and three return stages to its RAM.
+    localparam int URAM_LAT = 4;
+    localparam int A_LAT = URAM_LAT + 8, B_LAT = A_LAT;
     localparam int W_LAT = A_LAT, KV_LAT = A_LAT;
     localparam int COEF_RD_LAT = 2;
     // From a drain handshake to the lane inputs, and through the lanes.

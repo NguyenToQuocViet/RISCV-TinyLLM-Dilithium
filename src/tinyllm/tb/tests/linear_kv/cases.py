@@ -19,7 +19,7 @@ def linear_kv(out, artifact):
         "bram_model": bram_model,
         "uram_model": "tb/sim/uram_functional.sv",
         "fixture_sha256": sha(vectors),
-        "configuration": {"A_LAT": 9, "W_LAT": 9, "KV_LAT": 9, "H": 9, "A_TREE_LAT": 1, "D": 4,
+        "configuration": {"A_LAT": 12, "W_LAT": 12, "KV_LAT": 12, "H": 12, "A_TREE_LAT": 1, "D": 4,
                           "DRN_FIFO_DEPTH": 128, "COEF_RD_LAT": 2, "COEF_LAT": 8,
                           "PP_LANE_LAT": 11, "PP_OUT_DEPTH": 32},
     }

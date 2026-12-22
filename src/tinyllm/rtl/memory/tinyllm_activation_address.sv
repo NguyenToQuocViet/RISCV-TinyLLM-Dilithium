@@ -3,7 +3,7 @@
 // groups, group g one tile further) or HEADS (one token, lane m in tile m). Lane 0 gives
 // the first element. All enabled lanes share floor(token / 9).
 // Stages: divide the token and reduce the channel mod 9; row address and rotation;
-// address, lane select and enable of each bank.
+// lane and tile of each bank; address and enable of each bank.
 module tinyllm_activation_address #(
     localparam int BANKS = tinyllm_pkg::ARR_ROWS, BW = $clog2(BANKS),
     localparam int AW = tinyllm_pkg::ACT_ADDR_W
@@ -18,8 +18,8 @@ module tinyllm_activation_address #(
     // Rotation after two stages: lane m is in bank (rotation + m) mod 9, or
     // (rotation + F(m)) mod 9 for HEADS.
     output logic [BW-1:0] rotation,
-    output logic [BANKS-1:0][BW-1:0] lane_next,
-    // Registered request of each bank after three stages.
+    // Lane served by each bank after three stages, and its registered request after four.
+    output logic [BANKS-1:0][BW-1:0] bank_lane,
     output logic [BANKS-1:0] bank_en,
     output logic [BANKS-1:0][AW-1:0] bank_addr
 );
@@ -45,12 +45,14 @@ module tinyllm_activation_address #(
         logic [BANKS-1:0] mask;
     } step_t;
     step_t s1, s2;
+    logic valid_3;
+    logic [BANKS-1:0] mask_3;
     logic [$clog2(ACT_BLOCKS)-1:0] block;
     logic [BW-1:0] token_rem, channel_rem;
     logic [2:0] region_1;
     logic [CHAN_W-1:0] channel_1;
-    logic narrow_1, narrow_2;
-    logic [AW-1:0] row_base, row_word, word_2;
+    logic narrow_1, narrow_2, narrow_3;
+    logic [AW-1:0] row_base, row_word, word_2, word_3;
 
     always_comb begin
         case (region_1)
@@ -65,6 +67,7 @@ module tinyllm_activation_address #(
     always_ff @(posedge clk) begin
         s1.valid <= rst_n && !kill && in_valid;
         s2.valid <= rst_n && !kill && s1.valid;
+        valid_3 <= rst_n && !kill && s2.valid;
         if (in_valid) begin
             {s1.heads,s1.split,s1.mask} <= {heads,split,mask};
             region_1 <= region;
@@ -79,18 +82,20 @@ module tinyllm_activation_address #(
             word_2 <= row_base + row_word + (AW'(channel_1) >> (narrow_1 ? 3 : 2));
             rotation <= add_mod(token_rem,channel_rem);
         end
+        mask_3 <= s2.mask;
+        narrow_3 <= narrow_2;
+        word_3 <= word_2;
     end
     for (genvar b = 0; b < BANKS; ++b) begin : g_bank
-        logic [BW-1:0] position, lane, tile;
+        logic [BW-1:0] position, lane, tile_3;
         // Position b - rotation of the rotated lanes sits in this bank.
         assign position = BW'(b) >= rotation ? BW'(b) - rotation : BW'(b + BANKS) - rotation;
         assign lane = s2.heads ? swizzle(int'(position)) : position;
-        assign tile = s2.heads ? lane : s2.split ? BW'(int'(position) / ARR_GROUP_ROWS) : '0;
-        assign lane_next[b] = lane;
         always_ff @(posedge clk) begin
-            bank_en[b] <= rst_n && !kill && s2.valid && s2.mask[lane];
-            if (s2.valid)
-                bank_addr[b] <= word_2 + (narrow_2 ? AW'(tile) << 3 : AW'(tile) << 4);
+            bank_lane[b] <= lane;
+            tile_3 <= s2.heads ? lane : s2.split ? BW'(int'(position) / ARR_GROUP_ROWS) : '0;
+            bank_en[b] <= rst_n && !kill && valid_3 && mask_3[bank_lane[b]];
+            bank_addr[b] <= word_3 + (narrow_3 ? AW'(tile_3) << 3 : AW'(tile_3) << 4);
         end
     end
 endmodule

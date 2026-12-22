@@ -4,6 +4,8 @@
 // register, and each further cycle registers the cascade once.
 module tinyllm_uram_bank #(
     parameter int SLICES = 1, DEPTH_BANKS = 10, LAT = 1,
+    // Set when a write always has at least one mask bit in every slice.
+    parameter bit WRITE_ALWAYS = 0,
     localparam int AW = 12 + $clog2(DEPTH_BANKS)
 ) (
     input logic clk, rst_n, kill,
@@ -39,7 +41,7 @@ module tinyllm_uram_bank #(
                     assign mask[p] = wr_mask[p][8*slice+:8];
                     assign din[p] = wr_data[p][64*slice+:64];
                     assign block_addr[p] = 23'(addr[p]);
-                    assign en[p] = accept[p] && (!wr[p] || |mask[p]);
+                    assign en[p] = accept[p] && (WRITE_ALWAYS || !wr[p] || |mask[p]);
                 end else begin : g_next
                     assign mask[p] = '0;
                     assign din[p] = '0;

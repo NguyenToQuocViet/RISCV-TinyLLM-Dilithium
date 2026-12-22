@@ -43,7 +43,7 @@ def verify_uram(cells, text, banks, depths, slices):
             require(uram_ports(pins, depths) == ("write_only" if slices > 1 else "read_write"),
                     "URAM port B read/write direction")
     require(blocks == {index: banks * slices for index in range(depths)}, "URAM primitive geometry")
-    require(registers == banks * slices, "expected one cascade register per bank slice")
+    require(registers == 2 * banks * slices, "expected two cascade registers per bank slice")
     for label, count in (("bank", banks), ("depth", depths)):
         require(all(f"g_{label}[{i}]" in text for i in range(count)), f"missing {label} instance")
     if slices > 1:

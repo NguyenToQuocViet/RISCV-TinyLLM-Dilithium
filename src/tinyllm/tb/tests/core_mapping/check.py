@@ -88,9 +88,9 @@ def verify(directory):
                 if direction:
                     directions[depth, direction] += 1
     require(pe_modules == 576, "PE definitions do not match hierarchical count")
-    # Nine activation cascades of ten blocks and 24 KV cascades of eight, one register stage each.
+    # Nine activation cascades of ten blocks and 24 KV cascades of eight, two register stages each.
     require(blocks == {**{(10, i): 9 for i in range(10)}, **{(8, i): 24 for i in range(8)}}
-            and cascade_registers == 33, "URAM cascade geometry")
+            and cascade_registers == 66, "URAM cascade geometry")
     require(directions == {(10, "read_write"): 9, (8, "write_only"): 24}, "URAM B port direction counts")
     require(counts == {"URAM288": uram, "RAMB36E2": bram36, "RAMB18E2": bram18, "DSP48E2": dsp},
             "hard primitive definitions do not match hierarchical counts")
