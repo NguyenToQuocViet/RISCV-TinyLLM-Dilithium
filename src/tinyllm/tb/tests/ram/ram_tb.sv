@@ -17,13 +17,15 @@ module ram_tb (
     output logic [1:0] t_valid,
     output logic [35:0] t_data_a, t_data_b,
     input logic [1:0] u_req, u_wr,
-    input logic [11:0] u_addr_a, u_addr_b,
+    input logic [13:0] u_addr_a, u_addr_b,
     input logic [63:0] u_word_a, u_word_b,
     input logic [7:0] u_mask_a, u_mask_b,
     output logic [1:0] u_valid,
     output logic [63:0] u_data_a, u_data_b,
     output logic [1:0] u3_valid,
-    output logic [63:0] u3_data_a, u3_data_b
+    output logic [63:0] u3_data_a, u3_data_b,
+    output logic [1:0] u5_valid,
+    output logic [63:0] u5_data_a, u5_data_b
 );
     unisim_globals glbl();
     tinyllm_bram_sdp sdp (
@@ -38,15 +40,21 @@ module ram_tb (
         .clk, .rst_n, .kill, .req_valid(t_req), .wr(t_wr), .addr({t_addr_b, t_addr_a}),
         .wr_data({t_word_b, t_word_a}), .out_valid(t_valid), .out_data({t_data_b, t_data_a})
     );
-    tinyllm_uram_tdp uram (
+    // Direct read, one cascade register, and every cascade register plus a fabric stage.
+    tinyllm_uram_bank #(.DEPTH_BANKS(3), .LAT(1)) uram (
         .clk, .rst_n, .kill, .req_valid(u_req), .wr(u_wr), .addr({u_addr_b, u_addr_a}),
         .wr_data({u_word_b, u_word_a}), .wr_mask({u_mask_b, u_mask_a}),
         .out_valid(u_valid), .out_data({u_data_b, u_data_a})
     );
-    tinyllm_uram_tdp #(.LAT(3)) uram_extra_latency (
+    tinyllm_uram_bank #(.DEPTH_BANKS(3), .LAT(3)) uram_registered (
         .clk, .rst_n, .kill, .req_valid(u_req), .wr(u_wr), .addr({u_addr_b, u_addr_a}),
         .wr_data({u_word_b, u_word_a}), .wr_mask({u_mask_b, u_mask_a}),
         .out_valid(u3_valid), .out_data({u3_data_b, u3_data_a})
+    );
+    tinyllm_uram_bank #(.DEPTH_BANKS(3), .LAT(5)) uram_deep (
+        .clk, .rst_n, .kill, .req_valid(u_req), .wr(u_wr), .addr({u_addr_b, u_addr_a}),
+        .wr_data({u_word_b, u_word_a}), .wr_mask({u_mask_b, u_mask_a}),
+        .out_valid(u5_valid), .out_data({u5_data_b, u5_data_a})
     );
 
     always @(posedge clk) if (rst_n && !kill) begin

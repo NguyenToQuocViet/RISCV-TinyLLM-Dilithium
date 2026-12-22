@@ -99,7 +99,7 @@ def interface(out, _artifact):
     verilator = os.environ.get("VERILATOR", "verilator")
     result = {"backend": "Verilator elaboration", "tool": subprocess.check_output(
         [verilator, "--version"], cwd=ROOT, text=True).strip()}
-    uram_sources, result["uram_model"] = prepare_unisim(out, "URAM288_BASE")
+    uram_sources, result["uram_model"] = prepare_unisim(out, "URAM288")
     bram_sources, result["bram_model"] = prepare_unisim(out, "RAMB36E2")
     for dw, aw, length, overrides in (
         (512, 31, 6, []), (256, 31, 7, ["-GMEM_DW=256"]),

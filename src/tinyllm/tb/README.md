@@ -133,7 +133,7 @@ với tín hiệu của đỉnh mô phỏng.
   --case pe --case ram --case fifo --out tb/out/5b-verilator
 ```
 
-Ca `pe` và `ram` dùng mô hình chức năng DSP48E2 và URAM288_BASE của Vivado
+Ca `pe` và `ram` dùng mô hình chức năng DSP48E2 và URAM288 của Vivado
 trong Verilator. Đặt `XILINX_VIVADO` tới thư mục cài Vivado nếu lệnh
 `vivado` chưa có trong `PATH`. [unisim.py](sim/unisim.py) chuẩn bị bản sao
 mô hình trong thư mục kết quả. Với các đầu vào luôn được lái như trong RTL,

@@ -20,7 +20,7 @@ int main() {
             unsigned r_data = 0, t_valid = 0, u_valid = 0;
             std::array<uint64_t, 2> t_data{}, u_data{};
         };
-        std::array<Response, 4> due{};
+        std::array<Response, 6> due{};
         auto step = [&] {
             const bool run = dut.rst_n && !dut.kill;
             if (!run) due.fill({});
@@ -28,9 +28,10 @@ int main() {
             auto edge = " at edge " + std::to_string(clock.edge);
             const auto& first = due[1];
             const auto& third = due[3];
+            const auto& fifth = due[5];
             check(dut.s_valid == first.s_valid && dut.r_valid == first.r_valid &&
                   dut.t_valid == first.t_valid && dut.u_valid == first.u_valid &&
-                  dut.u3_valid == third.u_valid, "RAM valid" + edge);
+                  dut.u3_valid == third.u_valid && dut.u5_valid == fifth.u_valid, "RAM valid" + edge);
             if (first.s_valid)
                 for (int word = 0; word < 3; ++word)
                     check(dut.s_data[word] == first.s_data[word], "BRAM SDP word" + edge);
@@ -41,6 +42,8 @@ int main() {
             if (first.u_valid & 2) check(dut.u_data_b == first.u_data[1], "URAM B" + edge);
             if (third.u_valid & 1) check(dut.u3_data_a == third.u_data[0], "URAM delayed A" + edge);
             if (third.u_valid & 2) check(dut.u3_data_b == third.u_data[1], "URAM delayed B" + edge);
+            if (fifth.u_valid & 1) check(dut.u5_data_a == fifth.u_data[0], "URAM deep A" + edge);
+            if (fifth.u_valid & 2) check(dut.u5_data_b == fifth.u_data[1], "URAM deep B" + edge);
 
             Response current;
             if (run) {
@@ -84,7 +87,7 @@ int main() {
                 }
             }
             clock.rising();
-            for (int age = 3; age > 1; --age) due[age] = due[age-1];
+            for (int age = 5; age > 1; --age) due[age] = due[age-1];
             due[1] = current;
         };
 
@@ -106,8 +109,8 @@ int main() {
             dut.t_addr_b = 1023 - index;
             dut.t_word_a = 0xace000123ull + index;
             dut.t_word_b = 0xf80cccc00ull - index;
-            dut.u_addr_a = index;
-            dut.u_addr_b = 4095 - index;
+            dut.u_addr_a = 4096 * (index % 3) + index;       // Every block of the cascade.
+            dut.u_addr_b = 12287 - 4096 * (index % 3) - index;
             dut.u_word_a = 0x0123456789abcdefull + index;
             dut.u_word_b = 0xfedcba9876543210ull - index;
             step();
@@ -125,8 +128,8 @@ int main() {
             dut.t_wr = i % 3 == 0 ? 2 : i % 3 == 1 ? 1 : 0;
             dut.t_word_a += 7;
             dut.t_word_b -= 9;
-            dut.u_addr_a = 4;
-            dut.u_addr_b = 4090;
+            dut.u_addr_a = 4096 * (4 % 3) + 4;
+            dut.u_addr_b = 12287 - 4096 * (5 % 3) - 5;
             dut.u_wr = dut.t_wr;
             dut.u_mask_a = 1u << (i % 8);
             dut.u_mask_b = 0xffu ^ (1u << (i % 8));
@@ -151,10 +154,10 @@ int main() {
             dut.kill = 0;
             dut.t_wr = dut.u_wr = 0;
             dut.s_wr = dut.r_wr = 0;
-            for (int i = 0; i < 5; ++i) step();
+            for (int i = 0; i < 8; ++i) step();
         }
-        std::cout << "PASS RAM: SDP 72, TDP 36, RoPE 32-to-2, masked TDP URAM both ports, "
-                  << "LAT=1/3, gating and retained memory after reset/kill\n";
+        std::cout << "PASS RAM: SDP 72, TDP 36, RoPE 32-to-2, masked URAM cascade both ports, "
+                  << "LAT=1/3/5, gating and retained memory after reset/kill\n";
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;
