@@ -256,11 +256,12 @@ module execution_tb (
     assign exp_take = execute.exp_valid && execute.exp_ready;
     assign seed_ready = mem.collect_ready;
     assign exp_used = execute.attention.exp_fifo.in_flight + execute.attention.exp_fifo.queued;
-    tinyllm_pipe #(.WIDTH(15), .LAT(2)) pv_u_tag (
-        .clk, .rst_n, .kill(mem.kill || mem.start_valid),
-        .in_valid(execute.datapath.postprocess.lane_valid &&
-                  execute.datapath.postprocess.d_lane.tag.op == OP_PV),
-        .in_data({execute.datapath.postprocess.d_lane.tag.token,execute.datapath.postprocess.d_lane.col}),
+    // The lanes hold the normalized value five cycles after their operands.
+    tinyllm_pipe #(.WIDTH(15), .LAT(COEF_LAT+4)) pv_u_tag (
+        .clk, .rst_n, .kill(mem.clear),
+        .in_valid(execute.datapath.postprocess.taken_valid &&
+                  execute.datapath.postprocess.taken.tag.op == OP_PV),
+        .in_data({execute.datapath.postprocess.taken.tag.token,execute.datapath.postprocess.taken.col}),
         .out_valid(pv_u_valid), .out_data({pv_u_token,pv_u_col})
     );
     assign exp_data = execute.exp_data;
@@ -268,7 +269,9 @@ module execution_tb (
     assign den = execute.attention.next_sum;
     assign score_return = execute.attention.score_q_valid;
     assign score_point = execute.attention.point;
-    assign sigma_return = execute.ffn.up_return;
+    logic up_return;
+    tinyllm_delay #(.LAT(B_LAT)) up_delay (.clk, .in_data(execute.sat.tag.op == OP_UP), .out_data(up_return));
+    assign sigma_return = execute.ffn.start && up_return;
     assign sigma_data = mem.old_data;
     always_ff @(posedge clk)
         if (rst_n && !mem.kill && sigma_return)
@@ -279,22 +282,30 @@ module execution_tb (
     assign pv_power = execute.pv_norm.power;
     assign pv_token = execute.pv_norm.token;
     assign square_valid = execute.sum_committed;
-    assign total_valid = execute.rmsnorm.sum_q_valid;
-    assign total_token = execute.rmsnorm.sum_q_token;
-    assign mean_valid = execute.rmsnorm.mu_valid;
-    assign mean_token = execute.rmsnorm.mu_token;
+    // Tokens enter the norm pipeline in order: total at stage 1, mean at 9, factor at N1_LAT.
+    always_ff @(posedge clk)
+        if (execute.rmsnorm.start) begin
+            total_token <= norm.first;
+            mean_token <= norm.first;
+            factor_token <= norm.first;
+        end else begin
+            total_token <= total_token + 9'(total_valid);
+            mean_token <= mean_token + 9'(mean_valid);
+            factor_token <= factor_token + 9'(factor_valid);
+        end
+    assign total_valid = execute.rmsnorm.stage[1];
+    assign mean_valid = execute.rmsnorm.stage[9];
     assign mean_value = execute.rmsnorm.mu;
-    assign factor_valid = execute.rmsnorm.norm_u_valid;
-    assign factor_token = execute.rmsnorm.u_token;
-    assign factor_value = execute.rmsnorm.u;
-    assign factor_exponent = execute.rmsnorm.exponent;
+    assign factor_valid = execute.rmsnorm.stage[execute.rmsnorm.N1_LAT];
+    assign factor_value = execute.rmsnorm.new_factor.u;
+    assign factor_exponent = execute.rmsnorm.new_factor.exponent;
     assign total_value = execute.sum_data;
     assign rope_odd_take = drn_take && (execute.drn.tag.op == OP_Q || execute.drn.tag.op == OP_K) &&
                           execute.drn.col[0];
 
     for (genvar m = 0; m < 9; ++m) begin : g_lanes
         assign sums[m] = 32'($signed(execute.drn.data[m]));
-        assign pv_u_data[m] = 32'($signed(execute.datapath.postprocess.lane_normalized[m]));
+        assign pv_u_data[m] = 32'($signed(execute.datapath.postprocess.lanes.g_lane[m].normalized));
     end
 
     // Port B takes its layout from lanes 0, 1 and 3 (DR-03-31).
@@ -320,6 +331,11 @@ module execution_tb (
     always_ff @(posedge clk) begin
         if (rst_n && !kill) begin
             assert (!(req.logits_valid && !mem.logits_ready));
+            // The norm shares memory ports with the array, the copy and the embedding.
+            assert (!(norm_valid && norm_ready) ||
+                    (execute.array_ready && execute.pp_idle && !execute.drn_valid && !execute.copy_busy &&
+                     !execute.emb_busy && !mm_valid && !copy_valid))
+                else $fatal(1,"norm started while its ports were in use");
             assert (!(execute.res_req.act_b_valid && execute.ffn_req.act_b_valid));
             assert (!(execute.rope_valid && execute.res_valid) &&
                     !(execute.rope_valid && execute.ffn_valid) &&

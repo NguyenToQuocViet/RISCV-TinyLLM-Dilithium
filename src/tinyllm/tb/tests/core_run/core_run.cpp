@@ -72,7 +72,6 @@ class Test {
     std::deque<Readback> readbacks;
     bool saw_kill=false, seen_res=false, seen_sum=false;
     bool previous_split=true, saw_reload_zero=false;
-    std::array<int64_t,512> totals{};
     std::set<uint32_t> weights;
     std::map<uint32_t,unsigned> read_pages;
     std::deque<uint32_t> read_requests;
@@ -256,6 +255,13 @@ private:
         }
     }
 
+    // The stored total of a token slot.
+    int64_t total(int slot) {
+        d.read_slot=slot;
+        clock.settle();
+        return d.read_total;
+    }
+
     void check_halves(unsigned layer) const {
         check((d.half_ok&(1u<<(layer%2))) && get(d.half_layer,5*(layer%2),5)==layer,
               "wrong coefficient half on acceptance");
@@ -264,7 +270,7 @@ private:
     void schedule_events() {
         if (d.emb_fire) ++emb_pulses;
         if (d.emb_done) {
-            for (int t=0;t<n;++t) equal("sum.model.embed_tokens.output",t,totals[t]);
+            for (int t=0;t<n;++t) equal("sum.model.embed_tokens.output",t,total(t));
         }
         if (d.norm_fire) {
             const int layer = get(d.norm,19,5), kind = get(d.norm,24,2);
@@ -478,14 +484,10 @@ private:
             }
             if (!stage6 || !fault) record_bus();
             if (!fault) {
-                if (d.square_valid) for (int lane=0;lane<9;++lane) if ((d.square_mask>>lane)&1) {
-                    const auto t=get(d.square_t,9*lane,9);
-                    if (d.square_replace) totals[t]=0;
-                    totals[t]+=get(d.square_data,32*lane,32);
-                }
                 if (d.sum_done) {
                     const auto key=prefix(d.layer)+(out_phase==O ? "residual_after_attention" : "residual_after_ffn");
-                    for (int t=(d.layer==29?n-1:0);t<n;++t) equal("sum."+key,t,totals[t]);
+                    const int first=d.layer==29 ? n-1 : 0;
+                    for (int t=first;t<n;++t) equal("sum."+key,t,total(t-first));
                 }
                 schedule_events();
                 // A timing segment covers embedding and layer 0. Only the next
@@ -593,7 +595,14 @@ private:
                 clock.settle();
                 equal(name,576*t+k,int16_t(d.read_value));
             }
-            if (!context) equal("sum."+name,t,d.read_total);
+        }
+        // The last layer of a prefill stores the total of its only token in slot 0. Slots 1 and 2
+        // share its row and are not valid afterwards; later rows keep the previous layer.
+        if (!context) for (int slot=0;slot<n;++slot) {
+            const bool only=layer==29 && n>1;
+            if (only && (slot==1 || slot==2)) continue;
+            equal("sum."+prefix(only && slot ? 28 : layer)+"residual_after_ffn",
+                  only && !slot ? n-1 : slot,total(slot));
         }
         d.read_activation=0;
         clock.settle();

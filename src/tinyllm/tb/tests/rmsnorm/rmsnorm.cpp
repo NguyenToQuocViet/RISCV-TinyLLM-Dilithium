@@ -140,27 +140,10 @@ struct Test {
         for (unsigned token=0; token<10; ++token) {
             dut.sum_index=token;
             dut.sum_write=1;
-            uint64_t sum=ref.sums[token];
-            dut.accumulation=0;
-            do {
-                dut.sum_value=std::min<uint64_t>(sum,1u<<30);
-                tick();
-                sum-=dut.sum_value;
-                dut.accumulation=1;
-            } while (sum!=0);
+            dut.sum_value=ref.sums[token];
+            tick();
         }
         dut.sum_write=0;
-        for (int i=0; i<4; ++i) tick();
-        dut.sum_index=1;
-        dut.sum_value=0;
-        dut.accumulation=0;
-        dut.sum_write=1;
-        tick();
-        dut.clear=1;
-        dut.sum_write=0;
-        tick();
-        dut.clear=0;
-        for (int i=0; i<4; ++i) tick();
     }
 
     void run(int kind,int first,int count) {
@@ -184,11 +167,11 @@ struct Test {
             if (dut.read_issue) ++vectors;
             if (dut.write_valid && !dut.write_ready) ++stalls;
             if (dut.write_valid && dut.write_ready) {
-                const int block=(first/9)+outputs/576;
+                const int block=outputs/576;
                 const int channel=outputs%576;
                 for (int m=0; m<9; ++m) {
-                    const int t=9*block+m;
-                    const bool active=t>=first && t<first+count;
+                    const int t=first+9*block+m;
+                    const bool active=t<first+count;
                     check(bool(dut.write_mask&(1<<m))==active,"last token mask");
                     if (active) {
                         check(bitfield(dut.write_token.data(),9*m,9)==unsigned(t) &&
@@ -204,10 +187,10 @@ struct Test {
             } else check(!dut.norm_done,"norm_done without a write handshake");
             clock.rising();
         }
-        check(finished && vectors==outputs && outputs==unsigned(((first+count-1)/9-first/9+1)*576) &&
+        check(finished && vectors==outputs && outputs==unsigned((count+8)/9*576) &&
               stalls!=0,"RMSNorm issue/write accounting");
         std::cout << "PASS 5E-02 kind=" << kind << " first=" << first << " count=" << count
-                  << " A_LAT=2 COEF_RD_LAT=3 vectors=" << vectors << " stalls=" << stalls << "\n";
+                  << " A_LAT=5 WORD_LAT=3 vectors=" << vectors << " stalls=" << stalls << "\n";
     }
 };
 }
@@ -225,7 +208,7 @@ int main(int argc,char** argv) {
         check(test.ref.clipping!=0 && test.ref.interpolation_ties!=0,"R192 rounding boundaries exercised");
         std::cout << "PASS 5E-02/09 w_262144=" << test.ref.clipping
                   << " interpolation_ties=" << test.ref.interpolation_ties
-                  << " gamma_ties=" << test.ref.gamma_ties << " clear=sum update\n";
+                  << " gamma_ties=" << test.ref.gamma_ties << "\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "FAIL " << error.what() << '\n';

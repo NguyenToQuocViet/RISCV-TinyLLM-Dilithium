@@ -23,8 +23,8 @@ def execution(out, artifact):
     dsp = "tb/sim/dsp_mac_functional.sv"
     result = {
         "configuration": {"A_LAT": 9, "B_LAT": 9, "W_LAT": 9, "KV_LAT": 9, "A_TREE_LAT": 1,
-                          "DRN_FIFO_DEPTH": 128, "COEF_RD_LAT": 1, "COEF_LAT": 2,
-                          "PP_LANE_LAT": 6, "PP_OUT_DEPTH": 32, "EG_FIFO_DEPTH": 32},
+                          "DRN_FIFO_DEPTH": 128, "COEF_RD_LAT": 2, "COEF_LAT": 8,
+                          "PP_LANE_LAT": 11, "PP_OUT_DEPTH": 32, "EG_FIFO_DEPTH": 32},
         "bram_model": bram_model,
         "dsp_model": {"source": dsp, "sha256": sha(ROOT / dsp)},
         "uram_model": "tb/sim/uram_functional.sv",

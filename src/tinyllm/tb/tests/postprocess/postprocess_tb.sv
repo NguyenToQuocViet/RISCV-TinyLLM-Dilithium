@@ -1,5 +1,5 @@
 module postprocess_tb #(
-    parameter int COEF_RD_LAT = 2, COEF_LAT = 3
+    parameter int COEF_RD_LAT = tinyllm_pkg::COEF_RD_LAT
 ) (
     input logic clk, rst_n, kill, start,
     input logic copy_valid, copy_allowed,
@@ -23,9 +23,9 @@ module postprocess_tb #(
     input tinyllm_pkg::pv_norm_t pv_norm,
     output logic pv_free,
     output logic sat_valid, result_valid, out_valid,
-    output logic [26:0] sat_tag, result_tag, out_tag,
+    output logic [26:0] sat_tag, out_tag,
     output logic [8:0] sat_mask,
-    output logic [5:0] sat_col, result_col, out_col,
+    output logic [5:0] sat_col, out_col,
     output logic [8:0][15:0] sat_data,
     output logic [8:0][31:0] normalized,
     output logic prod_valid,
@@ -37,6 +37,7 @@ module postprocess_tb #(
     output logic [8:0] coef_en,
     output logic lm_rd_valid, half_free, lm_free,
     output logic [9:0] lm_rd_addr,
+    output logic copying,
     output logic [4:0] half_free_layer,
     output logic [5:0] in_flight, queued,
     output logic returned_both
@@ -45,7 +46,7 @@ module postprocess_tb #(
     compute_rsp_t mem;
     compute_req_t req;
     drain_t drn;
-    pp_item_t sat, out, result, branch_result;
+    pp_item_t sat, out, branch_result;
     logic branch_result_valid, branch_done, res_result_valid, rope_result_valid;
     pp_item_t res_result, rope_result;
     logic [8:0][31:0] coef_data, coef_q;
@@ -53,7 +54,8 @@ module postprocess_tb #(
     logic [2:0][31:0] lm_data, lm_q;
     logic lm_q_valid;
     logic do_rope, do_res, do_direct;
-    localparam int ROPE_LAT = 12, RES_LAT = 6;
+    localparam int ROPE_LAT = 19, RES_LAT = 6;
+    logic scale_wr_valid;
 
     function automatic logic [31:0] coefficient(int word_index, int layer);
         logic signed [6:0] shift;
@@ -100,7 +102,7 @@ module postprocess_tb #(
     );
     for (genvar m = 0; m < 9; ++m) begin : g_lane
         assign drn.data[m] = sums[m][29:0];
-        assign normalized[m] = 32'($signed(dut.lane_normalized[m]));
+        assign normalized[m] = 32'($signed(dut.lanes.g_lane[m].normalized));
     end
     assign drn.tag = drain_tag_t'(drn_tag);
     assign drn.mask = drn_mask;
@@ -123,20 +125,19 @@ module postprocess_tb #(
     );
     assign branch_result_valid = res_result_valid || rope_result_valid;
     assign branch_result = rope_result_valid ? rope_result : res_result;
-    tinyllm_postprocess #(.COEF_RD_LAT(COEF_RD_LAT), .COEF_LAT(COEF_LAT), .ROPE_LAT(ROPE_LAT)) dut (
-        .clk, .rst_n, .kill, .start, .copy_valid, .copy_layer, .copy_allowed, .copy_ready,
-        .scale_ok, .scale_layer, .scale_data, .lut_wr_valid, .lut_wr_index, .lut_wr_data,
+    tinyllm_postprocess #(.COEF_RD_LAT(COEF_RD_LAT)) dut (
+        .clk, .rst_n, .clear(kill || start), .copy_valid, .copy_layer, .copy_allowed, .copy_ready,
+        .scale_ok, .scale_layer, .scale_wr_valid, .lut_wr_valid, .copy_wr_index(lut_wr_index), .copy_wr_data(lut_wr_data),
+        .word_valid(1'b0), .word_layer('0), .word_segment('0), .word_col('0), .word_q(),
         .mem, .req, .pv_norm, .pv_free, .drn_valid, .drn_ready, .drn,
-        .branch_ready, .branch_take, .branch_valid, .sat_valid, .sat, .prod_valid, .prod,
-        .branch_result_valid, .branch_done, .branch_result, .result_valid, .result,
-        .out_valid, .out_fire(), .idle(), .other_ready(!block_dest), .out
+        .branch_ready, .branch_take, .branch_valid, .sat_valid, .sat_last(), .sat, .prod_valid, .prod,
+        .branch_result_valid, .branch_done, .branch_result(branch_result.data), .result_valid,
+        .out_valid, .out_last(), .out_fire(), .idle(), .out
     );
     assign sat_tag = sat.tag;
     assign sat_mask = sat.mask;
     assign sat_col = sat.col;
     assign sat_data = sat.data;
-    assign result_tag = result.tag;
-    assign result_col = result.col;
     assign out_tag = out.tag;
     assign out_col = out.col;
     assign collect_valid = req.collect_valid;
@@ -150,13 +151,14 @@ module postprocess_tb #(
     assign half_free = req.half_free;
     assign half_free_layer = req.half_free_layer;
     assign lm_free = req.lm_free;
+    assign copying = dut.copying;
     assign in_flight = dut.output_fifo.in_flight;
     assign queued = dut.output_fifo.queued;
     assign returned_both = dut.result_valid && dut.discarded;
+    always_ff @(posedge clk) if (scale_wr_valid) scale_data[lut_wr_index[4:0]] <= lut_wr_data;
     always @(posedge clk) if (rst_n && !kill && !start) begin
         assert (int'(in_flight) + int'(queued) <= 32) else $fatal(1, "output credit overflow");
         assert (!(res_result_valid && rope_result_valid)) else $fatal(1, "overlapping branch results");
         assert (!(branch_result_valid && sat_valid && !branch_valid)) else $fatal(1, "overlapping FIFO returns");
-        assert (!lut_wr_valid || |coef_q_en) else $fatal(1, "missing coefficient copy response");
     end
 endmodule

@@ -107,7 +107,7 @@ def make_fixture(artifact, path, count, previous=0, first_id=0):
         out["product"] = product[mlp+"gate_product"]
         down = linear("down", mlp+"down_proj", out["product"], (-32768, 32767))
         out["res.ffn"] = blocks.residual(layer+"residual_after_ffn", out["res.attn"], down, coeff)
-        final = norm("norm.final", "model.norm", out["res.ffn"][-1:])
+        final = norm("norm.final", "model.norm", out["res.ffn"][:1])
         if count == 1:
             linear("head", "lm_head", final, (-128, 127), weight=shared)
     if count == 1 or previous == 62:

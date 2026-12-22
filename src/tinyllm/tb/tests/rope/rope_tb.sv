@@ -7,29 +7,23 @@ module rope_tb (
     input logic [8:0] token,
     input logic [5:0] column,
     input logic [8:0][7:0] codes,
+    input logic scale_valid,
     output logic result_valid, cs_valid, sine,
     output logic [15:0] cs,
     output logic rotation_valid,
     output logic [9:0] rotation,
-    output logic [8:0][15:0] result_data,
-    output logic [8:0] result_token,
-    output logic [5:0] result_column
+    output logic [8:0][15:0] result_data
 );
     import tinyllm_pkg::*;
     compute_req_t req;
     compute_rsp_t mem;
-    pp_item_t sat, result;
-    logic [24:0][31:0] scales;
+    pp_item_t sat;
 
     assign sat.tag = '{5'd0,OP_Q,1'b0,token,8'd0};
     assign sat.col = column;
     assign sat.mask = '1;
     for (genvar lane=0; lane<9; ++lane)
         assign sat.data[lane] = 16'($signed(codes[lane]));
-    always_comb begin
-        scales = '0;
-        scales[9] = {7'd15,9'd0,16'd32768};
-    end
 
     logic omega_q_valid, correction_q_valid;
     logic [25:0] omega_value;
@@ -56,14 +50,12 @@ module rope_tb (
         mem.correction_q_data = correction_value;
     end
 
-    tinyllm_rope dut (.clk, .rst_n, .clear, .sat_valid, .sat, .scale_data(scales), .mem, .req,
-                      .result_valid, .result);
-    assign result_data = result.data;
-    assign result_token = result.tag.token;
-    assign result_column = result.col;
-    assign cs_valid = dut.cs_valid;
-    assign sine = dut.current_cs.sine;
+    tinyllm_rope dut (.clk, .rst_n, .clear, .sat_valid, .sat, .scale_wr_valid(scale_valid), .scale_wr_index(9'd9),
+                      .scale_wr_data({7'd15,9'd0,16'd32768}), .mem, .req,
+                      .result_valid, .result(result_data));
+    assign cs_valid = dut.start[11] || dut.start[12];
+    assign sine = dut.start[12];
     assign cs = dut.cs;
-    assign rotation_valid = dut.product_valid;
-    assign rotation = dut.rounded;
+    assign rotation_valid = dut.start[18] || dut.start[19];
+    assign rotation = dut.rotated;
 endmodule

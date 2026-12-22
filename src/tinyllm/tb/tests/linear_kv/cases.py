@@ -20,8 +20,8 @@ def linear_kv(out, artifact):
         "uram_model": "tb/sim/uram_functional.sv",
         "fixture_sha256": sha(vectors),
         "configuration": {"A_LAT": 9, "W_LAT": 9, "KV_LAT": 9, "H": 9, "A_TREE_LAT": 1, "D": 4,
-                          "DRN_FIFO_DEPTH": 128, "COEF_RD_LAT": 1, "COEF_LAT": 2,
-                          "PP_LANE_LAT": 6, "PP_OUT_DEPTH": 32},
+                          "DRN_FIFO_DEPTH": 128, "COEF_RD_LAT": 2, "COEF_LAT": 8,
+                          "PP_LANE_LAT": 11, "PP_OUT_DEPTH": 32},
     }
     build = simulate("linear-kv", "tb/tests/linear_kv/linear_kv_tb.sv",
                      "tb/tests/linear_kv/linear_kv.cpp", [image, str(vectors), "split"], out,

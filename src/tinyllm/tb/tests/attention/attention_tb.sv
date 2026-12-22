@@ -19,6 +19,7 @@ module attention_tb (
     output logic [5:0] reserved, queued,
     input logic div_valid,
     input logic [16:0] div_sum,
+    output logic div_ready,
     output logic div_out,
     output logic [16:0] div_recip,
     output logic [4:0] div_power
@@ -38,7 +39,7 @@ module attention_tb (
         .exp_valid, .exp_ready, .exp_data, .pv_norm, .pv_free
     );
     tinyllm_pv_divide divider (
-        .clk, .rst_n, .clear, .in_valid(div_valid), .sum(div_sum),
+        .clk, .rst_n, .clear, .in_valid(div_valid), .ready(div_ready), .sum(div_sum),
         .out_valid(div_out), .recip(div_recip), .power(div_power)
     );
     assign pv_ok = pv_norm.ok;

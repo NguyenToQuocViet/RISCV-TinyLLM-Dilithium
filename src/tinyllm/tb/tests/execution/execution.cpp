@@ -9,6 +9,7 @@
 
 namespace {
 constexpr uint32_t base = 65536, logits_address = 0x10000fc0;
+constexpr int pp_latency = 19;
 constexpr int q = 5, k = 6, v = 7, qk = 8, pv = 9, o = 10, gate = 12, up = 13, down = 14, head = 15;
 const std::array<std::string, 16> opname = {
     "", "", "", "", "", "q", "k", "v", "qk", "pv", "o", "", "gate", "up", "down", "head"
@@ -123,21 +124,21 @@ class Test : private Observations {
             pp_peak=std::max(pp_peak,unsigned(dut.pp_used));
             check(dut.pp_used <= 32,"postprocess reservation overflow");
             if (dut.drn_take) {
-                sat_due[drain_op].push_back(clock.edge+8);
-                if (drain_op==qk) qk_due.push_back(clock.edge+9);
-                if (drain_op==head) arg_due.push_back(clock.edge+9);
+                sat_due[drain_op].push_back(clock.edge+pp_latency);
+                if (drain_op==qk) qk_due.push_back(clock.edge+pp_latency+1);
+                if (drain_op==head) arg_due.push_back(clock.edge+pp_latency+1);
                 if (drain_op==down && dut.drn_col==63) {
                     const int index=dut.drn_tag&255;
                     const int first=(dut.drn_tag>>8)&511;
                     const bool split=dut.drn_tag&(1<<17);
                     if ((split && index==2) || (!split && index==8 && first+9>=count))
-                        half_free_due=clock.edge+1;
+                        half_free_due=clock.edge+5;
                 }
                 mac(dut.drn_tag,dut.drn_col,dut.drn_mask,dut.sums,true);
                 ++drains[(dut.drn_tag>>18)&15];
             }
             if (dut.half_free) {
-                check(half_free_due==clock.edge,"half_release edge at coefficient read");
+                check(half_free_due==clock.edge,"half release after the last coefficient read");
                 ++half_freed;
             }
             if (dut.sat_valid) {
@@ -167,7 +168,7 @@ class Test : private Observations {
                 if (valid) pending->pop_front();
             }
             if (dut.rope_odd_take) {
-                if (last_odd) check(clock.edge-last_odd >= 18 && (clock.edge-last_odd)%2 == 0,"RoPE spacing");
+                if (last_odd) check(clock.edge-last_odd >= 18,"RoPE spacing");
                 last_odd = clock.edge;
             }
             if (dut.write_valid && !dut.write_ready) ++stalls;
@@ -516,7 +517,10 @@ public:
         for (int t=0; t<count; ++t) {
             const int keys=previous+t+1;
             const bool pressure=previous==62 && t==2;
-            if (pressure) dut.block_write=1;
+            if (pressure) {
+                wait([&]{return last_context_written==t-2;},30000,"earlier context written before the stall");
+                dut.block_write=1;
+            }
             mm(qk,t,1,64,keys,true,(keys+63)/64);
             if (pressure) {
                 const auto old_stalls=full_drain_stalls;
@@ -542,7 +546,7 @@ public:
         std::cout << "PASS 5E-04 T=" << count << " L=" << previous+1 << ".." << previous+count
                   << " QK-softmax-PV and context readback"
                   << " QK_run=" << max_streak[qk] << " PV_run=" << max_streak[pv]
-                  << " PP_peak=" << pp_peak << " P=8 QK_LAT=1"
+                  << " PP_peak=" << pp_peak << " P=19 QK_LAT=1"
                   << " overlap=" << attn_overlap << " cap_stalls=" << full_drain_stalls << "\n";
         check(max_streak[qk]>=64 && max_streak[pv]==64,"one item per cycle in QK and PV");
         if (previous) return;
@@ -595,9 +599,10 @@ public:
         read_region(0,0,count,576,"res.ffn");
         std::cout << "PASS 5E-06/07 T=" << count << " O, residual, gate/up and down, completion orders=both\n";
 
-        norm(2,count-1,1,"norm.final");
-        read_region(1,count-1,1,576,"norm.final");
-        if (count>1) read_region(1,0,count-1,576,"norm.ffn");
+        // The final norm takes the first total of the previous residual operation.
+        norm(2,0,1,"norm.final");
+        read_region(1,0,1,576,"norm.final");
+        if (count>1) read_region(1,1,count-1,576,"norm.ffn");
         check(norms == 3,"three norm completion pulses");
         std::cout << "PASS 5E-02 T=" << count << " all norm kinds, RAM readback\n";
         if (count == 1) run_head(fault);

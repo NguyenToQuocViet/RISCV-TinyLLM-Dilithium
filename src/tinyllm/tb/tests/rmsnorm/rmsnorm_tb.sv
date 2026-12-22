@@ -4,9 +4,9 @@ module rmsnorm_tb (
     input logic param_valid, param_global,
     input logic [15:0] param_index,
     input logic [31:0] param_data,
-    input logic sum_write, accumulation,
+    input logic sum_write,
     input logic [8:0] sum_index,
-    input logic [31:0] sum_value,
+    input logic [39:0] sum_value,
     output logic norm_ready, norm_done, read_issue, write_valid,
     output logic [8:0] write_mask,
     output logic [8:0][8:0] write_token,
@@ -16,10 +16,18 @@ module rmsnorm_tb (
     import tinyllm_pkg::*;
     compute_req_t req;
     compute_rsp_t mem;
-    square_t contribution;
     logic [39:0] sum_data;
     logic sum_read;
-    logic [8:0] read_token;
+    logic [7:0] sum_row;
+    logic [1:0] sum_bank;
+    localparam int A_LAT = 5, WORD_LAT = 3;
+    logic word_valid;
+    logic [SEG_W-1:0] word_segment;
+    logic [5:0] word_col;
+    logic [4:0] word_layer;
+    logic [31:0] word_q;
+    logic [3:0] word_bank;
+    logic [8:0][10:0] coef_addr;
     logic [8:0][15:0] residual, act_data;
     logic act_valid;
     logic [8:0] coef_q_en;
@@ -29,21 +37,20 @@ module rmsnorm_tb (
     logic [31:0] gamma, final_scale;
     logic [23:0] epsilon;
 
-    always_comb begin
-        contribution = '0;
-        contribution.valid = sum_write;
-        contribution.replace = !accumulation;
-        contribution.mask[0] = 1;
-        contribution.token[0] = sum_index;
-        contribution.data[0] = sum_value;
+    // Totals of all tokens. Slots count from the first token of the run.
+    logic [39:0] sums [10];
+    logic [8:0] sum_first;
+    always_ff @(posedge clk) begin
+        if (sum_write) sums[sum_index[3:0]] <= sum_value;
+        if (norm_valid && norm_ready) sum_first <= norm.first;
+        if (sum_read) sum_data <= sums[4'(int'(sum_first) + 3*int'(sum_row) + int'(sum_bank))];
     end
-    // Use the banked sum table. Larger seed values are accumulated from
-    // multiple contributions, just as consecutive residual writes would do.
-
-    tinyllm_square_sum #(.SUM_LAT(3)) totals (
-        .clk, .rst_n, .clear, .square(contribution), .sum_done(),
-        .read_valid(sum_read), .read_token, .read_sum(sum_data)
+    assign coef_addr = {9{word_layer[0],4'(word_segment / 8'd9),word_col}};
+    tinyllm_pipe #(.WIDTH(4), .LAT(WORD_LAT)) word_tag (
+        .clk, .rst_n, .kill(clear), .in_valid(word_valid), .in_data(4'(word_segment % 8'd9)),
+        .out_valid(), .out_data(word_bank)
     );
+    assign word_q = coef_q_data[word_bank];
     always_comb begin
         for (int m=0; m<9; ++m) begin
             int t;
@@ -56,14 +63,14 @@ module rmsnorm_tb (
             endcase
         end
     end
-    tinyllm_pipe #(.WIDTH(144), .LAT(2)) read_activation (
+    tinyllm_pipe #(.WIDTH(144), .LAT(A_LAT)) read_activation (
         .clk, .rst_n, .kill(clear), .in_valid(req.act_a_valid), .in_data(residual),
         .out_valid(act_valid), .out_data(act_data)
     );
     tinyllm_coefficients #(.COEF_RD_LAT(3)) coefficients (
         .clk, .rst_n, .kill(clear), .param_valid(param_valid && !param_global), .param_half(1'b1),
         .param_kind(2'd1), .param_index, .param_data, .half_ok(2'b10), .half_layer({5'd29,5'd0}),
-        .coef_rd_layer(req.coef_rd_layer), .coef_rd_en(req.coef_rd_en), .coef_rd_addr(req.coef_rd_addr),
+        .coef_rd_layer(word_layer), .coef_rd_en(9'(word_valid) << word_segment % 8'd9), .coef_rd_addr(coef_addr),
         .coef_q_en, .coef_q_data, .lm_rd_valid(1'b0), .lm_rd_addr('0), .lm_q_valid(), .lm_q_data(),
         .silu_rd_layer('0), .silu_rd_half(1'b0), .silu_rd_en('0), .silu_rd_addr('0),
         .silu_q_en(), .silu_q_data()
@@ -87,8 +94,6 @@ module rmsnorm_tb (
         mem.act_q_valid = act_valid;
         mem.act_q_data = act_data;
         mem.write_ready = write_ready;
-        mem.coef_q_data = coef_q_data;
-        mem.coef_q_en = coef_q_en;
         mem.r192_q_valid = r192_valid;
         mem.r192_q_data = nodes;
         mem.gamma_q_valid = gamma_valid;
@@ -96,9 +101,10 @@ module rmsnorm_tb (
         mem.final_scale = final_scale;
         mem.epsilon = epsilon;
     end
-    tinyllm_rmsnorm #(.A_LAT(2), .COEF_RD_LAT(3)) dut (
+    tinyllm_rmsnorm #(.A_LAT(A_LAT), .WORD_LAT(WORD_LAT)) dut (
         .clk, .rst_n, .clear, .ports_available, .norm_valid, .norm_ready, .norm_done, .busy(),
-        .norm, .mem, .req, .sum_read, .sum_token(read_token), .sum_data
+        .norm, .mem, .req, .word_valid, .word_segment, .word_col, .word_layer, .word_q,
+        .sum_read, .sum_row, .sum_bank, .sum_data
     );
     assign read_issue = req.act_a_valid;
     assign write_valid = req.write_valid;

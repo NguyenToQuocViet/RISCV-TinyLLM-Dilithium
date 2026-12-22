@@ -48,11 +48,10 @@ struct Test {
                 expected_rotations.pop_front();
                 ++seen_rotations;
             }
-            check(bool(dut.result_valid) == (!pending.empty() && clock.edge==pending.front().odd_edge+26),
+            check(bool(dut.result_valid) == (!pending.empty() && clock.edge==pending.front().odd_edge+39),
                   "RoPE pair latency");
             if (dut.result_valid) {
                 auto item=pending.front();
-                check(dut.result_token==item.token && dut.result_column==2*item.j+1,"RoPE result tag");
                 for (int m=0; m<9; ++m) {
                     const auto c0=c_for(item.token+m,item.j), s0=s_for(item.token+m,item.j);
                     const auto a=item.a[m], b=item.b[m];
@@ -108,6 +107,9 @@ struct Test {
         dut.rst_n=0;
         tick();
         dut.rst_n=1;
+        dut.scale_valid=1;
+        tick();
+        dut.scale_valid=0;
         dut.param_valid=1;
         for (unsigned i=0; i<3072; ++i) {
             uint32_t word;
@@ -131,11 +133,11 @@ struct Test {
         expected_phases.clear();
         expected_rotations.clear();
         seen_phases=0;
-        for (int i=0; i<30; ++i) tick();
+        for (int i=0; i<45; ++i) tick();
         pair(0,0);
         while (!pending.empty()) tick();
         check(seen_pairs==steady_pairs+1,"clear discarded the pending RoPE pair");
-        std::cout << "PASS 5E-03/09 ROPE_LAT=26 P0_DELAY=5 pairs=" << steady_pairs
+        std::cout << "PASS 5E-03/09 ROPE_LAT=39 pairs=" << steady_pairs
                   << " C/S and widened rotation samples=" << steady_phases << " clear=in-flight pair\n";
     }
 };

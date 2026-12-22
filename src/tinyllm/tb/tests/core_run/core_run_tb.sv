@@ -61,6 +61,8 @@ module core_run_tb (
     input logic [8:0] read_t,
     input logic [10:0] read_k,
     output logic [15:0] read_value,
+    // Slots count from the first token of the operation that wrote the totals.
+    input logic [8:0] read_slot,
     output logic [39:0] read_total,
     input logic seed_valid,
     input logic [9:0] seed_previous,
@@ -81,14 +83,12 @@ module core_run_tb (
     output logic [3:0] array_op,
     output logic exp_take, pv_ok, ctx_done, ctx_stalled,
     output logic res_done, sum_done,
-    output logic write_fire, sat_valid, square_valid,
+    output logic write_fire, sat_valid,
     output logic [2:0] write_region,
-    output logic [8:0] write_mask, square_mask,
-    output logic [8:0][8:0] write_t, square_t,
+    output logic [8:0] write_mask,
+    output logic [8:0][8:0] write_t,
     output logic [8:0][10:0] write_k,
     output logic [8:0][15:0] write_data, sat_data,
-    output logic [8:0][31:0] square_data,
-    output logic square_replace, square_last,
     output logic [26:0] sat_tag,
     output logic [5:0] sat_col,
     output logic [8:0] sat_mask,
@@ -119,56 +119,82 @@ module core_run_tb (
     unisim_globals glbl();
     tinyllm_core dut (.*);
 
+    // Stage n of the norm and of the rope follows its first stage by n cycles.
+    logic zero_mean_14, zero_mean_18, gamma_ready_2, gamma_negative_2, rope_query;
+    tinyllm_delay #(.LAT(5)) zero_w (
+        .clk, .in_data(dut.execution.rmsnorm.mu_zero), .out_data(zero_mean_14)
+    );
+    tinyllm_delay #(.LAT(4)) zero_factor (.clk, .in_data(zero_mean_14), .out_data(zero_mean_18));
+    tinyllm_delay #(.WIDTH(2), .LAT(2)) gamma_shift (
+        .clk, .in_data({dut.execution.rmsnorm.codes_valid,dut.execution.rmsnorm.gamma[31]}),
+        .out_data({gamma_ready_2,gamma_negative_2})
+    );
+    tinyllm_delay #(.LAT(18)) rope_op (
+        .clk, .in_data(dut.execution.sat.tag.op == OP_Q), .out_data(rope_query)
+    );
+
     // 5E-11 uses a deliberately corrupted copy of the one-token image.
     // Check the delivered offsets, not just the input coefficients.
     always_ff @(posedge clk) begin
         if (!rst_n) guard_seen <= '0;
         else if (check_guards) begin
-            if (dut.execution.embedding.convert.in_valid) begin
-                assert (dut.execution.embedding.convert.shift_offset == 0);
+            if (dut.execution.embedding.code_valid) begin
+                assert (dut.execution.embedding.shift == 0);
                 guard_seen[0] <= 1;
             end
-            if (dut.execution.rmsnorm.mu_valid) begin
-                assert (dut.execution.rmsnorm.mu_shift == -7'sd6);
-                assert (dut.execution.rmsnorm.w_shift inside {[6:52]});
-                if (dut.execution.rmsnorm.mu_raw == 0) begin
-                    assert (dut.execution.rmsnorm.mu == 10995116 && dut.execution.rmsnorm.e == -5'sd9);
-                    guard_seen[1] <= 1;
-                end
+            if (dut.execution.rmsnorm.stage[9]) begin
+                assert (dut.execution.rmsnorm.shift_t == 0);
+                assert (dut.execution.rmsnorm.top <= 23);
+            end
+            if (dut.execution.rmsnorm.stage[14] && zero_mean_14)
+                assert (dut.execution.rmsnorm.w == 171799);
+            if (dut.execution.rmsnorm.stage[18] && zero_mean_18) begin
+                assert (dut.execution.rmsnorm.new_factor.exponent == -5'sd9);
+                guard_seen[1] <= 1;
             end
             if (dut.compute_req.r192_rd_valid) assert (dut.compute_req.r192_rd_addr < 192);
-            if (dut.execution.rmsnorm.g_factor[0].product_ready) begin
-                if (dut.execution.rmsnorm.g_factor[0].gamma_q[31]) begin
-                    assert (dut.execution.rmsnorm.g_factor[0].apply_gamma.shift_offset == 0);
-                    guard_seen[2] <= 1;
-                end else begin
-                    assert (dut.execution.rmsnorm.g_factor[0].apply_gamma.shift_offset == 40);
-                    guard_seen[3] <= 1;
-                end
+            if (gamma_ready_2) begin
+                assert (dut.execution.rmsnorm.g_factor[0].offset_2 == (gamma_negative_2 ? 6'd0 : 6'd40));
+                guard_seen[gamma_negative_2 ? 2 : 3] <= 1;
             end
-            if (dut.execution.rope.launch) begin
-                assert (dut.execution.rope.launched.shift == (dut.execution.rope.pair_item.tag.op == OP_K));
+            if (dut.execution.rope.start[18]) begin
+                assert (dut.execution.rope.scale_18.doubled == rope_query);
                 guard_seen[4] <= 1;
             end
             if (dut.execution.attention.div_issue) begin
-                assert (dut.execution.attention.divide.sum == 0 &&
-                        dut.execution.attention.divide.divisor == 255);
+                assert (dut.execution.attention.g_divide[0].divide.sum == 0 &&
+                        dut.execution.attention.g_divide[0].divide.next_divisor == 255);
                 guard_seen[5] <= 1;
             end
-            if (dut.execution.residual.old_valid) begin
-                assert (dut.execution.residual.g_lane[0].align_left.shift_offset == 0);
-                assert (dut.execution.residual.g_lane[0].align_right.shift_offset == 12);
+            // Stored as 18 minus the shift: 17 for a left shift of 1, 0 for a right shift of 18.
+            if (dut.execution.residual.lead_start) begin
+                assert (dut.execution.residual.scales[1][20:16] == 17 &&
+                        dut.execution.residual.scales[3][20:16] == 17);
+                assert (dut.execution.residual.scales[0][20:16] == 0 &&
+                        dut.execution.residual.scales[2][20:16] == 0);
                 guard_seen[6] <= 1;
             end
         end
     end
 
+    // The norm shares memory ports with the array, the copy and the embedding.
+    always_ff @(posedge clk)
+        if (rst_n && !kill)
+            assert (!(dut.norm_valid && dut.norm_ready) ||
+                    (dut.execution.array_ready && dut.execution.pp_idle && !dut.execution.drn_valid &&
+                     !dut.execution.copy_busy && !dut.execution.emb_busy && !dut.mm_valid && !dut.copy_valid))
+                else $fatal(1,"norm started while its ports were in use");
+
     // The full-command tests leave these controls deasserted. Segment tests
     // can seed KV before opening the schedule and block one consumer.
     always @(block_context or out_tag) begin
-        if (block_context && out_tag[21:18] == OP_PV)
+        if (block_context && out_tag[21:18] == OP_PV) begin
             force dut.execution.datapath.postprocess.write_valid = 1'b0;
-        else release dut.execution.datapath.postprocess.write_valid;
+            force dut.execution.datapath.postprocess.write_fire = 1'b0;
+        end else begin
+            release dut.execution.datapath.postprocess.write_valid;
+            release dut.execution.datapath.postprocess.write_fire;
+        end
     end
     always @(seed_previous) begin
         if (seed_previous != 0) force dut.transport.command_control.prev_q = seed_previous;
@@ -225,7 +251,7 @@ module core_run_tb (
     // Observe the physical memory of the default configuration at a
     // completion boundary, including the upper depth banks of a full context.
     logic [8:0][63:0] activation_word;
-    logic [8:0][39:0] square_word;
+    logic [2:0][39:0] total_word;
     logic [15:0] activation_addr;
     logic [3:0] read_bank;
     assign activation_addr = 16'((int'(read_t) / 9) * 144 + int'(read_k[10:2]))
@@ -240,11 +266,12 @@ module core_run_tb (
                     activation_addr[11:0]][63:0] : '0;
         end
         assign activation_word[bank] = words[activation_addr[15:12]];
-        assign square_word[bank] = read_activation ?
-            dut.execution.totals.g_bank[bank].sums[6'(read_t / 9'd9)] : '0;
     end
     assign read_value = 16'(activation_word[read_bank] >> (16 * read_k[1:0]));
-    assign read_total = square_word[4'(read_t % 9'd9)];
+    for (genvar bank = 0; bank < 3; ++bank) begin : g_total
+        assign total_word[bank] = dut.execution.totals.g_bank[bank].ram.mem[8'(read_slot / 9'd3)];
+    end
+    assign read_total = total_word[2'(read_slot % 9'd3)];
 
     assign emb_fire = dut.compute_rsp.emb_valid && dut.compute_req.emb_ready;
     assign norm_fire = dut.norm_valid && dut.norm_ready;
@@ -304,12 +331,6 @@ module core_run_tb (
     assign sat_col = dut.execution.sat.col;
     assign sat_mask = dut.execution.sat.mask;
     assign sat_data = dut.execution.sat.data;
-    assign square_valid = dut.execution.totals.pending;
-    assign square_mask = dut.execution.totals.update.mask;
-    assign square_t = dut.execution.totals.update.token;
-    assign square_data = dut.execution.totals.update.data;
-    assign square_replace = dut.execution.totals.update.replace;
-    assign square_last = dut.execution.totals.update.last;
     assign collect_fire = dut.compute_req.collect_valid && dut.compute_rsp.collect_ready;
     assign collect_tag = dut.compute_req.collect_tag;
     assign collect_mask = dut.compute_req.collect_mask;

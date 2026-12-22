@@ -106,7 +106,7 @@ struct Bench {
                 ++den_checks;
                 den_rows.pop_front();
             }
-            if (dut.div_valid) div_expected.emplace_back(clock.edge+19,dut.div_sum);
+            if (dut.div_valid) div_expected.emplace_back(clock.edge+18,dut.div_sum);
             check(bool(dut.div_out) == (!div_expected.empty() && div_expected.front().first==clock.edge),
                   "division latency");
             if (dut.div_out) {
@@ -254,16 +254,22 @@ struct Bench {
         free_pv();
         check(outputs.empty() && den_rows.empty(),"damaged row did not retire");
 
-        dut.div_valid=1;
         for (unsigned sum=0; sum<131072; ++sum) {
+            // The next division loads on the edge that delivers the previous quotient.
             dut.div_sum=sum;
+            dut.div_valid=1;
             tick();
+            dut.div_valid=0;
+            for (int step=1; step<18; ++step) {
+                check(!dut.div_ready,"divider ready while busy");
+                tick();
+            }
+            check(dut.div_ready,"divider not ready with its result");
         }
-        dut.div_valid=0;
         until([&]{return div_expected.empty();},"divider exhaustiveness");
         check(divide_count==131072,"division sample count");
         std::cout << "PASS 5E-04/05/09/11 zero-LUT and softmax rows=10 max_PV_E_FIFO=" << max_used
-                  << " full_cycles=" << full_cycles << " DIV_LAT=19 denominators=" << divide_count
+                  << " full_cycles=" << full_cycles << " DIV_LAT=18 denominators=" << divide_count
                   << " clear=E_FIFO,divider\n";
     }
 };

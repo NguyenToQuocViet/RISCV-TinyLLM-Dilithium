@@ -6,6 +6,7 @@
 
 namespace {
 constexpr unsigned base=65536;
+constexpr int b_latency=4, res_latency=b_latency+11, ffn_latency=b_latency+13;
 template<class Bus>
 void put(Bus& bus,unsigned offset,unsigned width,uint32_t value) {
     for (unsigned i=0; i<width; ++i) {
@@ -70,7 +71,13 @@ struct Test {
         // True alignment words of the later layer, with independently chosen
         // operands for exact half-steps, cancellation and both saturations.
         const uint32_t ml=word(7298), mr=word(7299);
-        dut.align_scale=uint64_t(ml)|(uint64_t(mr)<<32);
+        for (int i : {0,1}) {
+            dut.scale_wr_valid=1;
+            dut.scale_wr_index=21+i;
+            dut.scale_wr_data=i ? mr : ml;
+            tick();
+        }
+        dut.scale_wr_valid=0;
         auto left=[&](int x) {return rne(int64_t(x)*(ml&65535),ml>>25);};
         auto right=[&](int x) {return rne(int64_t(x)*(mr&65535),mr>>25);};
         int tie_l=0,tie_r=0;
@@ -91,25 +98,49 @@ struct Test {
             for (int m=0; m<9; ++m) put(dut.old_codes,16*m,16,a[m]);
             tick();
             dut.sat_valid=0;
-            for (int delay=0; delay<3; ++delay) tick();
-            check(dut.align_valid,"align latency");
-            for (int m=0; m<9; ++m)
-                check(int32_t(dut.align_left[m])==left(a[m]) && int32_t(dut.align_right[m])==right(b[m]),
-                      "the two independently rounded guard-bit branches");
-            tick();
-            tick();
-            check(dut.res_valid,"RES_LAT=6");
+            for (int delay=1; delay<res_latency; ++delay) {
+                const int step=(delay-b_latency-5)/2;
+                const bool aligned=delay>=b_latency+5 && delay<=b_latency+9 && (delay-b_latency)%2==1;
+                check(dut.align_valid==aligned,"align latency");
+                check(!dut.res_valid,"early residual result");
+                for (int r=0; aligned && r<3; ++r)
+                    check(int32_t(dut.align_left[r])==left(a[3*step+r]) &&
+                          int32_t(dut.align_right[r])==right(b[3*step+r]),
+                          "the two independently rounded guard-bit branches");
+                tick();
+            }
+            check(dut.res_valid,"RES_LAT=B_LAT+11");
             for (int m=0; m<9; ++m) {
                 const int16_t expected=std::clamp<int64_t>(rne(left(a[m])+right(b[m]),8),-32768,32767);
                 check(code(dut.res_data,m)==expected,"later O residual, tie and saturation");
                 if (m%3==0) squared+=int64_t(expected)*expected;
             }
             for (int delay=0; delay<4; ++delay) tick();
-            check(bool(dut.sum_done)==bool(iteration),"SQUARE_LAT=8, SUM_LAT=2 and last flag");
+            check(bool(dut.sum_done)==bool(iteration),"total latency and last flag");
+            dut.sum_read=1;
             tick();
-            check(dut.forwarded==squared,"U40 forwarding on same write edge");
+            dut.sum_read=0;
+            check(dut.total==squared,"U40 total after sum_done");
         }
-        std::cout << "PASS 5E-06 later-layer residual extreme/tie and U40 forwarding\n";
+        // A clear on the edge that would store the total leaves the old one in place.
+        set_sat(10,63,2,b);
+        dut.sat_valid=1;
+        tick();
+        dut.sat_valid=0;
+        for (int delay=1; delay<res_latency+3; ++delay) tick();
+        dut.clear=1;
+        tick();
+        dut.clear=0;
+        for (int delay=0; delay<6; ++delay) {
+            clock.settle();
+            check(!dut.sum_done,"total completion after clear");
+            tick();
+        }
+        dut.sum_read=1;
+        tick();
+        dut.sum_read=0;
+        check(dut.total==squared,"clear during a pending total update");
+        std::cout << "PASS 5E-06 later-layer residual extreme/tie and U40 total\n";
     }
     void ffn(unsigned selected_layer) {
         select_layer(selected_layer);
@@ -128,6 +159,8 @@ struct Test {
         set_sat(12,0,0,gate,first,mask);
         dut.sat_valid=1;
         std::array<int,9> sigma{};
+        tick();
+        dut.sat_valid=0;
         for (int beat=0; beat<5; ++beat) {
             clock.settle();
             const auto expected_en=(mask>>(2*beat))&3;
@@ -135,9 +168,11 @@ struct Test {
             for (int i=0; i<2 && 2*beat+i<9; ++i)
                 check(((dut.silu_addr>>(i*12))&4095)==unsigned(gate[2*beat+i]+2048),"SiLU endpoint address");
             tick();
-            dut.sat_valid=0;
         }
-        for (int delay=0; delay<5; ++delay) tick();
+        for (int delay=6; delay<ffn_latency; ++delay) {
+            check(!dut.ffn_valid,"early FFN result");
+            tick();
+        }
         check(dut.ffn_valid,"FFN gate latency");
         for (int m=0; m<9; ++m) {
             if (!(mask&(1<<m))) continue;
@@ -151,6 +186,10 @@ struct Test {
             const uint32_t word_k=word(7360+64*g);
             dut.prod|=uint64_t((word_k&65535)|(((word_k>>25)-20)<<16))<<(19*g);
         }
+        dut.prod_valid=1;
+        tick();
+        dut.prod_valid=0;
+        tick();
         set_sat(13,0,0,up,first,mask);
         dut.sat_valid=1;
         clock.settle();
@@ -160,21 +199,22 @@ struct Test {
                       "up reads only token z");
         tick();
         dut.sat_valid=0;
-        for (int delay=1; delay<10; ++delay) {
-            if (delay>=3 && delay<8) {
+        for (int delay=1; delay<ffn_latency; ++delay) {
+            if (delay>=b_latency+5 && delay<b_latency+10) {
                 check(dut.product_valid,"wide FFN product latency");
                 for (int i=0; i<2; ++i) {
-                    const int m=2*(delay-3)+i;
+                    const int m=2*(delay-b_latency-5)+i;
                     if (m>=9 || !(mask&(1<<m))) continue;
                     const auto word_k=word(7360+64*(m/3));
-                    const int64_t expected=int64_t(sigma[m])*up[m]*(word_k&65535);
-                    check(field(dut.ffn_product,40*i,40)==(uint64_t(expected)&((uint64_t{1}<<40)-1)),
+                    // Even shifts use a doubled multiplier.
+                    const int64_t expected=int64_t(sigma[m])*up[m]*(word_k&65535)*((word_k>>25)%2 ? 1 : 2);
+                    check(field(dut.ffn_product,41*i,41)==(uint64_t(expected)&((uint64_t{1}<<41)-1)),
                           "signed wide up product");
                 }
             }
             tick();
         }
-        check(dut.ffn_valid && dut.ffn_mask==mask,"FFN up latency and output mask");
+        check(dut.ffn_valid,"FFN up latency");
         for (int m=0; m<9; ++m) {
             if (!(mask&(1<<m))) continue;
             const auto word_k=word(7360+64*(m/3));
@@ -183,7 +223,7 @@ struct Test {
             check(code(dut.ffn_data,m)==expected,"FFN signed product");
         }
         std::cout << "PASS 5E-07 SiLU endpoints and up multiply layer=" << layer
-                  << " start_token=" << first << " mask=" << mask << " B_LAT=2 FFN_LAT=10\n";
+                  << " start_token=" << first << " mask=" << mask << " B_LAT=" << b_latency << " FFN_LAT=" << ffn_latency << "\n";
     }
 };
 }

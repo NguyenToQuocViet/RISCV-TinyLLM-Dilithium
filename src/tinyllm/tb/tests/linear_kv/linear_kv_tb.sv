@@ -106,9 +106,10 @@ module linear_kv_tb (
     compute_rsp_t mem;
     compute_req_t req, scheduler;
     drain_t drn;
-    pp_item_t sat, result, branch_result;
+    pp_item_t sat, result;
+    logic [8:0][15:0] branch_result;
     logic branch_valid, branch_result_valid, branch_done, rope_result_valid;
-    pp_item_t pair_data;
+    logic [8:0][15:0] pair_data;
     logic [8:0][7:0] even_codes;
 
     always_comb begin
@@ -138,14 +139,16 @@ module linear_kv_tb (
         scheduler.kv_rd_valid = kv_read;
         scheduler.kv_rd_addr = kv_addr;
     end
+    // Results are observed as they leave the output FIFO, where their tag joins them.
     tinyllm_compute_datapath datapath (
-        .clk, .rst_n, .mem, .req, .scheduler, .mm_valid, .mm_ready, .mm,
+        .clk, .rst_n, .clear(mem.clear), .mem, .req, .scheduler, .mm_valid, .mm_ready, .mm,
         .copy_valid, .copy_allowed(1'b1), .copy_layer(5'b0), .copy_ready,
-        .scale_ok, .scale_layer(), .scale_data(), .lut_wr_valid(), .lut_wr_index(), .lut_wr_data(),
+        .scale_ok, .scale_wr_valid(), .lut_wr_valid(), .copy_wr_index(), .copy_wr_data(),
+        .word_valid(1'b0), .word_layer('0), .word_segment('0), .word_col('0), .word_q(),
         .exp_valid, .exp_data, .exp_ready, .pv_norm, .pv_free,
         .drn_valid, .drn_ready, .drn, .branch_ready, .branch_take(), .branch_valid, .branch_result_valid,
-        .branch_done, .branch_result, .sat_valid, .sat, .prod_valid(), .prod(),
-        .result_valid, .result, .out_valid, .out_fire(), .pp_idle(), .other_ready(1'b1), .out()
+        .branch_done, .branch_result, .sat_valid, .sat_last(), .sat, .prod_valid(), .prod(),
+        .result_valid(), .out_valid, .out_last(), .out_fire(result_valid), .pp_idle(), .out(result)
     );
 
     // RoPE is outside 5D. Preserve both input codes so the real Q and K
@@ -154,11 +157,10 @@ module linear_kv_tb (
         if (branch_valid && (sat.tag.op == OP_Q || sat.tag.op == OP_K) && !sat.col[0])
             for (int m = 0; m < 9; ++m) even_codes[m] <= sat.data[m][7:0];
     always_comb begin
-        pair_data = sat;
-        for (int m = 0; m < 9; ++m) pair_data.data[m] = {sat.data[m][7:0],even_codes[m]};
+        for (int m = 0; m < 9; ++m) pair_data[m] = {sat.data[m][7:0],even_codes[m]};
     end
     assign rope_result_valid = branch_valid && (sat.tag.op == OP_Q || sat.tag.op == OP_K) && sat.col[0];
-    tinyllm_pipe #(.WIDTH($bits(pp_item_t)), .LAT(12)) rope_response (
+    tinyllm_pipe #(.WIDTH(144), .LAT(12)) rope_response (
         .clk, .rst_n, .kill(mem.kill), .in_valid(rope_result_valid), .in_data(pair_data),
         .out_valid(branch_result_valid), .out_data(branch_result)
     );
@@ -227,13 +229,14 @@ module linear_kv_tb (
         assign ram_wr_mask[g] = transport.kv.kv_wr_mask[g];
         assign ram_wr_data[g] = transport.kv.kv_wr_data[g];
     end
-    tinyllm_pipe #(.WIDTH(6), .LAT(2)) observe_normalization (
-        .clk, .rst_n, .kill(mem.kill || mem.start_valid),
-        .in_valid(datapath.postprocess.lane_valid && datapath.postprocess.d_lane.tag.op == OP_PV),
-        .in_data(datapath.postprocess.d_lane.col), .out_valid(pv_u_valid), .out_data(pv_u_col)
+    // The lanes hold the normalized value five cycles after their operands.
+    tinyllm_pipe #(.WIDTH(6), .LAT(COEF_LAT+4)) observe_normalization (
+        .clk, .rst_n, .kill(mem.clear),
+        .in_valid(datapath.postprocess.taken_valid && datapath.postprocess.taken.tag.op == OP_PV),
+        .in_data(datapath.postprocess.taken.col), .out_valid(pv_u_valid), .out_data(pv_u_col)
     );
     for (genvar m = 0; m < 9; ++m) begin : g_sum
         assign sums[m] = 32'($signed(drn.data[m]));
-        assign pv_u_data[m] = 32'($signed(datapath.postprocess.lane_normalized[m]));
+        assign pv_u_data[m] = 32'($signed(datapath.postprocess.lanes.g_lane[m].normalized));
     end
 endmodule

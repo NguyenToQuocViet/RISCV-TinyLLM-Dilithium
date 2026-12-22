@@ -21,8 +21,7 @@ def rope(out, artifact):
     result = simulate(
         "rope", "tb/tests/rope/rope_tb.sv", "tb/tests/rope/rope.cpp", [str(path)], out,
         match="PASS 5E-03/09", verilator_args=("-Wno-UNOPTFLAT",),
-        sources=["rtl/tinyllm_pkg.sv", "rtl/common/tinyllm_pipe.sv", "rtl/common/tinyllm_rshift_rne.sv",
-                 "rtl/common/tinyllm_requant_datapath.sv", "rtl/common/tinyllm_sat.sv",
+        sources=["rtl/tinyllm_pkg.sv", "rtl/common/tinyllm_pipe.sv", "rtl/common/tinyllm_delay.sv",
                  "rtl/common/tinyllm_bram_sdp.sv", "rtl/common/tinyllm_bram_tdp.sv",
                  "rtl/common/tinyllm_bram_rope_bits.sv", "rtl/memory/tinyllm_global_tables.sv",
                  "rtl/postprocess/tinyllm_rope.sv"],

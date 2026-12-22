@@ -262,21 +262,29 @@ void layer_coefficients(Bus& b, unsigned layer) {
     p.drive_coef_rd_en = 511;
     p.drive_silu_rd_en = 3;
     const auto addr = b.image.item[8*layer+7];
+    // One address per cycle. SiLU words return after one cycle, coefficients after two.
+    auto check_word = [&](unsigned k) {
+        const unsigned group = k % 1024;
+        check(p.observe_coef_q_en==511, "coefficient valid");
+        for (unsigned bank = 0; bank < 9; ++bank)
+            check(p.observe_coef_q_data[bank] == b.image.word(addr+4*((9*(group/64)+bank)*64+group%64)),
+                  "layer coefficient bank");
+    };
     for (unsigned k = 0; k < 2048; ++k) {
         const unsigned group = k % 1024;
         for (unsigned bank = 0; bank < 9; ++bank)
             packed_put(p.drive_coef_rd_addr,11,bank,half*1024+group);
         p.drive_silu_rd_addr = (2*k+1)<<12 | (2*k);
         b.step();
-        check(p.observe_coef_q_en==511 && p.observe_silu_q_en==3, "coefficient valid");
-        for (unsigned bank = 0; bank < 9; ++bank)
-            check(p.observe_coef_q_data[bank] == b.image.word(addr+4*((9*(group/64)+bank)*64+group%64)),
-                  "layer coefficient bank");
+        if (k) check_word(k-1);
+        check(p.observe_silu_q_en==3, "SiLU valid");
         const auto silu = b.image.word(addr+4*(9216+k));
         check(p.observe_silu_q_data == ((silu & 4095) | ((silu >> 16 & 4095)<<12)), "SiLU packing");
     }
     p.drive_coef_rd_layer = (layer+2)%30;
     p.drive_silu_rd_layer = p.drive_coef_rd_layer;
+    b.step();
+    check_word(2047);
     b.step();
     check(!p.observe_coef_q_en && !p.observe_silu_q_en,"coefficient reads must select the loaded layer");
     p.drive_coef_rd_en = p.drive_silu_rd_en = 0;
@@ -383,6 +391,12 @@ void complete_rounds(Bus& b, bool enabled) {
             b.clock.settle();
             b.until([&]{return p.observe_logits_ready;},10000,"logit bank ready");
         }
+        auto check_words = [&](unsigned c) {
+            check(p.observe_lm_q_valid,"LM coefficient valid");
+            for (unsigned lane = 0; lane < 3; ++lane)
+                check(p.observe_lm_q_data[lane] ==
+                    b.image.word(b.image.item[241]+4*(192*round+64*lane+c)), "LM wrap/crossing data");
+        };
         for (unsigned c = 0; c < 64; ++c) {
             p.drive_lm_rd_valid = 1;
             p.drive_lm_rd_addr = (64*round+c)%1024;
@@ -394,13 +408,12 @@ void complete_rounds(Bus& b, bool enabled) {
                     (uint32_t(log_byte(n+64))<<8) | (uint32_t(log_byte(n+128))<<16);
             }
             b.step();
-            check(p.observe_lm_q_valid,"LM coefficient valid");
-            for (unsigned lane = 0; lane < 3; ++lane)
-                check(p.observe_lm_q_data[lane] ==
-                    b.image.word(b.image.item[241]+4*(192*round+64*lane+c)), "LM wrap/crossing data");
+            if (c) check_words(c-1);
         }
         p.drive_logits_valid = 0;
         p.drive_lm_rd_valid = 0;
+        b.step();
+        check_words(63);
         if (freed < (192*(round+1))/1024) {
             ++freed;
             p.drive_lm_free = 1;

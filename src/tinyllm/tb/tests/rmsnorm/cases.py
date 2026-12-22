@@ -20,11 +20,11 @@ def rmsnorm(out, artifact):
         "rmsnorm", "tb/tests/rmsnorm/rmsnorm_tb.sv", "tb/tests/rmsnorm/rmsnorm.cpp", [str(path)], out,
         match="PASS 5E-02 kind=2", verilator_args=("-Wno-UNOPTFLAT",),
         sources=["rtl/tinyllm_pkg.sv", *(
-            f"rtl/common/{name}.sv" for name in ("tinyllm_pipe", "tinyllm_rshift_rne",
-            "tinyllm_requant_datapath", "tinyllm_sat", "tinyllm_bram_sdp", "tinyllm_bram_tdp",
+            f"rtl/common/{name}.sv" for name in ("tinyllm_pipe", "tinyllm_delay",
+            "tinyllm_bram_sdp", "tinyllm_bram_tdp",
             "tinyllm_bram_rope_bits", "tinyllm_reserved_fifo")),
             "rtl/memory/tinyllm_global_tables.sv", "rtl/memory/tinyllm_coefficients.sv",
-            "rtl/postprocess/tinyllm_rmsnorm.sv", "rtl/postprocess/tinyllm_square_sum.sv"],
+            "rtl/postprocess/tinyllm_rmsnorm.sv"],
     )
     result["fixture_sha256"] = sha(path)
     return result

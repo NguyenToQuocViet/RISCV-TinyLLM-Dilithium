@@ -10,7 +10,9 @@
 
 namespace {
 constexpr int q = 5, k = 6, v = 7, qk = 8, pv = 9, o = 10, gate = 12, up = 13, down = 14, head = 15;
-constexpr int coef_rd = 2, coef_latency = 3, lane_latency = 6;
+constexpr int coef_latency = 8, lane_latency = 11, rope_latency = 19;
+// Edges from a handshake to the coefficient request and to the release of its storage.
+constexpr int request_latency = 4, release_latency = 5, product_latency = 9;
 constexpr int p = coef_latency + lane_latency;
 
 struct Coef { int mul, shift; };
@@ -81,16 +83,18 @@ struct Item {
     }
     bool rope() const { return op == q || op == k; }
     bool output() const { return op != qk && op != head && (!rope() || col%2); }
-    int extra() const { return rope() ? 12 : op == v || op == pv ? 0 : op == head || op == qk ? 1 : 6; }
+    int extra() const { return rope() ? rope_latency : op == v || op == pv ? 0 : op == head || op == qk ? 1 : 6; }
 };
 
 struct Event { Item item; uint64_t when; };
+struct Read { uint64_t when; unsigned banks; int lm; };
 
 class Test {
 public:
     Clock<Vpostprocess_tb> clock;
     Vpostprocess_tb& dut = clock.dut;
-    std::deque<Event> sats, pvs, frees;
+    std::deque<Event> sats, pvs, frees, products;
+    std::deque<Read> reads;
     std::vector<Event> results;
     std::deque<Item> outputs;
     unsigned lut_words = 0, sats_seen = 0, high_water = 0, overlaps = 0, halves = 0, lms = 0;
@@ -133,19 +137,38 @@ public:
         const uint64_t now = clock.edge;
         bool take = in && dut.drn_ready;
         if (take) {
-            const unsigned num = in->op == qk || in->op == head ? 0 : in->op == pv ? 9 :
-                (in->split ? 3 : 1)*(in->op == up ? 2 : 1);
-            check(unsigned(__builtin_popcount(dut.coef_en)) == num, "coefficient bank count");
-            check(dut.lm_rd_valid == (in->op == head), "LM read select");
-            if (in->op == head)
-                check(dut.lm_rd_addr == (in->index%16)*64+in->col, "LM read address");
+            const unsigned num = in->op == qk || in->op == head ? 0 : in->op == pv ? 9 : in->split ? 3 : 1;
+            reads.push_back({now+request_latency,num,in->op == head ? (in->index%16)*64+in->col : -1});
+            if (in->op == up) {
+                reads.push_back({now+request_latency+1,num,-1});
+                products.push_back({*in,now+product_latency});
+            }
             check(dut.pv_free == (in->op == pv && in->col == 63), "PV handoff");
             sats.push_back({*in, now+p});
-            if (in->op == pv) pvs.push_back({*in, now+coef_latency+2});
+            if (in->op == pv) pvs.push_back({*in, now+coef_latency+5});
             if (in->output()) results.push_back({*in, now+p+in->extra()});
             if ((in->op == head && in->col == 63 && (3*(in->index+1))%16 <= 2) ||
                 (in->op == down && in->col == 63 && in->index == 8 && in->token == 9))
-                frees.push_back({*in,now+coef_rd});
+                frees.push_back({*in,now+release_latency});
+        }
+        const bool reading = !reads.empty() && reads.front().when == now;
+        const int lm_address = reading ? reads.front().lm : -1;
+        if (!dut.copying)
+            check(unsigned(__builtin_popcount(dut.coef_en)) == (reading ? reads.front().banks : 0),
+                  "coefficient bank count");
+        check(dut.lm_rd_valid == (lm_address >= 0), "LM read select");
+        if (dut.lm_rd_valid) check(int(dut.lm_rd_addr) == lm_address, "LM read address");
+        if (reading) reads.pop_front();
+        check(dut.prod_valid == (!products.empty() && products.front().when == now),
+              "product coefficient valid");
+        if (dut.prod_valid) {
+            const auto item = products.front().item;
+            products.pop_front();
+            for (int g = 0; g < 3; ++g) {
+                const auto [mul, shift] = factor(7360+item.segment(g*3)*64+item.col,item.layer);
+                const unsigned expected = mul | ((std::clamp(shift,20,27)-20)<<16);
+                check(((dut.prod >> (19*g)) & 524287) == expected, "product coefficient");
+            }
         }
         check(dut.sat_valid == (!sats.empty() && sats.front().when == now), "fixed sat latency");
         if (dut.sat_valid) {
@@ -159,13 +182,6 @@ public:
                       " col " + std::to_string(item.col) + " lane " + std::to_string(lane) +
                       " actual " + std::to_string(actual) + " expected " + std::to_string(item.expected(lane)));
             }
-            check(bool(dut.prod_valid) == (item.op == up), "product coefficient valid");
-            if (item.op == up)
-                for (int g = 0; g < 3; ++g) {
-                    const auto [mul, shift] = factor(7360+item.segment(g*3)*64+item.col,item.layer);
-                    const unsigned expected = g == 0 || item.split ? mul | ((std::clamp(shift,20,27)-20)<<16) : 0;
-                    check(((dut.prod >> (19*g)) & 524287) == expected, "product coefficient");
-                }
         }
         if (!pvs.empty() && pvs.front().when == now) {
             const auto item = pvs.front().item;
@@ -175,9 +191,6 @@ public:
         }
         auto done = std::find_if(results.begin(), results.end(), [now](const Event& e){return e.when == now;});
         check(dut.result_valid == (done != results.end()), "result edge");
-        if (dut.result_valid) {
-            check(dut.result_tag == done->item.tag() && dut.result_col == done->item.col, "result metadata");
-        }
         check(dut.out_valid == !outputs.empty(), "FIFO output visibility");
         if (dut.out_valid) {
             const auto item = outputs.front();
@@ -236,7 +249,7 @@ public:
         tick();
         dut.copy_valid = 0;
         Item early{v,layer,0,0,0,0};
-        for (int cycle = 0; cycle < 315; ++cycle) check(!tick(&early), "decoder item taken before copy");
+        for (int cycle = 0; cycle < 320; ++cycle) check(!tick(&early), "decoder item taken before copy");
         check(lut_words == 288 && dut.scale_ok && dut.scale_layer == layer, "copy completed");
         for (int i = 0; i < 25; ++i) {
             const auto index = i < 21 ? 5760+i : 7298+i-21;
@@ -260,6 +273,7 @@ public:
         sats.clear();
         outputs.clear();
         results.clear();
+        reads.clear();
         dut.rst_n = 1;
         dut.kill = 0;
         dut.block_dest = 0;
@@ -282,17 +296,17 @@ int main() {
         for (int i = 0; i < 40; ++i) check(!test.tick(&held), "took item with all slots held");
         test.dut.block_dest = 0;
         test.send(held);
-        test.idle(50);
+        test.idle(2*p+32);
         check(test.high_water == 32, "output FIFO was never full");
         std::cout << "PASS output FIFO admission and stable head at 32 occupied entries\n";
 
         test.send(Item{q,0,0,0,0,0});
         test.send(Item{q,0,0,0,0,1});
-        test.idle(11);
+        test.idle(rope_latency-1);
         test.send(Item{q,0,0,0,0,2});
         test.send(Item{q,0,0,0,0,3});
         test.send(Item{v,0,0,0,0,1});
-        test.idle(20);
+        test.idle(p+5);
         check(test.overlaps > 0, "did not return both FIFO and no-FIFO entries");
         std::cout << "PASS branch latency switch, RoPE pair and simultaneous FIFO/discard returns\n";
 
@@ -300,7 +314,7 @@ int main() {
             for (int col : {0,1,2,33,63})
                 for (int split : {0,1})
                     test.send(Item{op,0,split,9,op == down ? (split ? 1 : 8) : 2,col});
-        test.idle(22);
+        test.idle(p+10);
         check(test.halves == 1, "down did not release coefficient half");
 
         test.dut.lm_written = 1;
@@ -310,7 +324,7 @@ int main() {
         test.dut.lm_written = 48;
         for (int index : {5,10,15,16,255})
             for (int col : {0,1,63}) test.send(Item{head,31,1,9,index,col});
-        test.idle(25);
+        test.idle(p+10);
         check(test.lms == 4, "LM releases across the ring");
         std::cout << "PASS split/common coefficient banks, up product, down half and LM ring release\n";
 
@@ -327,13 +341,14 @@ int main() {
             const Item item{pv,1,1,7,0,col};
             check(test.tick(&item), "PV must take one item per edge with the destination ready");
         }
+        test.idle(coef_latency);
         test.norm(1,8);
         test.send(Item{pv,1,1,8,0,0});
-        test.idle(20);
+        test.idle(p+5);
         test.abort(false);
         test.abort(true);
         std::cout << "PASS PV normalization handoff and reset/kill with held output credits\n";
-        std::cout << "PASS postprocess COEF_RD_LAT=" << coef_rd << " COEF_LAT=" << coef_latency
+        std::cout << "PASS postprocess COEF_LAT=" << coef_latency
                   << " PP_LANE_LAT=" << lane_latency << " saturation=" << test.sats_seen
                   << " high_water=" << test.high_water << " simultaneous_returns=" << test.overlaps << "\n";
     } catch (const std::exception& error) {
