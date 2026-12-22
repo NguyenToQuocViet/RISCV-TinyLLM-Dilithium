@@ -1,67 +1,91 @@
+// Requantization coefficients and SiLU codes of two layers, and the LM head coefficients.
 module tinyllm_coefficients #(
-    parameter int COEF_RD_LAT = 1, SILU_LAT = 1
+    parameter int COEF_RD_LAT = 1, SILU_LAT = 1,
+    localparam int BANKS = tinyllm_pkg::ARR_ROWS, GROUPS = tinyllm_pkg::ARR_GROUPS,
+    localparam int COLS = tinyllm_pkg::ARR_COLS, CW = tinyllm_pkg::COL_W,
+    localparam int LAYER_CHUNKS = tinyllm_pkg::COEF_WORDS / COLS,
+    localparam int AW = CW + $clog2((LAYER_CHUNKS + BANKS - 1) / BANKS),
+    // Prefetched LM coefficients. The size divides by the group count and by a page.
+    localparam int LM_CHUNKS = 16 * GROUPS, LM_AW = CW + 4,
+    localparam int LAYER_W = tinyllm_pkg::LAYER_W, INDEX_W = tinyllm_pkg::DMA_OFFSET_W - 2
 ) (
     input logic clk, rst_n, kill,
     input logic param_valid, param_half,
     input logic [1:0] param_kind,
-    input logic [15:0] param_index,
+    input logic [INDEX_W-1:0] param_index,
     input logic [31:0] param_data,
     input logic [1:0] half_ok,
-    input logic [1:0][4:0] half_layer,
-    input logic [4:0] coef_rd_layer,
-    input logic [8:0] coef_rd_en,
-    input logic [8:0][10:0] coef_rd_addr,
-    output logic [8:0] coef_q_en,
-    output logic [8:0][31:0] coef_q_data,
+    input logic [1:0][LAYER_W-1:0] half_layer,
+    input logic [LAYER_W-1:0] coef_rd_layer,
+    input logic [BANKS-1:0] coef_rd_en,
+    input logic [BANKS-1:0][AW:0] coef_rd_addr,
+    output logic [BANKS-1:0] coef_q_en,
+    output logic [BANKS-1:0][31:0] coef_q_data,
     input logic lm_rd_valid,
-    input logic [9:0] lm_rd_addr,
+    input logic [LM_AW-1:0] lm_rd_addr,
     output logic lm_q_valid,
-    output logic [2:0][31:0] lm_q_data,
-    input logic [4:0] silu_rd_layer,
+    output logic [GROUPS-1:0][31:0] lm_q_data,
+    input logic [LAYER_W-1:0] silu_rd_layer,
     input logic silu_rd_half,
     input logic [1:0] silu_rd_en,
     input logic [1:0][11:0] silu_rd_addr,
     output logic [1:0] silu_q_en,
     output logic [1:0][11:0] silu_q_data
 );
-    logic [7:0] layer_chunk;
-    logic [3:0] layer_bank, layer_group;
-    logic [9:0] layer_addr, lm_addr;
-    logic [1:0] lm_bank;
-    logic [8:0] lm_chunk;
-    logic [2:0] lm_valid;
+    localparam int CHUNK_W = INDEX_W - CW;
+    logic [CHUNK_W-1:0] chunk, lm_chunk, layer_bank, lm_bank;
+    logic [1:0][BANKS-1:0] layer_wr;
+    logic [GROUPS-1:0] lm_wr, lm_valid;
+    logic [1:0] silu_wr, half_hit;
+    logic [AW-1:0] layer_addr;
+    logic [LM_AW-1:0] lm_addr;
+    logic [10:0] silu_addr;
+    logic [31:0] wr_data;
     logic [1:0][1:0] silu_valid;
     logic [1:0][1:0][11:0] silu_data;
-    assign layer_chunk = param_index[13:6];
-    assign layer_bank = 4'(layer_chunk % 8'd9);
-    assign layer_group = 4'(layer_chunk / 8'd9);
-    assign layer_addr = {layer_group,param_index[5:0]};
-    // 3072 = 16 * 3 * 64, so bank selection can use the absolute chunk.
-    assign lm_chunk = 9'(param_index[15:6] % 10'd48);
-    assign lm_bank = 2'(lm_chunk % 9'd3);
-    assign lm_addr = {4'(lm_chunk / 9'd3),param_index[5:0]};
+    // Bank selection divides by the bank count, so it has its own stage before the RAMs.
+    assign chunk = param_index[INDEX_W-1:CW];
+    assign lm_chunk = chunk % CHUNK_W'(LM_CHUNKS);
+    assign layer_bank = chunk % CHUNK_W'(BANKS);
+    assign lm_bank = lm_chunk % CHUNK_W'(GROUPS);
+    always_ff @(posedge clk) begin
+        for (int h = 0; h < 2; ++h) begin
+            for (int b = 0; b < BANKS; ++b)
+                layer_wr[h][b] <= rst_n && !kill && param_valid && param_kind == 1 &&
+                                  param_half == 1'(h) && layer_bank == CHUNK_W'(b);
+            silu_wr[h] <= rst_n && !kill && param_valid && param_kind == 2 && param_half == 1'(h);
+        end
+        for (int g = 0; g < GROUPS; ++g)
+            lm_wr[g] <= rst_n && !kill && param_valid && param_kind == 3 && lm_bank == CHUNK_W'(g);
+        if (param_valid) begin
+            layer_addr <= {(AW-CW)'(chunk / CHUNK_W'(BANKS)),param_index[CW-1:0]};
+            lm_addr <= {(LM_AW-CW)'(lm_chunk / CHUNK_W'(GROUPS)),param_index[CW-1:0]};
+            silu_addr <= param_index[10:0];
+            wr_data <= param_data;
+        end
+    end
+    for (genvar h = 0; h < 2; ++h) begin : g_hit
+        assign half_hit[h] = half_ok[h] && half_layer[h] == coef_rd_layer;
+    end
     assign lm_q_valid = lm_valid[0];
 
-    for (genvar b = 0; b < 9; ++b) begin : g_layer
+    for (genvar b = 0; b < BANKS; ++b) begin : g_layer
         logic [1:0] valid;
         logic [1:0][31:0] data;
         for (genvar h = 0; h < 2; ++h) begin : g_half
-            tinyllm_bram_sdp #(.WIDTH(32), .DEPTH(1024), .LAT(COEF_RD_LAT)) ram (
+            tinyllm_bram_sdp #(.WIDTH(32), .DEPTH(2**AW), .LAT(COEF_RD_LAT)) ram (
                 .clk, .rst_n, .kill,
-                .wr_valid(param_valid && param_kind == 1 && layer_bank == 4'(b) && param_half == 1'(h)),
-                .wr_addr(layer_addr), .wr_data(param_data),
-                .rd_valid(coef_rd_en[b] && coef_rd_addr[b][10] == 1'(h)
-                                        && half_ok[h] && half_layer[h] == coef_rd_layer),
-                .rd_addr(coef_rd_addr[b][9:0]), .out_valid(valid[h]), .out_data(data[h])
+                .wr_valid(layer_wr[h][b]), .wr_addr(layer_addr), .wr_data,
+                .rd_valid(coef_rd_en[b] && coef_rd_addr[b][AW] == 1'(h) && half_hit[h]),
+                .rd_addr(coef_rd_addr[b][AW-1:0]), .out_valid(valid[h]), .out_data(data[h])
             );
         end
         assign coef_q_en[b] = |valid;
         assign coef_q_data[b] = valid[1] ? data[1] : data[0];
     end
-    for (genvar b = 0; b < 3; ++b) begin : g_lm
-        tinyllm_bram_sdp #(.WIDTH(32), .DEPTH(1024), .LAT(COEF_RD_LAT)) ram (
-            .clk, .rst_n, .kill, .wr_valid(param_valid && param_kind == 3 && lm_bank == 2'(b)),
-            .wr_addr(lm_addr), .wr_data(param_data),
+    for (genvar b = 0; b < GROUPS; ++b) begin : g_lm
+        tinyllm_bram_sdp #(.WIDTH(32), .DEPTH(2**LM_AW), .LAT(COEF_RD_LAT)) ram (
+            .clk, .rst_n, .kill, .wr_valid(lm_wr[b]), .wr_addr(lm_addr), .wr_data,
             .rd_valid(lm_rd_valid), .rd_addr(lm_rd_addr), .out_valid(lm_valid[b]), .out_data(lm_q_data[b])
         );
     end
@@ -72,11 +96,11 @@ module tinyllm_coefficients #(
         logic [1:0][8:0] low_data;
         logic [1:0][2:0] high_data;
         logic [1:0][11:0] rd_codes;
-        assign wr = param_valid && param_kind == 2 && param_half == 1'(h);
+        assign wr = silu_wr[h];
         assign en = wr ? 2'b11 : silu_rd_en &
             {2{silu_rd_half == 1'(h) && half_ok[h] && half_layer[h] == silu_rd_layer}};
-        assign addr = wr ? {param_index[10:0],1'b1,param_index[10:0],1'b0} : silu_rd_addr;
-        assign input_codes = {param_data[27:16],param_data[11:0]};
+        assign addr = wr ? {silu_addr,1'b1,silu_addr,1'b0} : silu_rd_addr;
+        assign input_codes = {wr_data[27:16],wr_data[11:0]};
         tinyllm_bram_tdp #(.WIDTH(9), .DEPTH(4096)) low_ram (
             .clk, .rst_n, .kill, .req_valid(en), .wr({2{wr}}), .addr,
             .wr_data({input_codes[1][8:0],input_codes[0][8:0]}), .out_valid(valid), .out_data(low_data)
