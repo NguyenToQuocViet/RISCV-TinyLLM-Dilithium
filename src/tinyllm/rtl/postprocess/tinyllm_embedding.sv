@@ -105,7 +105,7 @@ module tinyllm_embedding #(
     always_comb begin
         req = '0;
         req.emb_ready = rst_n && !clear && mem.model_ok && !busy;
-        req.emb_done = busy && !clear && (writes_done || last_write) && (sums_done || sum_done);
+        req.emb_done = busy && !clear && writes_done && sums_done;
         req.record_rd_valid = issue;
         req.record_rd_slot = token[0];
         req.record_rd_index = channel;

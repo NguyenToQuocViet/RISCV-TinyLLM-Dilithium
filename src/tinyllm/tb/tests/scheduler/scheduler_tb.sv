@@ -23,7 +23,8 @@ module scheduler_tb (
     // intentionally reopen an internal group. Exercise that check directly.
     tinyllm_scheduler_windows reopen_probe (
         .clk, .rst_n, .start, .kill, .opening({3'b0,bad_reopen}), .outstanding(4'b0001),
-        .confirmations('0), .seen('0), .norm_fire(1'b0), .norm_done(1'b0),
+        .confirmations('0), .seen('0), .q_done(1'b0), .kv_done(1'b0), .ctx_done(1'b0),
+        .product_done(1'b0), .res_write_done(1'b0), .sum_done(1'b0), .norm_fire(1'b0), .norm_done(1'b0),
         .norm_valid(1'b0), .norm_ready(1'b0), .norm('0),
         .mm_valid(1'b0), .mm_ready(1'b0), .mm('0),
         .copy_valid(1'b0), .copy_ready(1'b0), .copy_layer('0)

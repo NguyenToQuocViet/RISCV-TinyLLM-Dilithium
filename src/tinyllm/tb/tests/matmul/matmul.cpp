@@ -164,7 +164,7 @@ public:
             const bool change = configuration && (configuration->split() != op.split() ||
                                                    configuration->rows() != op.rows());
             int expected_event = 0;
-            if (finished < int(ops.size())) {
+            if (next > finished) {   // Accepted on an earlier edge.
                 if (change && last_finish && now-*last_finish < unsigned(h+d+69)) expected_event = 6;
                 else if (cap && ((last_cap && now-*last_cap < 64) ||
                                  (op.code == pv && now-pv_first < 64))) expected_event = 5;

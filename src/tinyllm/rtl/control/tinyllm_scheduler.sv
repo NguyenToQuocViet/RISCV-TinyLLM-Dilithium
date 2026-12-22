@@ -34,7 +34,7 @@ module tinyllm_scheduler #(
     logic [PAIR_W-1:0] tiles, hidden_tiles, ffn_tiles;
     logic [SPAN_W-1:0] head_span;
     logic last_layer, several, few, final_prefill, attention, norm_step, issued, copied;
-    logic norm_fire, mm_fire, copy_fire, residual_complete;
+    logic norm_fire, mm_fire, copy_fire, norm_complete, residual_complete;
     localparam int QKV = 0, CTX = 1, PRODUCT = 2, RESIDUAL = 3;
     logic [3:0] opening, consuming, outstanding;
     logic [3:0][1:0] confirmations, seen, effective;
@@ -131,20 +131,29 @@ module tinyllm_scheduler #(
         endcase
     end
 
-    // Windows start at the accepting edge. A result on that edge is already
-    // eligible, even if the scheduler has other handshakes to finish first.
+    // Completions are registered once: they come from deep in the postprocessor and
+    // decide the next step here. A result is eligible from its accepting edge on, even
+    // if the scheduler has other handshakes to finish first.
+    always_ff @(posedge clk) begin
+        if (!rst_n || start || kill) begin
+            norm_complete <= 1'b0;
+            confirmations <= '0;
+        end else begin
+            norm_complete <= norm_done;
+            confirmations <= {{sum_done,res_write_done}, {1'b0,product_done},
+                              {1'b0,ctx_done}, {kv_done,q_done}};
+        end
+    end
     assign opening[QKV] = mm_fire && step == TRIO_FIRST;
     assign opening[CTX] = mm_fire && step == QK && token == first_j;
     assign opening[PRODUCT] = mm_fire && step == GATE && pair_index == 0;
     assign opening[RESIDUAL] = mm_fire && (step == O || step == DOWN);
-    assign confirmations = {{sum_done,res_write_done}, {1'b0,product_done},
-                            {1'b0,ctx_done}, {kv_done,q_done}};
     assign consuming[QKV] = (step == WAIT_QKV || (step == TRIO_THIRD && mm_fire)) && (&effective[QKV]);
     assign consuming[CTX] = (step == WAIT_CTX || (step == PV && mm_fire && token == last_token))
                             && effective[CTX][0];
     assign consuming[PRODUCT] = (step == WAIT_PRODUCT ||
         (step == UP && mm_fire && pair_index == pair_count - 1'b1)) && effective[PRODUCT][0];
-    assign residual_complete = (issued || mm_fire) && (&effective[RESIDUAL]);
+    assign residual_complete = issued && (&effective[RESIDUAL]);
     assign consuming[RESIDUAL] = (step == O || step == DOWN) && residual_complete;
     assign attn_end = rst_n && !kill && step == O && residual_complete;
     assign layer_end = rst_n && !kill && step == DOWN && residual_complete;
@@ -167,7 +176,7 @@ module tinyllm_scheduler #(
         next_step = step;
         case (step)
             IDLE: if (emb_done) next_step = N_ATTN;
-            N_ATTN: if ((issued || norm_fire) && norm_done) next_step = TRIO_FIRST;
+            N_ATTN: if (issued && norm_complete) next_step = TRIO_FIRST;
             TRIO_FIRST: if ((issued || mm_fire) && (copied || copy_fire)) next_step = TRIO_SECOND;
             TRIO_SECOND: if (mm_fire) next_step = TRIO_THIRD;
             TRIO_THIRD: if (mm_fire) next_step = consuming[QKV] ? QK : WAIT_QKV;
@@ -179,7 +188,7 @@ module tinyllm_scheduler #(
             end
             WAIT_CTX: if (consuming[CTX]) next_step = O;
             O: if (residual_complete) next_step = N_FFN;
-            N_FFN: if ((issued || norm_fire) && norm_done) next_step = GATE;
+            N_FFN: if (issued && norm_complete) next_step = GATE;
             GATE: if (mm_fire) next_step = UP;
             UP: if (mm_fire) begin
                 if (pair_index != pair_count - 1'b1) next_step = GATE;
@@ -187,7 +196,7 @@ module tinyllm_scheduler #(
             end
             WAIT_PRODUCT: if (consuming[PRODUCT]) next_step = DOWN;
             DOWN: if (residual_complete) next_step = last_layer ? N_FINAL : N_ATTN;
-            N_FINAL: if ((issued || norm_fire) && norm_done) next_step = HEAD;
+            N_FINAL: if (issued && norm_complete) next_step = HEAD;
             HEAD: if (mm_fire) next_step = IDLE;
             default: next_step = IDLE;
         endcase

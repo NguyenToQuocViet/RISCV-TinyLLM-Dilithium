@@ -32,6 +32,7 @@ struct Observations {
     unsigned norm_first=0, full_slots=0, data_beats=0, pp_peak=0, next_record_edges=0;
     uint64_t record_last=0;
     unsigned emb_same_edge=0;
+    bool emb_total=false, emb_write=false;
     uint64_t res_edge=0, sum_edge=0, half_free_due=0;
     unsigned half_freed=0, rope_even_tag=0, rope_even_mask=0, rope_even_col=0;
     bool have_even=false;
@@ -265,13 +266,14 @@ class Test : private Observations {
                 equal(write_tensor+".factors",offset+3,exponent);
                 equal(write_tensor+".factors",offset+4,dut.factor_value);
             }
+            // Completion follows the later of the last total and the last write by one edge.
             if (dut.emb_done) {
-                check(dut.square_valid || (dut.write_valid && dut.write_ready &&
-                      get(dut.write_k,0,11) == 575),"embedding completion edge");
-                emb_same_edge += dut.square_valid && dut.write_valid && dut.write_ready &&
-                                 get(dut.write_k,0,11)==575;
+                check(emb_total || emb_write,"embedding completion edge");
+                emb_same_edge += emb_total && emb_write;
                 ++embeddings;
             }
+            emb_total = dut.square_valid;
+            emb_write = dut.write_valid && dut.write_ready && get(dut.write_k,0,11) == 575;
             if (dut.norm_done) check(dut.write_valid && dut.write_ready && dut.write_region == 1,"norm completion edge");
             if (dut.q_done) check(dut.write_valid && dut.write_ready && dut.write_region == 2,"Q completion edge");
             if (dut.ctx_done) check(dut.write_valid && dut.write_ready && dut.write_region == 3,"context completion edge");

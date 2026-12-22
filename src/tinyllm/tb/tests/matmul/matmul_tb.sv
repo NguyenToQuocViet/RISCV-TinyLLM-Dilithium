@@ -31,9 +31,7 @@ module matmul_tb #(
     logic [8:0] current_tile;
     logic [8:0] current_token;
     logic setup_split;
-    mm_desc_t op;
-    assign op = dut.pending ? dut.saved : mm;
-    assign setup_split = op.split;
+    assign setup_split = dut.op.split;
     assign current_tile = dut.index;
     assign current_token = req.act_a_first;
 
@@ -128,8 +126,18 @@ module matmul_row_checks (
     always @(posedge clk) assert (row_en || !in_valid) else $fatal(1, "disabled row advances a PE");
 endmodule
 
+// While an operation is active, only its finishing step accepts the next one.
+module matmul_accept_checks (
+    input logic clk, active, pending, mm_ready,
+    input logic [2:0] event_code
+);
+    always @(posedge clk) assert (!active || !pending || mm_ready == (event_code == 7))
+        else $fatal(1, "descriptor accepted outside the finishing step");
+endmodule
+
 bind tinyllm_pe matmul_pe_checks checks (.clk, .cap, .p);
 bind tinyllm_matmul matmul_row_checks row_checks[8:0] (.clk, .row_en(rows),
     .in_valid({g_group[2].g_row[2].tree_valid,g_group[2].g_row[1].tree_valid,g_group[2].g_row[0].tree_valid,
                g_group[1].g_row[2].tree_valid,g_group[1].g_row[1].tree_valid,g_group[1].g_row[0].tree_valid,
                g_group[0].g_row[2].tree_valid,g_group[0].g_row[1].tree_valid,g_group[0].g_row[0].tree_valid}));
+bind tinyllm_matmul matmul_accept_checks accept_checks (.clk, .active, .pending, .mm_ready, .event_code);

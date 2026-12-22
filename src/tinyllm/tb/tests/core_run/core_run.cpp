@@ -309,8 +309,7 @@ private:
                   "coefficient half_free does not follow the down label");
             ++frees;
         }
-        if (d.res_done) { check(!seen_res,"duplicate residual completion"); seen_res=true; }
-        if (d.sum_done) { check(!seen_sum,"duplicate square completion"); seen_sum=true; }
+        // The step ends exactly one edge after the later of its two completions.
         if (d.attn_end || d.layer_end) {
             check(seen_res && seen_sum && d.layer==layers,"completion edge before both events");
             seen_res=seen_sum=false;
@@ -319,8 +318,9 @@ private:
                 ++layers;
                 last_context=-1;
             }
-        }
-        if (seen_res && seen_sum) throw std::runtime_error("missing same-edge O/down completion");
+        } else if (seen_res && seen_sum) throw std::runtime_error("late O/down completion");
+        if (d.res_done) { check(!seen_res,"duplicate residual completion"); seen_res=true; }
+        if (d.sum_done) { check(!seen_sum,"duplicate square completion"); seen_sum=true; }
     }
 
     void record_bus() {

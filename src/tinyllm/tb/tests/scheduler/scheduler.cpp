@@ -31,6 +31,8 @@ class Test {
         d.norm_done=1;
         tick();
         d.norm_ready=0;
+        check(!d.copy_valid && !d.mm_valid,"norm completion used on its own edge");
+        tick();
     }
 
     void begin(int count,int prev) {
@@ -75,6 +77,7 @@ public:
             tick();
             d.mm_ready=0;
             d.q_done=1;
+            tick();
         }
         tick();
         throw std::runtime_error("checker accepted illegal completion");
@@ -127,6 +130,7 @@ public:
             d.q_done=order==1;
             d.kv_done=order==0;
             accept(expected[i++]);
+            tick();
             for (int t=first;t<n;++t) {
                 check(d.run_op==QK,"did not advance on Q/KV pair");
                 if (t==first) d.ctx_done=1;
@@ -138,7 +142,7 @@ public:
             d.sum_done=1;
             tick();
             d.res_write_done=1;
-            clock.settle();
+            tick();
             check(d.attn_end,"O does not use latest sum/residual pulse");
             tick();
             norm(layer,1,first,n-first);
@@ -152,12 +156,12 @@ public:
             accept(expected[i++]);
             d.res_write_done=1;
             d.sum_done=order==2;
-            clock.settle();
+            tick();
             check(bool(d.layer_end)==(order==2),"down completion edge");
             tick();
             if (order!=2) {
                 d.sum_done=1;
-                clock.settle();
+                tick();
                 check(d.layer_end,"down did not recognize late sum");
                 tick();
             }

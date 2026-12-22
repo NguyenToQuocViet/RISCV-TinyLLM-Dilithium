@@ -26,7 +26,7 @@ module tinyllm_matmul #(
     localparam int IDLE_W = $clog2(IDLE_DELAY);
     localparam int TOP_EXTRA = A_TREE_LAT - 1;
 
-    mm_desc_t saved, op;
+    mm_desc_t op;
     logic pending, configured, split;
     logic [ARR_ROWS-1:0] rows;
     logic [IDLE_W-1:0] idle_wait;
@@ -53,9 +53,12 @@ module tinyllm_matmul #(
     logic drn_last;
 
     assign active = rst_n && !kill;
-    assign mm_ready = active && !pending;
-    assign work = active && (pending || mm_valid);
-    assign op = pending ? saved : mm;
+    // An operation starts the cycle after its handshake, from registers only. The last
+    // cycle of an operation accepts the next one, so adjacent operations lose nothing.
+    // The array already has the setup of the operation that is finishing (event 7).
+    assign mm_ready = active && (!pending || (finishing && can_reserve && cap_wait == 0 &&
+                                              !(is_pv && pv_wait != 0)));
+    assign work = active && pending;
     assign switch_wait = configured && idle_wait != 0 && (op.split != split || op.row_en != rows);
     assign is_qk = op.op == OP_QK;
     assign is_pv = op.op == OP_PV;
@@ -144,7 +147,7 @@ module tinyllm_matmul #(
             if (cap_wait != 0) cap_wait <= cap_wait - 1'b1;
             if (pv_wait != 0) pv_wait <= pv_wait - 1'b1;
             if (take) begin
-                saved <= mm;
+                op <= mm;
                 pending <= 1;
             end
             if (step) begin
@@ -153,7 +156,7 @@ module tinyllm_matmul #(
                 rows <= op.row_en;
                 if (cap) cap_wait <= COL_W'(ARR_COLS-1);
                 if (finishing) begin
-                    pending <= 0;
+                    pending <= take;
                     finishing <= 0;
                     tile <= 0;
                     token_offset <= 0;

@@ -46,7 +46,7 @@ module tinyllm_execution #(
     logic [$clog2(SUM_BANKS)-1:0] sum_bank;
     logic [39:0] sum_data;
     logic sum_read, sum_committed;
-    logic array_ready, array_enabled, pp_idle, drn_valid, ports_free;
+    logic array_ready, array_enabled, pp_idle, pp_drained, drn_valid, ports_free;
     logic branch_ready, branch_take, branch_valid, branch_result_valid;
     logic rope_valid, res_valid, ffn_valid, out_valid, out_last, out_fire, sat_last;
     logic score_ready, qk_reserve, qk_done, arg_ready, arg_reserve, arg_item_done;
@@ -73,12 +73,15 @@ module tinyllm_execution #(
         else if (copy_valid && copy_ready) copy_busy <= 1;
         else if (scale_ok) copy_busy <= 0;
     end
+    // An FFN item holds admission for five cycles, so the registered flag already covers
+    // the last gate item when the first up item is offered.
+    always_ff @(posedge clk) pp_drained <= pp_idle;
     always_comb begin
         branch_ready = 1;
         if (drn.col == 0)
             case (drn.tag.op)
                 OP_QK: if (drn.tag.index == 0) branch_ready &= score_ready;
-                OP_UP: if (drn.tag.split || drn.tag.token == 0) branch_ready &= pp_idle;
+                OP_UP: if (drn.tag.split || drn.tag.token == 0) branch_ready &= pp_drained;
                 OP_HEAD: branch_ready &= arg_ready;
                 default: ;
             endcase
