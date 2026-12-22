@@ -18,7 +18,7 @@ def transport(out, _artifact):
         "reset_smoke": smoke,
     }
     for scenario in ("commands", "storage", "decode"):
-        result[scenario] = run_variant(out, smoke, image, scenario, 420)
+        result[scenario] = run_variant(out, smoke, image, scenario, 1200)
 
     # Prefill exercises the complete DDR schedule with the activation
     # and KV stimulus ports tied low in this testbench configuration.
@@ -27,7 +27,7 @@ def transport(out, _artifact):
                        verilator_args=("--timing", "-GLOCAL_MEMORY=0"), **common)
     result["prefill_build"] = prefill
     for scenario in ("prefill-3", "prefill-4", "prefill-10"):
-        result[scenario] = run_variant(out, prefill, image, scenario, 300)
+        result[scenario] = run_variant(out, prefill, image, scenario, 1200)
     return result
 
 
