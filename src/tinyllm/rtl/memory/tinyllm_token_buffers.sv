@@ -2,7 +2,7 @@
 module tinyllm_token_buffers #(
     localparam int GROUPS = tinyllm_pkg::ARR_GROUPS, COLS = tinyllm_pkg::ARR_COLS,
     localparam int HIDDEN = tinyllm_pkg::MAX_HIDDEN, WORDS = HIDDEN / 64,
-    localparam int WW = $clog2(WORDS + 1), GW = $clog2(GROUPS)
+    localparam int WW = tinyllm_pkg::RECORD_WORD_W, GW = $clog2(GROUPS)
 ) (
     input logic clk, rst_n, kill,
     input logic record_valid, record_slot,

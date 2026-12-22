@@ -11,6 +11,8 @@ module tinyllm_embedding #(
     output logic busy
 );
     import tinyllm_pkg::*;
+    // Largest total of one token: every code is -128.
+    localparam int SUM_W = $clog2(MAX_HIDDEN*2**14 + 1);
     typedef struct packed {logic token_start, token_end, last;} flags_t;
     logic issue, space, reading, x_valid, y_valid, write_fire, last_write;
     logic writes_done, sums_done, last_token, last_channel;
@@ -40,7 +42,7 @@ module tinyllm_embedding #(
     logic signed [9:0] rounded;
     logic tie;
     logic signed [15:0] squared;
-    (* use_dsp = "yes" *) logic [23:0] running_sum;
+    (* use_dsp = "yes" *) logic [SUM_W-1:0] running_sum;
     assign code_valid = mem.record_q_valid;
     assign shift = 2'(bounded_shift(8'($signed(mem.record_q_scale[31:25])), 15, 18) - 8'sd15);
     always_ff @(posedge clk) begin
@@ -76,7 +78,7 @@ module tinyllm_embedding #(
             squared <= x_1 * x_1;
             square_2 <= square_1;
         end
-        if (valid_2) running_sum <= $signed(square_2.token_start ? 24'd0 : running_sum) + 24'(squared);
+        if (valid_2) running_sum <= $signed(square_2.token_start ? SUM_W'(0) : running_sum) + SUM_W'(squared);
         total_valid <= rst_n && !clear && valid_2 && square_2.token_end;
         total_last <= square_2.last;
         if (busy) begin

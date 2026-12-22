@@ -11,11 +11,11 @@ module tinyllm_global_tables #(
     output logic omega_q_valid,
     output logic [25:0] omega_q_data,
     input logic [1:0] tau_rd_en,
-    input logic [1:0][8:0] tau_rd_addr,
+    input logic [1:0][tinyllm_pkg::TAU_ADDR_W-1:0] tau_rd_addr,
     output logic [1:0] tau_q_en,
     output logic [1:0][16:0] tau_q_data,
     input logic correction_rd_valid,
-    input logic [13:0] correction_rd_addr,
+    input logic [tinyllm_pkg::CORRECTION_ADDR_W-1:0] correction_rd_addr,
     output logic correction_q_valid,
     output logic [1:0] correction_q_data,
     input logic r192_rd_valid,
@@ -39,12 +39,12 @@ module tinyllm_global_tables #(
     logic odd_first;
     logic omega_pending, r192_pending;
     logic tau_wr;
-    logic [8:0] tau_index;
+    logic [TAU_ADDR_W-1:0] tau_index;
     logic [1:0][16:0] tau_data;
     logic [9:0] correction_index;
 
     assign tau_wr = param_valid && param_index >= TAU && param_index < TAU + 257;
-    assign tau_index = 9'(param_index - TAU);
+    assign tau_index = TAU_ADDR_W'(param_index - TAU);
     tinyllm_bram_tdp #(.WIDTH(17), .DEPTH(512)) tau (
         .clk, .rst_n, .kill, .req_valid(tau_wr ? 2'b01 : tau_rd_en & {2{model_ok}}),
         .wr({1'b0,tau_wr}), .addr(tau_wr ? {9'b0,tau_index} : tau_rd_addr),
@@ -55,7 +55,7 @@ module tinyllm_global_tables #(
     tinyllm_bram_rope_bits correction (
         .clk, .rst_n, .kill, .wr_valid(param_valid && param_index >= CORRECTION && param_index < R192),
         .wr_addr(correction_index), .wr_data(param_data), .rd_valid(correction_rd_valid && model_ok),
-        .rd_addr(correction_rd_addr), .out_valid(correction_q_valid), .out_data(correction_q_data)
+        .rd_addr(14'(correction_rd_addr)), .out_valid(correction_q_valid), .out_data(correction_q_data)
     );
     tinyllm_bram_sdp #(.WIDTH(32), .DEPTH(2**HIDDEN_W)) gamma (
         .clk, .rst_n, .kill, .wr_valid(param_valid && param_index >= GAMMA && param_index < GAMMA + index_t'(MAX_HIDDEN)),

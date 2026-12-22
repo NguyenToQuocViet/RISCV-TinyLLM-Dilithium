@@ -75,7 +75,7 @@ module tinyllm_transport #(
     logic [ID_W-1:0] id_token;
     logic [3:0] cmd_state;
     logic record_valid, record_slot, record_free, record_free_slot;
-    logic [3:0] record_word;
+    logic [tinyllm_pkg::RECORD_WORD_W-1:0] record_word;
     logic [511:0] record_data;
     logic param_valid, param_half;
     logic [1:0] param_kind;

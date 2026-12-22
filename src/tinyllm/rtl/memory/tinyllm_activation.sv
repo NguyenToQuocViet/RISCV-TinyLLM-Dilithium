@@ -32,10 +32,7 @@ module tinyllm_activation #(
     localparam int URAM_LAT = tinyllm_pkg::URAM_LAT;
     localparam int REQ_LAT = 4;                 // request register and address path
     localparam int BW = $clog2(LANES);
-    localparam int WORDS = (tinyllm_pkg::L_MAX + LANES - 1) / LANES * (tinyllm_pkg::MAX_HIDDEN / 2 +
-                           tinyllm_pkg::MAX_FFN / 4);
-    localparam int DEPTH_BANKS = (WORDS + 4095) / 4096;
-    localparam int BANK_AW = 12 + $clog2(DEPTH_BANKS);
+    localparam int DEPTH_BANKS = tinyllm_pkg::ACT_BANKS, BANK_AW = tinyllm_pkg::ACT_ADDR_W;
 
     typedef struct packed {
         logic wr, heads, split;
@@ -77,7 +74,7 @@ module tinyllm_activation #(
         logic [BW-1:0] rotation, rotation_q;
         logic [LANES-1:0][BW-1:0] lane_next;
         logic [LANES-1:0] en;
-        logic [LANES-1:0][15:0] addr;
+        logic [LANES-1:0][BANK_AW-1:0] addr;
         always_ff @(posedge clk) begin
             held_valid[p] <= rst_n && !kill && request_valid[p];
             if (request_valid[p]) held[p] <= request[p];
@@ -90,7 +87,7 @@ module tinyllm_activation #(
         );
         for (genvar b = 0; b < LANES; ++b) begin : g_request
             assign bank_en[b][p] = en[b];
-            assign bank_addr[b][p] = BANK_AW'(addr[b]);
+            assign bank_addr[b][p] = addr[b];
         end
         if (p == 1) assign write_lane = lane_next;
         tinyllm_pipe #(.LAT(REQ_LAT-1)) direction (

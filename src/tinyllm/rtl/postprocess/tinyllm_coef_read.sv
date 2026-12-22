@@ -4,8 +4,7 @@ module tinyllm_coef_read #(
     parameter int COEF_RD_LAT = tinyllm_pkg::COEF_RD_LAT,
     localparam int ROWS = tinyllm_pkg::ARR_ROWS, GROUPS = tinyllm_pkg::ARR_GROUPS,
     localparam int COL_W = tinyllm_pkg::COL_W, SEG_W = tinyllm_pkg::SEG_W,
-    localparam int BANK_ROWS = (tinyllm_pkg::SEG_COUNT + ROWS - 1) / ROWS,
-    localparam int BANK_W = $clog2(ROWS), BROW_W = $clog2(BANK_ROWS)
+    localparam int BANK_W = $clog2(ROWS), BROW_W = tinyllm_pkg::COEF_ROW_W
 ) (
     input logic clk, rst_n, clear,
     input logic item_valid,
@@ -20,7 +19,7 @@ module tinyllm_coef_read #(
     output logic [31:0] word_q,
     output logic [tinyllm_pkg::LAYER_W-1:0] coef_rd_layer,
     output logic [ROWS-1:0] coef_rd_en,
-    output logic [ROWS-1:0][COL_W+BROW_W:0] coef_rd_addr,
+    output logic [ROWS-1:0][tinyllm_pkg::COEF_ADDR_W-1:0] coef_rd_addr,
     input logic [ROWS-1:0][31:0] coef_q_data,
     output logic lm_rd_valid,
     output logic [COL_W+3:0] lm_rd_addr,
@@ -35,6 +34,8 @@ module tinyllm_coef_read #(
     import tinyllm_pkg::*;
     localparam int INNER = ROWS / GROUPS;
     localparam int A = 4 + COEF_RD_LAT;
+    // Bank of lane 0 of the PV table. The other lanes follow in bank order.
+    localparam int PV_BANK = SEG_PV % ROWS;
     typedef struct packed {
         logic lane, bank, lm, all, qk, spread, prod, word;
     } kind_t;
@@ -153,7 +154,8 @@ module tinyllm_coef_read #(
         for (int b = 0; b < ROWS; ++b) begin
             coef_rd_en[b] <= rst_n && !clear && kind[3].bank && banks_next[b];
             if (kind[3].bank)
-                coef_rd_addr[b] <= {layer_3[0],row + BROW_W'(kind[3].spread && BANK_W'(b) < bank),col_3};
+                coef_rd_addr[b] <= {layer_3[0],row + BROW_W'((kind[3].spread || (PV_BANK != 0 && kind[3].all)) &&
+                                                        BANK_W'(b) < bank),col_3};
         end
         if (kind[3].bank) coef_rd_layer <= layer_3;
         lm_rd_valid <= rst_n && !clear && kind[3].lm;
@@ -184,7 +186,8 @@ module tinyllm_coef_read #(
         for (int m = 0; m < ROWS; ++m)
             if (kind[A].lane && (kind[A].all || kind[A].qk))
                 own_word[m] <= kind[A].qk ? qk_scale[m] :
-                               {coef_q_data[m][31:25],coef_q_data[m][15:0]};
+                               {coef_q_data[(m+PV_BANK)%ROWS][31:25],
+                                coef_q_data[(m+PV_BANK)%ROWS][15:0]};
     end
     assign word_q_valid = kind[A+1].word;
     assign word_q = group_word[0];

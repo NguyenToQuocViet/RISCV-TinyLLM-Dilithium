@@ -26,7 +26,7 @@ module tinyllm_dma #(
     input logic [TOKEN_W-1:0] id_t,
     input logic [ID_W-1:0] id_token,
     output logic record_valid, record_slot,
-    output logic [3:0] record_word,
+    output logic [tinyllm_pkg::RECORD_WORD_W-1:0] record_word,
     output logic [511:0] record_data,
     input logic record_free, record_free_slot,
     output logic param_valid, param_half,
@@ -37,7 +37,7 @@ module tinyllm_dma #(
     output logic [1:0][LAYER_W-1:0] half_layer,
     input logic half_free,
     input logic [LAYER_W-1:0] half_free_layer,
-    output logic [5:0] lm_written,
+    output logic [tinyllm_pkg::LM_PAGE_W-1:0] lm_written,
     input logic lm_free,
     input logic log_full, log_full_slot,
     output logic [1:0] log_occupied,
@@ -121,14 +121,14 @@ module tinyllm_dma #(
     logic coef_issued, coef_reload_zero, coef_lookup_valid, coef_base_valid, page_for_layer;
     logic weight_lookup_valid;
     logic [LAYER_W+2:0] weight_lookup_u;
-    logic [5:0] lm_requested, lm_pages;
+    logic [LM_PAGE_W-1:0] lm_requested, lm_pages;
     logic [1:0] lm_held;
     logic [SPAN_W-1:0] lm_rounds;
     logic rd_quiet, wr_quiet, wr_issued, dma_sent;
     logic keep_layer_zero;
 
     // One coefficient per vocabulary entry, PAGE_WORDS per page. One logit per byte.
-    assign lm_pages = 6'(32'(model.vocab) / PAGE_WORDS);
+    assign lm_pages = LM_PAGE_W'(32'(model.vocab) / PAGE_WORDS);
 
     assign page_left = 13'(PAGE_BYTES) - {1'b0,split_addr[11:0]};
     assign item_left = (emb_pending ? SPLIT_W'(EMB_BYTES) :
@@ -186,7 +186,7 @@ module tinyllm_dma #(
     assign param_valid = param_ready && !kill;
     assign record_valid = word_valid && word_flow == 3'(EMBED);
     assign record_slot = word_bank[0];
-    assign record_word = word_pos[3:0];
+    assign record_word = word_pos[RECORD_WORD_W-1:0];
     assign record_data = weight_data;
     assign weight_valid = word_valid && word_flow == 3'(WEIGHT);
     assign weight_lane = word_bank;

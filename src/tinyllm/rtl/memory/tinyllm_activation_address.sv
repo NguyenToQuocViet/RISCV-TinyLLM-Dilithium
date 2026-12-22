@@ -5,7 +5,8 @@
 // Stages: divide the token and reduce the channel mod 9; row address and rotation;
 // address, lane select and enable of each bank.
 module tinyllm_activation_address #(
-    localparam int BANKS = tinyllm_pkg::ARR_ROWS, BW = $clog2(BANKS)
+    localparam int BANKS = tinyllm_pkg::ARR_ROWS, BW = $clog2(BANKS),
+    localparam int AW = tinyllm_pkg::ACT_ADDR_W
 ) (
     input logic clk, rst_n, kill,
     input logic in_valid,
@@ -20,15 +21,14 @@ module tinyllm_activation_address #(
     output logic [BANKS-1:0][BW-1:0] lane_next,
     // Registered request of each bank after three stages.
     output logic [BANKS-1:0] bank_en,
-    output logic [BANKS-1:0][15:0] bank_addr
+    output logic [BANKS-1:0][AW-1:0] bank_addr
 );
     import tinyllm_pkg::*;
     localparam int TILE_BITS = CHAN_W - COL_W;
     localparam int ROW_WIDE = MAX_HIDDEN / 4, ROW_NARROW = MAX_HIDDEN / 8, ROW_PRODUCT = MAX_FFN / 4;
-    localparam int BLOCKS = (L_MAX + BANKS - 1) / BANKS;
-    localparam int BASE_LINEAR = BLOCKS * ROW_WIDE;
+    localparam int BASE_LINEAR = ACT_BLOCKS * ROW_WIDE;
     localparam int BASE_Q = 2 * BASE_LINEAR, BASE_PRODUCT = BASE_Q;
-    localparam int BASE_CONTEXT = BASE_Q + BLOCKS * ROW_NARROW;
+    localparam int BASE_CONTEXT = BASE_Q + ACT_BLOCKS * ROW_NARROW;
 
     // F(j) = 3 (j mod 3) + floor(j / 3) mod 3, its own inverse below 9.
     function automatic logic [BW-1:0] swizzle(input int j);
@@ -45,22 +45,22 @@ module tinyllm_activation_address #(
         logic [BANKS-1:0] mask;
     } step_t;
     step_t s1, s2;
-    logic [$clog2(BLOCKS)-1:0] block;
+    logic [$clog2(ACT_BLOCKS)-1:0] block;
     logic [BW-1:0] token_rem, channel_rem;
     logic [2:0] region_1;
     logic [CHAN_W-1:0] channel_1;
     logic narrow_1, narrow_2;
-    logic [15:0] row_base, row_word, word_2;
+    logic [AW-1:0] row_base, row_word, word_2;
 
     always_comb begin
         case (region_1)
             0: row_base = '0;
-            1: row_base = 16'(BASE_LINEAR);
-            2, 4: row_base = 16'(BASE_Q);
-            default: row_base = 16'(BASE_CONTEXT);
+            1: row_base = AW'(BASE_LINEAR);
+            2, 4: row_base = AW'(BASE_Q);
+            default: row_base = AW'(BASE_CONTEXT);
         endcase
         narrow_1 = region_1 == 2;
-        row_word = 16'(int'(block) * (narrow_1 ? ROW_NARROW : region_1 == 4 ? ROW_PRODUCT : ROW_WIDE));
+        row_word = AW'(int'(block) * (narrow_1 ? ROW_NARROW : region_1 == 4 ? ROW_PRODUCT : ROW_WIDE));
     end
     always_ff @(posedge clk) begin
         s1.valid <= rst_n && !kill && in_valid;
@@ -76,7 +76,7 @@ module tinyllm_activation_address #(
         if (s1.valid) begin
             {s2.heads,s2.split,s2.mask} <= {s1.heads,s1.split,s1.mask};
             narrow_2 <= narrow_1;
-            word_2 <= row_base + row_word + (16'(channel_1) >> (narrow_1 ? 3 : 2));
+            word_2 <= row_base + row_word + (AW'(channel_1) >> (narrow_1 ? 3 : 2));
             rotation <= add_mod(token_rem,channel_rem);
         end
     end
@@ -90,7 +90,7 @@ module tinyllm_activation_address #(
         always_ff @(posedge clk) begin
             bank_en[b] <= rst_n && !kill && s2.valid && s2.mask[lane];
             if (s2.valid)
-                bank_addr[b] <= word_2 + (narrow_2 ? 16'(tile) << 3 : 16'(tile) << 4);
+                bank_addr[b] <= word_2 + (narrow_2 ? AW'(tile) << 3 : AW'(tile) << 4);
         end
     end
 endmodule

@@ -45,6 +45,8 @@ module tinyllm_postprocess #(
     localparam int COEF_LAT = tinyllm_pkg::COEF_LAT + COEF_RD_LAT - tinyllm_pkg::COEF_RD_LAT;
     localparam int P = COEF_LAT + PP_LANE_LAT;
     localparam int PTR_W = $clog2(PP_OUT_DEPTH);
+    // LM coefficients arrive in pages of 16 segments.
+    localparam int LM_SEG_W = tinyllm_pkg::LM_PAGE_W + 4;
     typedef enum logic [1:0] {HEAD_WORDS, RESIDUAL_WORDS, TABLE_WORDS} copy_part_t;
     typedef struct packed {
         drain_tag_t tag;
@@ -169,7 +171,7 @@ module tinyllm_postprocess #(
     assign narrower = length < previous_length && !pipeline_empty;
     assign layer_ok = scale_ok && scale_layer == drn.tag.layer;
     assign available = op == OP_HEAD ?
-        (TILE_W+2)'(drn.tag.index) * (TILE_W+2)'(ARR_GROUPS) + (TILE_W+2)'(ARR_GROUPS) <=
+        LM_SEG_W'(drn.tag.index) * LM_SEG_W'(ARR_GROUPS) + LM_SEG_W'(ARR_GROUPS) <=
             {mem.lm_written,4'b0} :
         layer_ok && (op != OP_PV || (pv_norm.ok && pv_norm.layer == drn.tag.layer &&
                                      pv_norm.token == drn.tag.token));
@@ -256,7 +258,7 @@ module tinyllm_postprocess #(
     );
     logic [LAYER_W-1:0] req_layer;
     logic [ARR_ROWS-1:0] req_en;
-    logic [ARR_ROWS-1:0][10:0] req_addr;
+    logic [ARR_ROWS-1:0][COEF_ADDR_W-1:0] req_addr;
     logic req_lm;
     logic [9:0] req_lm_addr;
     tinyllm_delay #(.WIDTH($bits(op_t)), .LAT(COEF_LAT-1)) op_delay (

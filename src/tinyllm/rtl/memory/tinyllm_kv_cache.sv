@@ -17,7 +17,8 @@ module tinyllm_kv_cache #(
 );
     // Extra latency delays the address, which is far narrower than the word.
     localparam int URAM_LAT = KV_LAT > tinyllm_pkg::URAM_LAT ? tinyllm_pkg::URAM_LAT : KV_LAT;
-    localparam int DEPTH_BANKS = (tinyllm_pkg::MAX_LAYERS * 2 * tinyllm_pkg::L_MAX + 4095) / 4096;
+    // The token field of the address always spans a power of two.
+    localparam int DEPTH_BANKS = (tinyllm_pkg::MAX_LAYERS * 2 * 2**tinyllm_pkg::TOKEN_W + 4095) / 4096;
     localparam int BANK_AW = 12 + $clog2(DEPTH_BANKS);
     logic [BANKS-1:0] rd_valid, req_valid;
     logic [BANKS-1:0][AW-1:0] req_addr;

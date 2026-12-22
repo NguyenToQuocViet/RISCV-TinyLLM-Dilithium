@@ -91,7 +91,7 @@ module tinyllm_rope (
     (* use_dsp = "yes" *) logic [27:0] phase_mul, phase_5;
     logic [27:0] turned;
     logic [7:0] tau_code;
-    logic [1:0][8:0] tau_addr;
+    logic [1:0][TAU_ADDR_W-1:0] tau_addr;
     logic [17:0] fraction_6, fraction_8;
     logic negative_6, negative_10;
     logic [1:0] correction_9;
@@ -103,8 +103,8 @@ module tinyllm_rope (
         phase_mul <= 28'(omega_3 * position_3);
         phase_5 <= phase_mul;
         // The table runs backwards in odd quadrants.
-        tau_addr[0] <= 9'(tau_code) + 9'(turned[26]);
-        tau_addr[1] <= 9'(tau_code) + 9'(!turned[26]);
+        tau_addr[0] <= TAU_ADDR_W'(tau_code) + TAU_ADDR_W'(turned[26]);
+        tau_addr[1] <= TAU_ADDR_W'(tau_code) + TAU_ADDR_W'(!turned[26]);
         fraction_6 <= turned[17:0];
         negative_6 <= turned[27];
     end
@@ -124,7 +124,7 @@ module tinyllm_rope (
         req.omega_rd_valid = odd_1;
         req.omega_rd_addr = 5'(pair_index);
         req.correction_rd_valid = start[2];
-        req.correction_rd_addr = {position_2,5'(pair_index)};
+        req.correction_rd_addr = {position_2,pair_index};
         req.tau_rd_en = {2{start[6] || start[7]}};
         req.tau_rd_addr = tau_addr;
     end

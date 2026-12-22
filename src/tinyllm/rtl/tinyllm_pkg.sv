@@ -49,6 +49,14 @@ package tinyllm_pkg;
     localparam int KV_ADDR_W = LAYER_W + 1 + TOKEN_W;
     localparam int PERF_W = $clog2(32 + 16*MAX_LAYERS);
 
+    // Activation memory, in 64-bit words of one bank. Two linear regions come first. The
+    // FFN product then shares its space with Q (one byte per code) and the context.
+    localparam int ACT_BLOCKS = (L_MAX + ARR_ROWS - 1) / ARR_ROWS;
+    localparam int ACT_WORDS = ACT_BLOCKS * (MAX_HIDDEN/2 +
+        (MAX_FFN/4 > 3*MAX_HIDDEN/8 ? MAX_FFN/4 : 3*MAX_HIDDEN/8));
+    localparam int ACT_BANKS = (ACT_WORDS + 4095) / 4096;
+    localparam int ACT_ADDR_W = 12 + $clog2(ACT_BANKS);
+
     // DDR image layout of format version 1, sized for the capacities above.
     // Words are 32 bits. Every item starts on a page and fills whole pages.
     function automatic int align(input int size, unit);
@@ -57,6 +65,7 @@ package tinyllm_pkg;
     localparam int PAGE_BYTES = 4096;
     localparam int PAGE_WORDS = PAGE_BYTES / 4;
     localparam int EMB_BYTES = align(MAX_HIDDEN + 4, 64);
+    localparam int RECORD_WORD_W = $clog2(MAX_HIDDEN/64 + 1);
     localparam int COEF_WORDS = align(6*MAX_HIDDEN + 2*MAX_KV_HEADS*HEAD_DIM + 3*MAX_FFN + 64
         + align(2*MAX_HEADS + MAX_KV_HEADS, 64) + align(32*MAX_HEADS, 64), PAGE_WORDS);
     // First 64-word segment of each table in a layer coefficient record.
@@ -77,17 +86,26 @@ package tinyllm_pkg;
     localparam int SEG_PRODUCT = SEG_SCALAR + 1;
     localparam int SEG_COUNT = SEG_PRODUCT + FFN_TILES;
     localparam int SEG_W = $clog2(SEG_COUNT);
+    // Rows of 64 words in one coefficient bank, including the padding of the record,
+    // and the address of a word: layer half, row, column.
+    localparam int COEF_ROW_W = $clog2((COEF_WORDS/ARR_COLS + ARR_ROWS - 1) / ARR_ROWS);
+    localparam int COEF_ADDR_W = 1 + COEF_ROW_W + COL_W;
     // Words the postprocessor copies per layer: head scales, residual scales, exp tables.
     localparam int HEAD_SCALES = 2*MAX_HEADS + MAX_KV_HEADS;
     localparam int LAYER_SCALES = HEAD_SCALES + 4;
     localparam int EXP_WORDS = 32*MAX_HEADS;
     localparam int COPY_W = $clog2(EXP_WORDS);
     localparam int SILU_WORDS = 2048;
+    // The tau table has 257 nodes, whatever the model. The correction table has one
+    // entry per position and rotated pair, and the format holds 512 positions.
+    localparam int TAU_ADDR_W = $clog2(257);
+    localparam int CORRECTION_ADDR_W = TOKEN_W + COL_W - 1;
     localparam int GLOBAL_GAMMA = 1664;
     localparam int GLOBAL_SCALARS = GLOBAL_GAMMA + align(MAX_HIDDEN, 64);
     localparam int GLOBAL_WORDS = align(GLOBAL_SCALARS + 2, PAGE_WORDS);
     localparam int COEF_PAGES = (COEF_WORDS + SILU_WORDS) / PAGE_WORDS;
     localparam int LM_COEF_PAGES = MAX_VOCAB / PAGE_WORDS;
+    localparam int LM_PAGE_W = $clog2(LM_COEF_PAGES + 1);
     localparam int HEAD_PAGES = MAX_VOCAB / 64 * (MAX_HIDDEN / 64);
     // Byte offset inside the largest DMA target.
     localparam int DMA_OFFSET_W = $clog2(4*MAX_VOCAB > PREFETCH_BYTES ? 4*MAX_VOCAB : PREFETCH_BYTES);
@@ -237,7 +255,7 @@ package tinyllm_pkg;
         logic [ARR_GROUPS-1:0][7:0] logits_data;
         logic [LAYER_W-1:0] coef_rd_layer;
         logic [ARR_ROWS-1:0] coef_rd_en;
-        logic [ARR_ROWS-1:0][10:0] coef_rd_addr;
+        logic [ARR_ROWS-1:0][COEF_ADDR_W-1:0] coef_rd_addr;
         logic lm_rd_valid;
         logic [9:0] lm_rd_addr;
         logic [LAYER_W-1:0] silu_rd_layer;
@@ -247,13 +265,13 @@ package tinyllm_pkg;
         logic omega_rd_valid;
         logic [4:0] omega_rd_addr;
         logic [1:0] tau_rd_en;
-        logic [1:0][TOKEN_W-1:0] tau_rd_addr;
+        logic [1:0][TAU_ADDR_W-1:0] tau_rd_addr;
         logic correction_rd_valid;
-        logic [13:0] correction_rd_addr;
+        logic [CORRECTION_ADDR_W-1:0] correction_rd_addr;
         logic r192_rd_valid;
         logic [7:0] r192_rd_addr;
         logic gamma_rd_valid;
-        logic [9:0] gamma_rd_addr;
+        logic [HIDDEN_W-1:0] gamma_rd_addr;
         logic act_a_valid, act_b_valid;
         logic [2:0] act_a_region, act_b_region;
         logic [TOKEN_W-1:0] act_a_first;
@@ -282,7 +300,7 @@ package tinyllm_pkg;
         model_params_t model;
         logic [1:0] half_ok;
         logic [1:0][LAYER_W-1:0] half_layer;
-        logic [5:0] lm_written;
+        logic [LM_PAGE_W-1:0] lm_written;
         logic w_split;
         logic [ARR_GROUPS-1:0] w_present, w_g_valid;
         logic [ARR_GROUPS-1:0][8*ARR_COLS-1:0] w_g_data;

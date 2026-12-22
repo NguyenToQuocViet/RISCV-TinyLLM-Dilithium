@@ -62,6 +62,35 @@ module tinyllm_core #(
     input  logic rst_n
 );
     import tinyllm_pkg::*;
+
+    // Limits that the package sizes alone cannot move. Past them the core would still
+    // build, but compute wrong results or wait forever. The descriptor reader checks the
+    // number of layers.
+    if (MAX_HEADS != ARR_ROWS || MAX_KV_HEADS != ARR_GROUPS || HEAD_DIM != 64) begin : g_limit_heads
+        $error("the array, the banks and attention are laid out for 9 heads, 3 KV heads and 64 dimensions per head");
+    end
+    if (MAX_HIDDEN != MAX_HEADS*HEAD_DIM) begin : g_limit_hidden
+        $error("the O pass and the context region need MAX_HIDDEN = MAX_HEADS * HEAD_DIM");
+    end
+    if (MAX_FFN < MAX_HIDDEN || MAX_FFN % (ARR_GROUPS*ARR_COLS) != 0) begin : g_limit_ffn
+        $error("MAX_FFN must be a multiple of 192 and at least MAX_HIDDEN");
+    end
+    if (MAX_VOCAB % (ARR_GROUPS*PAGE_WORDS) != 0) begin : g_limit_vocab
+        $error("MAX_VOCAB must be a multiple of 3072, which fills whole LM rounds and coefficient pages");
+    end
+    if (MAX_HIDDEN >= 2048 || MAX_FFN >= 2048) begin : g_limit_drain
+        $error("the S30 drain holds fewer than 2048 products (DR-02-22)");
+    end
+    if (MAX_HIDDEN >= 1024) begin : g_limit_squares
+        $error("the U40 sum of squares holds fewer than 1024 channels");
+    end
+    if (L_MAX > 512) begin : g_limit_tokens
+        $error("the RoPE correction table and DDR format 1 hold 512 positions");
+    end
+    if (64*MAX_FFN > PREFETCH_BYTES) begin : g_limit_weights
+        $error("the W buffer must hold a whole tile of MAX_FFN words");
+    end
+
     compute_req_t compute_req;
     compute_rsp_t compute_rsp;
     logic [LAYER_W-1:0] run_layer, copy_layer;

@@ -3,8 +3,7 @@ module tinyllm_coefficients #(
     parameter int COEF_RD_LAT = tinyllm_pkg::COEF_RD_LAT, SILU_LAT = 1,
     localparam int BANKS = tinyllm_pkg::ARR_ROWS, GROUPS = tinyllm_pkg::ARR_GROUPS,
     localparam int COLS = tinyllm_pkg::ARR_COLS, CW = tinyllm_pkg::COL_W,
-    localparam int LAYER_CHUNKS = tinyllm_pkg::COEF_WORDS / COLS,
-    localparam int AW = CW + $clog2((LAYER_CHUNKS + BANKS - 1) / BANKS),
+    localparam int AW = tinyllm_pkg::COEF_ADDR_W - 1,
     // Prefetched LM coefficients. The size divides by the group count and by a page.
     localparam int LM_CHUNKS = 16 * GROUPS, LM_AW = CW + 4,
     localparam int LAYER_W = tinyllm_pkg::LAYER_W, INDEX_W = tinyllm_pkg::DMA_OFFSET_W - 2
