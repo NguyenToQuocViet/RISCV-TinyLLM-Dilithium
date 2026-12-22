@@ -108,6 +108,7 @@ module core_run_tb (
     output logic kv_read,
     output logic [14:0] kv_addr,
     output logic kv_valid,
+    output logic [7:0] act_b_latency, kv_latency,
     output logic [2:0][511:0] kv_data,
     input logic inspect_kv,
     input logic [14:0] inspect_kv_addr,
@@ -194,7 +195,7 @@ module core_run_tb (
     logic [2:0] feeder_valid;
     logic [2:0][511:0] feeder_data;
     for (genvar g = 0; g < 3; ++g) begin : g_feeder
-        tinyllm_pipe #(.WIDTH(512), .LAT(1 + g)) delay_w (
+        tinyllm_pipe #(.WIDTH(512), .LAT(W_LAT + g)) delay_w (
             .clk, .rst_n, .kill(kill), .in_valid(preload_w && w_take),
             .in_data(feeder_w[g]), .out_valid(feeder_valid[g]), .out_data(feeder_data[g])
         );
@@ -318,14 +319,28 @@ module core_run_tb (
     assign out_tag = dut.execution.out.tag;
     assign out_col = dut.execution.out.col;
     assign out_data = dut.execution.out.data;
-    assign kv_wr_valid = dut.transport.kv.kv_wr_valid;
+    // Writes that the URAM itself accepts.
+    for (genvar g = 0; g < 3; ++g) begin : g_kv_write
+        assign kv_wr_valid[g] = dut.transport.kv.cache.g_bank[g].ram.accept[1];
+    end
     assign kv_wr_addr = dut.transport.kv.kv_wr_addr;
     assign kv_wr_mask = dut.transport.kv.kv_wr_mask;
     assign kv_wr_data = dut.transport.kv.kv_wr_data;
     assign kv_read = dut.compute_req.kv_rd_valid;
     assign kv_addr = dut.compute_req.kv_rd_addr;
-    assign kv_valid = dut.compute_rsp.kv_q_valid;
-    assign kv_data = dut.compute_rsp.kv_q_data;
+    // Bank g answers g cycles after bank 0; line the banks up for the checker.
+    tinyllm_pipe #(.LAT(2)) delay_kv_valid (
+        .clk, .rst_n, .kill, .in_valid(dut.compute_rsp.kv_q_valid), .in_data(1'b0),
+        .out_valid(kv_valid), .out_data()
+    );
+    for (genvar g = 0; g < 3; ++g) begin : g_kv_align
+        tinyllm_pipe #(.WIDTH(512), .LAT(2-g)) delay_kv (
+            .clk, .rst_n, .kill(1'b0), .in_valid(1'b1), .in_data(dut.compute_rsp.kv_q_data[g]),
+            .out_valid(), .out_data(kv_data[g])
+        );
+    end
+    assign act_b_latency = 8'(B_LAT);
+    assign kv_latency = 8'(KV_LAT);
     assign model_loaded = dut.transport.command_control.model_ok;
     assign embedding_id_fire = dut.transport.id_valid && dut.transport.id_ready;
     assign dma_write_internal = dut.transport.param_valid || dut.transport.record_valid ||

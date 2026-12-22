@@ -4,6 +4,7 @@
 #include "ddr_timing.hpp"
 #include "../scheduler/schedule.hpp"
 
+#include <deque>
 #include <iostream>
 #include <set>
 #include <string_view>
@@ -66,8 +67,10 @@ class Test {
     std::array<uint32_t,30> coefficient_base{};
     std::set<uint32_t> delayed_coefficients;
     unsigned coefficient_delay=0;
-    unsigned previous_kv_addr=0;
-    bool previous_kv_read=false, saw_kill=false, seen_res=false, seen_sum=false;
+    std::deque<std::pair<uint64_t,unsigned>> kv_reads;
+    struct Readback { uint64_t edge; int layer; bool context; };
+    std::deque<Readback> readbacks;
+    bool saw_kill=false, seen_res=false, seen_sum=false;
     bool previous_split=true, saw_reload_zero=false;
     std::array<int64_t,512> totals{};
     std::set<uint32_t> weights;
@@ -225,8 +228,9 @@ private:
     }
 
     void compare_kv_word() {
-        check(previous_kv_read,"KV read response without request");
-        const int a=previous_kv_addr, layer=a>>10;
+        check(!kv_reads.empty() && kv_reads.front().first==clock.edge,"KV read response without request");
+        const int a=kv_reads.front().second, layer=a>>10;
+        kv_reads.pop_front();
         const bool value=a&512;
         const auto name=std::string(value?"v.":"k.")+std::to_string(layer);
         const auto& tensor=data->tensors.at(name);
@@ -531,8 +535,9 @@ private:
                 }
                 w_stalls+=d.array_event==2;
                 context_stalls+=d.ctx_stalled;
-                previous_kv_addr=d.kv_addr;
-                previous_kv_read=d.kv_read;
+                // The testbench lines up the banks two cycles after the first one answers.
+                if (d.kill) kv_reads.clear();
+                else if (d.kv_read) kv_reads.emplace_back(clock.edge+d.kv_latency+2,d.kv_addr);
             }
         }
         ddr.commit(d);
@@ -545,11 +550,17 @@ private:
                   "layer did not advance after down completion");
             coverage.finish();
             coverage.begin(layers,n,prev);
-            read_activation(layers-1,false);
+            readbacks.push_back({clock.edge+d.act_b_latency,layers-1,false});
             if (stage6 && n>=511 && layers%5==0)
                 std::cout<<"layers checked="<<layers<<" edge="<<clock.edge<<std::endl;
         }
-        if (segment_readback && context_written) read_activation(0,true);
+        if (segment_readback && context_written)
+            readbacks.push_back({clock.edge+d.act_b_latency,0,true});
+        // The last write reaches the RAM a few cycles after it is accepted.
+        if (!readbacks.empty() && readbacks.front().edge<=clock.edge) {
+            read_activation(readbacks.front().layer,readbacks.front().context);
+            readbacks.pop_front();
+        }
         if (block_after_pv && pv_accepted) {
             block_after_pv=false;
             delay_context=9000;
@@ -656,7 +667,9 @@ private:
         norms=copies=layers=attns=frees=contexts=out_phase=norm_kind=emb_pulses=dmas=args=peak=0;
         last_context=-1;
         trace={};
-        saw_kill=saw_reload_zero=saw_split_change=overlap=previous_kv_read=seen_res=seen_sum=false;
+        kv_reads.clear();
+        readbacks.clear();
+        saw_kill=saw_reload_zero=saw_split_change=overlap=seen_res=seen_sum=false;
         context_stalls=split_full=qk_steps=pv_steps=w_stalls=coefficient_delay=0;
         delayed_coefficients.clear();
         full_by_op.fill(0);
@@ -1170,6 +1183,10 @@ public:
         check(!d.st_err && copies==1 && norms==2 && next_mm==expected.size() &&
               frees==1 && attns==1 && contexts==n,"one-layer schedule totals");
         check(!seeded || n!=4 || (overlap && context_stalls>0),"no PV/QK overlap under context backpressure");
+        // The next layer already runs with its own, undamaged coefficients.
+        control=nullptr;
+        d.check_guards=0;
+        while (!readbacks.empty()) tick();
         std::cout<<"PASS layer-0 T="<<n<<" L_prev="<<prev<<" mm="<<next_mm
                  <<" contexts="<<contexts<<" overlap="<<overlap<<" blocked="<<context_stalls;
         report_gaps();
@@ -1183,6 +1200,7 @@ public:
         until([&]{return layers==1;},350000,"blocked decode did not resume");
         check(context_stalls>0 && peak==16 && split_full>0 && next_mm==expected.size(),
               "controlled context stall did not fill and backpressure W");
+        while (!readbacks.empty()) tick();
         std::cout<<"PASS 5F-08 real DMA T=1 L_prev="<<prev<<" blocked="<<context_stalls
                  <<" w_full="<<split_full<<" w_slots_peak="<<peak
                  <<" V-O gap="<<first_w[5]-last_w[2]-1<<std::endl;
