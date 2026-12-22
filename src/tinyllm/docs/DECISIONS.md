@@ -162,3 +162,27 @@ chạy trên bo mạch. [Mã linh kiện U200 trong Vivado (AMD UG1289)](https:/
   khiển và PHY của MIG để truy cập DDR4 ngoài chip. Xem
   [cổng bộ nhớ của lõi](design/compute_core/00-ranh-gioi.md#024-cổng-bộ-nhớ) và
   [phạm vi tích hợp SoC](PLAN.md#7-chuẩn-bị-phần-mềm-và-tích-hợp-vào-soc).
+
+## D10. Hướng tới một bitstream chạy sáu model cùng kiểu kiến trúc Llama
+
+**Chặng áp dụng:** phát triển song song với [chặng 7](PLAN.md#7-chuẩn-bị-phần-mềm-và-tích-hợp-vào-soc) của kế hoạch TinyLLM.
+
+**Quyết định:** Ngày 2026-12-22, chủ thiết kế TinyLLM chọn hướng mở rộng lõi thành một bitstream chạy được nhiều model. Khi đổi model chỉ nạp trọng số, bảng hệ số và bảng mô tả model tương ứng, không tổng hợp lại.
+
+| Model | Điều kiện giữ trong phạm vi |
+| --- | --- |
+| SmolLM2-135M, SmolLM2-360M, Llama-3.2-1B, Qwen2.5-1.5B | Chốt được numerical contract cho model |
+| SmolLM3-3B, Llama-3.2-3B | Như trên, đồng thời dùng được W4 hoặc có thêm kênh DDR thứ hai |
+
+- Chặng 7 tiếp tục hoàn thành SoC trên nền SmolLM2-135M với lõi và [contract v2.0](design/numerical_contract.md) hiện tại. Việc mở rộng model không phải điều kiện hoàn thành chặng 7.
+- Loại hai model 3B nếu cả W4 lẫn kênh DDR thứ hai đều không khả thi.
+- Trước khi chốt kiến trúc lõi mở rộng, lượng tử hóa bằng phần mềm để xác định model nào chốt được numerical contract và model nào dùng được W4.
+
+**Lý do:** Các model này có luồng tính toán gần giống nhau, nên có thể dùng chung phần lớn phần cứng. Theo ước tính, decode bị giới hạn bởi băng thông DDR, nên lõi dùng chung gần như không chậm hơn lõi dành riêng cho một model. Trọng số W8 của model 3B chiếm khoảng 3 GiB, vượt 2 GiB của kênh DDR đang cấp cho TinyLLM.
+
+**Giới hạn:**
+
+- Đây là hướng phát triển, chưa phải xác nhận lõi hỗ trợ các model trên. Chưa chốt kích thước mảng, buffer, context tối đa và số học của lõi mở rộng.
+- Mới có kết quả chất lượng lượng tử hóa cho SmolLM2-135M. Ngưỡng chất lượng của các model còn lại phải được cố định trước khi chấm.
+- Qwen2.5-1.5B cần thêm bias cho Q/K/V. SmolLM3-3B có một số layer không dùng RoPE.
+- Kênh DDR thứ hai thay đổi các giả định [S1 và S5](design/compute_core/00-ranh-gioi.md#03-giả-định-hệ-thống), nên cần kiến trúc sư SoC duyệt.
