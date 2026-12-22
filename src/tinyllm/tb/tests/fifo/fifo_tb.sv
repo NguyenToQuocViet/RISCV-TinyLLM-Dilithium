@@ -47,6 +47,7 @@ module fifo_tb #(
     localparam int BANKS = DRAIN_DEPTH / 64;
     localparam int BANK_INDEX_W = BANKS > 1 ? $clog2(BANKS) : 1;
     int awaiting_columns;
+    logic [BANK_INDEX_W-1:0] take_bank;
     logic reserve_bank, last_column_written;
 
     assign reserve_bank = reserve_valid && reserve_ready;
@@ -55,6 +56,7 @@ module fifo_tb #(
     always @(posedge clk) begin
         if (!rst_n || kill) begin
             awaiting_columns <= 0;
+            take_bank <= '0;
         end else begin
             assert (int'(result_fifo.in_flight) + int'(issue_valid && issue_ready) >= int'(returned))
                 else $fatal(1, "FIFO return without a reservation");
@@ -62,12 +64,13 @@ module fifo_tb #(
                 else $fatal(1, "drain column without a reserved bank");
             if (drain_fifo.read_col) begin
                 assert (BANK_INDEX_W'(drain_fifo.rd_ptr >> 6) ==
-                        (drain_fifo.take_ptr + BANK_INDEX_W'(drain_fifo.release_bank && BANKS > 1)))
+                        (take_bank + BANK_INDEX_W'(drain_fifo.release_bank && BANKS > 1)))
                     else $fatal(1, "drain read pointer and tag disagree");
                 // All BRAM slices share these read/write addresses.
                 assert (!(drain_fifo.write_col && drain_fifo.wr_ptr == drain_fifo.rd_ptr))
                     else $fatal(1, "BRAM SDP read/write address collision");
             end
+            take_bank <= take_bank + BANK_INDEX_W'(drain_fifo.release_bank && BANKS > 1);
             awaiting_columns <= awaiting_columns + int'(reserve_bank) - int'(last_column_written);
         end
     end

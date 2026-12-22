@@ -22,7 +22,7 @@ module tinyllm_drain_fifo #(
     localparam int AW = $clog2(DRN_FIFO_DEPTH);
     localparam int BW = BANKS > 1 ? $clog2(BANKS) : 1;
     localparam int BCW = $clog2(BANKS+1);
-    logic [BW-1:0] reserve_ptr, take_ptr;
+    logic [BW-1:0] reserve_ptr, read_bank;
     logic [AW-1:0] wr_ptr, rd_ptr;
     logic [BCW-1:0] reserved;
     logic [AW:0] unread;
@@ -42,8 +42,7 @@ module tinyllm_drain_fifo #(
     assign take = drn_valid && drn_ready;
     assign drn_last = &drn_col;
     assign release_bank = take && drn_last;
-    assign drn_tag = tags[take_ptr];
-    assign drn_mask = masks[take_ptr];
+    assign read_bank = BW'(rd_ptr >> tinyllm_pkg::COL_W);
     assign padded_write = (72*SLICES)'(col_data);
     assign drn_data = padded_read[30*ROWS-1:0];
 
@@ -59,7 +58,6 @@ module tinyllm_drain_fifo #(
     always_ff @(posedge clk) begin
         if (!active) begin
             reserve_ptr <= '0;
-            take_ptr <= '0;
             wr_ptr <= '0;
             rd_ptr <= '0;
             reserved <= '0;
@@ -78,7 +76,11 @@ module tinyllm_drain_fifo #(
             if (write_col) wr_ptr <= wr_ptr + 1'b1;
             if (read_col) rd_ptr <= rd_ptr + 1'b1;
             if (take) drn_col <= drn_col + 1'b1;
-            if (release_bank && BANKS > 1) take_ptr <= take_ptr + 1'b1;
+        end
+        // The tag is registered with its column: it decides drn_ready.
+        if (read_col) begin
+            drn_tag <= tags[read_bank];
+            drn_mask <= masks[read_bank];
         end
     end
 endmodule
