@@ -1,23 +1,24 @@
 module tinyllm_drain_fifo #(
-    parameter int DRN_FIFO_DEPTH = tinyllm_pkg::DRN_FIFO_DEPTH
+    parameter int DRN_FIFO_DEPTH = tinyllm_pkg::DRN_FIFO_DEPTH,
+    localparam int ROWS = tinyllm_pkg::ARR_ROWS, COLS = tinyllm_pkg::ARR_COLS
 ) (
     input  logic clk, rst_n, kill,
     input  logic reserve_valid,
     output logic reserve_ready,
     input  tinyllm_pkg::drain_tag_t reserve_tag,
-    input  logic [8:0] reserve_mask,
-    // Reserved tiles return in order, each with columns 0 through 63.
+    input  logic [ROWS-1:0] reserve_mask,
+    // Reserved tiles return in order, each with all its columns.
     input  logic col_valid,
-    input  logic [8:0][29:0] col_data,
+    input  logic [ROWS-1:0][29:0] col_data,
     output logic drn_valid,
     input  logic drn_ready,
-    output logic [8:0][29:0] drn_data,
+    output logic [ROWS-1:0][29:0] drn_data,
     output tinyllm_pkg::drain_tag_t drn_tag,
-    output logic [8:0] drn_mask,
-    output logic [5:0] drn_col,
+    output logic [ROWS-1:0] drn_mask,
+    output logic [tinyllm_pkg::COL_W-1:0] drn_col,
     output logic drn_last
 );
-    localparam int BANKS = DRN_FIFO_DEPTH / 64;
+    localparam int BANKS = DRN_FIFO_DEPTH / COLS;
     localparam int AW = $clog2(DRN_FIFO_DEPTH);
     localparam int BW = BANKS > 1 ? $clog2(BANKS) : 1;
     localparam int BCW = $clog2(BANKS+1);
@@ -26,10 +27,11 @@ module tinyllm_drain_fifo #(
     logic [BCW-1:0] reserved;
     logic [AW:0] unread;
     tinyllm_pkg::drain_tag_t tags [BANKS];
-    logic [8:0] masks [BANKS];
+    logic [ROWS-1:0] masks [BANKS];
     logic active, reserve, write_col, read_col, take, release_bank;
     logic head_valid;
-    logic [287:0] padded_write, padded_read;
+    localparam int SLICES = (30*ROWS + 71) / 72;
+    logic [72*SLICES-1:0] padded_write, padded_read;
 
     assign active = rst_n && !kill;
     assign reserve_ready = active && reserved < BCW'(BANKS);
@@ -42,10 +44,10 @@ module tinyllm_drain_fifo #(
     assign release_bank = take && drn_last;
     assign drn_tag = tags[take_ptr];
     assign drn_mask = masks[take_ptr];
-    assign padded_write = {18'b0, col_data};
-    assign drn_data = padded_read[269:0];
+    assign padded_write = (72*SLICES)'(col_data);
+    assign drn_data = padded_read[30*ROWS-1:0];
 
-    for (genvar slice = 0; slice < 4; ++slice) begin : g_slice
+    for (genvar slice = 0; slice < SLICES; ++slice) begin : g_slice
         tinyllm_bram_sdp #(.WIDTH(72), .DEPTH(DRN_FIFO_DEPTH)) ram (
             .clk, .rst_n, .kill, .wr_valid(write_col), .wr_addr(wr_ptr),
             .wr_data(padded_write[slice*72 +: 72]),

@@ -10,7 +10,7 @@ module tinyllm_matmul #(
     input tinyllm_pkg::compute_rsp_t mem,
     output tinyllm_pkg::compute_req_t req,
     input logic exp_valid,
-    input logic [8:0][7:0] exp_data,
+    input logic [tinyllm_pkg::ARR_ROWS-1:0][7:0] exp_data,
     output logic exp_ready,
     output logic drn_valid,
     input logic drn_ready,
@@ -28,25 +28,27 @@ module tinyllm_matmul #(
 
     mm_desc_t saved, op;
     logic pending, configured, split;
-    logic [8:0] rows;
+    logic [ARR_ROWS-1:0] rows;
     logic [IDLE_W-1:0] idle_wait;
-    logic [5:0] cap_wait, pv_wait;
-    logic [10:0] k;
-    logic [8:0] tile, token_offset, index, token;
+    logic [COL_W-1:0] cap_wait, pv_wait;
+    logic [KLEN_W-1:0] k;
+    logic [SPAN_W-1:0] tile, index;
+    logic [TOKEN_W-1:0] token_offset, token;
+    logic [COUNT_W-1:0] offset;
     logic finishing, tile_first, tile_last_k, last_block, last_tile;
     logic active, work, switch_wait, acc, cap, step, take, can_reserve;
     logic is_pv, is_qk, use_w, w_wait, spacing, w_repeat;
-    logic [8:0] input_mask, tile_mask, previous_mask;
+    logic [ARR_ROWS-1:0] input_mask, tile_mask, previous_mask;
     drain_tag_t tile_tag, previous_tag;
     logic [2:0] event_code;
     logic [2:0] ctrl_aligned, left_ctrl;
     logic left_load;
-    logic [8:0][11:0] e_aligned, left_data, left_input;
-    logic [8:0][15:0] a_aligned;
+    logic [ARR_ROWS-1:0][11:0] e_aligned, left_data, left_input;
+    logic [ARR_ROWS-1:0][15:0] a_aligned;
     logic [ARR_GROUPS-1:0][8*ARR_COLS-1:0] w_aligned, kv_aligned;
     logic [ARR_GROUPS-1:0] top_acc, top_loaded, kv_valid;
     logic [ARR_GROUPS-1:0][8*ARR_COLS-1:0] top, group_w;
-    logic [8:0][29:0] aligned_drain;
+    logic [ARR_ROWS-1:0][29:0] aligned_drain;
     logic [ARR_GROUPS-1:0] drained;
     logic drn_last;
 
@@ -58,22 +60,23 @@ module tinyllm_matmul #(
     assign is_qk = op.op == OP_QK;
     assign is_pv = op.op == OP_PV;
     assign use_w = !is_qk && !is_pv;
-    assign index = 9'(op.base) + tile;
+    assign index = SPAN_W'(op.base) + tile;
+    assign offset = COUNT_W'(token_offset);
     assign token = op.first + token_offset;
     assign tile_first = k == 0;
     assign tile_last_k = k == op.k_len - 1'b1;
-    assign last_block = op.split || 10'(token_offset) + 10'd9 >= op.count;
+    assign last_block = op.split || offset + COUNT_W'(ARR_ROWS) >= op.count;
     assign last_tile = tile == op.span - 1'b1;
     assign cap = finishing || (tile_first && (tile != 0 || token_offset != 0));
     assign spacing = cap && (cap_wait != 0 || (is_pv && pv_wait != 0));
     assign w_repeat = !op.split && token_offset != 0;
     assign w_wait = use_w && (mem.w_split != op.split ||
-                    (op.split ? mem.w_present != 3'b111 : !w_repeat && !mem.w_present[0]));
-    assign tile_tag = '{layer: op.layer, op: op.op, split: op.split, token: token, index: index[7:0]};
+                    (op.split ? !(&mem.w_present) : !w_repeat && !mem.w_present[0]));
+    assign tile_tag = '{layer: op.layer, op: op.op, split: op.split, token: token, index: TILE_W'(index)};
 
-    for (genvar m = 0; m < 9; ++m) begin : g_masks
-        assign tile_mask[m] = op.row_en[m] && (op.split || 10'(token_offset) + 10'(m) < op.count);
-        assign input_mask[m] = tile_mask[m] && (!use_w || !op.split || m < 3);
+    for (genvar m = 0; m < ARR_ROWS; ++m) begin : g_masks
+        assign tile_mask[m] = op.row_en[m] && (op.split || offset + COUNT_W'(m) < op.count);
+        assign input_mask[m] = tile_mask[m] && (!use_w || !op.split || m < ARR_GROUP_ROWS);
     end
 
     // Conditions upstream of the activation handshake also gate W and E.
@@ -119,8 +122,8 @@ module tinyllm_matmul #(
         req.w_last_use = !op.split && last_block && tile_last_k;
         req.w_k_len = op.k_len;
         req.kv_rd_valid = acc && !use_w;
-        req.kv_rd_addr = is_pv ? {op.layer, 1'b1, k[8:0]} :
-                                 {op.layer, 1'b0, index[2:0], k[5:0]};
+        req.kv_rd_addr = is_pv ? {op.layer, 1'b1, k[TOKEN_W-1:0]} :
+                                 {op.layer, 1'b0, index[TOKEN_W-COL_W-1:0], k[COL_W-1:0]};
     end
 
     always_ff @(posedge clk) begin
@@ -148,7 +151,7 @@ module tinyllm_matmul #(
                 configured <= 1;
                 split <= op.split;
                 rows <= op.row_en;
-                if (cap) cap_wait <= 63;
+                if (cap) cap_wait <= COL_W'(ARR_COLS-1);
                 if (finishing) begin
                     pending <= 0;
                     finishing <= 0;
@@ -159,11 +162,11 @@ module tinyllm_matmul #(
                     if (tile_first) begin
                         previous_tag <= tile_tag;
                         previous_mask <= tile_mask;
-                        if (is_pv) pv_wait <= 63;
+                        if (is_pv) pv_wait <= COL_W'(ARR_COLS-1);
                     end
                     if (tile_last_k) begin
                         k <= 0;
-                        if (!last_block) token_offset <= token_offset + 9'd9;
+                        if (!last_block) token_offset <= token_offset + TOKEN_W'(ARR_ROWS);
                         else if (!last_tile) begin
                             token_offset <= 0;
                             tile <= tile + 1'b1;
@@ -180,23 +183,23 @@ module tinyllm_matmul #(
         .clk, .rst_n, .kill, .in_valid(step), .in_data({acc,tile_first,cap}),
         .out_valid(left_load), .out_data(ctrl_aligned)
     );
-    tinyllm_pipe #(.WIDTH(144), .LAT(H-A_LAT)) a_align (
+    tinyllm_pipe #(.WIDTH(16*ARR_ROWS), .LAT(H-A_LAT)) a_align (
         .clk, .rst_n, .kill, .in_valid(mem.act_q_valid), .in_data(mem.act_q_data),
         .out_valid(), .out_data(a_aligned)
     );
-    logic [8:0] mask_aligned;
+    logic [ARR_ROWS-1:0] mask_aligned;
     logic [1:0] left_select;
-    tinyllm_pipe #(.WIDTH(11), .LAT(H)) a_select (
+    tinyllm_pipe #(.WIDTH(ARR_ROWS+2), .LAT(H)) a_select (
         .clk, .rst_n, .kill, .in_valid(acc), .in_data({tile_mask,use_w && op.split,is_pv}),
         .out_valid(), .out_data({mask_aligned,left_select})
     );
-    for (genvar m = 0; m < 9; ++m) begin : g_left
+    for (genvar m = 0; m < ARR_ROWS; ++m) begin : g_left
         tinyllm_pipe #(.WIDTH(12), .LAT(H)) e_align (
             .clk, .rst_n, .kill, .in_valid(acc && is_pv), .in_data({4'b0,exp_data[m]}),
             .out_valid(), .out_data(e_aligned[m])
         );
         assign left_input[m] = left_select[0] ? e_aligned[m] :
-            (left_select[1] ? a_aligned[m%3][11:0] : a_aligned[m][11:0]);
+            (left_select[1] ? a_aligned[m % ARR_GROUP_ROWS][11:0] : a_aligned[m][11:0]);
         always_ff @(posedge clk)
             if (rows[m] && left_load && ctrl_aligned[2])
                 left_data[m] <= mask_aligned[m] ? left_input[m] : 12'b0;
@@ -206,7 +209,7 @@ module tinyllm_matmul #(
     // Columns past the last valid key read as zero. Only the count travels with the read.
     logic [COL_W:0] key_cols;
     logic [COUNT_W:0] keys_left;
-    assign keys_left = (COUNT_W+1)'(op.keys) - (COUNT_W+1)'({index[2:0],6'b0});
+    assign keys_left = (COUNT_W+1)'(op.keys) - (COUNT_W+1)'({index[TOKEN_W-COL_W-1:0],COL_W'(0)});
     assign key_cols = !is_qk || int'(keys_left) >= ARR_COLS ? (COL_W+1)'(ARR_COLS) : (COL_W+1)'(keys_left);
     logic [ARR_GROUPS-1:0][ARR_COLS-1:0] col_on;
     logic [COL_W:0] cols_aligned;
