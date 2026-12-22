@@ -53,6 +53,10 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--generic", action="append", default=[], metavar="NAME=VALUE")
     parser.add_argument("--constraint", type=Path, help="extra out-of-context XDC")
+    parser.add_argument("--clock-site", default="BUFGCE_X0Y288",
+                        help="global buffer that drives clk after synthesis (default: SLR2)")
+    parser.add_argument("--margin", type=float, default=0.15,
+                        help="extra setup uncertainty in ns while placing; reports use none")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--timeout", type=int, default=4 * 3600)
     parser.add_argument("--rows", type=int, default=12)
@@ -75,7 +79,7 @@ def main():
                 (work / "rtl.f").write_text("\n".join(core_sources()) + "\n")
                 command = " ".join([VIVADO, "-mode batch -source implement.tcl -log vivado.log",
                                     "-journal vivado.jou -tclargs rtl.f", args.top, args.stage,
-                                    str(args.threads), *args.generic])
+                                    str(args.threads), args.clock_site, str(args.margin), *args.generic])
                 with open(out / "console.log", "w") as console:
                     code = subprocess.run(["cmd.exe", "/d", "/c", command], cwd=work, stdout=console,
                                           stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
