@@ -16,6 +16,10 @@ package tinyllm_pkg;
     localparam int PREFETCH_BYTES = 192 * 1024;
     localparam int DMA_STAGE_WORDS = 64;
     localparam int A_TREE_LAT = 1;
+    // Read latencies of the on-chip memories, from the request to the returned data.
+    localparam int URAM_LAT = 3;
+    localparam int A_LAT = URAM_LAT + 6, B_LAT = A_LAT;
+    localparam int W_LAT = A_LAT, KV_LAT = A_LAT;
     localparam int DRN_FIFO_DEPTH = 128;
     localparam int MEM_DW = 512;
     localparam int MEM_AW = 31;

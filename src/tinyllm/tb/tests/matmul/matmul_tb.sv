@@ -1,5 +1,5 @@
 module matmul_tb #(
-    parameter int A_LAT = 1, W_LAT = 1, KV_LAT = 1,
+    parameter int A_LAT = tinyllm_pkg::A_LAT, W_LAT = tinyllm_pkg::W_LAT, KV_LAT = tinyllm_pkg::KV_LAT,
     parameter int A_TREE_LAT = 1, DRN_FIFO_DEPTH = 128
 ) (
     input logic clk, rst_n, kill,
@@ -80,11 +80,13 @@ module matmul_tb #(
         .clk, .rst_n, .kill, .in_valid(req.act_a_valid && mem.act_a_ready), .in_data(a_in),
         .out_valid(a_valid), .out_data(a_out)
     );
-    tinyllm_pipe #(.WIDTH(1536), .LAT(KV_LAT)) kv (
-        .clk, .rst_n, .kill, .in_valid(req.kv_rd_valid), .in_data(kv_in),
-        .out_valid(kv_valid), .out_data(kv_out)
-    );
     for (genvar g = 0; g < 3; ++g) begin : g_w
+        logic valid;
+        tinyllm_pipe #(.WIDTH(512), .LAT(KV_LAT+g)) kv (
+            .clk, .rst_n, .kill, .in_valid(req.kv_rd_valid), .in_data(kv_in[g]),
+            .out_valid(valid), .out_data(kv_out[g])
+        );
+        if (g == 0) assign kv_valid = valid;
         tinyllm_pipe #(.WIDTH(512), .LAT(W_LAT+g)) weight (
             .clk, .rst_n, .kill, .in_valid(req.w_take && (g == 0 || setup_split)),
             .in_data(w_in[g]), .out_valid(w_valid[g]), .out_data(w_out[g])
@@ -104,7 +106,7 @@ module matmul_tb #(
     assign kv_rd_valid = req.kv_rd_valid;
     assign left_valid = dut.left_load;
     assign left_cap = dut.left_load && dut.ctrl_aligned[0];
-    assign capture = dut.g_group[0].g_row[0].pe_cap[0];
+    assign capture = dut.g_group[0].g_row[0].g_branch[0].branch.cap_m;
     assign push = dut.drain_fifo.write_col;
     assign enabled = dut.rows;
     for (genvar m = 0; m < 9; ++m) begin : g_sum
@@ -113,14 +115,21 @@ module matmul_tb #(
 endmodule
 
 module matmul_pe_checks (
-    input logic clk, row_en, cap_valid, advance,
+    input logic clk, cap,
     input logic signed [47:0] p
 );
-    always @(posedge clk) begin
-        assert (row_en || !advance) else $fatal(1, "disabled row advances a PE");
-        if (cap_valid)
-            assert (p[47:30] == {18{p[29]}}) else $fatal(1, "PE S30 overflow");
-    end
+    always @(posedge clk) if (cap)
+        assert (p[47:30] == {18{p[29]}}) else $fatal(1, "PE S30 overflow");
 endmodule
 
-bind tinyllm_pe matmul_pe_checks checks (.clk, .row_en, .cap_valid, .advance, .p);
+module matmul_row_checks (
+    input logic clk, in_valid, row_en
+);
+    always @(posedge clk) assert (row_en || !in_valid) else $fatal(1, "disabled row advances a PE");
+endmodule
+
+bind tinyllm_pe matmul_pe_checks checks (.clk, .cap, .p);
+bind tinyllm_matmul matmul_row_checks row_checks[8:0] (.clk, .row_en(rows),
+    .in_valid({g_group[2].g_row[2].tree_valid,g_group[2].g_row[1].tree_valid,g_group[2].g_row[0].tree_valid,
+               g_group[1].g_row[2].tree_valid,g_group[1].g_row[1].tree_valid,g_group[1].g_row[0].tree_valid,
+               g_group[0].g_row[2].tree_valid,g_group[0].g_row[1].tree_valid,g_group[0].g_row[0].tree_valid}));

@@ -109,7 +109,7 @@ public:
         if (dut.array_event == 1 || dut.array_event == 7) roots.push_back(now+h);
         if (dut.left_cap) {
             caps.push_back(now+d);
-            for (int col = 0; col < 64; ++col) writes.push_back(now+d+3+col);
+            for (int col = 0; col < 64; ++col) writes.push_back(now+d+5+col);
         }
         check(bool(dut.left_valid) == due(roots), "reservation to left edge");
         check(bool(dut.capture) == due(caps), "left to P capture edge");
@@ -165,7 +165,7 @@ public:
                                                    configuration->rows() != op.rows());
             int expected_event = 0;
             if (finished < int(ops.size())) {
-                if (change && last_finish && now-*last_finish < unsigned(h+d+67)) expected_event = 6;
+                if (change && last_finish && now-*last_finish < unsigned(h+d+69)) expected_event = 6;
                 else if (cap && ((last_cap && now-*last_cap < 64) ||
                                  (op.code == pv && now-pv_first < 64))) expected_event = 5;
                 else if (cap && held_banks == depth/64) expected_event = 3;

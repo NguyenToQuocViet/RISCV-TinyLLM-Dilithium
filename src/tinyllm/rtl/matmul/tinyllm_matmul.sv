@@ -1,5 +1,5 @@
 module tinyllm_matmul #(
-    parameter int A_LAT = 1, W_LAT = 1, KV_LAT = 1,
+    parameter int A_LAT = tinyllm_pkg::A_LAT, W_LAT = tinyllm_pkg::W_LAT, KV_LAT = tinyllm_pkg::KV_LAT,
     parameter int A_TREE_LAT = tinyllm_pkg::A_TREE_LAT,
     parameter int DRN_FIFO_DEPTH = tinyllm_pkg::DRN_FIFO_DEPTH
 ) (
@@ -20,7 +20,9 @@ module tinyllm_matmul #(
     localparam int AW = A_LAT > W_LAT ? A_LAT : W_LAT;
     localparam int H = AW > KV_LAT ? AW : KV_LAT;
     localparam int D = A_TREE_LAT + 3;
-    localparam int IDLE_DELAY = H + D + 67;
+    localparam int BRANCH_COLS = 8;
+    localparam int DRAIN_LAT = 2;   // drain multiplexer stages before the deskew
+    localparam int IDLE_DELAY = H + D + ARR_COLS + DRAIN_LAT + ARR_GROUPS;
     localparam int IDLE_W = $clog2(IDLE_DELAY);
     localparam int TOP_EXTRA = A_TREE_LAT - 1;
 
@@ -41,11 +43,11 @@ module tinyllm_matmul #(
     logic left_load;
     logic [8:0][11:0] e_aligned, left_data, left_input;
     logic [8:0][15:0] a_aligned;
-    logic [2:0][511:0] w_aligned, kv_aligned;
-    logic [2:0] top_acc;
-    logic [2:0][511:0] top, group_w;
+    logic [ARR_GROUPS-1:0][8*ARR_COLS-1:0] w_aligned, kv_aligned;
+    logic [ARR_GROUPS-1:0] top_acc, top_loaded, kv_valid;
+    logic [ARR_GROUPS-1:0][8*ARR_COLS-1:0] top, group_w;
     logic [8:0][29:0] aligned_drain;
-    logic [2:0] draining;
+    logic [ARR_GROUPS-1:0] drained;
     logic drn_last;
 
     assign active = rst_n && !kill;
@@ -196,27 +198,40 @@ module tinyllm_matmul #(
         assign left_input[m] = left_select[0] ? e_aligned[m] :
             (left_select[1] ? a_aligned[m%3][11:0] : a_aligned[m][11:0]);
         always_ff @(posedge clk)
-            if (active && rows[m] && left_load)
+            if (rows[m] && left_load && ctrl_aligned[2])
                 left_data[m] <= mask_aligned[m] ? left_input[m] : 12'b0;
     end
-    always_ff @(posedge clk) left_ctrl <= left_load ? ctrl_aligned : 3'b0;
+    always_ff @(posedge clk) left_ctrl <= active && left_load ? ctrl_aligned : 3'b0;
 
-    logic [511:0] key_mask;
-    for (genvar n = 0; n < 64; ++n) begin : g_key_mask
-        assign key_mask[8*n+:8] = {8{!is_qk || {index[2:0],6'b0} + 10'(n) < op.keys}};
+    // Columns past the last valid key read as zero. Only the count travels with the read.
+    logic [COL_W:0] key_cols;
+    logic [COUNT_W:0] keys_left;
+    assign keys_left = (COUNT_W+1)'(op.keys) - (COUNT_W+1)'({index[2:0],6'b0});
+    assign key_cols = !is_qk || int'(keys_left) >= ARR_COLS ? (COL_W+1)'(ARR_COLS) : (COL_W+1)'(keys_left);
+    logic [ARR_GROUPS-1:0][ARR_COLS-1:0] col_on;
+    logic [COL_W:0] cols_aligned;
+    tinyllm_pipe #(.WIDTH(COL_W+1), .LAT(H+TOP_EXTRA-1)) key_align (
+        .clk, .rst_n, .kill, .in_valid(acc && !use_w), .in_data(key_cols),
+        .out_valid(), .out_data(cols_aligned)
+    );
+    always_ff @(posedge clk) begin
+        for (int n = 0; n < ARR_COLS; ++n) col_on[0][n] <= (COL_W+1)'(n) < cols_aligned;
+        for (int g = 1; g < ARR_GROUPS; ++g) col_on[g] <= col_on[g-1];
     end
-    for (genvar g = 0; g < 3; ++g) begin : g_group
-        logic [511:0] mask, previous_w;
+
+    // W and KV of group g both arrive g cycles after group 0.
+    for (genvar g = 0; g < ARR_GROUPS; ++g) begin : g_group
+        logic [8*ARR_COLS-1:0] previous_w;
         logic select_w;
-        tinyllm_pipe #(.WIDTH(512), .LAT(KV_LAT)) mask_delay (
-            .clk, .rst_n, .kill, .in_valid(acc && !use_w), .in_data(key_mask),
-            .out_valid(), .out_data(mask)
-        );
-        tinyllm_pipe #(.WIDTH(512), .LAT(H-KV_LAT+TOP_EXTRA+g)) kv_delay (
-            .clk, .rst_n, .kill, .in_valid(mem.kv_q_valid), .in_data(mem.kv_q_data[g] & mask),
+        tinyllm_pipe #(.WIDTH(8*ARR_COLS), .LAT(H-KV_LAT+TOP_EXTRA)) kv_delay (
+            .clk, .rst_n, .kill, .in_valid(kv_valid[g]), .in_data(mem.kv_q_data[g]),
             .out_valid(), .out_data(kv_aligned[g])
         );
-        tinyllm_pipe #(.WIDTH(512), .LAT(H-W_LAT+TOP_EXTRA)) w_delay (
+        tinyllm_pipe #(.LAT(KV_LAT+g)) kv_request (
+            .clk, .rst_n, .kill, .in_valid(acc && !use_w), .in_data(1'b0),
+            .out_valid(kv_valid[g]), .out_data()
+        );
+        tinyllm_pipe #(.WIDTH(8*ARR_COLS), .LAT(H-W_LAT+TOP_EXTRA)) w_delay (
             .clk, .rst_n, .kill, .in_valid(mem.w_g_valid[g]), .in_data(mem.w_g_data[g]),
             .out_valid(), .out_data(w_aligned[g])
         );
@@ -230,25 +245,51 @@ module tinyllm_matmul #(
         // top is the source register, one cycle before the head of the group.
         always_ff @(posedge clk) begin
             if (top_acc[g] && (g == 0 || split))
-                top[g] <= select_w ? w_aligned[g] : kv_aligned[g];
-            if (active) group_w[g] <= g == 0 || split ? top[g] : previous_w;
+                for (int n = 0; n < ARR_COLS; ++n)
+                    top[g][8*n+:8] <= select_w ? w_aligned[g][8*n+:8] :
+                                      kv_aligned[g][8*n+:8] & {8{col_on[g][n]}};
+            if (top_loaded[g]) group_w[g] <= g == 0 || split ? top[g] : previous_w;
         end
+        // The operand moves on only behind a real step, so a bubble toggles nothing.
+        always_ff @(posedge clk)
+            top_loaded[g] <= rst_n && !kill && (g == 0 || split ? top_acc[g] : top_loaded[g-1]);
 
-        logic [5:0] col;
         logic [2:0] group_ctrl;
-        logic [2:0] caps;
-        logic group_valid;
+        logic group_valid, drain_start, draining;
+        logic [COL_W-1:0] col, col_read, col_out;
+        logic part_valid, lane_valid;
         tinyllm_pipe #(.WIDTH(3), .LAT(g)) group_control (
-            .clk, .rst_n, .kill, .in_valid(active && left_ctrl != 0), .in_data(left_ctrl),
+            .clk, .rst_n, .kill, .in_valid(left_ctrl != 0), .in_data(left_ctrl),
             .out_valid(group_valid), .out_data(group_ctrl)
         );
-        for (genvar r = 0; r < 3; ++r) begin : g_row
-            localparam int M = g*3 + r;
+        // Row 0 of a group is enabled in every operation, so one column counter serves
+        // the group. It starts one cycle before the result registers load.
+        tinyllm_pipe #(.LAT(A_TREE_LAT+1)) drain_control (
+            .clk, .rst_n, .kill, .in_valid(group_valid && group_ctrl[0]), .in_data(1'b0),
+            .out_valid(drain_start), .out_data()
+        );
+        always_ff @(posedge clk) begin
+            if (!active) begin
+                draining <= 0;
+                {part_valid, lane_valid, drained[g]} <= '0;
+            end else begin
+                if (drain_start) draining <= 1;
+                else if (&col) draining <= 0;
+                {drained[g], lane_valid, part_valid} <= {lane_valid, part_valid, draining};
+            end
+            if (drain_start) col <= '0;
+            else if (draining) col <= col + 1'b1;
+            {col_out, col_read} <= {col_read, col};
+        end
+        for (genvar r = 0; r < ARR_GROUP_ROWS; ++r) begin : g_row
+            localparam int M = g*ARR_GROUP_ROWS + r;
+            localparam int BRANCHES = ARR_COLS / BRANCH_COLS;
+            localparam int BW = $clog2(BRANCHES);
             logic [11:0] group_a;
-            logic [63:0][29:0] pe_data;
-            logic [63:0] pe_cap;
+            logic [BRANCHES-1:0][29:0] part;
+            logic [29:0] lane;
             tinyllm_pipe #(.WIDTH(12), .LAT(g)) group_activation (
-                .clk, .rst_n, .kill, .in_valid(active && rows[M] && left_ctrl[2]),
+                .clk, .rst_n, .kill, .in_valid(rows[M] && left_ctrl[2]),
                 .in_data(left_data[M]), .out_valid(), .out_data(group_a)
             );
             logic [14:0] tree_in;
@@ -257,51 +298,27 @@ module tinyllm_matmul #(
                 .clk, .rst_n, .kill, .in_valid(group_valid && rows[M]), .in_data({group_a,group_ctrl}),
                 .out_valid(tree_valid), .out_data(tree_in)
             );
-            for (genvar b = 0; b < 8; ++b) begin : g_branch
-                (* keep = "true" *) logic [14:0] leaf;
-                logic leaf_valid;
-                always_ff @(posedge clk) begin
-                    leaf_valid <= active && tree_valid;
-                    if (active && rows[M] && tree_valid) leaf <= tree_in;
-                end
-                for (genvar c = 0; c < 8; ++c) begin : g_col
-                    localparam int N = b*8+c;
-                    wire [29:0] next_data;
-                    if (N == 63) assign next_data = '0;
-                    else assign next_data = pe_data[N+1];
-                    tinyllm_pe pe (
-                        .clk, .rst_n, .kill, .row_en(rows[M]),
-                        .activation(leaf[14:3]), .weight(group_w[g][8*N+:8]),
-                        .acc(leaf_valid && leaf[2]), .first(leaf_valid && leaf[1]),
-                        .cap(leaf_valid && leaf[0]), .drain_shift(draining[g]),
-                        .drain_next(next_data), .drain_data(pe_data[N]), .cap_valid(pe_cap[N])
-                    );
-                end
+            for (genvar b = 0; b < BRANCHES; ++b) begin : g_branch
+                tinyllm_pe_branch #(.COLS(BRANCH_COLS)) branch (
+                    .clk, .rst_n, .kill, .in_valid(tree_valid), .activation(tree_in[14:3]),
+                    .acc(tree_in[2]), .first(tree_in[1]), .cap(tree_in[0]),
+                    .weight(group_w[g][8*BRANCH_COLS*b+:8*BRANCH_COLS]),
+                    .drain(draining && rows[M] && col[COL_W-1-:BW] == BW'(b)),
+                    .drain_col(col[COL_W-BW-1:0]), .drain_data(part[b])
+                );
             end
-            assign caps[r] = pe_cap[0];
-            tinyllm_pipe #(.WIDTH(30), .LAT(2-g)) deskew (
-                .clk, .rst_n, .kill, .in_valid(draining[g]), .in_data(pe_data[0]),
+            always_ff @(posedge clk) if (lane_valid) lane <= part[col_out[COL_W-1-:BW]];
+            tinyllm_pipe #(.WIDTH(30), .LAT(ARR_GROUPS-1-g)) deskew (
+                .clk, .rst_n, .kill, .in_valid(drained[g]), .in_data(lane),
                 .out_valid(), .out_data(aligned_drain[M])
             );
-        end
-        always_ff @(posedge clk) begin
-            if (!active) begin
-                draining[g] <= 0;
-                col <= 0;
-            end else if (|caps) begin
-                draining[g] <= 1;
-                col <= 0;
-            end else if (draining[g]) begin
-                col <= col + 1'b1;
-                if (&col) draining[g] <= 0;
-            end
         end
     end
 
     tinyllm_drain_fifo #(.DRN_FIFO_DEPTH(DRN_FIFO_DEPTH)) drain_fifo (
         .clk, .rst_n, .kill, .reserve_valid(step && cap), .reserve_ready(can_reserve),
         .reserve_tag(previous_tag), .reserve_mask(previous_mask),
-        .col_valid(draining[2]), .col_data(aligned_drain), .drn_valid, .drn_ready,
+        .col_valid(drained[ARR_GROUPS-1]), .col_data(aligned_drain), .drn_valid, .drn_ready,
         .drn_data(drn.data), .drn_tag(drn.tag), .drn_mask(drn.mask), .drn_col(drn.col), .drn_last
     );
 endmodule
