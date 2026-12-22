@@ -24,6 +24,8 @@ module tinyllm_command #(
     output logic [COUNT_W-1:0] st_cache_len,
     output logic cmd_fire,
     (* max_fanout = 512 *) output logic start_valid, kill,
+    // Start or kill, for state that a new command and a flush both drop.
+    (* max_fanout = 512 *) output logic clear,
     output logic halt, model_ok, run_enable, draining,
     output logic [COUNT_W-1:0] start_prev, start_count,
     output logic start_logits,
@@ -107,6 +109,7 @@ module tinyllm_command #(
             model_ok <= 1'b0;
             start_valid <= 1'b0;
             kill <= 1'b0;
+            clear <= 1'b0;
             halt <= 1'b0;
             run_enable <= 1'b0;
             id_valid <= 1'b0;
@@ -118,6 +121,7 @@ module tinyllm_command #(
             st_done <= 1'b0;
             start_valid <= cmd_fire && command_error == ERR_NONE;
             kill <= halt && !kill && !draining;
+            clear <= (cmd_fire && command_error == ERR_NONE) || (halt && !kill && !draining);
             run_enable <= !halt && (state == EMB || state == RUN || state == HEAD);
             if (detected) begin
                 halt <= 1'b1;

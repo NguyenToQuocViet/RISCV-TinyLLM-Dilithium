@@ -20,6 +20,10 @@ package tinyllm_pkg;
     localparam int URAM_LAT = 3;
     localparam int A_LAT = URAM_LAT + 6, B_LAT = A_LAT;
     localparam int W_LAT = A_LAT, KV_LAT = A_LAT;
+    localparam int COEF_RD_LAT = 2;
+    // From a drain handshake to the lane inputs, and through the lanes.
+    localparam int COEF_LAT = COEF_RD_LAT + 6;
+    localparam int PP_LANE_LAT = 11;
     localparam int DRN_FIFO_DEPTH = 128;
     localparam int MEM_DW = 512;
     localparam int MEM_AW = 31;
@@ -55,6 +59,29 @@ package tinyllm_pkg;
     localparam int EMB_BYTES = align(MAX_HIDDEN + 4, 64);
     localparam int COEF_WORDS = align(6*MAX_HIDDEN + 2*MAX_KV_HEADS*HEAD_DIM + 3*MAX_FFN + 64
         + align(2*MAX_HEADS + MAX_KV_HEADS, 64) + align(32*MAX_HEADS, 64), PAGE_WORDS);
+    // First 64-word segment of each table in a layer coefficient record.
+    localparam int HIDDEN_TILES = MAX_HIDDEN / ARR_COLS;
+    localparam int SEG_Q = 0;
+    localparam int SEG_K = SEG_Q + MAX_HEADS*HEAD_DIM / ARR_COLS;
+    localparam int SEG_V = SEG_K + MAX_KV_HEADS*HEAD_DIM / ARR_COLS;
+    localparam int SEG_O = SEG_V + MAX_KV_HEADS*HEAD_DIM / ARR_COLS;
+    localparam int SEG_GATE = SEG_O + HIDDEN_TILES;
+    localparam int SEG_UP = SEG_GATE + FFN_TILES;
+    localparam int SEG_DOWN = SEG_UP + FFN_TILES;
+    localparam int SEG_PV = SEG_DOWN + HIDDEN_TILES;
+    localparam int SEG_HEAD_SCALE = SEG_PV + MAX_HEADS*HEAD_DIM / ARR_COLS;
+    localparam int SEG_EXP = SEG_HEAD_SCALE + align(2*MAX_HEADS + MAX_KV_HEADS, 64) / 64;
+    localparam int SEG_GAMMA_ATTN = SEG_EXP + align(32*MAX_HEADS, 64) / 64;
+    localparam int SEG_GAMMA_FFN = SEG_GAMMA_ATTN + HIDDEN_TILES;
+    localparam int SEG_SCALAR = SEG_GAMMA_FFN + HIDDEN_TILES;
+    localparam int SEG_PRODUCT = SEG_SCALAR + 1;
+    localparam int SEG_COUNT = SEG_PRODUCT + FFN_TILES;
+    localparam int SEG_W = $clog2(SEG_COUNT);
+    // Words the postprocessor copies per layer: head scales, residual scales, exp tables.
+    localparam int HEAD_SCALES = 2*MAX_HEADS + MAX_KV_HEADS;
+    localparam int LAYER_SCALES = HEAD_SCALES + 4;
+    localparam int EXP_WORDS = 32*MAX_HEADS;
+    localparam int COPY_W = $clog2(EXP_WORDS);
     localparam int SILU_WORDS = 2048;
     localparam int GLOBAL_GAMMA = 1664;
     localparam int GLOBAL_SCALARS = GLOBAL_GAMMA + align(MAX_HIDDEN, 64);
@@ -134,12 +161,22 @@ package tinyllm_pkg;
         logic [COUNT_W-1:0] count;
     } norm_desc_t;
 
+    // Three residual codes of one step, one per token slot of a row of totals.
+    localparam int SUM_BANKS = ARR_GROUP_ROWS;
+    localparam int SUM_ROW_W = $clog2((L_MAX + SUM_BANKS - 1) / SUM_BANKS);
     typedef struct packed {
-        logic valid, replace, last;
-        logic [ARR_ROWS-1:0] mask;
-        logic [ARR_ROWS-1:0][TOKEN_W-1:0] token;
-        logic [ARR_ROWS-1:0][31:0] data;
+        // keep: add to the sums of the previous step instead of the stored row.
+        logic valid, replace, keep, write, last;
+        logic [SUM_ROW_W-1:0] row;
+        logic [SUM_BANKS-1:0][15:0] codes;
     } square_t;
+    // One finished total, written by the embedding.
+    typedef struct packed {
+        logic valid, last;
+        logic [SUM_BANKS-1:0] bank;
+        logic [SUM_ROW_W-1:0] row;
+        logic [31:0] sum;
+    } total_t;
 
     function automatic logic [TOKEN_W-1:0] linear_token(input drain_tag_t tag, input int lane);
         return tag.token + TOKEN_W'(tag.split ? lane % ARR_GROUP_ROWS : lane);
@@ -240,7 +277,7 @@ package tinyllm_pkg;
     } compute_req_t;
 
     typedef struct packed {
-        logic start_valid, kill, emb_valid, run_enable, model_ok, start_logits;
+        logic start_valid, kill, clear, emb_valid, run_enable, model_ok, start_logits;
         logic [COUNT_W-1:0] start_prev, start_count;
         model_params_t model;
         logic [1:0] half_ok;

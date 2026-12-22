@@ -3,13 +3,10 @@ module tinyllm_compute_datapath #(
     parameter int A_TREE_LAT = tinyllm_pkg::A_TREE_LAT,
     parameter int DRN_FIFO_DEPTH = tinyllm_pkg::DRN_FIFO_DEPTH,
     parameter int A_LAT = tinyllm_pkg::A_LAT, W_LAT = tinyllm_pkg::W_LAT, KV_LAT = tinyllm_pkg::KV_LAT,
-    parameter int COEF_RD_LAT = 1,
-    parameter int COEF_LAT = COEF_RD_LAT + 1,
-    parameter int PP_OUT_DEPTH = 32,
-    parameter int ROPE_LAT = 12, RES_LAT = 6, FFN_LAT = 6,
-    parameter int QK_LAT = 1, ARG_LAT = 1
+    parameter int COEF_RD_LAT = tinyllm_pkg::COEF_RD_LAT,
+    parameter int PP_OUT_DEPTH = 32
 ) (
-    input logic clk, rst_n,
+    input logic clk, rst_n, clear,
     input tinyllm_pkg::compute_rsp_t mem,
     output tinyllm_pkg::compute_req_t req,
     input tinyllm_pkg::compute_req_t scheduler,
@@ -17,16 +14,19 @@ module tinyllm_compute_datapath #(
     output logic mm_ready,
     input tinyllm_pkg::mm_desc_t mm,
     input logic copy_valid, copy_allowed,
-    input logic [4:0] copy_layer,
+    input logic [tinyllm_pkg::LAYER_W-1:0] copy_layer,
     output logic copy_ready,
     output logic scale_ok,
-    output logic [4:0] scale_layer,
-    output logic [24:0][31:0] scale_data,
-    output logic lut_wr_valid,
-    output logic [8:0] lut_wr_index,
-    output logic [31:0] lut_wr_data,
+    output logic scale_wr_valid, lut_wr_valid,
+    output logic [tinyllm_pkg::COPY_W-1:0] copy_wr_index,
+    output logic [31:0] copy_wr_data,
+    input logic word_valid,
+    input logic [tinyllm_pkg::LAYER_W-1:0] word_layer,
+    input logic [tinyllm_pkg::SEG_W-1:0] word_segment,
+    input logic [tinyllm_pkg::COL_W-1:0] word_col,
+    output logic [31:0] word_q,
     input logic exp_valid,
-    input logic [8:0][7:0] exp_data,
+    input logic [tinyllm_pkg::ARR_ROWS-1:0][7:0] exp_data,
     output logic exp_ready,
     input tinyllm_pkg::pv_norm_t pv_norm,
     output logic pv_free,
@@ -35,16 +35,14 @@ module tinyllm_compute_datapath #(
     input logic branch_ready,
     output logic branch_take, branch_valid,
     input logic branch_result_valid, branch_done,
-    input tinyllm_pkg::pp_item_t branch_result,
-    output logic sat_valid,
+    input logic [tinyllm_pkg::ARR_ROWS-1:0][15:0] branch_result,
+    output logic sat_valid, sat_last,
     output tinyllm_pkg::pp_item_t sat,
     output logic prod_valid,
-    output logic [2:0][18:0] prod,
+    output logic [tinyllm_pkg::ARR_GROUPS-1:0][18:0] prod,
     output logic result_valid,
-    output tinyllm_pkg::pp_item_t result,
-    output logic out_valid,
+    output logic out_valid, out_last,
     output logic out_fire, pp_idle,
-    input logic other_ready,
     output tinyllm_pkg::pp_item_t out
 );
     import tinyllm_pkg::*;
@@ -62,16 +60,14 @@ module tinyllm_compute_datapath #(
         .mem(array_mem), .req(array_req), .exp_valid, .exp_data, .exp_ready,
         .drn_valid, .drn_ready, .drn
     );
-    tinyllm_postprocess #(.COEF_RD_LAT(COEF_RD_LAT), .COEF_LAT(COEF_LAT),
-        .PP_OUT_DEPTH(PP_OUT_DEPTH), .ROPE_LAT(ROPE_LAT), .RES_LAT(RES_LAT),
-        .FFN_LAT(FFN_LAT), .QK_LAT(QK_LAT), .ARG_LAT(ARG_LAT)) postprocess (
-        .clk, .rst_n, .kill(mem.kill), .start(mem.start_valid), .copy_valid,
-        .copy_allowed(copy_allowed && !(|scheduler.coef_rd_en)), .copy_layer, .copy_ready,
-        .scale_ok, .scale_layer, .scale_data, .lut_wr_valid, .lut_wr_index, .lut_wr_data,
+    tinyllm_postprocess #(.COEF_RD_LAT(COEF_RD_LAT), .PP_OUT_DEPTH(PP_OUT_DEPTH)) postprocess (
+        .clk, .rst_n, .clear, .copy_valid, .copy_allowed, .copy_layer, .copy_ready,
+        .scale_ok, .scale_layer(), .scale_wr_valid, .lut_wr_valid, .copy_wr_index, .copy_wr_data,
+        .word_valid, .word_layer, .word_segment, .word_col, .word_q,
         .mem, .req(pp_req), .pv_norm, .pv_free, .drn_valid, .drn_ready, .drn,
-        .branch_ready, .branch_take, .branch_valid, .sat_valid, .sat, .prod_valid, .prod,
-        .branch_result_valid, .branch_done, .branch_result, .result_valid, .result,
-        .out_valid, .out_fire, .idle(pp_idle), .other_ready, .out
+        .branch_ready, .branch_take, .branch_valid, .sat_valid, .sat_last, .sat, .prod_valid, .prod,
+        .branch_result_valid, .branch_done, .branch_result, .result_valid,
+        .out_valid, .out_last, .out_fire, .idle(pp_idle), .out
     );
 
     always_comb begin
@@ -98,11 +94,9 @@ module tinyllm_compute_datapath #(
             req.kv_rd_valid = 1;
             req.kv_rd_addr = array_req.kv_rd_addr;
         end
-        if (|pp_req.coef_rd_en) begin
-            req.coef_rd_layer = pp_req.coef_rd_layer;
-            req.coef_rd_en = pp_req.coef_rd_en;
-            req.coef_rd_addr = pp_req.coef_rd_addr;
-        end
+        req.coef_rd_layer = pp_req.coef_rd_layer;
+        req.coef_rd_en = pp_req.coef_rd_en;
+        req.coef_rd_addr = pp_req.coef_rd_addr;
         req.lm_rd_valid = pp_req.lm_rd_valid;
         req.lm_rd_addr = pp_req.lm_rd_addr;
         req.lm_free = pp_req.lm_free;

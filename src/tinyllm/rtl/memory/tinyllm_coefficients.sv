@@ -1,6 +1,6 @@
 // Requantization coefficients and SiLU codes of two layers, and the LM head coefficients.
 module tinyllm_coefficients #(
-    parameter int COEF_RD_LAT = 1, SILU_LAT = 1,
+    parameter int COEF_RD_LAT = tinyllm_pkg::COEF_RD_LAT, SILU_LAT = 1,
     localparam int BANKS = tinyllm_pkg::ARR_ROWS, GROUPS = tinyllm_pkg::ARR_GROUPS,
     localparam int COLS = tinyllm_pkg::ARR_COLS, CW = tinyllm_pkg::COL_W,
     localparam int LAYER_CHUNKS = tinyllm_pkg::COEF_WORDS / COLS,

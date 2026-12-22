@@ -1,216 +1,222 @@
+// Rotates pairs of Q and K codes. One lane starts every second cycle, cosine first, and
+// every multiplier serves both halves of a lane on consecutive cycles.
+// Stage signals carry the number of cycles since the lane started.
 module tinyllm_rope (
     input logic clk, rst_n, clear,
+    // An even column comes at least 2 * ARR_ROWS - 1 cycles after the previous odd one,
+    // and sat holds the odd column until then.
     input logic sat_valid,
     input tinyllm_pkg::pp_item_t sat,
-    input logic [24:0][31:0] scale_data,
+    input logic scale_wr_valid,
+    input logic [tinyllm_pkg::COPY_W-1:0] scale_wr_index,
+    input logic [31:0] scale_wr_data,
     input tinyllm_pkg::compute_rsp_t mem,
     output tinyllm_pkg::compute_req_t req,
     output logic result_valid,
-    output tinyllm_pkg::pp_item_t result
+    output logic [tinyllm_pkg::ARR_ROWS-1:0][15:0] result
 );
     import tinyllm_pkg::*;
-    localparam int P0_DELAY = 5, ROPE_LAT = 26;
+    localparam int LANES = ARR_ROWS;
+    localparam int LANE_LAT = 22;                // lane start to its second code
+    localparam int ROPE_LAT = 2*(LANES-1) + LANE_LAT + 1;
+    localparam int SCALE_W = $clog2(HEAD_SCALES);
     typedef struct packed {
-        logic [3:0] lane;
-        logic signed [7:0] a, b;
+        logic doubled;
         logic [15:0] mul;
-        logic shift;
-    } lane_t;
-    typedef struct packed {
-        logic [17:0] fraction;
-        logic negative, sine, beta;
-    } phase_tag_t;
+    } scale_t;
 
-    pp_item_t even, pair_hold, pair_item, out_meta;
-    logic [25:0] omega_hold, pair_omega;
-    logic [4:0] position_in_pair;
-    logic even_valid, odd_valid, launch, phase_valid, tau_valid, interpolation_valid, cs_valid;
-    logic [3:0] lane;
-    logic [4:0] head;
-    logic [8:0] position;
-    logic [31:0] scale;
-    lane_t launched, rotation;
-    logic [27:0] raw_phase, sine_phase, phase;
-    logic sine, beta, sine_beta;
-    logic [8:0] tau_index;
-    phase_tag_t tau_tag, interp_tag, current_cs;
-    logic signed [10:0] tau_difference;
-    logic signed [28:0] interpolation;
-    logic [16:0] tau_first;
-    logic signed [35:0] z, signed_z;
-    logic signed [15:0] floor_value, cs, cosine, sine_hold;
-    logic correction;
-    logic rotate_first, rotate_second;
-    logic [3:0] rotation_lane, product_lane, rescale_lane, code_lane;
-    logic signed [7:0] a, b, a_hold, n3_left;
-    logic signed [16:0] n3_right;
-    logic [15:0] mul_hold, product_mul;
-    logic shift_hold, product_shift;
-    logic signed [8:0] ab_sum;
-    logic signed [16:0] cs_sum, cs_difference;
-    logic signed [26:0] n1_left;
-    logic signed [17:0] n1_right;
-    logic signed [44:0] n1_product;
-    logic signed [23:0] n3_product, p0_hold;
-    logic product_valid, product_second, code_valid, scaled_valid, output_second;
-    logic signed [24:0] numerator;
-    logic [22:0] magnitude;
-    logic [15:0] folded;
-    logic signed [9:0] quotient, rounded;
-    logic signed [25:0] scaled;
-    logic signed [7:0] code;
-    logic [8:0][15:0] pair_result;
-
-    assign even_valid = sat_valid && !sat.col[0];
+    // Lane sequencer.
+    logic odd_valid, odd_1, launch;
+    logic [ROW_W-1:0] lane;
+    logic running, second_half;
+    logic [LANE_LAT:0] start;                    // start[n]: a lane started n cycles ago
+    logic [LANE_LAT:1] start_q;
+    logic [LANES-1:0][7:0] even;
     assign odd_valid = sat_valid && sat.col[0];
-    assign launch = odd_valid || (position_in_pair != 0 && !position_in_pair[0]);
-    assign pair_item = odd_valid ? sat : pair_hold;
-    assign lane = odd_valid ? 4'd0 : position_in_pair[4:1];
-    assign head = pair_item.tag.split ? 5'(int'(pair_item.tag.index)*3 + int'(lane)/3) :
-                                       5'(pair_item.tag.index);
-    assign position = mem.start_prev[8:0] + linear_token(pair_item.tag,int'(lane));
-    assign scale = scale_data[5'(pair_item.tag.op == OP_Q ? 9 : 18) + head];
-    assign launched = '{lane, $signed(even.data[lane][7:0]),
-                        $signed(pair_item.data[lane][7:0]),scale[15:0],$signed(scale[31:25]) >= 7'sd16};
-    // Even-column data for lanes 1–8 must survive acceptance of the next even column.
-    logic [8:0][15:0] pair_even;
-    assign a = launched.a;
-    assign b = launched.b;
+    assign launch = odd_valid || (running && !second_half);
+    assign start = {start_q,launch};
     always_ff @(posedge clk) begin
-        if (!rst_n || clear) position_in_pair <= 0;
-        else begin
-            if (even_valid) even <= sat;
-            if (mem.omega_q_valid) omega_hold <= mem.omega_q_data;
-            if (odd_valid) begin
-                pair_hold <= sat;
-                pair_even <= even.data;
-                pair_omega <= mem.omega_q_valid ? mem.omega_q_data : omega_hold;
-                position_in_pair <= 1;
-            end else if (position_in_pair != 0)
-                position_in_pair <= position_in_pair == 16 ? 5'd0 : position_in_pair + 1'b1;
+        start_q <= rst_n && !clear ? start[LANE_LAT-1:0] : '0;
+        odd_1 <= rst_n && !clear && odd_valid;
+        if (!rst_n || clear) begin
+            running <= 0;
+            second_half <= 0;
+            lane <= '0;
+        end else begin
+            second_half <= launch;
+            if (odd_valid) running <= 1;
+            if (second_half) begin
+                lane <= lane == ROW_W'(LANES-1) ? '0 : lane + 1'b1;
+                if (lane == ROW_W'(LANES-1)) running <= 0;
+            end
         end
+        if (sat_valid && !sat.col[0])
+            for (int m = 0; m < LANES; ++m) even[m] <= sat.data[m][7:0];
     end
 
+    // Operand codes, position and scale index of the lane.
+    logic signed [7:0] a_1, b_1, a_11, b_11;
+    logic [TOKEN_W-1:0] first_token, position_2;
+    logic [ROW_W-1:0] token_offset_1;
+    logic [SCALE_W-1:0] first_scale, scale_2, scale_17;
+    logic [$clog2(ARR_GROUPS)-1:0] group_1;
+    logic [COL_W-2:0] pair_index;
+    always_ff @(posedge clk) begin
+        if (start[0]) begin
+            a_1 <= $signed(even[lane]);
+            b_1 <= $signed(sat.data[lane][7:0]);
+            token_offset_1 <= sat.tag.split ? lane % ROW_W'(ARR_GROUP_ROWS) : lane;
+            group_1 <= sat.tag.split ? $bits(group_1)'(lane / ROW_W'(ARR_GROUP_ROWS)) : '0;
+        end
+        first_token <= TOKEN_W'(mem.start_prev) + sat.tag.token;
+        first_scale <= (sat.tag.op == OP_Q ? SCALE_W'(MAX_HEADS) : SCALE_W'(2*MAX_HEADS)) +
+            (sat.tag.split ? SCALE_W'(sat.tag.index[ROW_W-1:0]) * SCALE_W'(ARR_GROUPS) :
+                             SCALE_W'(sat.tag.index[ROW_W-1:0]));
+        if (start[1]) begin
+            position_2 <= first_token + TOKEN_W'(token_offset_1);
+            scale_2 <= first_scale + SCALE_W'(group_1);
+        end
+        if (odd_valid) pair_index <= sat.col[COL_W-1:1];
+    end
+    tinyllm_delay #(.WIDTH(16), .LAT(10)) code_delay (
+        .clk, .in_data({a_1,b_1}), .out_data({a_11,b_11})
+    );
+    tinyllm_delay #(.WIDTH(SCALE_W), .LAT(15)) scale_delay (
+        .clk, .in_data(scale_2), .out_data(scale_17)
+    );
+
+    // Phase = omega * position. A quarter turn added to the two top bits gives the cosine.
+    logic [25:0] omega_3;
+    logic [TOKEN_W-1:0] position_3;
+    (* use_dsp = "yes" *) logic [27:0] phase_mul, phase_5;
+    logic [27:0] turned;
+    logic [7:0] tau_code;
+    logic [1:0][8:0] tau_addr;
+    logic [17:0] fraction_6, fraction_8;
+    logic negative_6, negative_10;
+    logic [1:0] correction_9;
+    assign turned = start[5] ? {phase_5[27] ^ phase_5[26],!phase_5[26],phase_5[25:0]} : phase_5;
+    assign tau_code = turned[26] ? ~turned[25:18] : turned[25:18];
+    always_ff @(posedge clk) begin
+        omega_3 <= mem.omega_q_data;
+        position_3 <= position_2;
+        phase_mul <= 28'(omega_3 * position_3);
+        phase_5 <= phase_mul;
+        // The table runs backwards in odd quadrants.
+        tau_addr[0] <= 9'(tau_code) + 9'(turned[26]);
+        tau_addr[1] <= 9'(tau_code) + 9'(!turned[26]);
+        fraction_6 <= turned[17:0];
+        negative_6 <= turned[27];
+    end
+    tinyllm_delay #(.WIDTH(18), .LAT(2)) fraction_delay (
+        .clk, .in_data(fraction_6), .out_data(fraction_8)
+    );
+    tinyllm_delay #(.WIDTH(1), .LAT(4)) sign_delay (
+        .clk, .in_data(negative_6), .out_data(negative_10)
+    );
+    // Correction bits return at cycle 3 and hold for the two halves.
+    tinyllm_delay #(.WIDTH(2), .LAT(6)) correction_delay (
+        .clk, .in_data(mem.correction_q_data), .out_data(correction_9)
+    );
     always_comb begin
         req = '0;
-        req.omega_rd_valid = even_valid;
-        req.omega_rd_addr = sat.col[5:1];
-        req.correction_rd_valid = launch;
-        req.correction_rd_addr = {position,pair_item.col[5:1]};
-        req.tau_rd_en = {2{phase_valid || sine}};
-        req.tau_rd_addr[0] = phase[26] ? 9'd256 - tau_index : tau_index;
-        req.tau_rd_addr[1] = phase[26] ? 9'd255 - tau_index : tau_index + 1'b1;
+        // The word of the current pair stays valid until its last lane has used it.
+        req.omega_rd_valid = odd_1;
+        req.omega_rd_addr = 5'(pair_index);
+        req.correction_rd_valid = start[2];
+        req.correction_rd_addr = {position_2,5'(pair_index)};
+        req.tau_rd_en = {2{start[6] || start[7]}};
+        req.tau_rd_addr = tau_addr;
     end
 
-    // N1 alternates the phase product and P0. The odd P0 delay and even
-    // spacing of the launches make the two uses mutually exclusive.
-    assign ab_sum = 9'(rotation.a) + 9'(rotation.b);
-    assign n1_left = rotate_first ? 27'(cosine) :
-        $signed({1'b0,(odd_valid ? (mem.omega_q_valid ? mem.omega_q_data : omega_hold) : pair_omega)});
-    assign n1_right = rotate_first ? 18'(ab_sum) : $signed({9'b0,position});
-    always_ff @(posedge clk)
-        if (launch || rotate_first) n1_product <= n1_left * n1_right;
+    // Interpolation, floor, and the low bit set by the correction table.
+    logic signed [10:0] difference_8;
+    logic [16:0] tau_8;
+    logic signed [29:0] interpolation;
+    logic [16:0] tau_9;
+    (* use_dsp = "yes" *) logic signed [36:0] z_10;
+    logic beta_10, low_zero, floor_low, carry;
+    logic [14:0] high_part;
+    logic signed [15:0] cs, cosine, cosine_13, sine_13;
+    always_ff @(posedge clk) begin
+        difference_8 <= 11'(mem.tau_q_data[1] - mem.tau_q_data[0]);
+        tau_8 <= mem.tau_q_data[0];
+        interpolation <= $signed({1'b0,fraction_8}) * difference_8;
+        tau_9 <= tau_8;
+        z_10 <= 37'(interpolation) + $signed({2'b0,tau_9,18'b0});
+        beta_10 <= start[9] ? correction_9[0] : correction_9[1];
+        cs <= {high_part + 15'(carry),beta_10};
+        if (start[11]) cosine <= cs;
+        if (start[12]) {cosine_13,sine_13} <= {cosine,cs};
+    end
+    // floor(-z) is ~floor(z) unless z is an integer. Adding 1 where the low bit differs
+    // from beta then reduces to one carry into bit 1.
+    assign low_zero = negative_10 && z_10[19:0] == 0;
+    assign {high_part,floor_low} = z_10[35:20] ^ {16{negative_10}};
+    assign carry = low_zero ? floor_low || !beta_10 : floor_low && !beta_10;
 
-    tinyllm_pipe #(.WIDTH(1), .LAT(1)) phase_tag (
-        .clk, .rst_n, .kill(clear), .in_valid(launch), .in_data(1'b0),
-        .out_valid(phase_valid), .out_data()
-    );
-    assign raw_phase = n1_product[27:0];
+    // Rotation with three products: P0 = c (a + b), x = P0 - b (c + s), y = P0 + a (s - c).
+    // P0 carries the rounding term of the division by 32767.
+    logic signed [8:0] ab_12;
+    logic signed [15:0] cos_12;
+    logic signed [24:0] p0_mul;
+    (* use_dsp = "yes" *) logic signed [24:0] p0_14;
+    logic signed [24:0] p0_15;
+    logic signed [7:0] a_12, b_12, a_13, b_13, factor_14;
+    logic signed [16:0] cs_14;
+    logic signed [24:0] rotate_mul;
+    (* use_dsp = "yes" *) logic signed [24:0] numerator;
     always_ff @(posedge clk) begin
-        if (!rst_n || clear) sine <= 0;
-        else begin
-            sine <= phase_valid;
-            if (phase_valid) begin
-                sine_phase <= raw_phase;
-                sine_beta <= mem.correction_q_data[1];
-            end
-        end
+        cos_12 <= cs;
+        ab_12 <= 9'(a_11) + 9'(b_11);
+        p0_mul <= cos_12 * ab_12;
+        p0_14 <= p0_mul + 25'sd16383;
+        if (start[14]) p0_15 <= p0_14;
+        {a_12,b_12} <= {a_11,b_11};
+        if (start[12]) {a_13,b_13} <= {a_12,b_12};
+        factor_14 <= start[13] ? b_13 : a_13;
+        cs_14 <= start[13] ? 17'(sine_13) + 17'(cosine_13) : 17'(sine_13) - 17'(cosine_13);
+        rotate_mul <= factor_14 * cs_14;
+        numerator <= start[15] ? p0_15 - rotate_mul : p0_15 + rotate_mul;
     end
-    // The cosine offset advances only the two quadrant bits, modulo four.
-    assign phase = sine ? sine_phase :
-        {raw_phase[27] ^ raw_phase[26],~raw_phase[26],raw_phase[25:0]};
-    assign beta = sine ? sine_beta : mem.correction_q_data[0];
-    assign tau_index = {1'b0,phase[25:18]};
-    tinyllm_pipe #(.WIDTH($bits(phase_tag_t)), .LAT(1)) tau_read (
-        .clk, .rst_n, .kill(clear), .in_valid(phase_valid || sine),
-        .in_data({phase[17:0],phase[27],sine,beta}), .out_valid(tau_valid), .out_data(tau_tag)
-    );
-    // N2 interpolates the two phases on consecutive edges.
-    assign tau_difference = 11'(mem.tau_q_data[1] - mem.tau_q_data[0]);
-    tinyllm_pipe #(.WIDTH($bits(phase_tag_t)+46), .LAT(1)) interpolate (
-        .clk, .rst_n, .kill(clear), .in_valid(tau_valid),
-        .in_data({tau_tag,mem.tau_q_data[0],29'($signed({1'b0,tau_tag.fraction}) * tau_difference)}),
-        .out_valid(interpolation_valid), .out_data({interp_tag,tau_first,interpolation})
-    );
-    assign z = $signed({1'b0,tau_first,18'b0}) + 36'(interpolation);
-    assign signed_z = interp_tag.negative ? -z : z;
-    assign floor_value = 16'(signed_z >>> 20);
-    assign correction = floor_value[0] ^ interp_tag.beta;
-    tinyllm_pipe #(.WIDTH($bits(phase_tag_t)+16), .LAT(1)) fix_low_bit (
-        .clk, .rst_n, .kill(clear), .in_valid(interpolation_valid),
-        .in_data({interp_tag,floor_value + 16'(correction)}),
-        .out_valid(cs_valid), .out_data({current_cs,cs})
-    );
-    tinyllm_pipe #(.WIDTH($bits(lane_t)), .LAT(P0_DELAY)) rotation_inputs (
-        .clk, .rst_n, .kill(clear), .in_valid(launch),
-        .in_data({lane,(odd_valid ? a : pair_even[lane][7:0]),b,launched.mul,launched.shift}),
-        .out_valid(rotate_first), .out_data(rotation)
-    );
-    assign rotation_lane = rotate_first ? rotation.lane : rescale_lane;
-    assign cs_sum = 17'(cosine) + 17'(cs);
-    assign cs_difference = 17'(sine_hold) - 17'(cosine);
+
+    // n = 32768 h + l = 32767 h + (h + l), so the quotient is h with one correction.
+    (* use_dsp = "no" *) logic signed [16:0] folded;
+    logic signed [9:0] high_17, rotated, rotated_19;
+    logic [16:0] mul_18, mul_19;
+    scale_t scale_18;
+    (* ram_style = "distributed" *) logic [$bits(scale_t)-1:0] scales [2**SCALE_W];
+    logic signed [26:0] code_mul;
+    (* use_dsp = "yes" *) logic signed [26:0] scaled;
+    logic signed [10:0] rounded;
+    logic [7:0] code;
     always_ff @(posedge clk) begin
-        if (cs_valid && !current_cs.sine) cosine <= cs;
-        if (!rst_n || clear) rotate_second <= 0;
-        else begin
-            rotate_second <= rotate_first;
-            if (rotate_first) begin
-                sine_hold <= cs;
-                a_hold <= rotation.a;
-                rescale_lane <= rotation.lane;
-                mul_hold <= rotation.mul;
-                shift_hold <= rotation.shift;
-            end
-            if (product_valid && !product_second) p0_hold <= n1_product[23:0];
-        end
+        if (scale_wr_valid)
+            scales[scale_wr_index[SCALE_W-1:0]] <=
+                {$signed(scale_wr_data[31:25]) < 7'sd16,scale_wr_data[15:0]};
+        folded <= 17'(numerator >>> 15) + $signed({2'b0,numerator[14:0]});
+        high_17 <= 10'(numerator >>> 15);
+        rotated <= high_17 + 10'(folded >= 17'sd32767) - 10'(folded < 0);
+        scale_18 <= scales[scale_17];
+        rotated_19 <= rotated;
+        mul_19 <= scale_18.doubled ? {scale_18.mul,1'b0} : {1'b0,scale_18.mul};
+        code_mul <= rotated_19 * $signed({1'b0,mul_19});
+        scaled <= code_mul + 27'sd32768;
     end
-    // N3 supplies P1 and P2 on successive cycles.
-    assign n3_left = rotate_first ? rotation.b : a_hold;
-    assign n3_right = rotate_first ? cs_sum : cs_difference;
-    tinyllm_pipe #(.WIDTH(46), .LAT(1)) rotation_product (
-        .clk, .rst_n, .kill(clear), .in_valid(rotate_first || rotate_second),
-        .in_data({rotate_second,rotation_lane,(rotate_first ? rotation.mul : mul_hold),
-                  (rotate_first ? rotation.shift : shift_hold),
-                  24'(n3_left * n3_right)}),
-        .out_valid(product_valid), .out_data({product_second,product_lane,product_mul,product_shift,n3_product})
-    );
-    assign numerator = product_second ? 25'(p0_hold) + 25'(n3_product) :
-                       25'($signed(n1_product[23:0])) - 25'(n3_product);
-    assign magnitude = 23'(numerator < 0 ? -numerator : numerator);
-    assign folded = {1'b0,magnitude[14:0]} + 16'(magnitude[22:15]);
-    assign quotient = 10'({1'b0,magnitude[22:15]}) + 10'(folded >= 16384);
-    assign rounded = numerator < 0 ? -quotient : quotient;
-    // N4 changes scale for the two coordinates.
-    tinyllm_requant_datapath #(.Q_W(10), .S_MIN(15), .S_MAX(16)) rescale (
-        .clk, .rst_n, .kill(clear), .in_valid(product_valid), .q(rounded),
-        .mul(product_mul), .shift_offset(product_shift), .out_valid(scaled_valid), .out_data(scaled)
-    );
-    tinyllm_sat #(.IN_W(26), .OUT_W(8)) clip (
-        .clk, .rst_n, .kill(clear), .in_valid(scaled_valid), .in_data(scaled),
-        .out_valid(code_valid), .out_data(code)
-    );
-    tinyllm_pipe #(.WIDTH(5), .LAT(2)) result_lane (
-        .clk, .rst_n, .kill(clear), .in_valid(product_valid), .in_data({product_second,product_lane}),
-        .out_valid(), .out_data({output_second,code_lane})
-    );
-    always_ff @(posedge clk)
-        if (code_valid) begin
-            if (output_second) pair_result[code_lane][15:8] <= code;
-            else pair_result[code_lane][7:0] <= code;
-        end
-    tinyllm_pipe #(.WIDTH($bits(pp_item_t)), .LAT(ROPE_LAT)) result_coordinates (
-        .clk, .rst_n, .kill(clear), .in_valid(odd_valid), .in_data(sat),
-        .out_valid(result_valid), .out_data(out_meta)
-    );
-    assign result = '{out_meta.tag,out_meta.mask,out_meta.col,pair_result};
+    always_comb begin
+        rounded = 11'(scaled >>> 16);
+        if (scaled[15:0] == 0) rounded[0] = 0;
+        code = rounded[10:7] == {4{rounded[10]}} ? rounded[7:0] : {rounded[10],{7{!rounded[10]}}};
+    end
+    logic [ROW_W-1:0] out_lane;
+    always_ff @(posedge clk) begin
+        if (!rst_n || clear) out_lane <= '0;
+        else if (start[LANE_LAT]) out_lane <= out_lane == ROW_W'(LANES-1) ? '0 : out_lane + 1'b1;
+        for (int m = 0; m < LANES; ++m)
+            if (out_lane == ROW_W'(m)) begin
+                if (start[LANE_LAT-1]) result[m][7:0] <= code;
+                if (start[LANE_LAT]) result[m][15:8] <= code;
+            end
+        result_valid <= rst_n && !clear && start[LANE_LAT] && out_lane == ROW_W'(LANES-1);
+    end
 endmodule
