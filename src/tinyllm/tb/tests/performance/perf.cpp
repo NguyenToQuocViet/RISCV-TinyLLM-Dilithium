@@ -19,9 +19,10 @@ int main() {
             p.perf_req=1;
             c.settle();
             c.rising();
+            p.perf_req=0;
+            c.rising();
             check(p.perf_valid && p.perf_data==value && p.perf_overflow==overflow,
                   "perf index "+std::to_string(index)+" got "+std::to_string(p.perf_data));
-            p.perf_req=0;
         };
         p.st_busy=1;
         p.cmd_state=1;
@@ -33,6 +34,7 @@ int main() {
         p.perf_req=0;
         p.rd_fire=1;
         c.rising();                        // DESC, read transfer
+        check(!p.perf_valid, "query while busy");
         p.cmd_state=2;
         p.rd_fire=0;
         p.rd_pending=0;
@@ -108,8 +110,11 @@ int main() {
         c.settle();
         check(p.perf_valid && p.perf_data==192,"old result at new command edge");
         c.rising();
-        check(!p.perf_valid,"same-edge query suppressed");
-        p.cmd_fire=0;
+        p.cmd_fire=p.perf_req=0;
+        for (int cycle=0; cycle<2; ++cycle) {
+            check(!p.perf_valid,"same-edge query suppressed");
+            c.rising();
+        }
         read(8,0);
 
         p.seed_counter=1;
@@ -123,6 +128,9 @@ int main() {
         p.rd_fire=0;
         p.st_busy=0;
         read(8,0xffffffff,true);
+        p.perf_req=1;
+        c.rising();
+        p.perf_req=0;
         p.rst_n=0;
         c.settle();
         check(!p.perf_valid,"reset suppresses pending perf response");
