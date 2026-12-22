@@ -39,6 +39,27 @@ package tinyllm_pkg;
     localparam int SPAN_W = $clog2(MAX_TILES + 1);
     localparam int PAIR_W = $clog2(FFN_TILES + 1);
     localparam int KV_ADDR_W = LAYER_W + 1 + TOKEN_W;
+    localparam int PERF_W = $clog2(32 + 16*MAX_LAYERS);
+
+    // DDR image layout of format version 1, sized for the capacities above.
+    // Words are 32 bits. Every item starts on a page and fills whole pages.
+    function automatic int align(input int size, unit);
+        return (size + unit - 1) / unit * unit;
+    endfunction
+    localparam int PAGE_BYTES = 4096;
+    localparam int PAGE_WORDS = PAGE_BYTES / 4;
+    localparam int EMB_BYTES = align(MAX_HIDDEN + 4, 64);
+    localparam int COEF_WORDS = align(6*MAX_HIDDEN + 2*MAX_KV_HEADS*HEAD_DIM + 3*MAX_FFN + 64
+        + align(2*MAX_HEADS + MAX_KV_HEADS, 64) + align(32*MAX_HEADS, 64), PAGE_WORDS);
+    localparam int SILU_WORDS = 2048;
+    localparam int GLOBAL_GAMMA = 1664;
+    localparam int GLOBAL_SCALARS = GLOBAL_GAMMA + align(MAX_HIDDEN, 64);
+    localparam int GLOBAL_WORDS = align(GLOBAL_SCALARS + 2, PAGE_WORDS);
+    localparam int COEF_PAGES = (COEF_WORDS + SILU_WORDS) / PAGE_WORDS;
+    localparam int LM_COEF_PAGES = MAX_VOCAB / PAGE_WORDS;
+    localparam int HEAD_PAGES = MAX_VOCAB / 64 * (MAX_HIDDEN / 64);
+    // Byte offset inside the largest DMA target.
+    localparam int DMA_OFFSET_W = $clog2(4*MAX_VOCAB > PREFETCH_BYTES ? 4*MAX_VOCAB : PREFETCH_BYTES);
 
     typedef logic signed [7:0] s8_t;
     typedef logic signed [11:0] s12_t;
