@@ -170,15 +170,15 @@ dạng; các cặp này là phép đồng nhất và lõi không dùng.
 - Khi $s \ge 1$, độ rộng kết quả theo quy tắc ở mục 2.3.1, với $W$ là độ rộng
   của tích.
 
-**DR-02-14** Mỗi instance requant có hai tham số lúc tổng hợp `S_MIN`
-và `S_MAX`, là khoảng $s$ mà instance đó nhận. Khoảng này phải chứa khoảng $s$ của mọi hệ số mà instance đó dùng
-trong bộ hệ số.
+**DR-02-14** Mỗi instance requant chỉ nhận $s$ trong một khoảng
+[`S_MIN`, `S_MAX`] cố định lúc tổng hợp. Khoảng này phải chứa khoảng $s$ của mọi
+hệ số mà instance đó dùng trong bộ hệ số.
 
 **DR-02-15** **Mã hóa số dịch.** Trong DDR, $s$ là số bù hai 7 bit. Với instance có số dịch thay
-đổi, khối dùng hệ số không đưa $s$ mà đưa độ lệch $s'=s-$ `S_MIN` vào
-instance requant; $s'$ là số unsigned rộng $\lceil\log_2($`S_MAX` $-$ `S_MIN` $+1)\rceil$ bit. Nếu hai cận
-bằng nhau, instance đó không có cổng số dịch. Trước khi dịch, instance requant phải khôi
-phục $s$ có dấu và xét dấu của nó.
+đổi, khối dùng hệ số chặn $s$ vào [`S_MIN`, `S_MAX`] rồi đổi sang dạng mà đường
+tính cần: độ lệch $s'=s-$ `S_MIN` (số unsigned), hoặc một lũy thừa của 2 nhân
+sẵn vào $M$. Kết quả phải bằng phép requant với $s$ có dấu ban đầu. Nếu hai cận
+bằng nhau, instance đó không có cổng số dịch.
 
 RTL được phép nối dây cố định cho phần dịch không đổi, miễn là bảo toàn mọi bit
 cần cho RNE, kể cả bit nhớ của phép cộng. Ví dụ, khi dịch phải hai bit, 5 và 7
@@ -197,8 +197,8 @@ Ví dụ dịch trái, $\mathrm{requant}(100; 40000, -4) = 64.000.000$.
 
 ### 2.3.4. Hiện thực các phép tính cơ bản
 
-$\mathrm{rshift\_RNE}$, $\mathrm{sat}$ và requant là các module con dạng pipeline
-có độ trễ cố định, không dùng handshake.
+$\mathrm{rshift\_RNE}$, $\mathrm{sat}$ và requant được hiện thực thành các tầng
+pipeline trong khối dùng chúng, có độ trễ cố định, không dùng handshake.
 
 - **DR-02-17** Pipeline không có `ready` và không dừng. Mỗi chu kỳ, module nhận được một bộ
   toán hạng mới và xuất được một kết quả. Trong pipeline có tối đa `LAT` bộ toán
@@ -342,10 +342,9 @@ như sau.
 | Chia RNE cho 32.767 | Khối RoPE | 1 | — | — | Một kết quả mỗi chu kỳ |
 | Requant sau RoPE | Khối RoPE | 1 | 15 | 16 | Một kết quả mỗi chu kỳ |
 | Bão hòa về S8 sau RoPE | Khối RoPE | 1 | — | — | Một kết quả mỗi chu kỳ |
-| Chia tạo $R$ | Bộ chia | 1 | — | — | Một $S$ mỗi chu kỳ |
-| Đổi scale nhánh trái residual | Khối residual | 9 | 1 | 15 | Một kết quả mỗi chu kỳ |
-| Đổi scale nhánh phải residual | Khối residual | 9 | 6 | 18 | Một kết quả mỗi chu kỳ |
-| $\mathrm{rshift\_RNE}$ 8 bit, bão hòa S16 | Khối residual | 9 | 8 | 8 | Một kết quả mỗi chu kỳ |
+| Chia tạo $R$ | Bộ chia | 3 | — | — | Một $S$ mỗi 18 chu kỳ |
+| Đổi scale hai nhánh residual | Khối residual | 3 | 1 (trái), 6 (phải) | 15 (trái), 18 (phải) | Một mã mỗi chu kỳ, hai nhánh dùng lần lượt |
+| $\mathrm{rshift\_RNE}$ 8 bit, bão hòa S16 | Khối residual | 3 | 8 | 8 | Một kết quả mỗi chu kỳ |
 | Đổi tổng bình phương | Khối RMSNorm | 1 | $-6$ | 19 | Một token mỗi chu kỳ |
 | Tạo $w$ | Khối RMSNorm | 1 | 6 | 52 | Một token mỗi chu kỳ |
 | Nội suy R192 | Khối RMSNorm | 1 | 10 | 10 | Một token mỗi chu kỳ |

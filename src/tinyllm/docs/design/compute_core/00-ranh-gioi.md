@@ -288,9 +288,10 @@ bảo đảm các quy tắc sau.
 
 : Mã phản hồi bộ nhớ.
 
-**DR-00-36** Khi nhận một mã khác `00`, lõi ngừng phát yêu cầu mới. Lõi vẫn nhận hết dữ liệu
-và phản hồi của các yêu cầu đã phát, rồi mới chuyển sang trạng thái lỗi. Bước
-này gọi là **bước hoàn tất giao dịch**.
+**DR-00-36** Khi nhận một mã khác `00`, lõi ngừng chọn yêu cầu mới từ chu kỳ sau; yêu cầu
+được chọn ngay tại cạnh nhận mã lỗi vẫn được phát và hoàn tất. Lõi vẫn nhận hết
+dữ liệu và phản hồi của các yêu cầu đã phát, rồi mới chuyển sang trạng thái lỗi.
+Bước này gọi là **bước hoàn tất giao dịch**.
 
 ### 0.2.5. Cổng trạng thái
 

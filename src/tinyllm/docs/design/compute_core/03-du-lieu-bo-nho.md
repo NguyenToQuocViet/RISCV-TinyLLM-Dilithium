@@ -255,7 +255,7 @@ Các bộ nhớ trên chip được dựng từ hai loại khối nhớ của FP
 | Trọng số | W của Linear và LM head | Bộ cấp trọng số | DMA |
 | Activation | Residual, đầu vào Linear, Q, context, mã SiLU và tích FFN | Bộ cấp activation, khối RMSNorm; khối residual và khối FFN qua cổng B | Hậu xử lý, khối RMSNorm, khối ghi embedding |
 | KV cache | K, V của mọi vị trí đã tính | Bộ cấp trọng số | Bộ gom KV |
-| Bộ gom KV | Một tile K hoặc V mỗi KV head, đệm đôi | Đường ghi KV | Hậu xử lý |
+| Bộ gom KV | Một entry K hoặc V đang ghi; 16 chiều V của mỗi hàng đang gom | Đường ghi KV | Hậu xử lý |
 | Hệ số layer | Layer đang chạy và layer kế | Hậu xử lý | DMA |
 | Hệ số LM head | Các vòng LM head sắp drain | Hậu xử lý | DMA |
 | Hệ số toàn cục | Bảng dùng chung cho mọi layer: ba bảng RoPE, bảng R192, gamma và hệ số của RMSNorm cuối | Khối dùng bảng | DMA |
@@ -281,7 +281,11 @@ cùng một chu kỳ, bộ đệm phải nhận được một word từ DMA tro
 Một làn gồm 15 BRAM36 dạng TDP $1.024\times36$; 15 khối này dùng chung một địa
 chỉ đọc 10 bit và một địa chỉ ghi 10 bit. Word 512 bit được thêm 28 bit 0 ở phía cao rồi chia
 cho 15 khối; khối $i$ giữ bit $36i$ tới $36i+35$. Khi đang ghi, hai cổng không
-được truy cập cùng một địa chỉ. Mỗi làn chứa 1.024 word; cả bộ đệm có dung lượng
+được truy cập cùng một địa chỉ. Word từ DMA vào BRAM muộn hơn một chu kỳ, còn
+địa chỉ đọc tới BRAM muộn hơn `W_LAT` − 2 chu kỳ, nên một ô không được ghi lại
+trong `W_LAT` − 2 chu kỳ sau lệnh đọc cuối của nó. Cách giải phóng chỗ theo trang
+4 KiB (chế độ tách) hoặc theo tile (chế độ chung) giữ khoảng cách này ít nhất 64
+chu kỳ. Mỗi làn chứa 1.024 word; cả bộ đệm có dung lượng
 192 KiB và dùng 45 BRAM36 ở cấu hình mặc định.
 
 ![Ba làn của bộ đệm trọng số: độc lập ở chế độ tách, nối thành vòng ở chế độ chung.](figures/build/mem_prefetch_lanes.svg)
@@ -364,8 +368,9 @@ Ví dụ: tensor residual có $K = 576$, $A_0 = 0$. Phần tử $t = 20$, $k = 1
 ![Khung viền đậm chỉ 9 token cùng kênh. Ô nền xám chỉ token 4, chiều 2 của ba head đầu ở bank 6, 0, 3.](figures/build/mem_act_bank.svg)
 
 **DR-03-30** **Cổng A (đọc).** Sau khi đọc, bộ xoay đưa dữ liệu của bank $(m+\rho)\bmod9$ về
-làn $m$. Riêng QK còn một bước đổi thứ tự head sau bộ xoay. Chỉ các làn có trong
-mask của yêu cầu đọc mới được bật.
+làn $m$. Bộ xoay gồm hai tầng, xoay theo bội của 3 rồi xoay 0–2; với QK, tầng
+cuối gộp cả phép đổi thứ tự head. Chỉ các làn có trong mask của yêu cầu đọc mới
+được bật.
 
 - **Linear, LM head và RMSNorm** đọc cùng địa chỉ $a(t_b,k)$ ở các bank, với
   $\rho=(t_b+c+F(j))\bmod9$. Token mốc $t_b$ được chọn như sau.
@@ -382,6 +387,11 @@ mask của yêu cầu đọc mới được bật.
 **DR-03-31** **Cổng B (ghi và đọc lại).** Mỗi giao dịch truy cập tối đa chín phần tử $(t,k)$
 của cùng một chiều. Mạch định tuyến đưa từng làn tới bank $b(t,k)$ và trả dữ
 liệu đọc về theo thứ tự làn ban đầu. Ghi và đọc lại dùng cùng một ánh xạ.
+Một giao dịch phải thuộc một trong ba kiểu: hàng (chín token liền nhau, một
+kênh), nhóm (Linear tách, ba token liền nhau ở ba nhóm) hoặc head (một token,
+chín head). Cả chín làn đều mang tọa độ đúng kiểu, kể cả làn bị mask, vì bộ đệm
+suy ra kiểu từ chúng và lấy token, kênh gốc từ làn 0. Các làn được bật phải có
+cùng $\lfloor t/9\rfloor$.
 
 - Trong mọi kiểu truy cập, các làn luôn rơi vào các bank khác nhau, nên mỗi bank
   có tối đa một truy cập, kể cả khi chỉ bật một phần các làn:
@@ -460,7 +470,9 @@ $b = \lfloor p/64 \rfloor$ là 64 vị trí liền nhau.
   và byte trong word là $p[5{:}0]$.
 - **DR-03-37** **Vật lý:** mỗi bank gồm 8 URAM288 cạnh nhau (URAM $i$ giữ byte $8i \ldots
   8i + 7$) × 8 URAM288 theo chiều sâu (32.768 word), tức 64 URAM. Cả KV cache dùng
-  192 URAM.
+  192 URAM. Các URAM288 theo chiều sâu, ở KV cache cũng như ở bộ đệm activation,
+  nối bằng đường cascade riêng; mỗi cột bật `OREG` và hai tầng thanh ghi cascade,
+  nên đọc mất `URAM_LAT` = 4 chu kỳ.
 
 ![Layout của một bank KV. Một word K chứa cùng một chiều của 64 key liền nhau; một word V chứa 64 chiều của một key.](figures/build/mem_kv_layout.svg)
 
@@ -469,55 +481,54 @@ $2.048 + 64 + 5 = 2.117$, byte 6. Phần tử V nằm ở bank 1, địa chỉ
 $2.048 + 512 + 70 = 2.630$, byte 5.
 
 **DR-03-38** **Đọc.** Ở chu kỳ $d$ của khối key $b$, QK đọc word K $(\ell, b, d)$; ở chu kỳ $l$,
-PV đọc word V $(\ell, l)$. Ba bank đọc song song qua cổng A, với độ trễ đọc cố
-định.
+PV đọc word V $(\ell, l)$. Địa chỉ đi qua cổng A của bank 0, 1 rồi 2, mỗi bank
+chậm hơn bank trước một chu kỳ; bank $g$ trả word sau `KV_LAT` $+ g$ chu kỳ kể
+từ lệnh đọc, đúng thứ tự mà các nhóm hàng của mảng dùng.
 
 **DR-03-39** **Ghi.** Khối hậu xử lý đưa K (sau requant, RoPE và quantize KV8) và V (sau
-requant vào V cache) tới bộ gom KV theo từng entry ra. Mỗi entry ra của V là một
-chiều $c$ của các token trong tile; mỗi entry ra của K là hai chiều liền nhau. Ở
-chế độ chung, tile $j$ của Linear K hoặc V là KV head $j$ và hàng $m$ là token
-$9i + m$. Ở chế độ tách, hàng $m = 3g + r$ là head $g$, token $r$.
+requant vào V cache) tới bộ gom KV theo từng entry. Mỗi entry mang một chiều của
+các token trong tile, một byte mỗi hàng. Mỗi kết quả của RoPE gồm hai chiều liền
+nhau nên được đưa thành hai entry, chiều chẵn trước. Các chiều của một tile V tới
+theo thứ tự 0…63. Ở chế độ chung, tile $j$ của Linear K hoặc V là KV head $j$ và
+hàng $m$ là token $9i + m$. Ở chế độ tách, hàng $m = 3g + r$ là head $g$, token
+$r$.
 
-**DR-03-40** Mỗi bank KV có một bộ gom gồm hai nửa. Mỗi nửa chứa $9\times64$ byte dữ liệu
-cùng mask token, vị trí đầu, layer và loại K/V. Một nửa lần lượt đi qua các
-trạng thái sau.
+**DR-03-40** Bộ gom KV có một thanh ghi nhận entry, sau đó chia hai đường.
 
-1. `EMPTY`: nửa đang trống. Khi nhận entry đầu của một tile, nửa chuyển sang
-   `FILL` và được dành riêng cho tile đó. Nếu cả hai nửa đều trống, bộ gom chọn
-   nửa 0.
-2. `FILL`: nửa nhận các cột của tile. Khi nhận xong cột 63, nửa chuyển sang
-   `FULL`.
-3. `FULL`: nửa chờ ghi vào KV cache. Khi cổng ghi của bank rảnh, bộ gom chọn nửa
-   `FULL` cũ nhất và chuyển sang `DRAIN`, sớm nhất ở cạnh ngay sau khi nửa đầy.
-4. `DRAIN`: bộ gom ghi trọn tile vào KV cache, không xen dữ liệu của nửa kia.
-   Sau lần ghi cuối, nửa trở lại `EMPTY` từ chu kỳ kế tiếp.
+- **K** được ghi thẳng, vì một entry đã đúng thứ tự byte của word K: bộ gom xoay
+  hàng $m$ về byte của vị trí $p$ trong word và chỉ bật các byte của hàng hợp lệ.
+- **V** phải chuyển vị: mỗi hàng gom 16 chiều liền nhau. Hàng $r$ được làm trễ
+  $r$ chu kỳ nên chín hàng đủ dữ liệu lần lượt, mỗi chu kỳ một hàng, và được ghi
+  theo đúng thứ tự đó.
 
-Các quy tắc còn lại của bộ gom và đường ghi như sau.
+Các quy tắc còn lại của đường ghi như sau.
 
-- **DR-03-41** Ở chế độ tách, một entry mang dữ liệu cho nhiều bank và chỉ được nhận khi mọi
-  bank liên quan đều nhận được.
-- **DR-03-42** Khi có `kill`, cả hai nửa bị hủy.
-- **DR-03-43** **Ghi một tile K:** với mỗi $d = 0 \ldots 63$, bộ gom lần lượt xét các khối
-  key $b$ chứa vị trí của token hợp lệ, theo $b$ tăng dần. Với mỗi $b$, bộ gom
-  ghi word K $(\ell, b, d)$, đặt giá trị của token ở vị trí $p$ vào byte
-  $p \bmod 64$ và chỉ bật cho phép ghi ở các byte đó.
-- **DR-03-44** **Ghi một tile V:** với mỗi token hợp lệ theo thứ tự tăng dần: ghi nguyên word V
-  $(\ell, p)$.
+- **DR-03-41** Ở chế độ tách, một entry K ghi mọi bank liên quan trong cùng một
+  chu kỳ, chung địa chỉ và mask byte. Với V, ba hàng của head $g$ ghi vào bank
+  $g$, lần lượt từng hàng như ở chế độ chung.
+- **DR-03-42** Khi có `kill`, mọi bit valid của đường ghi bị xóa; không có lần ghi
+  nào tại cạnh `kill` hoặc sau đó.
+- **DR-03-43** **Ghi một entry K:** bộ gom ghi word K $(\ell, b, d)$, đặt giá trị
+  của token ở vị trí $p$ vào byte $p \bmod 64$. Nếu các token của entry nằm ở hai
+  khối key, bộ gom ghi hai lần liên tiếp, khối nhỏ trước.
+- **DR-03-44** **Ghi V:** mỗi 16 chiều liền nhau của một token được ghi một lần,
+  vào 16 byte thẳng hàng của word V $(\ell, p)$; mỗi token cần bốn lần ghi.
 - Mỗi bank ghi tối đa một word mỗi chu kỳ qua cổng B. Hàng có `drn_mask = 0` không được
   ghi.
 
-Một tile K cần 64 lần ghi nếu nằm trong một khối key (kể cả khi decode), hoặc
-128 lần nếu trải qua hai khối. Một tile V cần một lần ghi cho mỗi token. Khi
-không còn nửa trống để nhận tile mới, bộ gom đặt `ready` về 0. Trong lúc FIFO ra
-của khối hậu xử lý phải chờ, đường ghi URAM vẫn chạy độc lập. Thiết kế không được
-giả định một khoảng cách tối thiểu giữa hai tile ở đầu vào bộ gom.
+Một tile K cần 64 lần ghi mỗi bank nếu nằm trong một khối key (kể cả khi decode),
+hoặc 128 lần nếu trải qua hai khối. Một tile V cần bốn lần ghi cho mỗi token. Bộ
+gom đặt `ready` về 0 một chu kỳ khi một entry K phải ghi hai lần, và trong lúc một
+entry K phải chờ V ghi xong các hàng đã gom. Trong lúc FIFO ra của khối hậu xử lý
+phải chờ, đường ghi URAM vẫn chạy độc lập. Thiết kế không được giả định một
+khoảng cách tối thiểu giữa hai tile ở đầu vào bộ gom.
 
 Ví dụ, với $L_{prev} = 0$, khối token 7 gồm các vị trí $63 \ldots 71$. Với mỗi
 $d$, bộ gom ghi byte 63 của word K $(\ell, 0, d)$ và byte $0 \ldots 7$ của word
 $(\ell, 1, d)$.
 
-**DR-03-45** KV cache báo **ghi xong** khi các bộ gom đã nhận entry cuối của cả K và V trong
-layer, cả hai nửa của ba bộ gom đều trống và lần ghi cuối đã vào URAM. K và V
+**DR-03-45** KV cache báo **ghi xong** khi bộ gom đã nhận entry cuối của cả K và V trong
+layer, đường ghi đã rỗng và lần ghi cuối đã vào URAM. K và V
 của mọi token trong lượt phải ghi xong trước khi QK của layer đó bắt đầu. Vị trí
 chưa ghi không cần xóa, vì QK đưa 0 vào cột của key không hợp lệ và PV chỉ đọc
 vị trí nhỏ hơn $L$.
@@ -537,7 +548,8 @@ layer (36 KiB). 2.048 word cuối của khối nằm ở
 - Trong lúc layer $\ell$ chạy, DMA nạp hệ số layer $\ell + 1$ vào nửa kia.
   Cuối lượt, DMA prefetch hệ số layer 0 cho lượt sau.
 - Mỗi BRAM36 nhận một word hệ số mỗi chu kỳ từ bộ tách word của DMA, và chỉ ghi khi
-  nửa của nó đang được nạp.
+  nửa của nó đang được nạp. Đường ghi có một tầng thanh ghi sau phép chọn bank,
+  nên word vào RAM muộn hơn một chu kỳ.
 
 **DR-03-47** **Bank.** Bộ đệm hệ số layer chia thành 9 bank, mỗi bank đọc một word mỗi chu kỳ.
 Gọi $i$ là chỉ số của word trong khối hệ số layer và $j = \lfloor i/64 \rfloor$ là
@@ -558,10 +570,11 @@ với $b$ là bank và $a$ là địa chỉ trong bank.
 - 21 word của bảng hệ số theo head nằm ở đoạn 90 (bank 0); 288 word của bảng mũ nằm
   ở đoạn 91–95 (bank 1–5); 6 hệ số vô hướng của RMSNorm và residual nằm ở đoạn
   114 (bank 6).
-- Khối RMSNorm đọc trực tiếp gamma và hệ số đổi tổng bình phương từ bộ đệm này,
-  vào lúc đường drain không đọc bộ đệm.
+- Khối RMSNorm đọc từng word gamma và hệ số đổi tổng bình phương từ bộ đệm này,
+  qua bộ đọc hệ số của khối hậu xử lý, vào lúc đường drain không đọc bộ đệm.
 - 1.536 word hệ số tích FFN nằm ở đoạn 115–138. Khi drain up, mỗi entry cần cả hệ
-  số tích và hệ số của up; hai loại word hệ số này luôn nằm ở các bank khác nhau.
+  số tích và hệ số của up; hai loại word hệ số này được đọc ở hai chu kỳ liền
+  nhau, hệ số của up trước.
 
 Ví dụ: word 5.445 (context, head 4, chiều 5) của nửa 1 thuộc đoạn 85, nằm ở bank
 $85 \bmod 9 = 4$, địa chỉ $1.024 + 64 \cdot 9 + 5 = 1.605$.
@@ -596,7 +609,8 @@ bộ đệm hệ số.
 ## 3.3. Sinh địa chỉ
 
 **DR-03-50** Trong các công thức địa chỉ, mọi phép nhân đều nhân với hằng số. Vì vậy các bộ
-sinh địa chỉ dùng bộ đếm cộng dồn hoặc ghép bit, không cần bộ nhân.
+sinh địa chỉ dùng bộ đếm cộng dồn, ghép bit hoặc nhân hằng số bằng mạch cộng,
+không cần DSP.
 
 ### 3.3.1. Đọc và ghi DDR
 
@@ -648,12 +662,11 @@ các bảng ở mục 3.1.5 được ghi vào đích.
 
 ### 3.3.3. Bộ đệm activation
 
-- **DR-03-56** Bộ đếm $t$ rộng 9 bit, $k$ rộng 11 bit. Bộ điều khiển giữ riêng
-  $i = \lfloor t/9 \rfloor$ (6 bit) và $t \bmod 9$, và cộng dồn $i \cdot K$ khi
-  $i$ tăng.
-- Bộ sinh địa chỉ dùng một bộ đếm cho $c\bmod9$ theo kênh và nạp lại bộ đếm này
-  ở mỗi biên 64 kênh. Giá trị $F$ được tra theo $j\bmod9$ hoặc theo chỉ số head,
-  rồi cộng modulo 9 theo công thức bank ở mục 3.2.3.
+- **DR-03-56** Mỗi cổng có một bộ sinh địa chỉ nhận token đầu $t$ (9 bit) và kênh
+  đầu $k$ (11 bit) của giao dịch. Bộ này tính $i = \lfloor t/9 \rfloor$,
+  $t \bmod 9$ và $(c+F(j)) \bmod 9$, rồi nhân $i$ với hằng số $K$.
+- Giá trị $F$ được tra theo $j\bmod9$ hoặc theo chỉ số head, rồi cộng modulo 9
+  theo công thức bank ở mục 3.2.3.
 - Địa chỉ phần tử $a$ rộng $\lceil \log_2(S \cdot 4.096 \cdot D) \rceil$ bit, với
   $D$ là số URAM288 theo chiều sâu của mỗi bank.
 
@@ -698,7 +711,7 @@ $5.824 + n$ của bảng mũ nằm ở bank và địa chỉ theo mục 3.2.5. V
 | Bộ mã W cho embedding | Theo hàng | Một hàng liền | Công cụ đóng gói tạo bản theo hàng |
 | Đầu ra Linear sang Linear kế, Q sang QK, context sang O | Mỗi entry drain là một cột của 9 hàng | Theo kiểu đọc của phép sau | Không đổi thứ tự; cách chia bank lệch phục vụ được cả hai kiểu truy cập |
 | K | Mỗi entry ra của khối RoPE là hai chiều của các token | Mỗi word là một chiều của 64 key | Bộ gom KV, ghi theo byte |
-| V | Mỗi entry drain là một chiều của các token | Mỗi word là 64 chiều của một token | Bộ gom KV, ghi nguyên word |
+| V | Mỗi entry drain là một chiều của các token | Mỗi word là 64 chiều của một token | Bộ gom KV, gom 16 chiều rồi ghi 16 byte |
 | Cột của $W_O$ | Thứ tự kênh gốc | Thứ tự kênh gốc | Không đổi |
 | Mã SiLU sang phép nhân với up | Entry drain gate của tile $j$ | Entry drain up của tile $j$, cùng thứ tự | Không đổi; hai entry dùng cùng phần tử của vùng product |
 | Logits | Mỗi entry drain LM head mang 3 ID cách nhau 64 | ID tăng dần trong DDR | Bộ đệm logits gom một vòng 192 ID liền nhau |
@@ -716,7 +729,7 @@ $5.824 + n$ của bảng mũ nằm ở bank và địa chỉ theo mục 3.2.5. V
 | KV cache → bộ cấp trọng số | $3 \times 512$ bit | 192 byte mỗi chu kỳ trong QK, PV | Như prefill | Matmul engine |
 | Bộ đệm activation → bộ cấp activation | 9 phần tử | 9 phần tử mỗi chu kỳ | Linear đọc $T$ phần tử mỗi chu kỳ, QK đọc 9 | Matmul engine |
 | Khối hậu xử lý → bộ đệm activation | 9 phần tử | Tối đa 9 phần tử mỗi chu kỳ | Linear ghi tối đa 3 phần tử mỗi chu kỳ, PV ghi 9 | Khối hậu xử lý |
-| Hậu xử lý → bộ gom KV → KV cache | 9 byte mỗi chiều, K có hai chiều | Mỗi bank ghi 1 word mỗi chu kỳ, tối đa 128 word K hoặc 9 word V mỗi tile | 64 word K hoặc 1 word V mỗi bank | Bộ gom KV |
+| Hậu xử lý → bộ gom KV → KV cache | 9 byte mỗi entry, một chiều | Mỗi bank ghi tối đa một lần mỗi chu kỳ, tối đa 128 lần K hoặc 36 lần V mỗi tile | 64 lần K hoặc 4 lần V mỗi bank | Bộ gom KV |
 | DDR → FIFO chuyển độ rộng → bộ đệm hệ số layer, bảng SiLU | 512 bit vào, 32 bit ra | 44 KiB mỗi layer: 36 KiB vào bộ đệm hệ số, 8 KiB vào bảng SiLU | Như prefill | DMA |
 | Bộ đệm hệ số layer hoặc LM head → hậu xử lý | Word 32 bit | Mỗi lần lấy entry dùng 0 word khi QK, 1 chung, 3 tách, 9 PV. Riêng up dùng 2 chung hoặc 6 tách | Như prefill | Hậu xử lý |
 | DDR → FIFO chuyển độ rộng → bộ đệm hệ số LM head | 512 bit vào, 32 bit ra | 192 KiB mỗi lượt | 192 KiB mỗi token | DMA |
@@ -725,7 +738,7 @@ $5.824 + n$ của bảng mũ nằm ở bank và địa chỉ theo mục 3.2.5. V
 | Khối QK → bộ đệm điểm | 72 bit | 9 điểm mỗi chu kỳ khi drain QK | Như prefill | Khối hậu xử lý |
 | Bộ đệm điểm → khối tạo E | 72 bit | 9 điểm mỗi chu kỳ | Như prefill | Khối tạo E |
 | Khối tạo E → bộ cấp activation | $9 \times 8$ bit | 9 giá trị $E$ mỗi chu kỳ khi PV | Như prefill | Khối tạo E, matmul engine |
-| Bộ đệm hệ số layer → thanh ghi hệ số theo head, bảng mũ | 32 bit | 313 word mỗi layer | Như prefill | Khối hậu xử lý |
+| Bộ đệm hệ số layer → bản sao hệ số ở khối dùng, bảng mũ | 32 bit | 313 word mỗi layer | Như prefill | Khối hậu xử lý |
 | Bộ đệm activation $\leftrightarrow$ khối residual | 9 phần tử mỗi chiều, cổng B | Đọc và ghi 9 phần tử mỗi entry drain O, down | Đọc và ghi tối đa 3 phần tử mỗi entry | Khối residual |
 | Bộ đệm activation $\leftrightarrow$ khối FFN | 9 phần tử mỗi chiều, cổng B | Ghi 9 phần tử mỗi entry drain gate; đọc và ghi 9 phần tử mỗi entry drain up | Tối đa 3 phần tử mỗi entry | Khối FFN |
 | Bảng SiLU → khối FFN | 2 mã 12 bit | 2 mã mỗi chu kỳ khi drain gate | Như prefill | Khối FFN |
@@ -756,20 +769,21 @@ hệ số layer 0, lõi đọc thêm 45.056 byte. Nếu nạp lại model, ngoà
 | KV cache | 192 | 0 | 5,625 MiB dữ liệu |
 | Bộ đệm hệ số layer | 0 | 18 | 9 bank × 2 |
 | Bộ đệm hệ số LM head | 0 | 3 | Vòng 3.072 word |
-| Bộ gom KV | 0 | 0 | 3.456 byte thanh ghi hoặc LUTRAM |
+| Bộ gom KV | 0 | 0 | Thanh ghi; 144 byte để gom V |
 | Bảng RoPE | 0 | 1,5 | Bảng $\tau$: 1 BRAM18; bit sửa: 1 BRAM36; bảng $\Omega$: LUTRAM |
 | Bộ đệm điểm | 0 | 1 | $512 \times 72$ bit |
 | Bảng mũ, FIFO E | 0 | 0 | LUTRAM, $9.216 + 32 \cdot 72$ bit |
-| Bảng tổng bình phương, bảng $(u, e)$, bảng R192 | 0 | 0 | LUTRAM, $9 \cdot 57 \cdot (40 + 19) + 193 \cdot 14$ bit |
+| Bảng tổng bình phương | 0 | 3 | 3 bank, mỗi bank $171 \times 40$ bit |
+| Bảng $(u, e)$, bảng R192 | 0 | 0 | LUTRAM, $9 \cdot 57 \cdot 19 + 193 \cdot 14$ bit |
 | Bảng gamma cuối | 0 | 1 | $1.024 \times 36$ |
 | Bảng SiLU | 0 | 3 | Mỗi nửa 1 BRAM36 và 1 BRAM18 |
 | Bộ đệm bản ghi, bộ đệm logits | 0 | 0 | LUTRAM, $2\cdot(576\cdot8+32)+3.072$ bit |
 | FIFO chuyển độ rộng | 0 | 0 | LUTRAM, $64 \cdot 512$ = 32.768 bit |
 | Bảng địa chỉ layer | 0 | 0,5 | 240 địa chỉ trang 19 bit với `MEM_AW` = 31 |
 | FIFO drain mặc định | 0 | 4 | Bốn bank $512\times72$, dùng 128 địa chỉ. Tag và mask giữ riêng |
-| FIFO ra hậu xử lý | 0 | 0 | LUTRAM $32\times(144+27+9+6)$ bit |
-| Thống kê theo layer | 0 | 1 | Dạng $1.024\times36$ bit |
-| Tổng | 282 | 78 | |
+| FIFO ra hậu xử lý | 0 | 0 | LUTRAM: $32\times144$ bit mã; $32\times43$ bit tag, mask, cột, cờ cuối |
+| Thống kê theo layer | 0 | 0,5 | 1 BRAM18 $512\times32$; tổng tạm của layer đang chạy ở LUTRAM $16\times32$ bit |
+| Tổng | 282 | 80,5 | 78 BRAM36 và 5 BRAM18 |
 | Ngân sách một SLR (S4) | $\approx$ 320 | $\approx$ 720 | |
 
 : **DR-03-64** Tài nguyên bộ nhớ.
@@ -779,22 +793,22 @@ URAM là tài nguyên chật nhất: còn khoảng 38 khối dự phòng.
 ### 3.6.2. DSP48E2
 
 Mỗi bộ nhân có tích vừa một bộ nhân có dấu $27 \times 18$ dùng một DSP48E2. Bộ
-nhân rộng hơn được tính theo số khối cần ghép. Công cụ tổng hợp có thể chọn cách
-khác, nên các số ngoài mảng chỉ là ước tính.
+nhân rộng hơn được tính theo số khối cần ghép. Số ở bảng dưới khớp kết quả tổng
+hợp Vivado của RTL hiện tại.
 
 | Khối | Bộ nhân | DSP48E2 |
 |------------|---------------------|------|
 | **DR-03-65** Mảng MAC | $9 \times 64$ PE | 576 |
 | Làn requant khi drain | 9 làn × 2 | 18 |
-| Khối RoPE | 4 | 4 |
-| Khối residual | 9 làn × 2 nhánh; 9 bình phương | 27 |
-| Khối RMSNorm, bước 1 | $Q_t M_\mu$ (U40 × U24), nội suy R192 | Khoảng 5 |
+| Khối RoPE | Pha, nội suy, hai phép quay, requant | 5 |
+| Khối residual và bảng tổng bình phương | 3 làn × 2 DSP (S16 × U33); 3 bình phương | 9 |
+| Khối RMSNorm, bước 1 | $Q_t M_\mu$ (U40 × U24) ba khối ghép, nội suy R192 | 4 |
 | Khối RMSNorm, bước 2 | 9 làn × ($q u_t$, rồi S30 × S25 cần 2 khối) | 27 |
 | Khối FFN | 2 làn × 2 | 4 |
 | Khối ghi embedding | Requant, bình phương | 2 |
-| Tổng | | Khoảng 663 |
+| Tổng | | 645 |
 | Ngân sách một SLR (S4) | | $\approx$ 2.280 |
 
 : DSP48E2 theo khối. Softmax, bộ chia và argmax không dùng bộ nhân.
 
-Lõi dùng khoảng 30% số DSP48E2 của một SLR.
+Lõi dùng khoảng 28% số DSP48E2 của một SLR.

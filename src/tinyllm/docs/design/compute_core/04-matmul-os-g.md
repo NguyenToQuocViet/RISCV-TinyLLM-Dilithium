@@ -67,7 +67,7 @@ gồm LM head, attention, chu kỳ kết thúc và các khoảng chờ.
 - Nhóm 0 luôn nhận luồng trọng số 0. Nhóm $g \ge 1$ chọn nguồn trọng số theo chế
   độ của phép.
 
-![Matmul engine. Nét đứt chỉ đường điều khiển. Kết quả từ cột 0 qua khâu deskew và FIFO drain tới khối hậu xử lý.](figures/build/mm_engine.svg)
+![Matmul engine. Nét đứt chỉ đường điều khiển. Kết quả drain qua khâu deskew và FIFO drain tới khối hậu xử lý.](figures/build/mm_engine.svg)
 
 ### 4.2.2. Hai chế độ
 
@@ -130,7 +130,7 @@ phép, cùng lúc với chế độ, rồi giữ nguyên cho tới hết phép.
 | Bộ cộng | $Z + X + Y$: $X$ và $Y$ cùng lấy tích từ M (M chia tích ra làm hai phần) hoặc cùng bằng 0; $Z$ lấy P hoặc 0 | `ALUMODE = 0000` |
 | P | 48 bit | `PREG = 1`; nạp 30 bit thấp |
 | OPMODE | Từ `acc`, `first` | `OPMODEREG = 1` |
-| Clock enable, reset | CE của A2, B2, M, P và thanh ghi điều khiển nối với `row_en`. CE của A1, B1 và các CE không dùng khác nối 0 | Mọi RST nối 0. Tắt các thanh ghi C, D, AD, INMODE, ALUMODE, CARRYIN, CARRYINSEL |
+| Clock enable, reset | CE của A2, B2 bật khi nạp toán hạng của một tích; CE của M bật cùng `acc`; CE của P bật khi có tích hoặc cần xóa P; CE của thanh ghi điều khiển luôn bật. Hàng tắt không nhận bit điều khiển nào, nên CE dữ liệu của nó bằng 0. CE của A1, B1 và các CE không dùng khác nối 0 | Mọi RST nối 0. Tắt các thanh ghi C, D, AD, INMODE, ALUMODE, CARRYIN, CARRYINSEL |
 | Đường vào | `A_INPUT` và `B_INPUT` là `DIRECT`, `ACASCREG=BCASCREG=1` | `USE_MULT=MULTIPLY`, `USE_SIMD=ONE48`. Các đầu vào cascade, C, D, carry và chọn carry nối 0 |
 
 : Cấu hình DSP48E2 của PE.
@@ -146,14 +146,13 @@ S12 được mở rộng dấu lên 18 bit trước khi vào cổng B.
 
 | `acc` | `first` | `cap` | Tầng cộng | Thanh ghi drain |
 |---|---|---|---|---|
-| 1 | 0 | 0 | $P \leftarrow P + \text{tích}$ | Đẩy |
-| 0 | 0 | 0 | $P \leftarrow P$ | Đẩy |
-| 1 | 1 | 0 | $P \leftarrow \text{tích}$ | Đẩy |
+| 1 | 0 | 0 | $P \leftarrow P + \text{tích}$ | Giữ |
+| 0 | 0 | 0 | $P \leftarrow P$ | Giữ |
+| 1 | 1 | 0 | $P \leftarrow \text{tích}$ | Giữ |
 | 1 | 1 | 1 | $P \leftarrow \text{tích}$ | Nạp $P[29{:}0]$ cũ |
 | 0 | 1 | 1 | $P \leftarrow 0$ | Nạp $P[29{:}0]$ cũ |
 
-: Mã điều khiển của PE. "Đẩy" là dịch chuỗi thanh ghi drain đi một cột; việc này
-chỉ xảy ra khi chuỗi còn cột chưa drain.
+: Mã điều khiển của PE.
 
 - `acc = 1` báo tích hợp lệ. Chu kỳ trống (bubble, chu kỳ không phát toán hạng)
   dùng dòng 2 của bảng, nên P giữ nguyên tổng.
@@ -177,14 +176,15 @@ chỉ xảy ra khi chuỗi còn cột chưa drain.
 ### 4.3.3. Thanh ghi drain
 
 **DR-04-14** Tại một hàng đang bật, khi `cap` hợp lệ, cả 64 cột đồng thời nạp giá trị cũ
-$P[29{:}0]$ vào thanh ghi drain. Ở 63 cạnh tiếp theo, kể cả các chu kỳ trống, cột
-$n$ nhận giá trị cũ của cột $n+1$ và cột 63 nhận 0. Ngoài 64 cạnh này, thanh ghi drain giữ nguyên.
+$P[29{:}0]$ vào thanh ghi drain. Thanh ghi drain giữ nguyên tới lần nạp kế. Trong
+64 chu kỳ sau đó, kể cả các chu kỳ trống, từng cột được đọc ra qua bộ chọn 64:1
+có hai tầng thanh ghi: chọn 1 trong 8 cột ở mỗi nhánh 8 PE, rồi chọn 1 trong 8
+nhánh.
 
-- Nạp được ưu tiên hơn dịch. Không được nạp đè khi chuỗi còn cột có dữ liệu
-  chưa drain.
+- Không được nạp đè khi còn cột chưa được đọc.
 - Các hàng trong một nhóm dùng chung một bộ đếm cột drain.
-- **DR-04-15** Reset hoặc `kill` xóa trạng thái valid, chặn nạp và dịch, nhưng không xóa dữ
-  liệu.
+- **DR-04-15** Reset hoặc `kill` xóa trạng thái valid, chặn nạp và đọc ra, nhưng
+  không xóa dữ liệu.
 - **DR-04-16** Tại mỗi lần nạp có dữ liệu, assertion phải kiểm tra $P[47{:}30]$ bằng 18 bản sao
   của bit 29 trước khi thu hẹp.
 
@@ -212,7 +212,9 @@ cột $n$ trong cùng chu kỳ.
 
 - Ở chế độ chung, trọng số truyền từ thanh ghi đầu nhóm $g - 1$ sang thanh ghi
   đầu nhóm $g$ trong một chu kỳ.
-- Ở chế độ tách, bộ cấp trọng số làm trễ luồng $g$ thêm $g$ chu kỳ.
+- Ở chế độ tách, bộ cấp trọng số làm trễ luồng $g$ thêm $g$ chu kỳ. Độ lệch này
+  do nguồn tạo ra: bộ đệm trọng số đọc làn $g$ muộn $g$ chu kỳ, và KV cache trả
+  bank $g$ muộn $g$ chu kỳ.
 
 ### 4.4.3. Thời điểm
 
@@ -272,8 +274,8 @@ hai trường hợp sau.
 Ở chế độ tách, cả ba nhóm cùng tiến theo $k$. Vì vậy, chỉ cần một luồng thiếu dữ
 liệu thì cả mảng phải chèn chu kỳ trống. Trong chu kỳ trống, cây broadcast nhận mã
 điều khiển `000`; không được giữ lại giá trị `cap` cũ. Các tầng đang có dữ liệu
-và chuỗi thanh ghi drain đang đẩy dữ liệu vẫn tiến bình thường. Nhờ đó, toán
-hạng đã phát vẫn đi tiếp và được cộng.
+và việc đọc thanh ghi drain vẫn tiến bình thường. Nhờ đó, toán hạng đã phát vẫn
+đi tiếp và được cộng.
 
 ### 4.4.5. Đổi phép và đổi chế độ
 
@@ -286,10 +288,11 @@ có hiệu lực theo các quy tắc sau, tính tại cạnh issue.
   [mục 9.4](09-giao-dien-noi-bo.md#94-ghép-hai-toán-hạng), mảng có thể issue toán
   hạng đầu của phép kế ngay ở cạnh sau cạnh issue chu kỳ kết thúc.
 - **Thời điểm drain xong phép cũ:** gọi $n$ là cạnh issue chu kỳ kết thúc và
-  $f=n+H$ là mốc phát của bước đó. Nhóm $g$ nạp chuỗi drain tại cạnh $f+D+g$. Kết
-  quả đầu tiên được lấy ra ở cạnh kế tiếp. Vì vậy, cột $c$ tới FIFO ở cạnh
-  $f+D+g+1+c+(2-g)=f+D+3+c$. Cột 63 được ghi tại $f+D+66$, tức $f+70$ với $D=4$.
-- **Đổi chế độ hoặc đổi `row_en`:** mảng được coi là **rỗi** từ cạnh $f+D+67$.
+  $f=n+H$ là mốc phát của bước đó. Nhóm $g$ nạp thanh ghi drain tại cạnh $f+D+g$.
+  Kết quả của một cột đi qua hai tầng bộ chọn, một thanh ghi làn và deskew. Vì
+  vậy, cột $c$ được ghi vào FIFO tại cạnh
+  $f+D+g+3+c+(2-g)=f+D+5+c$. Cột 63 được ghi tại $f+D+68$, tức $f+72$ với $D=4$.
+- **Đổi chế độ hoặc đổi `row_en`:** mảng được coi là **rỗi** từ cạnh $f+D+69$.
   Chỉ từ cạnh này, mảng mới được đổi cấu hình và issue bước mới. Mảng không cần
   chờ khối hậu xử lý lấy hết FIFO, vì các entry đã vào FIFO vẫn giữ tag cũ. Nếu chưa có phép nào
   chạy kể từ reset hoặc từ lần hủy gần nhất, mảng rỗi ngay.
@@ -369,13 +372,12 @@ $64b + n \ge L$, nên điểm ở các cột này bằng 0.
 
 ## 4.7. Drain kết quả
 
-### 4.7.1. Chuỗi drain theo cột
+### 4.7.1. Đọc thanh ghi drain theo cột
 
 **DR-04-26** Tại cạnh mà bit `cap = 1` tới thanh ghi drain, các hàng đang bật trong nhóm nạp
-tổng cũ vào chuỗi 64 thanh ghi drain của hàng. Đầu ra ở cột 0 của chuỗi là
-**làn drain**. Kết quả của cột $c=0\ldots63$ được lấy ra ở cạnh thứ $1+c$ sau
-cạnh nạp, theo giá trị thanh ghi ngay trước cạnh đó. Như vậy làn $m$ lần lượt
-đưa ra các kết quả $(m,c)$ của tile.
+tổng cũ vào 64 thanh ghi drain của hàng. Bộ chọn 64:1 của hàng đưa lần lượt từng
+cột ra **làn drain**. Kết quả của cột $c=0\ldots63$ vào thanh ghi làn ở cạnh thứ
+$2+c$ sau cạnh nạp. Như vậy làn $m$ lần lượt đưa ra các kết quả $(m,c)$ của tile.
 
 ### 4.7.2. Deskew và FIFO drain
 
@@ -419,14 +421,14 @@ cạnh issue bước này (mục 9.4), bộ điều khiển phải kiểm tra đ
 kiện sau.
 
 1. **DR-04-29** **Đủ khoảng cách.** Nếu trước đó đã có một bước mang `cap`, hai cạnh issue
-   phải cách nhau ít nhất 64 cạnh, để chuỗi drain kịp đẩy hết 64 cột. Điều kiện
+   phải cách nhau ít nhất 64 cạnh, để 64 cột của tile trước được đọc hết. Điều kiện
    này áp dụng cả khi hai bước thuộc hai descriptor khác nhau.
 2. **DR-04-30** **FIFO drain còn ít nhất một slot trống.** Mỗi slot gồm 64 entry. Mỗi lần
    issue một bước có `cap` chiếm đúng một slot.
 
 Slot đã giữ chỗ được lấp dần bằng dữ liệu khi từng entry được ghi vào FIFO. Chỗ chỉ
 được cấp lại theo **cả slot**, sau khi khối hậu xử lý lấy xong cột 63. Nhờ đã
-giữ chỗ trước, chuỗi đang drain không bao giờ phải dừng.
+giữ chỗ trước, việc đọc thanh ghi drain không bao giờ phải dừng.
 
 **DR-04-31** Với PV, chu kỳ kết thúc phải cách bước đầu của tile ít nhất 64 cạnh, kể cả khi
 $L<64$. Với QK, mỗi tile dài đúng 64 chu kỳ nên luôn đủ khoảng cách, nhưng mảng
@@ -572,8 +574,10 @@ prefill nhiều token, $J=\{z\}$. Ở các layer khác và khi $T=1$, $J=U$.
 
 - Thứ tự chạy ba Linear đầu layer là K, V, Q. Sau lần đọc cuối của V, A12 của
   các token trước $z$ không còn được dùng; A12 của $z$ phải được giữ cho Q.
-- Residual và tổng bình phương của các token trước $z$ không được ghi lại ở
-  layer này.
+- Residual của các token trước $z$ không được ghi lại ở layer này. Tổng bình phương
+  của $z$ nằm ở ô 0 của bảng tổng
+  ([mục 6.11.3](06-hau-xu-ly.md#6113-bảng-tổng-bình-phương)); chỉ ô này còn có
+  nghĩa.
 - Trong các Linear tách chỉ chạy cho $z$, hàng $3g$ xử lý token $z$, và tag drain
   mang token $z$ với $r=0$.
 

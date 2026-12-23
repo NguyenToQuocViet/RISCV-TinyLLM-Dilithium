@@ -80,6 +80,21 @@ contract.
 
 : **DR-01-08** Tham số lúc tổng hợp.
 
+Các kích thước model lớn nhất mà phần cứng được dựng theo (`MAX_LAYERS`,
+`MAX_HIDDEN`, `MAX_FFN`, `MAX_HEADS`, `MAX_KV_HEADS`, `HEAD_DIM`, `MAX_VOCAB`,
+`L_MAX`) là hằng số trong `tinyllm_pkg` và bằng giá trị của SmolLM2-135M ở mục
+1.3.2; độ sâu bộ nhớ và độ rộng địa chỉ suy ra từ chúng. Lõi dừng khi elaborate
+nếu một trong các điều kiện sau bị vi phạm.
+
+- `MAX_HEADS` = `ARR_ROWS`, `MAX_KV_HEADS` = `ARR_GROUPS`, `HEAD_DIM` = 64 và
+  `MAX_HIDDEN` = `MAX_HEADS` × `HEAD_DIM`.
+- `MAX_FFN` không nhỏ hơn `MAX_HIDDEN` và là bội của 192; `MAX_VOCAB` là bội của
+  3.072.
+- `MAX_HIDDEN` < 1.024 (tổng bình phương U40) và `MAX_FFN` < 2.048 (drain 30 bit).
+- 64 < `L_MAX` ≤ 512 (cận trên do bảng bit sửa RoPE và định dạng DDR; cận dưới do
+  địa chỉ khối key của KV cache); `MAX_LAYERS` ≤ 31 (bảng mô tả model).
+- `64 × MAX_FFN` ≤ `PREFETCH_BYTES`: bộ đệm trọng số chứa trọn một tile W dài nhất.
+
 ### 1.3.2. Tham số model
 
 **DR-01-09** Lõi đọc các tham số model từ bảng mô tả model lúc chạy. Giá trị cho SmolLM2-135M
