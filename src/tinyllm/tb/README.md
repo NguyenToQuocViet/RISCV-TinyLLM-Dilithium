@@ -17,6 +17,9 @@
   cập nhật README này với thành phần, cách dùng và điều kiện cần thiết.
 - Đặt assertion dùng trong mô phỏng trong testbench hoặc tệp gắn bộ kiểm
   bằng `bind` dưới `tb/`.
+- [`sim/weight_buffer_checks.sv`](sim/weight_buffer_checks.sv) gắn vào
+  `tinyllm_transport` và kiểm rằng word W chưa đọc lần cuối không bị ghi đè.
+  Các ca `linear-kv`, `execution` và `core-*` dịch kèm tệp này.
 
 ## Môi trường
 
@@ -132,6 +135,10 @@ với tín hiệu của đỉnh mô phỏng.
 .venv/bin/python -m tb.run --case core-interface --case arithmetic \
   --case pe --case ram --case fifo --out tb/out/5b-verilator
 ```
+
+Ca `arithmetic` so vi sai số học của các đường hậu xử lý (làn requant, chuẩn
+hóa PV, residual, FFN, ghi embedding) với số nguyên trên máy. Ca gồm vector
+góc cho đúng nửa và bão hòa, cùng vài nghìn toán hạng ngẫu nhiên.
 
 Ca `pe` và `ram` dùng mô hình chức năng DSP48E2 và URAM288 của Vivado
 trong Verilator. Đặt `XILINX_VIVADO` tới thư mục cài Vivado nếu lệnh
@@ -378,28 +385,37 @@ lệnh tiếp theo. Log `6D counters` ghi chỉ số theo giao diện bộ đế
 
 ## Tổng hợp toàn lõi 6E
 
-Tạo danh sách nguồn theo đúng thứ tự của bộ kiểm toàn lõi. Từ thư mục
-`src/tinyllm`:
+[`implement.py`](tests/core_mapping/implement.py) chép `rtl/` sang một thư
+mục tạm trên ổ Windows, chạy Vivado 2023.2 ngoài ngữ cảnh cho U200 rồi chép
+báo cáo về `--out`. Danh sách nguồn lấy từ
+[`core_sources()`](sim/rtl.py), cùng thứ tự với mô phỏng. Từ `src/tinyllm`:
 
 ```bash
-mkdir -p tb/out/6e-u200
-.venv/bin/python -c '
-from pathlib import Path
-from tb.sim.rtl import core_sources
-print(*(Path(path).resolve().as_posix() for path in core_sources()), sep="\n")
-' > tb/out/6e-u200/rtl.f
+# Chỉ tổng hợp
+.venv/bin/python -m tb.tests.core_mapping.implement --out tb/out/6e-u200
+# Tổng hợp, đặt và định tuyến với BUFGCE thật trên clk
+.venv/bin/python -m tb.tests.core_mapping.implement --stage route --out tb/out/6e-u200-route
+```
+
+Thư mục đầu ra phải chưa tồn tại. `--top` và `--generic NAME=VALUE` dùng để
+tổng hợp riêng một khối. `--summary` in lại tóm tắt của một lượt đã có. Một
+khóa tệp bảo đảm mỗi lúc chỉ một tiến trình Vivado chạy. Đường dẫn Vivado và
+thư mục tạm là hằng số ở đầu `implement.py`.
+
+Kiểm ánh xạ toàn lõi chạy trên checkpoint sau tổng hợp `synth.dcp`.
+[`inspect.tcl`](tests/core_mapping/inspect.tcl) xuất danh sách DSP, báo cáo
+tài nguyên, báo cáo RAM và netlist. [`check.py`](tests/core_mapping/check.py)
+đọc các tệp đó.
+
+```bash
 (
   cd tb/out/6e-u200
-  vivado -mode batch -source ../../tests/core_mapping/synth.tcl \
-    -log synthesis.log -journal synthesis.jou -tclargs rtl.f
   vivado -mode batch -source ../../tests/core_mapping/inspect.tcl \
-    -log inspect.log -journal inspect.jou -tclargs core.dcp
+    -log inspect.log -journal inspect.jou -tclargs synth.dcp
 )
 .venv/bin/python -m tb.tests.core_mapping.check tb/out/6e-u200
 ```
 
-Khi dùng Vivado Windows từ WSL, sao chép `rtl/` và ba tệp trong
-`tb/tests/core_mapping/` sang một thư mục trên ổ Windows. Tạo `rtl.f` bằng
-`print(*core_sources(), sep="\n")` để dùng đường dẫn tương đối. Từ thư mục đó,
-gọi `cmd.exe /d /c` với `vivado.bat` đã cài và các đối số tương ứng, dùng
-`-source synth.tcl` rồi `-source inspect.tcl`.
+Khi dùng Vivado Windows từ WSL cho bước kiểm ánh xạ, sao chép `synth.dcp` và
+`inspect.tcl` sang một thư mục trên ổ Windows, chạy `vivado.bat` ở đó với cùng
+đối số qua `cmd.exe /d /c`, rồi chép các tệp kết quả về thư mục của lượt.

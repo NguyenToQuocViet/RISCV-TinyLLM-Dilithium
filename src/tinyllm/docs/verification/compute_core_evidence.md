@@ -25,6 +25,11 @@ Các ca có 511/512 key dùng tiền tố chuẩn bị trước. Phạm vi nhi�
 decode liên tiếp và tổng hợp toàn lõi thuộc [Chặng 6](../PLAN.md#6-ghép-và-kiểm-tra-toàn-bộ-tinyllm).
 Chưa xác nhận timing sau đặt và định tuyến trên VCU118.
 
+**Sau đợt tối ưu lõi.** RTL đã đổi từ sau các mốc trên, còn số học giữ
+nguyên. Vì vậy kết quả mô phỏng, ánh xạ và tổng hợp ở các mục 5A–6E là
+lịch sử của RTL cũ. Phần đã kiểm lại nằm ở mục
+[Kiểm lại sau đợt tối ưu lõi](#kiểm-lại-sau-đợt-tối-ưu-lõi).
+
 ## Cách cập nhật theo mốc
 
 - Khi có kết quả kiểm hoặc hồi quy, cập nhật mục của mốc bị ảnh hưởng.
@@ -93,10 +98,10 @@ tổ chức lại mã](runs/20261216T172504Z.json) lưu để đối chiếu.
   ngoài. [`tinyllm_pkg.sv`](../../rtl/tinyllm_pkg.sv) · [`tinyllm_core.sv`](../../rtl/tinyllm_core.sv)
 - Các phép dịch phải RNE, bão hòa và nhân–dịch với số dịch cố định hoặc thay
   đổi. Các bản nhân–dịch dùng chung đường tính và dùng tầng trễ để truyền dữ
-  liệu cùng bit hiệu lực. [`tinyllm_rshift_rne.sv`](../../rtl/common/tinyllm_rshift_rne.sv) ·
-  [`tinyllm_sat.sv`](../../rtl/common/tinyllm_sat.sv) · [`tinyllm_requant_fixed.sv`](../../rtl/common/tinyllm_requant_fixed.sv) ·
-  [`tinyllm_requant.sv`](../../rtl/common/tinyllm_requant.sv) ·
-  [`tinyllm_requant_datapath.sv`](../../rtl/common/tinyllm_requant_datapath.sv) · [`tinyllm_pipe.sv`](../../rtl/common/tinyllm_pipe.sv)
+  liệu cùng bit hiệu lực. `tinyllm_rshift_rne.sv` (đã xóa) ·
+  `tinyllm_sat.sv` (đã xóa) · `tinyllm_requant_fixed.sv` (đã xóa) ·
+  `tinyllm_requant.sv` (đã xóa) ·
+  `tinyllm_requant_datapath.sv` (đã xóa) · [`tinyllm_pipe.sv`](../../rtl/common/tinyllm_pipe.sv)
 - PE và thanh ghi đệm xả, FIFO giữ chỗ từng mục và FIFO xả giữ chỗ theo ngăn.
   [`tinyllm_pe.sv`](../../rtl/matmul/tinyllm_pe.sv) · [`tinyllm_reserved_fifo.sv`](../../rtl/common/tinyllm_reserved_fifo.sv) ·
   [`tinyllm_drain_fifo.sv`](../../rtl/matmul/tinyllm_drain_fifo.sv)
@@ -203,7 +208,7 @@ Các đường dẫn tính từ `src/tinyllm`.
 - RTL [mảng và hai bộ cấp](../../rtl/matmul/tinyllm_matmul.sv),
   [FIFO xả](../../rtl/matmul/tinyllm_drain_fifo.sv),
   [khối hậu xử lý](../../rtl/postprocess/tinyllm_postprocess.sv) và
-  [làn số học](../../rtl/postprocess/tinyllm_pp_lane.sv).
+  [làn số học](../../rtl/postprocess/tinyllm_pp_lanes.sv).
 - [Đường ghép tính toán](../../rtl/tinyllm_compute_datapath.sv) kết nối
   với [đường vận chuyển](../../rtl/tinyllm_transport.sv). Giao diện ngoài
   của lõi được dùng trong ca ghép. Mô tả `mm`, `copy` và các biên phép phi
@@ -570,7 +575,8 @@ chiếu 512 chỉ số với trace và kiểm `perf_overflow=0` của 6D-02.
 
 ### Kết quả 6E
 
-[Script tổng hợp](../../tb/tests/core_mapping/synth.tcl),
+[Runner tổng hợp](../../tb/tests/core_mapping/implement.py) (thay cho
+`synth.tcl` đã dùng ở lượt này),
 [XDC](../../tb/tests/core_mapping/core.xdc) và
 [lệnh tái chạy](../../tb/README.md#tổng-hợp-toàn-lõi-6e) dùng cùng thứ tự
 nguồn với mô phỏng. Lượt tổng hợp chạy Vivado 2023.2 trên Windows, OOC
@@ -622,3 +628,71 @@ I/O delay theo phạm vi OOC đã duyệt. `HD.CLK_SRC` chưa gán vì vị trí
 [Báo cáo RAM](../../tb/out/6e-u200-serial/ram.rpt) ·
 [Báo cáo timing](../../tb/out/6e-u200-serial/timing.rpt) ·
 [Kiểm ràng buộc](../../tb/out/6e-u200-serial/check_timing.rpt)
+
+## Kiểm lại sau đợt tối ưu lõi
+
+RTL sau tối ưu gồm các commit đến `456009a`. Đợt này đổi độ trễ, thời điểm
+bắt đầu phép và nhiều tầng thanh ghi, nhưng không đổi số học. Đặc tả đã cập
+nhật đến `0755d39`. Các phép kiểm thêm cho đợt này nằm trong
+[kế hoạch kiểm chứng](../plans/compute_core_verification.md#ca-và-ma-trận-dr-bổ-sung-sau-đợt-tối-ưu-lõi).
+
+### Mô phỏng khối và đường ghép
+
+Các ca dưới đây chạy bằng Verilator 5.022 trên RTL của `456009a` với bộ kiểm
+ở commit `9769af7`. Mọi ca đạt. Phần lớn lượt chạy trên cây làm việc
+trước khi commit, nên `git_head` trong hồ sơ có thể là commit cũ hơn;
+`source_sha256` ghi nội dung tệp đã chạy.
+
+| Ca | Nội dung được kiểm lại | Hồ sơ |
+|---|---|---|
+| 5B-02 (`arithmetic`) | So số học của làn requant, PV, residual, FFN, embedding và tổng bình phương với số nguyên trên máy. | [hồ sơ](runs/20261223T010349Z-opt-arithmetic.json) |
+| `matmul`, `rmsnorm`, `residual-ffn` | Độ trễ mặc định của testbench lấy từ `tinyllm_pkg`. | [hồ sơ](runs/20261223T010435Z-opt-latency.json) |
+| `postprocess` | Khóa 5 chu kỳ sau mỗi entry `o`, `down`, `gate`, `up`. | [hồ sơ](runs/20261223T021113Z-opt-postprocess.json) |
+| `core-interface` | Latency mặc định là 12; `L_MAX = 576` dừng elaboration. | [hồ sơ](runs/20261223T021819Z-opt-interface.json) |
+| `scheduler` | Cấu hình mặc định và `L_MAX = 500`. | [hồ sơ](runs/20261223T012257Z-opt-scheduler.json) |
+| `ram`, `ram-functional` | URAM đăng ký 4 tầng. | [hồ sơ](runs/20261223T011639Z-opt-ram.json) |
+| `transport` | Mask ghi V thẳng hàng 16 byte; `kill` giữa một chunk V. | [hồ sơ](runs/20261223T011630Z-opt-transport.json) |
+| `linear-kv` | Đường ghép có bộ kiểm word W chưa đọc không bị ghi đè. | [hồ sơ](runs/20261223T014134Z-opt-linear-kv.json) |
+| `execution` | Đường thực thi có cùng bộ kiểm đệm W. | [hồ sơ](runs/20261223T015450Z-opt-execution.json) |
+
+Lượt `transport` trong hồ sơ dùng `transport.cpp` trước khi thêm phép kiểm
+12 cạnh ngay sau `kill`. Kịch bản `storage` đã chạy lại và đạt với tệp ở
+`9769af7`; lượt chạy lại này không có hồ sơ riêng.
+
+Ca `arithmetic` mới thay kết quả 5B-02 cũ. Kết quả cũ kiểm các module
+requant dùng chung đã không còn được lõi sử dụng, nên các module đó đã được
+xóa. Ca mới kiểm số học của các đường hậu xử lý đang dùng.
+
+Các ca `pe`, `fifo`, `rope`, `attention`, `argmax`, `performance` và
+`core-segments` chưa có hồ sơ chạy mới ở đây. **TBD-final:** số liệu hồi quy
+toàn bộ suite và các lượt `core-6*` trên RTL cuối.
+
+### Đặt và định tuyến trên U200
+
+Hai lượt place & route của `tinyllm_core` (OOC, `xcu200-fsgd2104-2-e`, chu kỳ
+3,333 ns, Vivado 2023.2) dùng cùng RTL. Mỗi lượt chèn một `BUFGCE` thật và đi
+dây clock, chỉ khác vị trí bộ đệm. Lệnh chạy nằm trong
+[hướng dẫn](../../tb/README.md#tổng-hợp-toàn-lõi-6e).
+
+| Số đo sau route | `BUFGCE_X0Y288` | `BUFGCE_X1Y240` |
+|---|---:|---:|
+| WNS / WHS (ns) | +0,061 / +0,012 | +0,068 / +0,010 |
+| Vi phạm setup / hold | 0 / 0 | 0 / 0 |
+| Fmax suy ra (MHz) | 305,6 | 306,3 |
+| LUT / FF | 23.909 / 41.782 | 23.909 / 41.583 |
+
+Cả hai lượt dùng 78 BRAM36, 5 BRAM18, 282 URAM và 645 DSP, không có dây lỗi
+và không có dây qua SLR. Công suất ước tính của lượt đầu là 4,28 W khi không
+có vector hoạt động. `check.py` cùng `inspect.tcl` đạt trên netlist sau tổng
+hợp của lượt đầu. **TBD-final:** lượt route và `check.py` trên RTL cuối.
+
+Giới hạn của kết quả này:
+
+- Mức dư khoảng 0,06 ns là mỏng. Clock uncertainty chỉ là 0,035 ns mặc định,
+  chưa tính jitter của MMCM.
+- Lõi đứng riêng và nằm trong một SLR. Khi ghép hệ thống phải kiểm lại.
+- 637 chân vào và 699 chân ra chưa có ràng buộc trễ.
+- Chưa mô phỏng netlist sau route.
+
+Đo lại netlist trước tối ưu (`7caf5df`) với clock đã đi dây cho WNS −0,330 ns.
+Số WNS dương trước đó của cùng netlist được đo với clock lý tưởng.

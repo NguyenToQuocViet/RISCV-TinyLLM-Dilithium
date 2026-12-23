@@ -58,7 +58,7 @@ thay đổi tương ứng. Dùng lại mã ca để tra kết quả thực tế 
 | Đầu ra | Điều kiện bàn giao | Ca kiểm |
 |---|---|---|
 | Gói kiểu và đỉnh lõi | Các `package` SystemVerilog khai báo kiểu dữ liệu, hằng số và mã dùng chung, gồm kiểu có dấu, mã phép/lỗi và kiểu đóng gói mô tả phép hoặc nhãn xả. Các tín hiệu được khai báo tại cổng hoặc dây nối của module. Đỉnh dựng được với đủ cổng lệnh, token, bộ nhớ, trạng thái (gồm `perf_*`), `clk` và `rst_n` theo mục 0.2. Phần xử lý lệnh, DMA và bộ đếm được ghép ở 5C. | `5B-01` |
-| Phép tính nền và PE | Hiện thực module dịch phải RNE, bão hòa và nhân–dịch theo mục 2.3. Kiểm một PE từ toán hạng qua cộng dồn tới thanh ghi đệm xả theo mục 2.4 và 4.3. Mảng OS-G được ghép ở 5D, còn cách hiện thực phép chia đặc thù và các hàm phi tuyến được kiểm cùng khối sử dụng. | `5B-02`, `5B-03`, `5B-06` |
+| Phép tính nền và PE | Kiểm số học làm tròn và bão hòa mà các đường hậu xử lý thực sự dùng (làn requant, chuẩn hóa PV, cộng residual, tích FFN, ghi embedding) theo mục 2.3. Kiểm một PE từ toán hạng qua cộng dồn tới thanh ghi đệm xả theo mục 2.4 và 4.3. Mảng OS-G được ghép ở 5D. RMSNorm, phép chia softmax và RoPE được kiểm cùng khối sử dụng. | `5B-02`, `5B-03`, `5B-06` |
 | RAM và FIFO | Hiện thực các khối RAM đồng bộ cơ sở cho BRAM/URAM và kiểm FIFO có giữ/trả chỗ khi đầu vào đi qua đường trễ cố định. Kiểm FIFO xả theo ngăn với nguồn cột và đích giả. Giữ chỗ cho phản hồi DDR được kiểm với DMA ở 5C. Giữ chỗ gắn với lịch phát mảng và đường hậu xử lý được kiểm khi ghép ở 5D–5E. | `5B-04`, `5B-05`, `5B-06` |
 
 ### Kiểm tham số và độ trễ
@@ -79,7 +79,7 @@ chỗ, độ sâu FIFO và nhịp phát theo mục 9.6.2.
 | Mã | Đối tượng và kích thích | Kết quả mong đợi |
 |---|---|---|
 | `5B-01` | Dựng đỉnh theo cấu hình mặc định và các độ rộng `MEM_DW` có trong đặc tả. Kiểm các kiểu và giá trị mặc định trong gói dùng chung. | Ba cấu hình dựng được. Tên, hướng, độ rộng, dấu, mã hóa và giá trị mặc định khớp đặc tả. |
-| `5B-02` | Cấp liên tiếp và xen chu kỳ trống cho các module số học. Thử số âm, điểm đúng nửa, dịch 0, dịch phải và dịch trái theo miền từng bản, cận bão hòa, cấu hình tổ hợp và có thanh ghi áp dụng được. Reset hoặc hủy khi còn dữ liệu trong pipeline. | Mã nguyên khớp từng bit với tham chiếu số nguyên độc lập. `out_valid` đến đúng `LAT` chu kỳ sau `in_valid`, giữ thứ tự và không trả mục đã hủy. |
+| `5B-02` | So vi sai các khối `pp_lanes`, `residual`, `ffn` và `embedding` với số nguyên trên máy (`arithmetic`). Vector góc: đúng nửa hai dấu và hai tính chẵn lẻ quanh hai cận bão hòa của từng phép, đúng nửa ở lần làm tròn đầu của PV, cực trị S30. Thêm vài nghìn toán hạng ngẫu nhiên, có chu kỳ trống. | Mã nguyên khớp từng bit, đúng độ trễ cố định của từng đường. Bộ kiểm tự xác nhận đã chạm đúng nửa và bão hòa cả hai phía. |
 | `5B-03` | Cấp các cặp A12×W8, Q8×K8 và E8×V8, kể cả mã cực trị, cho một PE. Thử cả năm tổ hợp `acc`, `first`, `cap`, chèn chu kỳ trống, hạ `row_en`, reset và hủy. | Tích và tổng đúng dấu, P giữ hoặc cập nhật ở đúng cạnh. Thanh ghi đệm lấy tổng cũ khi `cap` có hiệu lực và dịch theo điều khiển xả. Assertion kiểm bit dấu trước khi thu hẹp S30. |
 | `5B-04` | Ghi và đọc RAM qua các cổng dùng ở khối cơ sở, gồm ghi trọn từ BRAM, ghi URAM theo mặt nạ byte và đọc liên tiếp. Kiểm reset/hủy ở đường đọc có bit hiệu lực. | Dữ liệu và hiệu lực về đúng cạnh. Byte ngoài mặt nạ giữ giá trị cũ. Mục đọc mất hiệu lực theo reset/hủy và nội dung RAM được giữ. |
 | `5B-05` | Phát các mục phân biệt qua đường có độ trễ cố định tới FIFO. Chặn đích khi còn mục trên đường về, rồi nhả chặn. Với FIFO xả mặc định, giữ đủ hai ngăn, đưa yêu cầu giữ ngăn thứ ba và chặn đích ở cột 63 của ngăn đầu vài cạnh. Sau đó nhận cột 63 và đọc tiếp qua biên ngăn. Thử reset/hủy khi còn mục đã giữ chỗ. | Chỗ đã giữ tính cả mục còn trên đường về. Phía phát dừng giao dịch mới khi hết chỗ và các mục đã phát vẫn về đủ. So từng mục, cột, mặt nạ và nhãn với thứ tự mong đợi. FIFO xả giữ đầu ra ổn định khi bị chặn, trả ngăn khi bắt tay cột 63 và chỉ nhận yêu cầu giữ ngăn mới từ chu kỳ sau. Reset/hủy thu hồi hiệu lực và chỗ đã giữ. |
@@ -577,3 +577,92 @@ và liên kết tới báo cáo.
 | [DR-10-04–DR-10-33](../design/compute_core/10-quan-sat.md#103-đếm-chu-kỳ-và-lưu-lượng) | `6D-02` | Cửa sổ đo, chu kỳ, byte, đọc bộ đếm và các đẳng thức kiểm tra. |
 | [DR-00-43 · B0](../design/compute_core/00-ranh-gioi.md#04-quyết-định-ranh-giới-do-tinyllm-chốt), [DR-03-61–DR-03-63](../design/compute_core/03-du-lieu-bo-nho.md#35-các-đường-truyền-dữ-liệu), [DR-05-21](../design/compute_core/05-dma.md#545-điều-kiện-để-ddr-không-phải-chờ) | `6D-03`–`6D-05` | Đối chiếu tốc độ decode, lưu lượng DDR, mức đầy W, prefill và hai chi phí tùy chọn. |
 | [S3–S4](../design/compute_core/00-ranh-gioi.md#03-giả-định-hệ-thống), [DR-03-64–DR-03-65](../design/compute_core/03-du-lieu-bo-nho.md#36-tổng-tài-nguyên), [DR-04-09](../design/compute_core/04-matmul-os-g.md#431-cấu-hình-dsp48e2), [D09](../DECISIONS.md#d09-hiện-thực-rtl-và-ánh-xạ-tài-nguyên-fpga) | `6E-01`, `6E-02` | Ánh xạ PE và RAM, ngân sách tài nguyên, timing và hồ sơ tái chạy OOC. |
+
+## Ca và ma trận DR bổ sung sau đợt tối ưu lõi
+
+Đợt tối ưu lõi giữ nguyên numerical contract và đổi độ trễ, cấu trúc bên
+trong và một số quy tắc thời điểm. Các bảng dưới đây bổ sung cho ma trận của
+từng mốc. Mã ca giữ nguyên. Tên trong ngoặc là ca đăng ký ở `tb.run`.
+[Kết quả](../verification/compute_core_evidence.md#kiểm-lại-sau-đợt-tối-ưu-lõi)
+
+### Phép kiểm thêm vào ca đã có
+
+| Mã ca | Phép kiểm thêm | Lỗi mà phép kiểm bắt được |
+|---|---|---|
+| `5B-01` (`core-interface`) | Giá trị mặc định `A_LAT`, `B_LAT`, `W_LAT`, `KV_LAT` = 12. Bản package có `L_MAX` = 576 phải dừng elaborate với đúng thông báo. | Độ trễ mặc định bị đổi. Cấu hình ngoài giới hạn dựng được mà không báo (DR-01-08). |
+| `5B-04` (`ram`, `ram-functional`) | Bản URAM ở `LAT` = 4, đúng `URAM_LAT` của lõi. | Sai độ trễ hoặc dữ liệu ở cấu hình lõi dùng (DR-03-37). |
+| `5C-09` (`transport`) | Mặt nạ ghi V phải là một mẩu 16 byte thẳng hàng. Lỗi tới giữa chín hàng của một mẩu V, sau đó chạy lượt mới không reset. | Mẩu V lệch. Ghi muộn, `kv_done` sai hoặc trạng thái bộ gom sót sau `kill` (DR-03-39 đến DR-03-45). |
+| `5C-05`, `5D-07`, `5E-*` (`linear-kv`, `execution`, `core-*`) | [`weight_buffer_checks.sv`](../../tb/sim/weight_buffer_checks.sv): word W chưa đọc lần cuối không bị ghi đè, chỉ đọc word đang giữ, không ghi lại trong `W_LAT` − 2 chu kỳ sau lệnh đọc. | Trả chỗ đệm W sớm (DR-03-24, DR-03-26). |
+| `5D-01` (`matmul`), `5E-02` (`rmsnorm`), `5E-06`, `5E-07` (`residual-ffn`) | Độ trễ đọc mặc định lấy từ `tinyllm_pkg`. | Khối chỉ đúng ở độ trễ nhỏ của testbench. |
+| `5D-06` (`postprocess`) | Không lấy entry nào trong 5 chu kỳ sau entry của O, down, gate hoặc up. | Ghi đè mã ở tầng `sat` khi residual và FFN còn đọc (DR-06-24, DR-09-42). |
+| `5F-01` (`scheduler`) | Lệnh có 449 key. Dựng thêm bản `L_MAX` = 500 và chạy cùng tập lệnh. | Số khối key bị cụt bit khi `L_MAX` không chia hết cho 64. |
+
+### DR đổi hành vi hoặc thời điểm
+
+| DR | Mã ca | Điểm quan sát |
+|---|---|---|
+| DR-00-36, DR-05-03, DR-05-32, DR-05-36, DR-08-41, DR-08-42 | `5F-06`, `6C-04`, `6C-05` | `kill` đúng hai cạnh sau cạnh phát hiện. Số yêu cầu sau `kill` không vượt các yêu cầu đã chọn. |
+| DR-03-31 | `5E-*` (`execution`) | Assertion ba kiểu bố trí của cổng B. |
+| DR-03-38, DR-03-39 đến DR-03-45, DR-08-36 | `5C-09`, `5D-07` (`transport`, `linear-kv`) | Bank $g$ trả sau `KV_LAT` + $g$, số byte ghi mỗi vị trí đúng một lần, `kv_done` tại lần ghi cuối. `arg_done` không chờ slot logits được ở `5E-08`. |
+| DR-04-22, DR-07-04, DR-08-29, DR-09-13, DR-09-39 | `5D-01`, `5D-02` (`matmul`) | Ưu tiên sự kiện theo từng cạnh, thời điểm ghi FIFO xả, assertion `mm_ready` đúng bằng chu kỳ kết thúc. |
+| DR-04-42 | `5F-02`, `5F-05` | Ô tổng 0 ở layer cuối của prefill. |
+| DR-06-14, DR-06-15 | `5D-05` (`postprocess`) | Không nhận entry trong 320 chu kỳ chép. |
+| DR-06-36 đến DR-06-38, DR-06-42 | `5E-03` (`rope`, `execution`) | Khoảng cách hai cột lẻ ≥ 18, `ROPE_LAT` = 39. |
+| DR-06-54 đến DR-06-56, DR-09-70, DR-09-72 | `5E-04` (`attention`) | `DIV_LAT` = 18, tử và mẫu của cả chín head. |
+| DR-06-59 đến DR-06-68, DR-09-08 | `5B-02`, `5E-06` (`arithmetic`, `residual-ffn`), `5D-05` | Ba làn residual theo đợt, `RES_LAT` = `B_LAT` + 11, tổng theo ô và `sum_done`, `half_free` sau 5 cạnh. |
+| DR-06-74, DR-06-75, DR-06-77 | `5E-02`, `5F-02` | Tọa độ và mặt nạ ghi, lần chạy một token. |
+| DR-06-83 đến DR-06-86, mục 6.13.2 | `5E-07` (`residual-ffn`, `execution`) | `FFN_LAT` = `B_LAT` + 13, tích rộng, up không lấy trước khi SiLU ghi xong. |
+| DR-06-100, DR-09-20 | `5E-08` (`execution`) | `log_full` ba chu kỳ sau cạnh argmax lấy cột 63. |
+| DR-08-34, DR-09-14 | `5F-01`, `5F-02` (`scheduler`, `core-*`), `5E-01` | `emb_done`, `attn_end`, `layer_end` đúng một cạnh sau sự kiện muộn hơn. |
+| DR-09-06, DR-09-09 | `5C-02`, `5F-06` | Xung bắt đầu lượt, `kill`, không commit tại cạnh hủy. |
+| DR-09-15 đến DR-09-17 | `5E-08`, `5F-05`, `5C-10` | `dma_done` sau phản hồi ghi cuối. `drain_done` chỉ được kiểm là không tới trước giao dịch cuối, chưa so đúng cạnh. |
+| DR-09-23, DR-09-27, DR-09-49 đến DR-09-56 | `5B-01` và các ca khối ở trên | Độ trễ thấy được ở biên khối được so đúng cạnh. Độ trễ bên trong (`EG_LAT`, `EMB_LAT`, `N1_LAT`, `N2_LAT`) không cần ca riêng vì sai giá trị làm lệch dữ liệu. |
+| DR-10-20, DR-10-25, DR-10-30, DR-10-31 | `5C-11`, `5F-07` (`performance`, `core-*`) | Bộ đếm khớp vết theo cạnh, kể cả lượt lỗi. `perf_valid` sau 2 chu kỳ. |
+| DR-05-28, DR-05-38 | `5C-04`, `5C-06`, `6C-05` | Chỉ kiểm qua dữ liệu và lượt chạy lại. Không quan sát riêng cạnh bỏ slot logits và tầng thanh ghi thêm. |
+
+### DR chưa có trong ma trận của các mốc
+
+**Được ca đã có quan sát trực tiếp.**
+
+| DR | Mã ca | Phép kiểm sẽ sai |
+|---|---|---|
+| DR-00-03, DR-00-44 | `5C-04`, `6A-01` | Đọc lại mọi bảng từ ảnh. Danh sách yêu cầu đọc của lượt dùng lại và lượt nạp. |
+| DR-00-45, DR-00-46 | `5E-04`, `6A-04` | Key bị che có tổng 0. Chạy `T` = 512 một lượt. |
+| DR-00-47, DR-03-55 | `5F-05`, `6A-*` | Mỗi trang W được đọc đúng một lần, W khớp golden qua nhiều vòng đệm. |
+| DR-01-11 | `5D-03`, `6A-04` | `L` = 512. |
+| DR-02-33, DR-04-01 đến DR-04-03 | `5B-03`, `5D-01`, `6E-01` | Tổng S30 từng cột, assertion tràn PE, 576 DSP48E2. |
+| DR-03-08 | `5C-04` | Bản ghi cắt 4 KiB thành hai yêu cầu. |
+| DR-03-56, DR-03-58, DR-03-59 | `5C-08`, `5E-*` | Ghi và đọc lại theo tọa độ ở activation, RoPE, softmax, FFN, argmax. |
+| DR-04-43, DR-04-44 | `5F-08` | Số bước W và ngân sách khoảng dừng. |
+| DR-07-16, DR-08-01 | `5F-01`, `5F-02` | Danh sách `mm` và mọi lần ghi phải đúng kỳ vọng, lần ghi thừa bị báo. |
+| DR-08-03 | `5C-03` | Bảng mô tả sai phiên bản bị từ chối. |
+| DR-09-02 | `5F-01`, `5E-02` | So mọi trường của mô tả, làn bị che không được ghi. |
+| DR-09-07, DR-10-01 | `5B-01` | Đúng 50 cổng, không có cổng thừa. |
+
+**Được kéo theo bởi DR khác đã có ca.**
+
+| DR | Kéo theo bởi |
+|---|---|
+| DR-00-26 | Danh sách yêu cầu DDR đầy đủ ở `5F-05`, không có đọc token. |
+| DR-00-37 | Mỗi loại lỗi có ca `6C-01` đến `6C-06`. |
+| DR-00-49, DR-09-05 | DR-00-06 đến DR-00-08, DR-09-04 và assertion giữ mô tả khi chờ. |
+| DR-00-50 | DR-05-28 và các phép so byte của ảnh, activation, logits. |
+| DR-01-01, DR-01-03 đến DR-01-06 | Tổng quan của các quy tắc chi tiết ở phần 4, 5, 6 và 8. |
+| DR-02-01, DR-02-02, DR-02-04 | So từng bit với golden v2.0 ở `6A-*`, hệ số nạp từ DDR. |
+| DR-02-27 | DR-06-72, `5E-02`, `5E-07` và ảnh thật ở `6A-*`. |
+| DR-04-04, DR-05-43 | Ngân sách băng thông và khoảng dừng ở `6D-03`, `5F-08`. |
+| DR-07-15 | So từng bit ở `5F-02`, chỉ các token lõi tính. |
+| DR-08-50 | DR-06-24, DR-09-37 và assertion chỉ nhận norm khi các cổng đã rỗi. |
+| DR-09-08 | Các ca của DR trong bảng trạng thái dùng chung, gồm `half_free`, `square`, `total`. |
+
+**Không cần ca riêng.**
+
+| DR | Lý do |
+|---|---|
+| DR-00-05, DR-09-03 | Định nghĩa quy ước xung nhịp và kiểu truyền. |
+| DR-00-09, DR-08-51 | Mô tả chức năng không có (timeout, tạm dừng), không có hành vi để kích. |
+| DR-00-42, DR-08-49 | Quy tắc tiết kiệm năng lượng. Assertion hàng tắt của `matmul` và kiểm ánh xạ `6E-01` bao phần quan sát được. |
+| DR-00-48, DR-02-11, DR-03-50 | Quy tắc viết RTL và công cụ. Kiểm ánh xạ DSP ở `6E-01`. |
+| DR-01-09, DR-01-12 | Phạm vi hỗ trợ. Chỉ có một cấu hình model, bảng mô tả được kiểm ở `5C-03`. |
+| DR-02-03, DR-03-23, DR-03-60, DR-02-34 | Định nghĩa và bảng liệt kê. |
+| DR-02-12, DR-02-26 | Giả thiết về dữ liệu do máy tính tạo, thuộc công cụ đóng gói. |
