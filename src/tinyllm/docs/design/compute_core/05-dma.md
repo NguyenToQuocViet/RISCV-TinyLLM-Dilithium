@@ -50,9 +50,9 @@ DMA chỉ trao đổi với các khối khác những thông tin sau.
 **DR-05-03** **Phân xử.** Mọi điều kiện dưới đây được xét theo trạng thái ngay trước cạnh. Bộ
 phân xử có một thanh ghi yêu cầu. Khi thanh ghi này rỗng và số yêu cầu đang chờ
 còn dưới `RD_OUTSTANDING`, bộ phân xử chọn luồng có số ưu tiên nhỏ nhất trong
-các luồng đủ điều kiện. Bộ phân xử không chọn yêu cầu mới trong lúc reset, tại
-cạnh phát hiện lỗi, và trong bước hoàn tất giao dịch sau lỗi. Mỗi yêu cầu đi qua ba
-bước.
+các luồng đủ điều kiện. Bộ phân xử không chọn yêu cầu mới trong lúc reset, và từ
+chu kỳ sau cạnh phát hiện lỗi cho tới hết bước hoàn tất giao dịch. Mỗi yêu cầu đi
+qua ba bước.
 
 1. **DR-05-04** **Chọn.** Tại cạnh chọn, bộ phân xử chốt yêu cầu vào thanh ghi, tăng chỉ số
    phát của luồng một lần, giữ chỗ phần còn thiếu ở đích và chiếm một entry trong
@@ -317,21 +317,23 @@ RMSNorm của layer 0 mà không phải chờ hệ số.
   còn đủ word trống cho phần chỗ mà yêu cầu cần giữ thêm. Word đã giữ chỗ không
   được tính là trống. Mỗi yêu cầu dài tối đa
   64 word nội bộ.
-- Khi một word được chuyển từ FIFO sang thanh ghi riêng của bộ tách word, chỗ của word
-  đó trong FIFO được giải phóng.
-- **DR-05-27** Mỗi word chưa xuất hết, gồm cả word trong thanh ghi của bộ tách word, phải đi kèm
+- Bộ tách word đọc word đang tách ngay trong ô của FIFO. Ô được giải phóng khi bộ
+  tách word xuất word 32 bit thứ 12. Yêu cầu được chọn sau cạnh này chỉ có thể ghi
+  dữ liệu vào ô khi word cũ đã được đọc hết.
+- **DR-05-27** Mỗi word chưa xuất hết, gồm cả word đang được tách, phải đi kèm
   đích, nửa và chỉ số tuyệt đối của word 32 bit đầu tiên của nó. Các word thuộc cùng một đoạn được phép
   dùng chung thông tin này nếu thông tin được giữ tới hết đoạn. Khi một word ghép
   chứa dữ liệu ở cả hai phía của ranh giới 4 KiB, chỉ số của word là chỉ số của
   byte đầu trong word ghép.
-- Thanh ghi của bộ tách word được giải phóng khi xuất word 32 bit thứ 15, và có thể
-  nhận word 512 bit kế tiếp ngay ở cùng cạnh.
+- Bộ tách word xong một word khi xuất word 32 bit thứ 15, và có thể nhận word
+  512 bit kế tiếp ngay ở cùng cạnh.
 
 ### 5.6.2. Bộ tách word
 
 **DR-05-28** Bộ tách word lấy từng word 512 bit theo thứ tự vào và xuất 16 word 32 bit, mỗi chu
-kỳ một word. Word 32 bit thứ $i$ là bit $[32i + 31 : 32i]$. Đích nhận được word 32 bit
-ở mọi chu kỳ, vì khi đích đang được nạp, cổng ghi của nó chỉ dành cho DMA.
+kỳ một word. Word 32 bit thứ $i$ là bit $[32i + 31 : 32i]$. Đầu ra của bộ tách word
+qua một tầng thanh ghi trước khi tới đích. Đích nhận được word 32 bit ở mọi chu kỳ,
+vì khi đích đang được nạp, cổng ghi của nó chỉ dành cho DMA.
 
 | Đích | Word 32 bit thứ $n$ của yêu cầu $r$ | Chu kỳ xuất mỗi yêu cầu |
 |-----------|---------------------|------------|
@@ -383,8 +385,8 @@ tách word.
   $w = 0, 1, 2$ của vòng là byte $64w \ldots 64w + 63$ của slot.
 - **DR-05-32** Bộ sinh chọn các đoạn ghi theo thứ tự địa chỉ. Một đoạn chỉ được chọn khi số
   yêu cầu ghi đang chờ còn dưới `WR_OUTSTANDING` và cả kênh địa chỉ lẫn kênh dữ
-  liệu đã chuyển xong đoạn trước. Bộ sinh không chọn đoạn mới trong lúc reset,
-  tại cạnh phát hiện lỗi, và trong bước hoàn tất giao dịch.
+  liệu đã chuyển xong đoạn trước. Bộ sinh không chọn đoạn mới trong lúc reset, và
+  từ chu kỳ sau cạnh phát hiện lỗi cho tới hết bước hoàn tất giao dịch.
 - Khi chọn một đoạn, bộ sinh ghi địa chỉ của đoạn vào FIFO phản hồi và giữ entry
   này tới khi nhận được phản hồi ghi. Hai bit riêng theo dõi việc địa chỉ đã
   được chuyển và beat dữ liệu cuối đã được chuyển.
@@ -406,10 +408,10 @@ tương ứng. Lần nhận này vẫn được tính vào tiến độ của y�
 hoặc khi bộ điều phối hủy lượt, DMA thực hiện
 **bước hoàn tất giao dịch** như sau.
 
-1. **DR-05-36** **Ngừng chọn yêu cầu mới.** Ngay tại cạnh lỗi, DMA không chọn thêm yêu cầu,
-   nhưng vẫn thực hiện mọi handshake với bên ngoài theo tín hiệu trước cạnh. Yêu
-   cầu đã chọn được giữ cho tới khi bên ngoài nhận. Với đoạn ghi đã chọn, DMA
-   gửi đủ cả địa chỉ và dữ liệu.
+1. **DR-05-36** **Ngừng chọn yêu cầu mới.** Từ chu kỳ sau cạnh lỗi, DMA không chọn thêm
+   yêu cầu, và vẫn thực hiện mọi handshake với bên ngoài theo tín hiệu trước cạnh.
+   Yêu cầu đã chọn, kể cả yêu cầu được chọn ngay tại cạnh lỗi, được giữ cho tới khi
+   bên ngoài nhận. Với đoạn ghi đã chọn, DMA gửi đủ cả địa chỉ và dữ liệu.
 2. **DR-05-37** **Nhận hết dữ liệu đọc.** DMA nhận tới `mem_rd_last` của từng yêu cầu đọc và
    bỏ dữ liệu, không chờ đích. Bit valid của dữ liệu trong FIFO chuyển độ rộng
    và của các lần ghi vào đích đang trên đường đều bị xóa. Đường nhận phản
@@ -418,9 +420,9 @@ hoặc khi bộ điều phối hủy lượt, DMA thực hiện
    - DMA tiếp tục điều khiển `log_sel` theo slot, word và vị trí byte đã chốt, và
      giữ `log_data` khi phải chờ. Slot đang gửi bị khóa, không cho ghi đè, tới
      cạnh bên ngoài nhận beat dữ liệu cuối **của đoạn đã chọn**.
-   - Tại cạnh hủy, các slot khác bị bỏ, kể cả slot đang ghi dở và đoạn chưa được
-     chọn. Nếu dữ liệu của đoạn đã chọn đã gửi đủ, tính cả lần chuyển ở cạnh
-     hủy, thì slot đang gửi cũng bị bỏ.
+   - Tại cạnh đầu tiên sau cạnh lỗi, các slot khác bị bỏ, kể cả slot đang ghi dở và
+     đoạn chưa được chọn. Nếu dữ liệu của đoạn đã chọn đã gửi đủ, tính cả lần
+     chuyển ở cạnh này, thì slot đang gửi cũng bị bỏ.
    - Địa chỉ và phản hồi còn phải chờ được theo dõi riêng. DMA không đợi
      `log_free` cho vòng bị cắt ngắn. Khi vào `ERROR`, cả hai slot đều trống.
 4. **DR-05-39** **Báo hoàn tất.** DMA báo xong khi không còn yêu cầu đang đưa ra, dữ liệu

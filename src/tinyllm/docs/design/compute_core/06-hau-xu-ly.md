@@ -142,10 +142,13 @@ tích có dấu không quá $27 \times 18$ bit, vừa một DSP48E2.
 : Toán hạng của hai bộ nhân trong một làn.
 
 - Với phép thường, $a M = 2^{17} a_{hi} M + a_{lo} M$ (signed 46 bit), sau đó
-  được dịch và bão hòa. Trước khi dịch trái 17 bit, $a_{hi}M$ phải được mở rộng
-  dấu lên S46. Tích thấp $a_{lo}M$ được thêm các bit 0 ở đầu trước khi cộng.
+  được dịch và bão hòa. Làn không dựng tổng 46 bit: bit $[33{:}17]$ của $a_{lo}M$
+  được cộng vào $a_{hi} M$, còn việc 17 bit thấp của $a_{lo}M$ có bằng 0 hay không
+  được giữ riêng để làm tròn.
 - Với PV, hai bộ nhân hoạt động nối tiếp: $N_B$ nhận $U$ sau bước
   $\mathrm{rshift\_RNE}$ theo $k$.
+- Mỗi bước $\mathrm{rshift\_RNE}$ được làm bằng cách cộng nửa bước dịch ngay trong
+  bộ cộng của DSP, dịch phải, rồi xóa bit thấp khi giá trị nằm đúng giữa hai số.
 - **DR-06-10** Từ lúc dữ liệu vào làn tới đầu ra bão hòa mất `PP_LANE_LAT` chu kỳ, như nhau ở
   mọi phép. Với phép thường, $a_{hi}$ được làm trễ để dùng $N_B$ theo cùng lịch
   với PV.
@@ -199,13 +202,14 @@ số dùng khi drain bằng 0, do công cụ đóng gói bảo đảm.
 ### 6.3.2. Thanh ghi hệ số theo head và bảng mũ
 
 **DR-06-13** Đầu mỗi layer, khối hậu xử lý chép 25 hệ số dùng thường xuyên từ bộ đệm hệ số
-layer ra thanh ghi. Trong đó, 21 word của bảng hệ số theo head nằm ở đoạn 90, tức
-bank 0. Bốn hệ số đổi scale nhánh residual là các word 7.298…7.301, nằm ở đoạn 114, tức
-bank 6.
+layer ra các bộ nhớ nhỏ đặt tại khối dùng: thanh ghi 0…8 ở tầng chọn hệ số, thanh
+ghi 9…20 ở khối RoPE, thanh ghi 21…24 ở khối residual. Trong đó, 21 word của bảng
+hệ số theo head nằm ở đoạn 90, tức bank 0. Bốn hệ số đổi scale nhánh residual là
+các word 7.298…7.301, nằm ở đoạn 114, tức bank 6.
 
-Các word được đọc theo định dạng 32 bit. Khi lưu vào thanh ghi, RTL được phép bỏ
-các bit có giá trị không đổi, nếu vẫn khôi phục đúng $M$ và $s$ trong miền của
-từng phép ở mục 2.6.
+Các word được đọc theo định dạng 32 bit. Khối dùng được phép lưu hệ số ở dạng đã
+giải mã, nếu vẫn cho đúng kết quả của $M$ và $s$ trong miền của từng phép ở mục
+2.6.
 
 | Thanh ghi | Hệ số | Dùng ở |
 |-----|------------------------|-------------|
@@ -232,15 +236,14 @@ gồm ba bước.
      layer 0, điều kiện này là đã nhận `emb_done`.
 
    Khối không đợi FIFO drain rỗng, vì FIFO có thể đã chứa entry của layer mới.
-   Khi nhận lệnh, khối đánh dấu số layer cũ là không hợp lệ và đặt lại trạng
-   thái ghép cặp của RoPE.
+   Khi nhận lệnh, khối đánh dấu số layer cũ là không hợp lệ.
 2. **DR-06-15** **Chép.** Trong 313 chu kỳ liên tiếp, mỗi chu kỳ khối đọc một word theo thứ tự:
    - Word $5.760+n$ vào thanh ghi $n$, với $n=0\ldots20$.
    - Word $7.298+n$ vào thanh ghi $21+n$, với $n=0\ldots3$.
    - Word $5.824+n$ vào bộ nhớ bảng mũ, với $n=0\ldots287$.
 3. **Hoàn tất.** Khi ghi xong word cuối, khối đặt số layer bằng $\ell$. Từ chu kỳ
    sau, tầng lấy entry được phép lấy entry drain của layer này. Hệ số không được chép
-   lại trong cùng layer.
+   lại trong cùng layer. Từ cạnh nhận lệnh tới cạnh đặt số layer là 320 chu kỳ.
 
 **DR-06-16** Số layer mất hiệu lực khi hủy lượt, khi nạp lại model và ở mỗi lần có `start`,
 để bảng mũ của lượt cũ không bị dùng lại.
@@ -262,8 +265,10 @@ kiện này.
 
 ## 6.4. Lấy entry và giữ chỗ
 
-**DR-06-18** **Bộ đệm ra** là FIFO `PP_OUT_DEPTH` entry. Mỗi entry ra chứa 9 mã 16 bit cùng
-`drn_mask`, `drn_col` và `drn_tag` của entry drain. Tầng lấy entry giữ bộ đếm
+**DR-06-18** **Bộ đệm ra** là FIFO `PP_OUT_DEPTH` entry. Mỗi entry ra gồm 9 mã 16 bit cùng
+`drn_mask`, `drn_col` và `drn_tag` của entry drain. FIFO chỉ giữ 9 mã; tag, mask,
+cột và cờ cuối phép nằm trong một hàng đợi riêng, ghi theo thứ tự lấy entry của
+các entry sẽ có entry ra. Tầng lấy entry giữ bộ đếm
 $n_{giu}$, là số entry drain đã lấy mà entry ra của chúng chưa vào bộ đệm ra. Gọi
 $n_{ra}$ là số entry đang nằm trong bộ đệm ra.
 
@@ -279,6 +284,8 @@ Tầng lấy entry lấy một entry drain ở chu kỳ thỏa đủ các điề
    layer trong tag.
 6. **DR-06-19** Nếu entry thuộc một phép khác phép của entry lấy ngay trước và phép mới có
    $D_{PP}$ nhỏ hơn, thì $n_{giu} = 0$.
+7. Entry lấy gần nhất của O, down, gate hoặc up đã được lấy trước đó ít nhất 6 chu
+   kỳ (DR-06-24).
 
 Hai bộ đếm $n_{giu}$ và $n_{ra}$ được cập nhật đồng thời theo mục 9.6.2. Sau
 reset hoặc hủy lượt, cả hai bằng 0.
@@ -290,8 +297,8 @@ ví dụ khi chuyển từ K (qua khối RoPE) sang V (đi thẳng tới đích)
 lúc dùng lại được chỗ của nó, gồm cả lần ghi vào đích, theo
 [mục 9.6.2](09-giao-dien-noi-bo.md#962-thời-điểm-giải-phóng-chỗ).
 
-Ví dụ, đường PV đang chạy đều với $D_{PP}=12$, $n_{giu}=12$ và $n_{ra}=1$. Nếu
-đích dừng 50 chu kỳ, tầng lấy entry chỉ lấy thêm được 19 entry trước khi
+Ví dụ, đường PV đang chạy đều với $D_{PP}=19$, $n_{giu}=19$ và $n_{ra}=1$. Nếu
+đích dừng 50 chu kỳ, tầng lấy entry chỉ lấy thêm được 12 entry trước khi
 $n_{ra}+n_{giu}$ chạm 32. Các entry đang trong pipeline tiếp tục vào bộ đệm ra,
 còn FIFO drain giữ các entry mới của mảng. Nếu FIFO drain hết slot trống, mảng dừng
 trước bước mang `cap` kế tiếp, kể cả khi bước đó là chu kỳ kết thúc.
@@ -346,7 +353,9 @@ số entry trung bình phải xử lý mỗi chu kỳ là:
 
 **DR-06-24** Khả năng nhận của các đường như sau: V, PV và argmax nhận được một entry ở mỗi
 cạnh; khối residual và khối FFN nhận hai entry cách nhau ít nhất 6 cạnh; Q và K
-cần hai lần ghi đích cho mỗi cặp, theo lịch ở mục 6.9.5.
+cần hai lần ghi đích cho mỗi cặp, theo lịch ở mục 6.9.5. Khối residual và khối FFN
+đọc mã thẳng từ tầng `sat`, nên sau khi lấy một entry của O, down, gate hoặc up,
+tầng lấy entry không lấy entry nào trong 5 chu kỳ tiếp theo.
 
 ## 6.7. Chỗ dành cho khối chuyên dụng
 
@@ -454,7 +463,7 @@ $u = 71\,\Omega_1 \bmod 2^{28} = 237.695.895$.
 
 | Bộ nhớ | Đọc | Ghi | Tài nguyên |
 |--------|------------|-----------|-------------|
-| $\Omega$, $32 \times 26$ bit | Một lần mỗi cặp khi nhận chẵn, địa chỉ $j$ | Khi nạp khối hệ số toàn cục, một word mỗi chu kỳ | LUTRAM |
+| $\Omega$, $32 \times 26$ bit | Một lần mỗi cặp khi nhận cột lẻ, địa chỉ $j$ | Khi nạp khối hệ số toàn cục, một word mỗi chu kỳ | LUTRAM |
 | $\tau$, $257 \times 17$ bit | Hai lần mỗi chu kỳ, địa chỉ $i_0$ và $i_1$ | Như trên, qua cổng A | 1 BRAM18 hai cổng, dạng $1.024 \times 18$ |
 | Bit sửa, $16.384 \times 2$ bit | Một lần mỗi làn, địa chỉ $\{p[8{:}0], j[4{:}0]\}$ | Như trên, word 32 bit chứa 16 cặp bit | 1 BRAM36, cổng ghi dạng $1.024 \times 36$, cổng đọc dạng $16.384 \times 2$ |
 
@@ -497,24 +506,27 @@ chính xác.
 : Độ rộng của phép quay. Giá trị theo ROM tính trên mọi vị trí, mọi cặp và mọi mã
 $a$, $b$ S8, ngày 2026-12-13.
 
-**DR-06-33** **Chia cho 32.767.** Với $x = \lvert n \rvert$ (unsigned 23 bit), đặt
-$h = \lfloor x / 2^{15} \rfloor$ và $z = (x \bmod 2^{15}) + h$. Khi đó
-$x = 32.767\,h + z$, với $0 \le z \le 33.022$, và
+**DR-06-33** **Chia cho 32.767.** Vì 32.767 lẻ, không có trường hợp đúng nửa, và
 
 $$
-\lvert r \rvert = h + [z \ge 16.384], \qquad r = \lvert r \rvert \text{ khi } n \ge 0, \quad r = -\lvert r \rvert \text{ khi } n < 0.
+\mathrm{div\_RNE}(n,\ 32.767) = \lfloor (n + 16.383) / 32.767 \rfloor
 $$
 
-- 32.767 lẻ nên không có trường hợp đúng nửa.
-- Khi $z \ge 32.767$, thương là $h + 1$ và số dư không quá 255, nên công thức
-  vẫn đúng.
-- Công thức bằng $\mathrm{div\_RNE}(n, 32.767)$ với mọi $\lvert n \rvert \le 8.388.352$
-  (đã kiểm tra toàn bộ ngày 2026-12-13).
+Số 16.383 được cộng ngay vào $P_0$, nên tử đi ra khỏi phép quay là $n' = n + 16.383$. Đặt
+$h = \lfloor n' / 2^{15} \rfloor$ và $z = (n' \bmod 2^{15}) + h$. Khi đó
+$n' = 32.767\,h + z$ và
+
+$$
+r = h + [z \ge 32.767] - [z < 0].
+$$
+
+Với mọi $\lvert n \rvert \le 8.388.352$, $\lvert h \rvert \le 256$ và
+$-256 \le z \le 33.023$, nên một lần sửa $\pm 1$ là đủ.
 
 Ví dụ $p = 1$, $j = 0$, $(a, b) = (3, -4)$: $C = 17.704$, $S = 27.572$.
 $P_0 = -17.704$, $P_1 = -181.104$, $P_2 = 29.604$, nên $n_0 = 163.400$ và
-$n_1 = 11.900$. Với $n_0$: $h = 4$, $z = 32.328 + 4 = 32.332 \ge 16.384$, nên
-$r_0 = 5$. Với $n_1$: $h = 0$, $z = 11.900$, nên $r_1 = 0$.
+$n_1 = 11.900$. Với $n_0$: $n' = 179.783$, $h = 5$, $z = 15.943 + 5 = 15.948$,
+nên $r_0 = 5$. Với $n_1$: $n' = 28.283$, $h = 0$, $z = 28.283$, nên $r_1 = 0$.
 
 ### 6.9.4. Đổi scale về S8
 
@@ -552,50 +564,44 @@ ví dụ của mục 6.9.3, $y_0 = \mathrm{RNE}(5 \cdot 64.812 / 2^{16}) = \math
 
 ### 6.9.5. Nhận entry, lịch phát và entry ra
 
-**DR-06-36** **Nhận entry.** Khối có một thanh ghi chờ, giữ 9 mã S8, `drn_mask`, `drn_col` và
-`drn_tag` của một entry drain cột chẵn.
+**DR-06-36** **Nhận entry.** Khối có một thanh ghi chờ giữ 9 mã S8 của entry drain cột
+chẵn. Một bit ghép cặp ở tầng lấy entry bảo đảm cột chẵn và cột lẻ đi xen kẽ.
 
-- **Cột chẵn** được ghi vào thanh ghi chờ khi thanh ghi này trống, và không sinh
-  entry ra.
-- **Cột lẻ** chỉ được nhận khi cột chẵn ngay trước đó có cùng tag và mask.
-  Tại cạnh nhận cột lẻ, khối chép cả chín cặp mã sang thanh ghi phát. Thanh ghi
-  chờ trống từ chu kỳ sau.
-- **DR-06-37** **Khoảng cách giữa các cột lẻ.** Lần nhận cột lẻ đầu tiên sau `copy` đặt gốc
-  thời gian cho lịch phát. Khoảng cách giữa hai lần nhận cột lẻ liên tiếp phải
-  là **số chẵn và không nhỏ hơn 18 chu kỳ**, kể cả khi qua biên tile hoặc chuyển
-  giữa Q và K. Tính chẵn lẻ được đếm theo `clk`, kể cả khi khối không nhận entry nào. Ví
-  dụ, nếu lần trước ở cạnh 0 và khối lỡ cạnh 18 thì phải chờ ít nhất tới cạnh 20.
-  Cột chẵn kế tiếp không phải đợi mốc này.
-- Tầng lấy entry dự báo đúng các điều kiện trên trước khi lấy entry.
-- **DR-06-38** Trạng thái ghép cặp, gốc thời gian và lịch phát bị xóa khi reset, khi có
-  `kill`, hoặc khi nhận `copy` của layer mới sau lúc khối RoPE đã xử lý hết
-  layer cũ. Chúng không bị đặt lại khi chuyển giữa hai phép Q và K trong cùng
-  layer.
+- **Cột chẵn** được ghi vào thanh ghi chờ và không sinh entry ra.
+- **Cột lẻ** không có thanh ghi riêng: các làn đọc mã thẳng từ tầng `sat`, là nơi
+  giữ entry này cho tới khi làn cuối đã lấy mã. Cột lẻ thuộc cùng tag và mask với
+  cột chẵn ngay trước nó, vì FIFO drain giữ đúng thứ tự.
+- **DR-06-37** **Khoảng cách giữa các cột.** Cột chẵn kế tiếp chỉ được lấy sau cột lẻ
+  trước ít nhất 17 chu kỳ, kể cả khi qua biên tile hoặc chuyển giữa Q và K. Vì
+  vậy hai cột lẻ liên tiếp cách nhau ít nhất 18 chu kỳ.
+- Tầng lấy entry kiểm tra các điều kiện trên trước khi lấy entry.
+- **DR-06-38** Trạng thái ghép cặp và lịch phát bị xóa khi reset, khi bắt đầu lượt và
+  khi có `kill`. Chúng không bị đặt lại khi nhận `copy` hoặc khi chuyển giữa hai
+  phép Q và K.
 
-**DR-06-39** **Lịch phát.** Chu kỳ được tính từ cạnh nhận cột lẻ, coi là chu kỳ 0. Làn $m$
-bắt đầu tại $u=2m$, với $m=0\ldots8$. $\Omega_j$ được chốt trước từ lúc nhận cột
-chẵn, còn bit sửa được làm trễ để khớp với $(p,j)$ của làn. Làn bị che vẫn chiếm
-đủ hai chu kỳ nhưng kết quả không được ghi. Mỗi bộ nhân có thể nhận một phép mỗi
-chu kỳ.
+**DR-06-39** **Lịch phát.** Chu kỳ được tính từ chu kỳ mã cột lẻ tới khối, coi là chu kỳ
+0. Làn $m$ bắt đầu tại $u=2m$, với $m=0\ldots8$. $\Omega_j$ được đọc một lần cho
+mỗi cặp khi cột lẻ tới và giữ cho cả 9 làn; bit sửa được đọc theo $(p,j)$ của
+từng làn. Làn bị che vẫn chiếm đủ hai chu kỳ nhưng kết quả không được ghi. Mỗi bộ
+nhân có thể nhận một phép mỗi chu kỳ.
 
 | Bộ nhân | Thứ tự phát mỗi làn | Toán hạng |
 |----|------------------|----------|
-| N1 | $p\,\Omega_j$ tại $u$, $P_0$ tại $u+$ `P0_DELAY` | U9 × U26, S9 × S16 |
-| N2 | Nội suy C rồi S | U18 × S11 |
-| N3 | $P_1$ rồi $P_2$ | S8 × S17 |
-| N4 | $r_0 M_h$ rồi $r_1 M_h$ | S10 × U16 |
+| N1 | $p\,\Omega_j$ | U9 × U26 |
+| N2 | $P_0$ | S16 × S9 |
+| N3 | Nội suy C rồi S | U18 × S11 |
+| N4 | $P_1$ rồi $P_2$ | S8 × S17 |
+| N5 | $r_0 M_h$ rồi $r_1 M_h$ | S10 × U17 |
 
-: Lịch dùng bốn bộ nhân của khối RoPE. Toán hạng U26 và U18 vào cổng 27 bit của
-bộ nhân và được thêm bit 0 ở đầu trước khi nhân có dấu.
+: Lịch dùng năm bộ nhân của khối RoPE. Toán hạng U26 và U18 vào cổng 27 bit của
+bộ nhân và được thêm bit 0 ở đầu trước khi nhân có dấu. Khi $s_h=15$, $M_h$ được
+nhân đôi (U17), để phép dịch cuối luôn là 16.
 
-- **DR-06-40** **N1:** `P0_DELAY` là một hằng số lẻ, dương và đủ lớn để $C$ đã sẵn sàng khi
-  tính $P_0$. Mọi tích pha $p\,\Omega_j$ rơi vào các chu kỳ cùng tính chẵn lẻ,
-  còn mọi tích $P_0$ rơi vào các chu kỳ có tính chẵn lẻ ngược lại. Vì vậy N1
-  không bao giờ nhận hai phép trong cùng một chu kỳ, kể cả khi nhiều cặp cùng
-  nằm trong pipeline.
-- **N2, N3, N4:** mỗi bộ phát hai tích ở hai chu kỳ liên tiếp, với độ lệch cố
+- **DR-06-40** **N1 và N2** là hai bộ nhân riêng, nên tích pha và tích $P_0$ không
+  tranh nhau, kể cả khi nhiều cặp cùng nằm trong pipeline.
+- **N3, N4, N5:** mỗi bộ phát hai tích ở hai chu kỳ liên tiếp, với độ lệch cố
   định so với $u$, sau khi đã đủ toán hạng.
-- **Bảng $\tau$:** N2 dùng cả hai cổng đọc của bảng $\tau$, đọc cho $C$ rồi cho
+- **Bảng $\tau$:** N3 dùng cả hai cổng đọc của bảng $\tau$, đọc cho $C$ rồi cho
   $S$ ở hai chu kỳ liên tiếp.
 - **DR-06-41** **Độ rộng của $Z$:** khi lập $Z$, $\tau$ được mở rộng trước khi dịch, rồi cộng
   với tích có dấu trên S36.
@@ -604,8 +610,8 @@ Các tích, chỉ số, hệ số và mask phải được làm trễ để luô
 
 ![Lịch nhận entry và phát làn của khối RoPE.](figures/build/rope_timing.svg)
 
-**DR-06-42** **Entry ra.** Entry ra rời khối đúng `ROPE_LAT` chu kỳ sau cạnh nhận cột lẻ, sau khi
-làn 8 tính xong. Ở làn $m$ của entry ra, bit [7:0] là $y_0$ (chiều sau hoán vị $c - 1$)
+**DR-06-42** **Entry ra.** Entry ra rời khối đúng `ROPE_LAT` = 39 chu kỳ sau khi cột lẻ tới
+khối, sau khi làn 8 tính xong. Ở làn $m$ của entry ra, bit [7:0] là $y_0$ (chiều sau hoán vị $c - 1$)
 và bit [15:8] là $y_1$ (chiều sau hoán vị $c$). `drn_col` bằng $c$; `drn_mask` và
 `drn_tag` lấy từ entry drain cột lẻ.
 
@@ -673,8 +679,8 @@ Các word có $l \ge L$ không bao giờ được đọc, nên không cần xóa
 
 ### 6.10.2. Khối tạo E
 
-**DR-06-48** Khối tạo E bắt đầu một hàng khi khối QK báo hàng sẵn sàng và thanh ghi giữ tổng
-$S$ đang trống. Khối chép $(\ell, t, L, m_0 \ldots m_8)$ vào thanh ghi hàng và
+**DR-06-48** Khối tạo E bắt đầu một hàng khi khối QK báo hàng sẵn sàng và tổng $S$ của
+hàng trước đã được các bộ chia lấy hết. Khối chép $(\ell, t, L, m_0 \ldots m_8)$ vào thanh ghi hàng và
 đặt $S_h = 0$. Sau đó, với $l = 0 \ldots L - 1$ theo thứ tự, khối thực hiện các
 bước sau.
 
@@ -685,7 +691,8 @@ bước sau.
 4. $S_h \leftarrow S_h + E_{h,l}$ (unsigned 17 bit).
 5. Ghi $(E_{0,l}, \ldots, E_{8,l})$ vào FIFO E.
 
-**DR-06-50** Sau key $L - 1$, khối chép 9 tổng vào thanh ghi giữ tổng $S$ và kết thúc hàng.
+**DR-06-50** Sau key $L - 1$, 9 tổng được giữ nguyên trong thanh ghi cộng dồn, gọi là
+thanh ghi giữ tổng $S$, cho tới khi các bộ chia lấy hết; khối kết thúc hàng.
 
 ![Khối tạo E và bộ chia. Bảng mũ được nạp khi bắt đầu layer.](figures/build/sm_egen.svg)
 
@@ -744,24 +751,28 @@ $$
 : Độ rộng của bộ chia. Thuật toán cho đúng $\mathrm{div\_RNE}(4095 \cdot 2^k, S)$ với
 cả 130.306 giá trị của $S$ (đã kiểm tra toàn bộ ngày 2026-12-13).
 
-- **DR-06-54** Bộ chia là pipeline nhận một $S$ mỗi chu kỳ, độ trễ cố định `DIV_LAT`.
+- **DR-06-54** Khối có 3 bộ chia lặp, mỗi bộ ra một bit thương mỗi chu kỳ. Một $S$
+  mất `DIV_LAT` = 18 chu kỳ: một chu kỳ nạp và 17 bước, làm tròn ở bước cuối. 9
+  head được chia trong 3 vòng; head $h$ dùng bộ chia $h \bmod 3$ ở vòng
+  $\lfloor h/3 \rfloor$.
 - **DR-06-55** **Thanh ghi chuẩn hóa** giữ 9 cặp $(R_h, k_h)$, token $t$ và layer $\ell$. Nó
   có ba trạng thái:
   - *trống*: sau reset, và từ khi tầng lấy entry lấy entry drain PV có $c = 63$ của
     token đang giữ;
   - *chờ*: từ khi khối phát $S_0$ vào bộ chia;
-  - *hợp lệ*: từ khi bộ chia ghi xong 9 kết quả.
+  - *hợp lệ*: từ khi vòng chia thứ ba ghi xong kết quả.
 - Khi thanh ghi giữ tổng $S$ đầy và thanh ghi chuẩn hóa trống, $S_0 \ldots S_8$
-  được phát vào bộ chia trong 9 chu kỳ liên tiếp. Thanh ghi giữ tổng $S$ trống
-  sau khi phát $S_8$.
+  được phát vào ba bộ chia trong ba vòng: vòng $r$ nhận
+  $S_{3r}, S_{3r+1}, S_{3r+2}$. Vòng sau được phát khi cả ba bộ chia rỗi. Thanh
+  ghi giữ tổng $S$ trống sau khi vòng cuối được phát.
 - Với entry drain PV của token $t$ ở layer $\ell$, tầng lấy entry dùng $(R_m, k_m)$ cho
   làn $m$ khi thanh ghi chuẩn hóa hợp lệ và đang giữ đúng $(\ell,t)$.
 
 Ví dụ $S = 710$: bit cao nhất là bit 9, nên $k = 14$ và $N = 67.092.480$. Phép
 chia cho $q = 94.496$, $z_r = 320$; $2 z_r < 710$, nên $R = 94.496$.
 
-$(R, k)$ của token $t$ sẵn sàng sau key cuối của hàng khoảng `DIV_LAT` + 9 chu
-kỳ. Trong thời gian này, các entry drain PV đã vào FIFO phải đợi. Mảng vẫn có thể bắt
+$(R, k)$ của token $t$ sẵn sàng sau key cuối của hàng khoảng $3 \cdot$ `DIV_LAT` =
+54 chu kỳ. Trong thời gian này, các entry drain PV đã vào FIFO phải đợi. Mảng vẫn có thể bắt
 đầu QK của token $t+1$ sau chu kỳ kết thúc của PV, miễn là còn slot trống khi
 issue bước mang `cap`.
 
@@ -776,7 +787,7 @@ token trước.
 |-------------|-----------------|--------------|
 | Bộ đệm điểm | Tầng lấy entry giữ chỗ cho cột 0 của khối QK đầu tiên của $t$ | Khối tạo E phát lần đọc key $L - 1$ |
 | Thanh ghi max và $(\ell, t, L)$ của khối QK | Entry drain QK đầu tiên của $t$ | Khối tạo E chép vào thanh ghi hàng |
-| Thanh ghi giữ tổng $S$ | Khối tạo E xử lý xong key $L - 1$ | $S_8$ được phát vào bộ chia |
+| Thanh ghi giữ tổng $S$ | Khối tạo E xử lý xong key $L - 1$ | Vòng chia cuối được phát |
 | Thanh ghi chuẩn hóa | $S_0$ được phát vào bộ chia | Tầng lấy entry lấy entry drain PV có $c = 63$ |
 | Bộ nhớ bảng mũ | Lần nạp của layer | Lần nạp của layer kế |
 
@@ -841,7 +852,9 @@ $(M_R, s_R) = (56.502, 8)$. Với $q_L = 100$, $q_R = -2.000$:
 $L = 2.746.300$, $R = \mathrm{RNE}(-441.421{,}875) = -441.422$,
 $L + R = 2.304.878$, và $y = \mathrm{RNE}(9.003{,}43) = 9.003$.
 
-Khối có 9 làn, mỗi làn một instance requant cho mỗi nhánh, một instance
+Khối có 3 làn, phục vụ 9 phần tử của một entry trong 3 đợt; đợt $g$ xử lý phần tử
+$3g \ldots 3g+2$. Mỗi làn có một bộ nhân đổi scale dùng chung cho hai nhánh: ở mỗi
+đợt, mã cũ đi vào trước, mã mới đi vào ở chu kỳ sau. Mỗi làn còn có một instance
 $\mathrm{rshift\_RNE}$ 8 bit và một instance bão hòa S16.
 
 ### 6.11.2. Phần tử, đọc và ghi
@@ -856,7 +869,8 @@ Khối FFN cũng xác định phần tử theo quy tắc này. Làn có bit `drn
 không đọc, không ghi và không cộng bình phương.
 
 - **DR-06-61** **Nhận entry.** Hai lần nhận entry drain liên tiếp phải cách nhau ít nhất 6 chu kỳ.
-  Nhịp nhận 1/6 này cao hơn nhịp tối thiểu mà O (1/9) và down (1/24) yêu cầu.
+  Trong 6 chu kỳ đó, tầng `sat` giữ nguyên mã của entry. Nhịp nhận 1/6 này cao hơn
+  nhịp tối thiểu mà O (1/9) và down (1/24) yêu cầu.
 - **Đọc $q_L$.** Ở chu kỳ nhận entry, khối gửi tối đa 9 yêu cầu đọc, mỗi yêu cầu
   kèm $(t, k)$, tới cổng B của
   [bộ đệm activation](03-du-lieu-bo-nho.md#323-bộ-đệm-activation). Các yêu cầu
@@ -866,40 +880,46 @@ không đọc, không ghi và không cộng bình phương.
   tử đã đọc, đè lên $q_L$.
 - **Hệ số.** Khối lấy hệ số đổi scale nhánh của phép cộng đang chạy từ thanh ghi hệ
   số theo head.
-- **DR-06-63** **Độ trễ.** Từ lúc nhận entry tới lúc entry ra rời khối mất đúng `RES_LAT` chu
-  kỳ.
+- **DR-06-63** **Độ trễ.** Từ lúc nhận entry tới lúc entry ra rời khối mất đúng
+  `RES_LAT` = `B_LAT` + 11 = 23 chu kỳ.
 
 Mỗi phần tử được đọc và ghi đúng một lần trong một phép, nên lần đọc của một entry
 không trùng phần tử với lần ghi của entry trước.
 
 ### 6.11.3. Bảng tổng bình phương
 
-**DR-06-64** Bảng giữ $Q_t = \sum_k y_{t,k}^2$ (unsigned 40 bit) của mỗi token $t$ của
-lượt, cho RMSNorm kế tiếp.
+**DR-06-64** Bảng giữ $Q_t = \sum_k y_{t,k}^2$ (unsigned 40 bit) của mỗi token mà phép
+ghi vùng residual gần nhất đã xử lý, cho RMSNorm kế tiếp. Ô $n$ của bảng ứng với
+token $t_{\mathrm{first}} + n$, trong đó $t_{\mathrm{first}}$ là token đầu của phép
+ghi đó.
 
-- Bảng có 9 bank LUTRAM. Token $t$ nằm ở bank $t \bmod 9$, địa chỉ
-  $\lfloor t/9 \rfloor$ ($0 \ldots 56$).
-- **Chế độ chung:** làn $m$ là token $9i + m$, nên cộng $y_m^2$ vào bank $m$.
+- Bảng có 3 bank BRAM, mỗi bank $171 \times 40$ bit. Ô $n$ nằm ở bank $n \bmod 3$,
+  hàng $\lfloor n/3 \rfloor$. Mỗi bank có một bộ bình phương và cộng dồn.
+- **Chế độ chung:** làn $m$ là token $9i + m$, ô $9i + m$; đợt $g$ ghi ba ô của
+  hàng $3i + g$.
 - **Chế độ tách:** token $t_0+r$ nhận ba làn $r$, $3 + r$, $6 + r$ của cùng
-  entry, nên cộng $y_r^2 + y_{3+r}^2 + y_{6+r}^2$ vào ô của token đó. Ở layer
-  cuối khi prefill, đó là token $T - 1$.
-- **DR-06-65** **Gửi tổng bình phương.** Đúng `SQUARE_LAT` chu kỳ sau cạnh nhận `sat`, khối
-  residual phát một `square` tính từ mã $y$ đã bão hòa. Việc gửi này không phụ
-  thuộc vào việc entry ra có phải chờ ghi vào đích hay không. Mỗi bank được bật sẽ nhận giá trị cộng thêm
-  đã gộp theo token. Khối residual đặt:
-  - `replace=1` khi $c=0$ và chỉ số tile hoặc vòng bằng 0.
-  - `last=1` ở entry cuối của O hoặc down, xác định theo tag và cột, kể cả khi
-    khối token cuối không đủ 9 làn.
-- **DR-06-66** **Cập nhật bảng.** Bảng tổng bình phương tự đọc, cộng và ghi. Giá trị nhận
-  được được thêm các bit 0 ở đầu để thành U40. Với `replace=1`, bảng ghi thẳng
-  giá trị mới; nếu không, bảng cộng giá trị này vào ô cũ. Lần ghi xảy ra đúng
-  `SUM_LAT` chu kỳ sau khi nhận `square`. Nếu đọc lại cùng ô tại cạnh đang ghi,
-  bảng phải chuyển tiếp (forward) kết quả mới nhất. `sum_done` chỉ phát tại cạnh
-  mà entry có `last=1` được ghi thật.
-- **DR-06-67** **Nguồn embedding.** Khối ghi embedding gửi tổng đầy đủ của từng token với
-  `replace=1`, và đặt `last=1` chỉ khi $t=T-1$. Trong trạng thái `EMB`,
-  `sum_done` được dùng bởi khối ghi embedding. Trong trạng thái `RUN`, bộ điều
-  phối dùng xung này cho O và down.
+  entry, nên bank $r$ cộng dồn $y_r^2$, $y_{3+r}^2$ và $y_{6+r}^2$ qua ba đợt rồi
+  ghi vào ô $r$. Ở layer cuối khi prefill, chỉ có token $T - 1$, nằm ở ô 0.
+- **DR-06-65** **Gửi mã để tính tổng.** Mỗi đợt, khối residual phát một `square` gồm
+  3 mã $y$ đã bão hòa, hàng và các cờ. Ba đợt rời khối ở `B_LAT` + 7,
+  `B_LAT` + 9 và `B_LAT` + 11 chu kỳ sau khi nhận `sat`, không phụ thuộc vào việc
+  entry ra có phải chờ ghi vào đích hay không. Khối residual đặt:
+  - `replace=1` khi $c=0$ và chỉ số tile hoặc vòng bằng 0; ở chế độ tách chỉ đặt ở
+    đợt đầu.
+  - `keep=1` ở chế độ tách, để cộng tiếp vào tổng của đợt trước.
+  - `write=1` ở mọi đợt của chế độ chung và ở đợt cuối của chế độ tách.
+  - `last=1` ở đợt cuối của entry cuối của O hoặc down, xác định theo tag và cột,
+    kể cả khi khối token cuối không đủ 9 làn.
+- **DR-06-66** **Cập nhật bảng.** Bảng tự bình phương mã, đọc, cộng và ghi. Số hạng
+  cũ là 0 khi `replace=1`, là tổng của đợt trước khi `keep=1`, và là giá trị của ô
+  trong các trường hợp còn lại. Lần ghi xảy ra đúng `SUM_LAT` = 3 chu kỳ sau khi
+  nhận `square`. Cùng một ô được đọc lại sớm nhất sau 6 chu kỳ, nên bảng không
+  cần chuyển tiếp (forward) kết quả. `sum_done` lên một chu kỳ sau lần ghi của đợt
+  có `last=1`.
+- **DR-06-67** **Nguồn embedding.** Khối ghi embedding gửi tổng đầy đủ của từng token qua
+  kênh `total`. Bảng ghi thẳng tổng này vào ô $t$, và đặt `last=1` chỉ khi
+  $t=T-1$. Trong trạng thái `EMB`, `sum_done` được dùng bởi khối ghi embedding.
+  Trong trạng thái `RUN`, bộ điều phối dùng xung này cho O và down.
 
 | Đại lượng | Độ rộng | Cận |
 |---|---|---|
@@ -909,8 +929,9 @@ lượt, cho RMSNorm kế tiếp.
 
 : **DR-06-68** Độ rộng của tổng bình phương.
 
-Sau reset, nội dung bảng không xác định. Khối ghi embedding khởi tạo từng ô. Mỗi phép
-residual thay tổng cũ bằng giá trị mới ở entry đầu tiên của từng token.
+Sau reset, nội dung bảng không xác định. Khối ghi embedding khởi tạo ô của từng
+token. Mỗi phép residual thay tổng cũ bằng giá trị mới ở entry đầu tiên của từng
+token.
 
 ## 6.12. RMSNorm
 
@@ -968,9 +989,9 @@ $$
 - $\mathrm{bitlen}(\mu)$ là vị trí bit 1 cao nhất của $\mu$ cộng 1. Phép chia
   lấy sàn cả khi tử âm, ví dụ $\lfloor -17/2 \rfloor = -9$.
 - **DR-06-72** Kết quả làm tròn trước khi chặn vào miền của $w$ phải giữ ít nhất 19 bit, vì
-  giá trị có thể bằng 262.144. Các số dịch $24+2e_t$ và $s_\gamma+14+e_t$ phải
-  được tính bằng số có dấu ít nhất 8 bit, rồi mới đổi sang độ lệch so với
-  `S_MIN`.
+  giá trị có thể bằng 262.144. Số dịch $s_\gamma+14+e_t$ phải được tính bằng số có
+  dấu ít nhất 8 bit, rồi mới đổi sang độ lệch so với `S_MIN`. Số dịch $24+2e_t$
+  lấy trực tiếp từ vị trí cặp bit 1 cao nhất của $\mu$.
 - **DR-06-73** $v_0 \ldots v_{192}$ là 193 nút U14 của bảng R192. Chỉ làm tròn đúng một lần,
   trên toàn bộ tử số của $u_t$; không được làm tròn riêng
   $(v_h - v_{h+1}) f / 1.024$.
@@ -997,21 +1018,25 @@ $w = \mathrm{RNE}(10.995.116 / 2^6) = 171.799$, $h = 103$, $f = 791$. Với
 $v_{103} = 10.143$, $v_{104} = 10.112$, tử bằng $10.361.911$ và $u_t = 10.119$.
 Đầu ra của mọi kênh là 0 vì mã vào bằng 0.
 
-- **DR-06-74** Bước 1 là pipeline nhận một token mỗi chu kỳ, lần lượt $t = 0 \ldots T - 1$.
-  Với các lần chạy chỉ dùng token $T - 1$, khối chỉ tính $t = T - 1$.
+- **DR-06-74** Bước 1 là pipeline nhận một ô của
+  [bảng tổng](#6113-bảng-tổng-bình-phương) mỗi chu kỳ, từ ô 0; ô $n$ ứng với token
+  $first + n$. Một lần chạy bắt đầu ở token 0 ($first = 0$) hoặc chỉ có một token.
+  Lần chạy chỉ dùng token $T - 1$ có $first = T - 1$ và chỉ đọc ô 0.
 - $(M_\mu, s_\mu)$ đọc một lần ở đầu lần chạy: từ bộ đệm hệ số layer với RMSNorm
   của layer, từ thanh ghi của khối với RMSNorm cuối.
-- $(u_t, e_t)$ được ghi vào **bảng $(u, e)$**: 9 bank LUTRAM, token $t$ ở bank
-  $t \bmod 9$, địa chỉ $\lfloor t/9 \rfloor$, mỗi ô 19 bit.
+- $(u_t, e_t)$ được ghi vào **bảng $(u, e)$**: 9 bank LUTRAM, token $first + n$ ở
+  bank $n \bmod 9$, địa chỉ $\lfloor n/9 \rfloor$, mỗi ô 19 bit.
 
 ### 6.12.2. Bước 2: nhân gamma
 
-**DR-06-75** Sau khi bước 1 ghi xong token cuối, khối đọc lại vùng residual theo thứ tự sau:
+**DR-06-75** Bước 2 đọc lại vùng residual theo thứ tự dưới đây. Lần đọc đầu được phát
+`ISSUE_LEAD` = `N1_LAT` − `A_LAT` = 6 chu kỳ sau khi bước 1 nhận ô cuối của khối
+token đầu; hệ số chuẩn hóa của khối đó được ghi trước khi mã activation về.
 
 ```text
-for i = floor(first/9) .. floor((first + count - 1)/9):
+for i = 0 .. ceil(count/9) - 1:
     for k = 0 .. 575:
-        làn m: t = 9i + m, chỉ bật nếu first <= t < first + count
+        làn m: t = first + 9i + m, chỉ bật nếu 9i + m < count
 ```
 
 **DR-06-76** Với phần tử của làn $m$ (numerical contract):
@@ -1032,9 +1057,8 @@ $$
 - **DR-06-77** Khối ghi 9 mã $y$ (signed 12 bit, mở rộng dấu thành 16 bit) vào vùng đầu vào
   Linear, cùng token và kênh, qua cổng B. 9 phần tử nằm ở 9 bank khác nhau nên
   ghi trong một chu kỳ.
-- Làn có $t \ge T$ không đọc và không ghi. Lần chạy chỉ dùng token $T - 1$ chỉ
-  chạy khối token $i = \lfloor (T - 1)/9 \rfloor$ và chỉ ghi làn
-  $(T - 1) \bmod 9$.
+- Làn có $9i + m \ge count$ không đọc và không ghi. Lần chạy chỉ dùng token
+  $T - 1$ có một khối token bắt đầu ở $T - 1$, và chỉ làn 0 đọc và ghi.
 
 | Đại lượng | Độ rộng | Miền hoặc cận |
 |------------|---------------|----------------|
@@ -1138,26 +1162,27 @@ tích S39 được mở rộng dấu lên S40.
 - **Entry đầu của up.** Điều kiện này áp dụng cho entry drain đầu tiên của up tile $j$
   (chế độ chung: khối token 0, $c = 0$) hoặc của vòng up $p$ (chế độ tách:
   $c = 0$). Tầng lấy entry chỉ được lấy entry này khi mọi entry ra trước đó đã được
-  ghi vào đích, tức là $n_{giu}=n_{ra}=0$ trước cạnh lấy. Điều kiện được kiểm
-  tra trước khi giữ chỗ cho chính entry này.
-- **DR-06-83** **Phát làn.** Gọi $v$ là cạnh khối FFN nhận mã bão hòa. Tại cạnh này, khối
-  chốt mã, tag, cột, mask và, với up, cả hệ số tích. Chín làn được xử lý
-  trong 5 đợt: ở đợt $i=0\ldots4$, khối xử lý làn $2i$ và $2i+1$, bỏ qua làn
-  có chỉ số vượt 8 và mọi làn bị che. Làn bị che vẫn chiếm chỗ trong đợt của nó; không dồn
-  các làn còn lại lên. Toán hạng của từng đợt được giữ tới khi phát, kể cả khi
-  entry kế tiếp đã tới.
-- **DR-06-84** **Gate.** Tại cạnh $v+i$, khối tra hai địa chỉ trong nửa $\ell\bmod2$ của bảng
-  SiLU (nửa này đã sẵn sàng) và nhận $\sigma$ sau `SILU_LAT` chu kỳ.
+  ghi vào đích, tức là $n_{giu}=n_{ra}=0$. Điều kiện được kiểm tra trước khi giữ
+  chỗ cho chính entry này, và được phép dùng trạng thái rỗng đã chốt ở chu kỳ
+  trước.
+- **DR-06-83** **Phát làn.** Gọi $v$ là cạnh khối FFN nhận mã bão hòa. Tầng `sat` giữ mã,
+  tag, cột và mask của entry trong 6 chu kỳ, nên khối đọc thẳng từ `sat`. Chín làn
+  được xử lý trong 5 đợt: ở đợt $i=0\ldots4$, khối xử lý làn $2i$ và $2i+1$, bỏ
+  qua làn có chỉ số vượt 8 và mọi làn bị che. Làn bị che vẫn chiếm chỗ trong đợt
+  của nó; không dồn các làn còn lại lên. Hệ số tích của up tới trước `sat` của
+  entry và chờ trong một hàng đợi theo đúng thứ tự entry.
+- **DR-06-84** **Gate.** Tại cạnh $v+i$, khối chốt hai địa chỉ của đợt $i$, rồi tra
+  nửa $\ell\bmod2$ của bảng SiLU (nửa này đã sẵn sàng) và nhận $\sigma$ sau
+  `SILU_LAT` = 1 chu kỳ.
 - **DR-06-85** **Up.** Tại cạnh $v$, khối phát một lần đọc cổng B cho mọi làn hợp lệ. Mã
-  $q_u$ và hệ số được làm trễ để khớp với dữ liệu trả về. Tại cạnh $v+$ `B_LAT`
+  $q_u$ được làm trễ để khớp với dữ liệu trả về. Tại cạnh $v+$ `B_LAT`
   $+i$, hai làn tính nhận toán hạng của đợt $i$. Mỗi làn tính trả $y$ sau
-  `MUL_LAT` chu kỳ.
-- **DR-06-86** **Gom.** Kết quả của năm đợt được làm trễ để ra cùng một cạnh, kèm tag và
-  mask của entry. Ở cả gate và up, cả vector 9 mã, mở rộng dấu thành S16, rời
-  khối tại cạnh $v+$ `FFN_LAT`. Bộ chọn đích ghi $\sigma$ khi drain gate và ghi đè
-  bằng $y$ khi drain up. Vì nhiều entry có thể chồng nhau trong khối, mỗi entry phải có
-  các tầng trễ riêng trước khi ghép; không được dùng chung thanh ghi đang giữ
-  một phần của entry khác.
+  `MUL_LAT` = 8 chu kỳ.
+- **DR-06-86** **Gom.** Kết quả của năm đợt được ghép vào một thanh ghi 9 mã, rồi cả
+  vector, mở rộng dấu thành S16, rời khối tại cạnh $v+$ `FFN_LAT` =
+  $v+$ `B_LAT` $+13 = v+25$. Bộ chọn đích ghi $\sigma$ khi drain gate và ghi đè
+  bằng $y$ khi drain up. Hai entry cách nhau ít nhất 6 chu kỳ, nên entry trước đã
+  rời khối trước khi entry sau ghi vào thanh ghi ghép.
 
 Mỗi phần tử của vùng product được ghi một lần khi drain gate, rồi đọc một lần và
 ghi một lần khi drain up. Trong phép up, lần đọc của một entry không trùng phần tử
@@ -1257,11 +1282,11 @@ slot khi ghi word 9 và đi cùng byte qua pipeline. Nếu FIFO ra còn chỗ v�
   `EMB_FIFO_DEPTH` phần tử, rồi tới đường ghi bằng handshake valid/ready. Khối chỉ
   đọc byte kế tiếp khi số phần tử trong FIFO cộng số phần tử đang trong pipeline
   nhỏ hơn `EMB_FIFO_DEPTH`.
-- **DR-06-94** **Tổng bình phương.** Tổng chỉ được cập nhật khi có `emb_x_valid`, nên không
-  bị cộng lại trong lúc FIFO chờ ghi. Với $k=0$, khối đặt $Q=x^2$; với các kênh
-  còn lại, khối đặt $Q=Q_{\mathrm{old}}+x^2$. Tại $k=575$, khối gửi
-  **giá trị mới** của $Q$, thêm bit 0 ở đầu thành U32, qua `square` tới ô của
-  token $t$.
+- **DR-06-94** **Tổng bình phương.** Tổng được cập nhật một lần cho mỗi phần tử ở đầu ra
+  của instance bão hòa, trước FIFO ra, nên không bị cộng lại trong lúc FIFO chờ
+  ghi. Với $k=0$, khối đặt $Q=x^2$; với các kênh còn lại, khối đặt
+  $Q=Q_{\mathrm{old}}+x^2$. Tại $k=575$, khối gửi **giá trị mới** của $Q$, thêm bit
+  0 ở đầu thành U32, qua kênh `total` tới ô của token $t$.
 - **DR-06-95** **Xong.** Khối theo dõi riêng hai sự kiện: phần tử cuối của token $T - 1$ đã
   được ghi vào bộ đệm activation, và $Q_{T-1}$ đã vào bảng tổng bình phương. Khi
   có đủ cả hai, khối báo xong cho bộ điều phối và khối RMSNorm được phép chạy.
@@ -1309,9 +1334,11 @@ logits](03-du-lieu-bo-nho.md#316-vùng-ghi-logits).
 - Sau entry $c = 63$ của vòng $p$, slot đầy và DMA ghi slot ra DDR. Slot trống
   lại khi cổng bộ nhớ đã nhận beat dữ liệu cuối của slot.
 - Tầng lấy entry chỉ lấy entry cột 0 của vòng $p$ khi slot $p\bmod2$ trống.
-- **DR-06-100** Mỗi slot có ba nhóm 64 byte. Trong cùng một cạnh, mỗi nhóm ghi được một byte
-  tại vị trí $c$. DMA phải đọc được đủ 64 byte của một nhóm trong một chu kỳ, kể
-  cả khi argmax đang ghi slot kia. Bộ đệm dùng thanh ghi hoặc LUTRAM, miễn là
-  đáp ứng cả hai yêu cầu này. Sau reset, cả hai slot trống.
+- **DR-06-100** Mỗi slot có ba nhóm 64 byte. Mỗi entry đưa tới một byte cho mỗi nhóm tại
+  vị trí $c$. Mỗi nhóm gom 8 cột liền nhau thành một mẩu 8 byte rồi ghi vào LUTRAM;
+  nhóm $g$ được làm trễ $g$ chu kỳ, nên các mẩu dùng chung một cổng ghi. Slot được
+  báo đầy ở chu kỳ ghi mẩu cuối của cột 63. DMA phải đọc được đủ 64 byte của một
+  nhóm trong một chu kỳ, kể cả khi argmax đang ghi slot kia. Sau reset, cả hai slot
+  trống.
 
 **DR-06-101** Khi `cmd_logits_en` = 0, khối không ghi bộ đệm logits và không chờ slot trống.
