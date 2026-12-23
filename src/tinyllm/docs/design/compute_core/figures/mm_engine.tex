@@ -20,7 +20,7 @@
   \node[sub, anchor=north] at (8.6,-4.6) {hàng: 9; cột: 64 (cột 0 ở bên trái)};
 
   % ---- bộ cấp trọng số và nguồn
-  \node[blk, minimum width=6.0cm, anchor=south west] (top) at (4.6,1.15) {bộ cấp trọng số: chọn nguồn, che cột key, trễ theo nhóm};
+  \node[blk, minimum width=6.0cm, anchor=south west] (top) at (4.6,1.15) {bộ cấp trọng số: chọn nguồn, che cột key};
   \node[mem, anchor=south] (pf) at (6.0,2.45) {bộ đệm trọng số};
   \node[mem, anchor=south] (kv) at (9.2,2.45) {KV cache};
   \draw[wa] (pf.south) -- (pf.south |- top.north);
@@ -34,7 +34,7 @@
   \draw[wa] (5.3,-1.05) |- (S1.west);
   \draw[wa] (5.3,-2.8) |- (S2.west);
 
-  % ---- đường drain: 9 làn ra ở cột 0, xuống deskew và FIFO
+  % ---- đường drain: 9 làn của bộ chọn cột, xuống deskew và FIFO
   \draw[bus, line width=1.4pt] (3.95,-0.66) -- (3.95,-5.35);
   \node[lbl, anchor=west] at (4.0,-4.95) {9 làn drain};
   \foreach \g in {0,1,2} {

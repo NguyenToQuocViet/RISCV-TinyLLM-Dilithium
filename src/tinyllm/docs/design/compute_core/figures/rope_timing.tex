@@ -1,6 +1,6 @@
 % Lịch nhận mục và phát làn của khối RoPE (phần 6, mục 6.9.5). Chu kỳ 0 là chu kỳ
-% nhận mục lẻ. Làn m được phát ở chu kỳ 2m; bộ nhân N1 nhân pha ở chu kỳ chẵn và
-% tính t ở chu kỳ lẻ. Mục lẻ kế tiếp được nhận sớm nhất ở chu kỳ 18.
+% nhận mục lẻ. Làn m được phát ở chu kỳ 2m; bộ nhân N1 nhân pha của làn m ở chu kỳ
+% 2m + 3. Mục chẵn kế được nhận sớm nhất ở chu kỳ 17, mục lẻ kế ở chu kỳ 18.
 \begin{tikzpicture}[x=0.56cm, y=1cm,
   cl/.style={draw=black!55, line width=0.3pt},
   ev/.style={draw, fill=black!10, line width=0.4pt},
@@ -18,10 +18,10 @@
   \node[rl] at (-0.2,-0.3) {Nhận entry drain};
   \foreach \c in {0,...,20} \draw[cl] (\c,0) rectangle ++(1,-0.6);
   \draw[od] (0,0) rectangle ++(1,-0.6);
-  \draw[ev] (6,0) rectangle ++(1,-0.6);
+  \draw[ev] (17,0) rectangle ++(1,-0.6);
   \draw[od] (18,0) rectangle ++(1,-0.6);
   \node[cx] at (0.5,-0.3) {lẻ};
-  \node[cx] at (6.5,-0.3) {chẵn};
+  \node[cx] at (17.5,-0.3) {chẵn};
   \node[cx] at (18.5,-0.3) {lẻ};
   % hàng 2: làn được phát
   \node[rl] at (-0.2,-1.1) {Làn được phát};
@@ -37,18 +37,14 @@
   % hàng 3: bộ nhân N1
   \node[rl] at (-0.2,-1.9) {Bộ nhân N1};
   \foreach \c in {0,...,20} \draw[cl] (\c,-1.6) rectangle ++(1,-0.6);
-  \foreach \c in {0,2,...,20} {
+  \foreach \c in {3,5,...,19} {
     \draw[ln] (\c,-1.6) rectangle ++(1,-0.6);
     \node[cx] at (\c+0.5,-1.9) {pha};
   }
-  \foreach \c in {9,11,...,19} {
-    \draw[od] (\c,-1.6) rectangle ++(1,-0.6);
-    \node[cx] at (\c+0.5,-1.9) {$P_0$};
-  }
   % chú thích
   \node[sub, anchor=north west, align=left] at (0,-2.4)
-    {Entry cột chẵn của cặp kế được nhận khi thanh ghi chờ trống.\\
-     Ví dụ $P_0$ trễ 9 chu kỳ. Entry cột lẻ kế chỉ nhận ở chu kỳ chẵn từ 18.\\
-     N2, N3, N4 mỗi bộ dùng hai chu kỳ liền nhau cho mỗi làn.\\
+    {Entry cột chẵn của cặp kế được nhận sớm nhất ở chu kỳ 17.\\
+     Entry cột lẻ kế được nhận sớm nhất ở chu kỳ 18.\\
+     N3, N4, N5 mỗi bộ dùng hai chu kỳ liền nhau cho mỗi làn.\\
      Entry ra rời khối \texttt{ROPE\_LAT} chu kỳ sau chu kỳ 0.};
 \end{tikzpicture}

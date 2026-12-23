@@ -28,7 +28,7 @@
   % ---- Hàng 3: tổng và bộ chia
   \node[blk, w] (ac) at (10.6,-3.9) {$S_h \leftarrow S_h + E_h$\\U17};
   \node[mem, w] (hd) at (7.2,-3.9) {Thanh ghi $S$ giữ\\sau key cuối};
-  \node[hot, w, align=left] (dv) at (3.9,-3.9) {Bộ chia, 1 $S$/chu kỳ\\$k = \mathrm{msb}(S) + 5$\\$R = \mathrm{RNE}(4095 \cdot 2^k / S)$};
+  \node[hot, w, align=left] (dv) at (3.9,-3.9) {3 bộ chia lặp, 3 vòng\\$k = \mathrm{msb}(S) + 5$\\$R = \mathrm{RNE}(4095 \cdot 2^k / S)$};
   \node[mem, w] (rk) at (0.4,-3.9) {Thanh ghi chuẩn hóa\\$9 \times (R, k)$, token $t$};
   \draw[arr] (lu) -- (ac);
   \draw[arr] (ac) -- (hd);

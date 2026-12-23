@@ -34,7 +34,7 @@
   % ---- Hàng 3: tra bảng và nội suy
   \node[blk, w, align=left] (ad) at (1.5,-3.6) {$\mu = 0$: $(i_0, i_1) = (i, i + 1)$\\$\mu = 1$: $(i_0, i_1) = (256 - i, 255 - i)$};
   \node[mem, w] (tt) at (5.8,-3.6) {Bảng $\tau$\\2 cổng đọc\\$257 \times$ U17};
-  \node[blk, w] (n2) at (10.0,-3.6) {Bộ nhân N2\\$Z = 2^{18} \tau_{i_0} + f\,(\tau_{i_1} - \tau_{i_0})$};
+  \node[blk, w] (n2) at (10.0,-3.6) {Bộ nhân N3\\$Z = 2^{18} \tau_{i_0} + f\,(\tau_{i_1} - \tau_{i_0})$};
   \draw[arr] (ad) -- node[lbl, above] {$i_0, i_1$} (tt);
   \draw[arr] (tt) -- node[lbl, above] {$\tau_{i_0}, \tau_{i_1}$} (n2);
 

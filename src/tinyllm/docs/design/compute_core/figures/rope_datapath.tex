@@ -10,8 +10,8 @@
 
   % ---- tiền cộng và ba tích
   \node[blk, w, align=left] (pre) at (2.4,-0.75) {$a + b$ (S9)\\$C + S$ (S17)\\$S - C$ (S17)};
-  \node[blk, w] (n1) at (6.0,0.5) {N1: $P_0 = (a + b)\, C$};
-  \node[blk, w, align=left] (n3) at (6.0,-1.95) {N3: $P_1 = b\,(C + S)$\\N3: $P_2 = a\,(S - C)$};
+  \node[blk, w] (n1) at (6.0,0.5) {N2: $P_0 = (a + b)\, C$};
+  \node[blk, w, align=left] (n3) at (6.0,-1.95) {N4: $P_1 = b\,(C + S)$\\N4: $P_2 = a\,(S - C)$};
   \node[blk, w, align=left] (ad) at (9.6,-0.6) {$n_0 = P_0 - P_1$\\$n_1 = P_0 + P_2$\\(S24)};
   \draw[arr] (ia.east) -- ++(0.35,0) |- ([yshift=2.5mm]pre.west);
   \draw[arr] (ib.east) -- (pre.west);
@@ -22,10 +22,10 @@
   \draw[arr] (n3.east) -| node[lbl, pos=0.25, below] {$P_1, P_2$ (S24)} ([xshift=-3mm]ad.south);
 
   % ---- chia và đổi scale
-  \node[hot, w, align=left] (dv) at (9.6,-3.9) {Chia cho 32767, RNE\\$h = |n| \gg 15$\\$z = (|n| \bmod 2^{15}) + h$\\$|r| = h + [z \ge 16384]$};
-  \node[blk, w] (n4) at (5.6,-3.9) {N4: $r\,M_h$ (S25)};
-  \node[blk, w] (sh) at (2.2,-3.9) {$\mathrm{rshift\_RNE}(\cdot,\ s_h)$\\$\mathrm{sat}_{S8}$};
-  \node[lbl, align=center] (co) at (5.6,-5.65) {$(M_h, s_h)$:\\thanh ghi hệ số\\theo head};
+  \node[hot, w, align=left] (dv) at (9.6,-3.9) {Chia cho 32767, RNE\\$n' = n + 16383$, $h = \lfloor n' / 2^{15} \rfloor$\\$z = (n' \bmod 2^{15}) + h$\\$r = h + [z \ge 32767] - [z < 0]$};
+  \node[blk, w] (n4) at (4.7,-3.9) {N5: $r\,M_h$ (S25)};
+  \node[blk, w] (sh) at (1.5,-3.9) {$\mathrm{rshift\_RNE}(\cdot,\ s_h)$\\$\mathrm{sat}_{S8}$};
+  \node[lbl, align=center] (co) at (4.7,-5.65) {$(M_h, s_h)$:\\thanh ghi hệ số\\theo head};
   \draw[arr] (ad) -- node[lbl, right] {$n_0, n_1$} (dv);
   \draw[arr] (dv) -- node[lbl, above] {$r$ (S10)} (n4);
   \draw[arr] (n4) -- (sh);
