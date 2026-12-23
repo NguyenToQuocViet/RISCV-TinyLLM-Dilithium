@@ -27,11 +27,11 @@ int main() {
             dut.eval();
             auto edge = " at edge " + std::to_string(clock.edge);
             const auto& first = due[1];
-            const auto& third = due[3];
+            const auto& fourth = due[4];
             const auto& fifth = due[5];
             check(dut.s_valid == first.s_valid && dut.r_valid == first.r_valid &&
                   dut.t_valid == first.t_valid && dut.u_valid == first.u_valid &&
-                  dut.u3_valid == third.u_valid && dut.u5_valid == fifth.u_valid, "RAM valid" + edge);
+                  dut.u4_valid == fourth.u_valid && dut.u5_valid == fifth.u_valid, "RAM valid" + edge);
             if (first.s_valid)
                 for (int word = 0; word < 3; ++word)
                     check(dut.s_data[word] == first.s_data[word], "BRAM SDP word" + edge);
@@ -40,8 +40,8 @@ int main() {
             if (first.t_valid & 2) check(dut.t_data_b == first.t_data[1], "BRAM TDP B" + edge);
             if (first.u_valid & 1) check(dut.u_data_a == first.u_data[0], "URAM A" + edge);
             if (first.u_valid & 2) check(dut.u_data_b == first.u_data[1], "URAM B" + edge);
-            if (third.u_valid & 1) check(dut.u3_data_a == third.u_data[0], "URAM delayed A" + edge);
-            if (third.u_valid & 2) check(dut.u3_data_b == third.u_data[1], "URAM delayed B" + edge);
+            if (fourth.u_valid & 1) check(dut.u4_data_a == fourth.u_data[0], "URAM delayed A" + edge);
+            if (fourth.u_valid & 2) check(dut.u4_data_b == fourth.u_data[1], "URAM delayed B" + edge);
             if (fifth.u_valid & 1) check(dut.u5_data_a == fifth.u_data[0], "URAM deep A" + edge);
             if (fifth.u_valid & 2) check(dut.u5_data_b == fifth.u_data[1], "URAM deep B" + edge);
 
@@ -157,7 +157,7 @@ int main() {
             for (int i = 0; i < 8; ++i) step();
         }
         std::cout << "PASS RAM: SDP 72, TDP 36, RoPE 32-to-2, masked URAM cascade both ports, "
-                  << "LAT=1/3/5, gating and retained memory after reset/kill\n";
+                  << "LAT=1/4/5, gating and retained memory after reset/kill\n";
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

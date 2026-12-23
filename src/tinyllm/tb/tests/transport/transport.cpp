@@ -934,7 +934,9 @@ void kv(Bus& b, unsigned prev, unsigned count, unsigned layer, bool split) {
             }
             // V arrives in aligned chunks of 16 dimensions.
             const auto bytes=packed_get64(p.kv_wr_mask,g);
-            check(mask_bytes>0 && (!is_v || (mask_bytes==16 && bytes%0xffff==0)),"KV byte mask");
+            const bool aligned=bytes==0xffffULL || bytes==0xffffULL<<16 ||
+                               bytes==0xffffULL<<32 || bytes==0xffffULL<<48;
+            check(mask_bytes>0 && (!is_v || aligned),"KV byte mask");
         }
         if (p.observe_kv_done) {
             check(p.kv_wr_valid!=0 && physical_bytes==2*3*64*count,"kv_done at final write");
@@ -1036,6 +1038,44 @@ void cancel_kv(Bus& b) {
     }
     std::cout << "KV atomic two-block writes, backpressure and cancellation\n";
 }
+
+// A fault while the nine rows of a V chunk are being written drops the rest of the chunk.
+void cancel_v(Bus& b) {
+    auto& p=b.p;
+    p.drive_collect_tag=(7u<<18)|(1u<<17);
+    p.drive_collect_mask=511;
+    p.drive_collect_valid=1;
+    unsigned dim=0, rows=0;
+    bool killed=false, faulted=false;
+    for (unsigned cycle=0; cycle<60 && !killed; ++cycle) {
+        p.drive_collect_dim=dim%64;
+        if (rows && !faulted) {
+            check(p.tok_in_ready,"token slot for the fault");
+            p.tok_in_id=49152;
+            p.tok_in_valid=1;
+            faulted=true;
+        }
+        b.clock.settle();
+        rows+=p.kv_wr_valid!=0;
+        if (p.observe_collect_ready) ++dim;
+        killed=p.observe_kill;
+        b.step();
+        p.tok_in_valid=0;
+    }
+    check(killed && rows>0 && rows<9,"kill did not cut a V chunk write, rows "+std::to_string(rows));
+    p.drive_collect_valid=0;
+    // kill is a single pulse; the rows still queued would be written right after it.
+    for (unsigned i=0; i<12; ++i) {
+        check(!p.kv_wr_valid,"V row written after kill");
+        b.step();
+    }
+    b.error(4,3);
+    for (unsigned i=0; i<40; ++i) {
+        check(!p.kv_wr_valid && !p.observe_kv_done,"late V store or completion after cancellation");
+        b.step();
+    }
+    std::cout << "KV cancellation inside a V chunk after " << rows << " of 9 rows\n";
+}
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -1067,6 +1107,14 @@ int main(int argc, char** argv) {
             b.command(true,0,76,false);
             b.until([&]{return b.p.observe_run_enable;},7000,"cancellation model");
             cancel_kv(b);
+            b.reset();
+            b.command(true,0,76,false);
+            b.until([&]{return b.p.observe_run_enable;},7000,"V cancellation model");
+            cancel_v(b);
+            // Without a reset, the next run must start with empty collectors.
+            b.command(false,0,76,false);
+            b.until([&]{return b.p.observe_run_enable;},7000,"run after cancellation");
+            kv(b,0,76,0,false);
             b.reset();
             b.command(true,0,512,false);
             b.until([&]{return b.p.observe_run_enable;},7000,"storage model");

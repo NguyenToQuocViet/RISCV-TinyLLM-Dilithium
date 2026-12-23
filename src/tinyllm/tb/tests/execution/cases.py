@@ -33,7 +33,8 @@ def execution(out, artifact):
     build = simulate("execution", f"{CASE_DIR}/execution_tb.sv", f"{CASE_DIR}/execution.cpp",
                      [image, str(common), "off"], out, match="PASS execution campaign",
                      build_timeout=1100, run_timeout=360,
-                     sources=[dsp, *bram, "tb/sim/uram_functional.sv", *transport_sources(), *datapath_sources()],
+                     sources=[dsp, *bram, "tb/sim/uram_functional.sv", *transport_sources(), *datapath_sources(),
+                              "tb/sim/weight_buffer_checks.sv"],
                      verilator_args=("--timing", "-Wno-UNOPTFLAT"))
     result["common"] = build
     for path, (_, previous) in zip(prefix_fixtures, prefixes):

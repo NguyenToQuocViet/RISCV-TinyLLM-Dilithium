@@ -99,6 +99,8 @@ public:
     std::deque<Item> outputs;
     unsigned lut_words = 0, sats_seen = 0, high_water = 0, overlaps = 0, halves = 0, lms = 0;
     bool second = false;
+    uint64_t residual_take = 0;
+    bool residual_taken = false;
     int copy_layer = 0;
 
     Test() {
@@ -137,6 +139,9 @@ public:
         const uint64_t now = clock.edge;
         bool take = in && dut.drn_ready;
         if (take) {
+            check(!residual_taken || now-residual_take > 5, "entry taken while the sat codes are in use");
+            residual_taken = in->op == o || in->op == down || in->op == gate || in->op == up;
+            residual_take = now;
             const unsigned num = in->op == qk || in->op == head ? 0 : in->op == pv ? 9 : in->split ? 3 : 1;
             reads.push_back({now+request_latency,num,in->op == head ? (in->index%16)*64+in->col : -1});
             if (in->op == up) {

@@ -13,6 +13,7 @@ module residual_ffn_tb (
     input logic [4:0] table_layer,
     input logic [10:0] param_index,
     input logic [31:0] param_data,
+    output logic [7:0] read_latency,
     output logic [1:0] silu_req,
     output logic [1:0][11:0] silu_addr,
     output logic silu_half,
@@ -32,7 +33,8 @@ module residual_ffn_tb (
     logic [8:0][15:0] old_data;
     logic [1:0] silu_en;
     logic [1:0][11:0] silu_data;
-    localparam int B_LAT = 4;
+    localparam int B_LAT = tinyllm_pkg::B_LAT;
+    assign read_latency = 8'(B_LAT);
 
     tinyllm_pipe #(.WIDTH(144), .LAT(B_LAT)) b_read (
         .clk, .rst_n, .kill(clear), .in_valid(res_req.act_b_valid || ffn_req.act_b_valid),

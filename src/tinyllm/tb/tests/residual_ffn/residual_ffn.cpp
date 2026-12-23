@@ -6,7 +6,6 @@
 
 namespace {
 constexpr unsigned base=65536;
-constexpr int b_latency=4, res_latency=b_latency+11, ffn_latency=b_latency+13;
 template<class Bus>
 void put(Bus& bus,unsigned offset,unsigned width,uint32_t value) {
     for (unsigned i=0; i<width; ++i) {
@@ -37,7 +36,14 @@ struct Test {
     Vresidual_ffn_tb& dut=clock.dut;
     Ddr image;
     unsigned record=0, layer=1;
-    explicit Test(const char* path):image(path,base) { select_layer(1); }
+    int b_latency=0, res_latency=0, ffn_latency=0;
+    explicit Test(const char* path):image(path,base) {
+        select_layer(1);
+        clock.settle();
+        b_latency=dut.read_latency;
+        res_latency=b_latency+11;
+        ffn_latency=b_latency+13;
+    }
 
     void select_layer(unsigned next_layer) {
         layer=next_layer;

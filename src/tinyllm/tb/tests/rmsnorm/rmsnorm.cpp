@@ -190,7 +190,7 @@ struct Test {
         check(finished && vectors==outputs && outputs==unsigned((count+8)/9*576) &&
               stalls!=0,"RMSNorm issue/write accounting");
         std::cout << "PASS 5E-02 kind=" << kind << " first=" << first << " count=" << count
-                  << " A_LAT=5 WORD_LAT=3 vectors=" << vectors << " stalls=" << stalls << "\n";
+                  << " A_LAT=" << int(dut.read_latency) << " WORD_LAT=" << int(dut.word_latency) << " vectors=" << vectors << " stalls=" << stalls << "\n";
     }
 };
 }

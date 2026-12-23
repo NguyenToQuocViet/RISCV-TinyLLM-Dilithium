@@ -7,6 +7,7 @@ module rmsnorm_tb (
     input logic sum_write,
     input logic [8:0] sum_index,
     input logic [39:0] sum_value,
+    output logic [7:0] read_latency, word_latency,
     output logic norm_ready, norm_done, read_issue, write_valid,
     output logic [8:0] write_mask,
     output logic [8:0][8:0] write_token,
@@ -20,7 +21,9 @@ module rmsnorm_tb (
     logic sum_read;
     logic [7:0] sum_row;
     logic [1:0] sum_bank;
-    localparam int A_LAT = 5, WORD_LAT = 3;
+    localparam int A_LAT = tinyllm_pkg::A_LAT, WORD_LAT = tinyllm_pkg::COEF_LAT - 1;
+    assign read_latency = 8'(A_LAT);
+    assign word_latency = 8'(WORD_LAT);
     logic word_valid;
     logic [SEG_W-1:0] word_segment;
     logic [5:0] word_col;
@@ -67,7 +70,7 @@ module rmsnorm_tb (
         .clk, .rst_n, .kill(clear), .in_valid(req.act_a_valid), .in_data(residual),
         .out_valid(act_valid), .out_data(act_data)
     );
-    tinyllm_coefficients #(.COEF_RD_LAT(3)) coefficients (
+    tinyllm_coefficients #(.COEF_RD_LAT(WORD_LAT)) coefficients (
         .clk, .rst_n, .kill(clear), .param_valid(param_valid && !param_global), .param_half(1'b1),
         .param_kind(2'd1), .param_index, .param_data, .half_ok(2'b10), .half_layer({5'd29,5'd0}),
         .coef_rd_layer(word_layer), .coef_rd_en(9'(word_valid) << word_segment % 8'd9), .coef_rd_addr(coef_addr),

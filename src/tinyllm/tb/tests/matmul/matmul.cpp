@@ -88,18 +88,20 @@ public:
     std::deque<Column> expected;
     std::deque<uint64_t> roots, caps, writes;
     std::array<int,8> events{};
-    int h, d, depth;
+    int h = 0, d, depth;
     int count = 0;
     int held_banks = 0;
     bool stalled_drain = false;
     std::optional<uint64_t> last_cap, last_finish;
     std::optional<Op> configuration;
 
-    Test(int h, int d, int depth) : h(h), d(d), depth(depth) {
+    Test(int d, int depth) : d(d), depth(depth) {
         dut.rst_n = 0;
         for (int cycle = 0; cycle < 4; ++cycle) clock.rising();
         dut.rst_n = 1;
         dut.drn_ready = 1;
+        clock.settle();
+        h = dut.read_latency;
     }
 
     void tick() {
@@ -259,8 +261,8 @@ private:
 
 int main(int argc, char** argv) {
     try {
-        check(argc == 4, "expected H, D and FIFO depth");
-        Test test(std::stoi(argv[1]),std::stoi(argv[2]),std::stoi(argv[3]));
+        check(argc == 3, "expected D and FIFO depth");
+        Test test(std::stoi(argv[1]),std::stoi(argv[2]));
         for (int c : {1,3,4,9,10})
             test.run({Op{v,2,0,c,576,0,c<=3 ? 1 : 3,43}}, c==10);
         test.run({Op{down,2,0,10,1536,0,9,49}}, false);

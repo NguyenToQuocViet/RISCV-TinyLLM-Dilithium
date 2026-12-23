@@ -172,6 +172,8 @@ public:
         std::cout<<"PASS 5F-01 T="<<n<<" L_prev="<<prev<<" ordering="<<order<<" mm="<<i<<'\n';
     }
 
+    int l_max() const { return d.l_max; }
+
     void reset_stalled() {
         begin(1,0);
         check(d.norm_valid && !d.norm_ready,"normalization ready before reset");
@@ -189,9 +191,11 @@ int main(int argc,char** argv) {
         if (argc==2) test.negative(argv[1]);
         test.run(1,0,0,true);
         test.reset_stalled();
-        test.run(1,511,0,false);
+        test.run(1,test.l_max()-1,0,false);
         test.run(3,0,1,false);
         test.run(4,62,2,false);
+        // 449 keys need eight key blocks, also when L_MAX is not a multiple of 64.
+        test.run(1,448,0,false);
         std::cout<<"PASS scheduler campaign\n";
         return 0;
     } catch (const std::exception& error) {

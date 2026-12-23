@@ -90,6 +90,7 @@ def check_xml(path, dw, aw, length):
         "ARR_ROWS": 9, "ARR_COLS": 64, "ARR_GROUPS": 3, "ARR_GROUP_ROWS": 3, "L_MAX": 512,
         "PREFETCH_BYTES": 196608, "DMA_STAGE_WORDS": 64, "A_TREE_LAT": 1, "DRN_FIFO_DEPTH": 128,
         "MEM_AW": 31, "MEM_DW": 512, "RD_OUTSTANDING": 8, "WR_OUTSTANDING": 2,
+        "A_LAT": 12, "B_LAT": 12, "W_LAT": 12, "KV_LAT": 12,
     }.items():
         const = package.find(f"var[@name='{name}']/const")
         require(integer(const) == value, f"package default {name}")
@@ -120,4 +121,17 @@ def interface(out, _artifact):
                 value = integer(entry.find(f"var[@name='{parameter}']/const"))
                 require(value == (override if dw == 128 else default), f"{module}.{parameter}={value}")
         result[name]["checked"] = "all 50 ports, constant defaults, signed types, structs and enums"
+
+    # DR-01-08: an unsupported capacity stops elaboration with its own message.
+    package = (ROOT / PKG).read_text()
+    unsupported = out / "unsupported_pkg.sv"
+    unsupported.write_text(package.replace("localparam int L_MAX = 512;", "localparam int L_MAX = 576;"))
+    require(unsupported.read_text() != package, "L_MAX definition not found in the package")
+    sources = [str(unsupported) if path == PKG else path for path in core_sources()]
+    cmd = [verilator, "--lint-only", "--timing", "--top-module", "core_interface_tb",
+           *uram_sources, bram_sources[-1], *sources, "tb/sim/dsp_mac_functional.sv",
+           "-Wno-UNOPTFLAT", "tb/tests/core_interface/core_interface_tb.sv"]
+    result["unsupported_capacity"] = execute(
+        "interface-unsupported", cmd, out, expected=1,
+        match="the RoPE correction table and DDR format 1 hold 512 positions")
     return result

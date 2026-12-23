@@ -26,7 +26,8 @@ def linear_kv(out, artifact):
     build = simulate("linear-kv", "tb/tests/linear_kv/linear_kv_tb.sv",
                      "tb/tests/linear_kv/linear_kv.cpp", [image, str(vectors), "split"], out,
                      match="PASS QKV T=1 ", build_timeout=1100, run_timeout=360,
-                     sources=[dsp, *bram, "tb/sim/uram_functional.sv", *transport_sources(), *datapath_sources()],
+                     sources=[dsp, *bram, "tb/sim/uram_functional.sv", *transport_sources(), *datapath_sources(),
+                              "tb/sim/weight_buffer_checks.sv"],
                      verilator_args=("--timing", "-Wno-UNOPTFLAT"))
     result["split"] = build
     for scenario, match in (("common", "PASS QKV T=10 "), ("attention", "PASS QK/PV L=512 "),

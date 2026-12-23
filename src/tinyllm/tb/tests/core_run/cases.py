@@ -18,6 +18,7 @@ def core_build(out, artifact):
                    [str(image), "layer", str(fixtures["one"])], out,
                    match="PASS scheduled core campaign", sources=[
                        dsp, *bram, "tb/sim/uram_functional.sv", *core_sources(), WINDOWS,
+                       "tb/sim/weight_buffer_checks.sv",
                    ], verilator_args=("--timing", "-Wno-UNOPTFLAT", "-Wno-MULTIDRIVEN", "-CFLAGS", "-O3"),
                    build_timeout=1100, run_timeout=500)
     return {

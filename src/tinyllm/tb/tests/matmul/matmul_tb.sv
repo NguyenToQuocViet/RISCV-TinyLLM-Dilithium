@@ -3,6 +3,7 @@ module matmul_tb #(
     parameter int A_TREE_LAT = 1, DRN_FIFO_DEPTH = 128
 ) (
     input logic clk, rst_n, kill,
+    output logic [7:0] read_latency,
     input logic mm_valid,
     input tinyllm_pkg::mm_desc_t mm,
     output logic mm_ready,
@@ -21,6 +22,9 @@ module matmul_tb #(
 );
     import tinyllm_pkg::*;
     unisim_globals glbl();
+    // The array aligns every operand to the slowest of the three memories.
+    assign read_latency = 8'(A_LAT > W_LAT ? (A_LAT > KV_LAT ? A_LAT : KV_LAT)
+                                           : (W_LAT > KV_LAT ? W_LAT : KV_LAT));
     compute_req_t req;
     compute_rsp_t mem;
     drain_t drn;
