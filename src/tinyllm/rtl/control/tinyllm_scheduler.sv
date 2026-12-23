@@ -25,7 +25,7 @@ module tinyllm_scheduler #(
     } step_t;
     step_t step, next_step;
     localparam logic [LAYER_W-1:0] NO_LAYER = '1;
-    localparam int BLOCK_W = $clog2(L_MAX/ARR_COLS + 1);
+    localparam int BLOCK_W = $clog2((L_MAX + ARR_COLS - 1)/ARR_COLS + 1);
     logic [LAYER_W-1:0] layer;
     logic [PAIR_W-1:0] pair_index, pair_count;
     logic [TOKEN_W-1:0] token, last_token, first_j;
