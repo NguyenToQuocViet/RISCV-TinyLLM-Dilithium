@@ -10,12 +10,32 @@ from ..foundation_mapping.check import (ATTR, PRIMITIVE, connections, constant_p
                                          uram_block, uram_ports)
 
 
-def check_pe(params, pins):
+def port_source(module, instance, name):
+    """Return the inputs of the parent's register that drives a one-bit port of the instance."""
+    port, bit = re.fullmatch(r"(.+?)(?:\[(\d+)\])? ?", name).groups() if name[0] != "\\" else (name.strip(), None)
+    bound = re.search(r"\." + re.escape(port) + r" ?\((.*?)\)(?:,\n|$)", instance, re.S)
+    require(bound, f"PE port {port}")
+    nets = connections(bound[1])
+    net = nets[-1 - int(bit or 0)].strip()
+    drivers = [dict(re.findall(r"\.(\w+)\((.*?)\)[,;)]", cell))
+               for cell in re.findall(r"^\s*FDRE #\(.*?;", module, re.M | re.S)]
+    drivers = [pins for pins in drivers if pins.pop("Q", "").strip() == net]
+    require(len(drivers) == 1, f"one register drives {net}")
+    return drivers[0]
+
+
+def same_source(parent, instance, first, second):
+    """Vivado may replicate a register; the copies then have the same clock, enable, data and reset."""
+    return first == second or port_source(parent, instance, first) == port_source(parent, instance, second)
+
+
+def check_pe(params, pins, parent, instance):
     expect_params(params, dict(AREG=1, BREG=1, MREG=1, PREG=1, OPMODEREG=1,
                                USE_MULT='"MULTIPLY"', USE_SIMD='"ONE48"'))
     mode = connections(pins["OPMODE"])
     require(len(mode) == 9 and all(constant_pins(mode[i], "0") for i in (0, 1, 2, 4, 5, 7))
-            and mode[6] == mode[8] and not any(constant_pins(mode[6], bit) for bit in "01")
+            and not any(constant_pins(mode[i], bit) for i in (6, 8) for bit in "01")
+            and same_source(parent, instance, mode[6], mode[8])
             and not any(constant_pins(mode[3], bit) for bit in "01"),
             "PE multiplier select or accumulator feedback differs from DR-04-13")
     require(constant_pins(pins["ALUMODE"], "0") and not constant_pins(pins["CEP"], "0"),
@@ -72,11 +92,16 @@ def verify(directory):
     cascade_registers = 0
     pe_modules = 0
     netlist = (directory / "core.netlist.v").read_text()
+    parents = {name: (module[2], instance)
+               for module in re.finditer(r"^module (\S+)\b(.*?)^endmodule", netlist, re.M | re.S)
+               for name, instance in re.findall(r"^\s*(tinyllm_pe(?:_\d+)?) \S+\s*\((.*?)\);",
+                                                module[2], re.M | re.S)}
     for module in re.finditer(r"^module (\S+)\b(.*?)^endmodule", netlist, re.M | re.S):
         primitives = PRIMITIVE.findall(module[2])
         if re.fullmatch(r"tinyllm_pe(?:_\d+)?", module[1]):
             require(len(primitives) == 1 and primitives[0][0] == "DSP48E2", "unexpected PE mapping")
-            check_pe(dict(ATTR.findall(primitives[0][1])), dict(ATTR.findall(primitives[0][3])))
+            check_pe(dict(ATTR.findall(primitives[0][1])), dict(ATTR.findall(primitives[0][3])),
+                     *parents[module[1]])
             pe_modules += 1
         for kind, config, _, pins in primitives:
             counts[kind] += 1
