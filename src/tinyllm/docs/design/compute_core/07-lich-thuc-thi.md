@@ -69,7 +69,9 @@ việc này không làm thay đổi cách chứa W trong bộ đệm trọng s�
 
 ### 7.1.2. Điểm chờ và chạy chồng lấp
 
-**DR-07-04** Mảng nhận descriptor kế tiếp sau chu kỳ kết thúc của phép trước. Trong mục này,
+**DR-07-04** Mảng nhận descriptor kế tiếp từ chu kỳ kết thúc của phép trước và phát bước đầu
+của nó sớm nhất ở chu kỳ sau; khi mảng đang rỗi, bước đầu phát muộn hơn cạnh nhận
+một chu kỳ. Trong mục này,
 một kết quả được coi là đã ghi xong tại cạnh ghi cuối **ở đích**, gồm cả lần ghi
 chiều thứ hai của Q, K và lần cập nhật tổng bình phương cuối. Phép phụ thuộc vào
 kết quả đó được đọc sớm nhất ở cạnh kế tiếp.

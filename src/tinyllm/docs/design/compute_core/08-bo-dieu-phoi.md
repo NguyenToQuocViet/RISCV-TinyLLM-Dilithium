@@ -102,10 +102,11 @@ dưới đây ngay khi đã nhận đủ các word cần thiết.
    loại nằm ngoài bảng, layer sai, hoặc bit đánh dấu của $u$ đã bằng 1 (mục DDR bị lặp). Mỗi bản ghi đúng đặt bit đánh dấu của nó.
 3. **DR-08-09** **Độ dài và địa chỉ.** $S$ phải đúng theo loại, $A$ phải chia hết cho 4.096
    và $A+S$ không được vượt $2^{\texttt{MEM\_AW}}$; được phép bằng đúng giá trị
-   này. $A+S$ được tính trên ít nhất $\max(64,\texttt{MEM\_AW})+1$ bit, với hai
-   toán hạng được thêm bit 0 ở đầu, và phải được kiểm tra trước khi thu hẹp.
-   Vùng của bảng mô tả model và vùng ghi logits được kiểm tra cuối vùng theo
-   cùng cách, tại mục 8.3.1.
+   này. Điều kiện này phải đúng với giá trị 64 bit đầy đủ của $A$, không được thu
+   hẹp trước khi kiểm tra. Vì $A$ và $S$ là bội của 4.096, bộ đọc so theo số trang:
+   mọi bit của $A$ từ vị trí `MEM_AW` trở lên phải bằng 0, và trang cuối cộng 1
+   không vượt $2^{\texttt{MEM\_AW}-12}$. Vùng của bảng mô tả model và vùng ghi
+   logits được kiểm tra cuối vùng tại mục 8.3.1.
 4. **DR-08-10** **Chồng lấp.** Khoảng $[A,A+S)$ phải nằm ngoài vùng của bảng mô tả model. Từ
    bản ghi thứ hai, $A$ phải lớn hơn hoặc bằng cuối khoảng của bản ghi trước;
    hai mục DDR không bắt buộc liền nhau. RTL không kiểm tra vùng ghi logits có chồng lên các mục DDR hay không; phần mềm chịu trách nhiệm cấp phát vùng này không
@@ -264,7 +265,7 @@ activation, KV và hệ số từ các chỉ số trong descriptor hoặc tag.
 **DR-08-29** Trong trạng thái `RUN`, scheduler đi qua các bước logic dưới đây.
 
 - Ở bước phát phép cho mảng, scheduler chuyển bước sau khi mảng nhận descriptor
-  qua handshake. Mảng chỉ nhận descriptor kế tiếp sau chu kỳ kết thúc của phép
+  qua handshake. Mảng nhận descriptor kế tiếp sớm nhất ở chu kỳ kết thúc của phép
   trước.
 - Ở bước phải chờ dữ liệu được ghi, scheduler chuẩn bị sẵn descriptor nhưng chỉ
   đặt `valid` khi đủ điều kiện.
@@ -323,11 +324,12 @@ cạnh đó, giá trị cũ của nhóm bị xóa.
 
 : Thời điểm bắt đầu theo dõi từng nhóm cờ.
 
-**DR-08-34** Ở mỗi cạnh, giá trị dùng để xét của một cờ là OR của xung vừa tới và giá trị đang
-giữ; ngay tại cạnh bắt đầu theo dõi nhóm, giá trị đang giữ được coi là 0. Bộ điều phối dùng
-giá trị này để xét chuyển bước ngay trong cạnh đó. Nếu cờ đã được dùng
-để chuyển bước thì xóa cờ, kể cả khi xung vừa tới. Nếu chưa dùng thì giữ
-giá trị dùng để xét.
+**DR-08-34** Xung báo hoàn tất, gồm cả xung báo RMSNorm xong, đi qua một thanh ghi trước
+khi bộ điều phối xét. Ở mỗi cạnh, giá trị dùng để xét của một cờ là OR của xung đã
+qua thanh ghi và giá trị đang giữ; ngay tại cạnh bắt đầu theo dõi nhóm, giá trị
+đang giữ được coi là 0. Bộ điều phối dùng giá trị này để xét chuyển bước ngay
+trong cạnh đó. Nếu cờ đã được dùng để chuyển bước thì xóa cờ, kể cả khi xung vừa
+tới. Nếu chưa dùng thì giữ giá trị dùng để xét.
 
 **DR-08-35** Reset và `kill` xóa mọi cờ công việc. Mô phỏng phải kiểm tra bằng assertion rằng
 không có nhóm nào bị bắt đầu theo dõi lại khi còn đang chờ, và không có xung nào đến trùng
@@ -336,12 +338,12 @@ hoặc đến ngoài công việc tương ứng.
 | Sự kiện | Khối phát và cạnh xác nhận |
 |-------|------------------------------------|
 | Q đủ | Đường ghi activation đã ghi chiều thứ hai của cặp cuối, ở tile hoặc vòng cuối và khối token cuối của Q |
-| KV đủ | Bộ gom đã nhận entry cuối của cả K và V, và sau đó mọi lần ghi KV đã xong. Việc các bộ gom trống lúc ban đầu không đặt cờ này |
+| KV đủ | Bộ gom đã nhận entry cuối của cả K và V, đường ghi đã hết entry chờ, và lần ghi KV cuối đang vào URAM. Đường ghi trống lúc ban đầu không đặt cờ này |
 | Context đủ | Đã ghi cột 63 của PV tại $(\ell,z)$ |
 | Tích đủ | Đã ghi cột 63 của up ở cặp cuối; ở chế độ chung, đó là cột 63 của khối token cuối |
 | Residual đủ | Cả lần ghi cuối của O hoặc down và lần cập nhật tổng bình phương cuối của phép đó đều đã xong. Hai xác nhận này được giữ độc lập |
 | Giải phóng nửa hệ số | Tầng đọc hệ số đã đọc xong hệ số cho entry cuối của down trong layer. DMA nhận sự kiện này kèm $\ell$, độc lập với cờ residual |
-| Argmax xong | Đã cập nhật kết quả với ứng viên cuối, và đã ghi đủ slot logits cuối nếu bật ghi logits |
+| Argmax xong | Đã cập nhật kết quả với ứng viên cuối. Slot logits cuối được ghi đủ sau đó vài chu kỳ; việc ghi logits ra DDR được theo dõi bằng cờ DMA xong |
 
 : **DR-08-36** Các sự kiện hoàn tất.
 
@@ -373,16 +375,18 @@ giao dịch đang dở ở ngoài lõi, vì wrapper được reset cùng lúc.
 Khi có lỗi trong lượt, lõi dừng và phục hồi theo các bước sau.
 
 1. **DR-08-41** **Phát hiện lỗi.** Tại cạnh phát hiện, bộ điều phối chốt nguyên nhân và vị
-   trí lỗi rồi chuyển sang `DRAIN`. Mọi handshake với bên ngoài xảy ra ở cạnh đó
-   vẫn được ghi nhận. Không được dùng `kill` để chặn tổ hợp chính tín hiệu
-   handshake hoặc `valid` đã gây ra lỗi, vì sẽ tạo vòng lặp tổ hợp. Kết quả thành công đến trùng cạnh
-   lỗi không được công nhận.
-2. **DR-08-42** **Hủy công việc nội bộ.** Ngay tại cạnh phát hiện, `kill` cấm DMA chọn yêu
-   cầu mới. `kill` cũng vô hiệu đồng bộ công việc nội bộ, chỗ đã giữ và các lần
-   ghi đang chờ trên đường tính, gồm cả FIFO drain, bộ gom KV, FIFO E, bộ chia,
-   bản ghi embedding và các cờ hoàn tất. Kết quả cũ không được phép ghi muộn vào
-   lượt sau. Dữ liệu và trạng thái mà DMA cần cho bước hoàn tất giao dịch
-   được giữ nguyên.
+   trí lỗi và đặt `halt`. Từ chu kỳ sau, `halt` giữ nguyên máy trạng thái của lệnh
+   và cấm DMA chọn yêu cầu mới. Bộ điều phối phát `kill` một chu kỳ sau đó; tại
+   **cạnh hủy**, là cạnh thứ hai sau cạnh phát hiện, máy chuyển sang `DRAIN`. Mọi
+   handshake với bên ngoài xảy ra ở cạnh phát hiện vẫn được ghi nhận. Không được
+   dùng `halt` hay `kill` để chặn tổ hợp chính tín hiệu handshake hoặc `valid` đã
+   gây ra lỗi, vì sẽ tạo vòng lặp tổ hợp. Kết quả thành công đến quanh cạnh lỗi
+   không làm lượt thành công.
+2. **DR-08-42** **Hủy công việc nội bộ.** Tại cạnh hủy, `kill` vô hiệu đồng bộ công việc
+   nội bộ, chỗ đã giữ và các lần ghi đang chờ trên đường tính, gồm cả FIFO drain,
+   bộ gom KV, FIFO E, bộ chia, bản ghi embedding và các cờ hoàn tất. Kết quả cũ
+   không được phép ghi muộn vào lượt sau. Dữ liệu và trạng thái mà DMA cần cho
+   bước hoàn tất giao dịch được giữ nguyên.
 3. **DR-08-43** **Vào `ERROR`.** Bộ điều phối vào `ERROR` khi DMA đã xong bước hoàn tất giao dịch và
    không còn lần ghi nội bộ nào của lượt bị hủy. Lõi không chờ đủ số token, số vòng LM
    head hay số yêu cầu của một lượt thành công. Phần mềm phải bỏ toàn bộ vùng
@@ -392,8 +396,10 @@ Khi có lỗi trong lượt, lõi dừng và phục hồi theo các bước sau.
    Model vẫn được giữ nếu khối toàn cục đã nạp xong trước khi có lỗi. Khi
    `model_valid` bằng 0, lệnh hợp lệ kế tiếp phải nạp lại bảng mô tả model.
 
-Từ chu kỳ sau cạnh lỗi, lõi không nhận thêm token và không phát công việc mới.
-Việc hủy đồng bộ cũng giải phóng các handshake nội bộ của công việc bị bỏ. Các
+Từ chu kỳ sau cạnh lỗi, lõi không nhận thêm token, không khởi động khối ghi
+embedding và DMA không chọn yêu cầu mới. Công việc nội bộ còn chạy tới cạnh hủy rồi
+bị bỏ toàn bộ. Việc hủy đồng bộ cũng giải phóng các handshake nội bộ của công việc
+bị bỏ. Các
 yêu cầu bộ nhớ đã được chọn vẫn phải hoàn tất, và lõi bận tới khi xong bước hoàn
 tất giao dịch.
 
@@ -460,8 +466,9 @@ cầu bị lỗi có thể thuộc layer khác; khi đó phải xác định lay
 enable) trong miền `clk` của lõi, không tạo xung nhịp mới. Reset và hủy có ưu
 tiên cao hơn việc giữ trạng thái.
 
-- Bộ đếm chỉ đổi theo sự kiện của nó. Thanh ghi dữ liệu chỉ nạp khi có dữ liệu
-  mới. Bit valid vẫn phải được xóa khi entry được lấy hoặc bị hủy.
+- Bộ đếm chỉ đổi theo sự kiện của nó. Thanh ghi dữ liệu ở đầu vào của một đường
+  tính chỉ nạp khi có dữ liệu mới. Bit valid vẫn phải được xóa khi entry được lấy
+  hoặc bị hủy.
 - Chỉ các cổng và bank bộ nhớ cần đọc hoặc ghi mới được bật, kể cả trong lúc chờ
   DMA. Nguồn toán hạng của khối không dùng được giữ ở giá trị trước. Bộ sinh DMA
   đã hết việc thì giữ nguyên chỉ số, còn đường nhận phản hồi vẫn hoạt động.
@@ -476,6 +483,7 @@ tiên cao hơn việc giữ trạng thái.
 - Trong mảng, việc tắt clock enable phải theo quy tắc
   [tắt hàng](04-matmul-os-g.md#423-tắt-hàng) và quy tắc của
   [thanh ghi drain](04-matmul-os-g.md#433-thanh-ghi-drain). Khi mảng chờ toán hạng,
-  không được dừng cây broadcast đang truyền hoặc chuỗi drain còn cột có dữ liệu.
+  không được dừng cây broadcast đang truyền hoặc việc đọc thanh ghi drain còn cột
+  chưa đọc.
 
 **DR-08-51** Lõi không có lệnh tạm dừng giữa phép.

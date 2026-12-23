@@ -60,7 +60,7 @@ ngay_chot: 2026-12-20
 | Chu kỳ trống (bubble) | Chu kỳ không phát toán hạng, với `acc, first, cap` bằng `000`; PE giữ nguyên tổng | 4.3.2 |
 | Chu kỳ kết thúc | Chu kỳ cuối của một phép, với `acc, first, cap` bằng `011`: chép tổng của tile cuối vào thanh ghi drain và đưa P về 0 | 4.3.2 |
 | Thanh ghi drain | Thanh ghi S30 ở mỗi PE giữ tổng của tile vừa xong để drain trong lúc PE tính tile kế | 4.3.3 |
-| Làn drain | Đầu ra của chuỗi thanh ghi drain của một hàng, ở cột 0 | 4.3.3 |
+| Làn drain | Đầu ra của bộ chọn cột trên các thanh ghi drain của một hàng | 4.3.3 |
 | Bộ cấp activation, bộ cấp trọng số | Hai module đưa toán hạng vào mảng: toán hạng activation từ phía trái, toán hạng trọng số (W, K, V) từ phía trên | 4.5, 4.6 |
 | Làn cấp | Một trong 9 đường tính toán hạng activation của bộ cấp activation | 4.5 |
 | Cây broadcast | Cây thanh ghi đưa toán hạng activation của một hàng tới 64 cột trong cùng chu kỳ | 4.4.1 |
@@ -78,7 +78,7 @@ ngay_chot: 2026-12-20
 | Làn (bộ đệm trọng số) | Một phần rộng 512 bit của bộ đệm trọng số, có cổng đọc và cổng ghi riêng; ở chế độ tách nhóm $g$ đọc làn $g$ | 3.2.2 |
 | Bank | Một bộ nhớ có cổng riêng trong một nhóm bộ nhớ; truy cập ở các bank khác nhau không tranh cổng | 3.2.3 |
 | Ô phần tử | Phần 1 hoặc 2 byte của một word URAM chứa một phần tử activation | 3.2.3 |
-| Bộ gom KV | Bộ đệm giữ một tile K hoặc V vừa drain, để ghi vào KV cache theo word | 3.2.4 |
+| Bộ gom KV | Khối ghi K và V sau requant vào KV cache theo word: K được ghi thẳng, V được gom 16 chiều của mỗi hàng rồi mới ghi | 3.2.4 |
 | Đoạn 64 word | 64 word liền nhau của khối hệ số layer, bắt đầu ở chỉ số chia hết cho 64; đơn vị chia bank của bộ đệm hệ số | 3.2.5 |
 | Slot | Đơn vị giữ chỗ của một bộ đệm. Mỗi slot chứa 1.024 word ở bộ đệm hệ số LM head, 64 cột ở FIFO drain, một bản ghi ở bộ đệm bản ghi, 192 mã ở bộ đệm logits, và 64 vị trí ở cả ba làn của bộ đệm trọng số khi ở chế độ tách | 3.2.5, 9.5.2, 6.14, 6.15, 5.4.2 |
 | Entry | Một phần tử của FIFO hoặc của hàng đợi; chữ "mục" chỉ dùng cho mục của đặc tả và mục DDR | 4.7.2 |

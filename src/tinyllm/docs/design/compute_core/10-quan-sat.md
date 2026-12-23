@@ -76,8 +76,7 @@ thái trước cạnh.
 **DR-10-20** **Chọn nguyên nhân cho bộ đếm 1…7.** Ở mỗi cạnh, tối đa một trong bảy bộ đếm này
 tăng, theo mã `array_event`. `array_event` bằng 0 khi có hủy, khi không có
 descriptor cần chạy, hoặc khi không có bước nào được xét. Trong các trường hợp
-còn lại, kể cả khi descriptor vừa nhận có thể dùng ngay, mã được chọn theo điều
-kiện đúng đầu tiên trong thứ tự sau.
+còn lại, mã được chọn theo điều kiện đúng đầu tiên trong thứ tự sau.
 
 1. `switch` (6) khi đổi chế độ hoặc `row_en` mà mảng chưa rỗi.
 2. `spacing` (5) khi còn ít nhất một điều kiện khoảng cách ở dòng 5 chưa thỏa.
@@ -109,15 +108,19 @@ tắc sau.
   pha Norm trước FFN. Sau down cuối của model, chu kỳ kế tiếp thuộc pha Norm
   cuối. Mỗi pha Norm gồm cả thời gian chờ điều kiện bắt đầu. Cạnh nhận descriptor
   của LM head được tính ngay vào `head`.
-- **DR-10-25** Nếu có lỗi, cạnh phát hiện lỗi được tính vào pha hiện hành, và việc chuyển pha
-  do descriptor bị hủy không có hiệu lực. Từ chu kỳ sau, thời gian được tính vào
-  `DRAIN`.
+- **DR-10-25** Nếu có lỗi, cạnh phát hiện lỗi và hai cạnh tiếp theo, tới hết cạnh hủy,
+  được tính vào pha hiện hành. Trước cạnh hủy, lõi vẫn chạy nên chuyển pha vẫn theo
+  DR-10-23; tại cạnh hủy, việc chuyển pha bị bỏ. Sau cạnh hủy, thời gian được tính
+  vào `DRAIN`.
 
 **DR-10-26** Bộ đếm của layer $\ell$, phép $o$ có chỉ số $32+16\ell+o$, với $o=4\ldots14$ là
 mã bước ở mục 8.5.3.
 
-**DR-10-27** Khối thống kê dùng 11 thanh ghi tích lũy cho layer hiện hành. Ở mỗi cạnh, chỉ
-một pha được cộng, và tối đa một ô BRAM được ghi theo thứ tự ưu tiên sau.
+**DR-10-27** Khối thống kê chốt các sự kiện của lõi vào thanh ghi rồi đếm ở chu kỳ sau;
+các quy tắc dưới đây tính theo cạnh của sự kiện. Với layer hiện hành, khối dùng một
+thanh ghi 32 bit cho pha đang chạy và một RAM phân tán $16\times32$ giữ tổng của các
+pha còn lại. Ở mỗi cạnh, chỉ một pha được cộng, và tối đa một ô BRAM được ghi theo
+thứ tự ưu tiên sau.
 
 1. **Hủy trong pha của layer:** ghi tổng của pha hiện hành, **gồm cả cạnh hủy**.
    Mọi chuyển pha ở cùng cạnh bị bỏ.
@@ -129,7 +132,7 @@ một pha được cộng, và tối đa một ô BRAM được ghi theo thứ t
    một phép được giữ qua các lần ghi, áp dụng cho QK, PV, gate và up.
 4. **Các cạnh khác:** chỉ cập nhật thanh ghi, không ghi BRAM.
 
-**DR-10-28** Số đếm theo layer nằm trong một BRAM36 $1.024\times36$. Một mask 11 bit đánh
+**DR-10-28** Số đếm theo layer nằm trong một BRAM18 $512\times32$. Một mask 11 bit đánh
 dấu các ô đã ghi của layer đang chạy và được xóa khi sang layer mới. **DR-10-29** Đọc một ô
 chưa ghi trả về 0, kể cả ô của layer chưa chạy, nên không cần xóa từng word trong
 RAM. Các pha ngoài layer dùng bộ đếm riêng.
@@ -138,13 +141,13 @@ RAM. Các pha ngoài layer dùng bộ đếm riêng.
 
 **DR-10-30** Lõi chỉ nhận yêu cầu đọc khi `perf_req` bằng 1, lõi không bận và không nhận lệnh
 ở cùng cạnh. Các yêu cầu khác bị bỏ, không được xếp hàng. Mỗi chu kỳ lõi nhận
-tối đa một yêu cầu. Đúng một chu kỳ sau khi nhận yêu cầu, `perf_valid` bằng 1
+tối đa một yêu cầu. Đúng hai chu kỳ sau khi nhận yêu cầu, `perf_valid` bằng 1
 cùng với `perf_data` và `perf_overflow`. Nếu chỉ số chưa được dùng, `perf_data`
 bằng 0. Wrapper phải luôn sẵn sàng nhận kết quả. Reset hủy cả kết quả đang chờ
 trả.
 
-**DR-10-31** Giá trị được chốt tại cạnh đọc. Nếu lõi nhận lệnh mới ở đúng cạnh trả kết quả,
-wrapper vẫn nhận giá trị cũ ở cạnh đó. Cổng đọc RAM chỉ được bật khi truy vấn
+**DR-10-31** Giá trị được đọc ở cạnh sau cạnh nhận yêu cầu. Nếu lõi nhận lệnh mới ở cạnh
+đọc hoặc cạnh trả kết quả, wrapper vẫn nhận giá trị cũ. Cổng đọc RAM chỉ được bật khi truy vấn
 một ô có hiệu lực. Địa chỉ thanh ghi cho CPU và việc chuyển miền xung nhịp
 nằm ở wrapper.
 
