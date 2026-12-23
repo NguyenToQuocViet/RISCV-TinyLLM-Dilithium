@@ -130,7 +130,9 @@ def interface(out, _artifact):
     sources = [str(unsupported) if path == PKG else path for path in core_sources()]
     cmd = [verilator, "--lint-only", "--timing", "--top-module", "core_interface_tb",
            *uram_sources, bram_sources[-1], *sources, "tb/sim/dsp_mac_functional.sv",
-           "-Wno-UNOPTFLAT", "tb/tests/core_interface/core_interface_tb.sv"]
+           "-Wno-UNOPTFLAT", "tb/tests/core_interface/core_interface_tb.sv",
+           # Stop after elaboration; a full lint of the core needs several GB.
+           "-Werror-USERERROR"]
     result["unsupported_capacity"] = execute(
         "interface-unsupported", cmd, out, expected=1,
         match="the RoPE correction table and DDR format 1 hold 512 positions")
