@@ -49,6 +49,8 @@ hàng nên vẫn cần mux rộng.
 
 ## Q06. URAM nối bằng dây cascade riêng, đọc trễ 3 chu kỳ
 
+**Q15 đổi độ trễ từ 3 thành 4 chu kỳ.**
+
 Trước: chọn dữ liệu giữa 8–10 khối URAM bằng LUT, `A_LAT = B_LAT = W_LAT = KV_LAT = 1`.
 Sau: khai báo `URAM288` với cascade và thanh ghi có sẵn, `URAM_LAT = 3`, các độ trễ trên là 9.
 
@@ -109,3 +111,31 @@ và attention được bố trí theo 9 head.
 
 Lý do: đổi số head là đổi kiến trúc mảng, cần chốt cùng số học của từng model theo D10. Báo lỗi
 sớm an toàn hơn là để lõi chạy ra kết quả sai.
+
+## Q13. Đo timing sau route với mạng clock thật
+
+Trước: lõi đứng riêng không có nguồn clock, nên Vivado coi độ lệch clock bằng 0 và báo WNS
++0,028 ns. Sau: script chèn một `BUFGCE` vào netlist và đi dây clock thật. Cùng thiết kế đó chỉ
+còn −0,330 ns, nên số cũ không dùng làm kết quả.
+
+`HD.CLK_SRC` cũng được thử, nhưng nó chỉ ước lượng độ lệch (WNS −0,775 ns). Khi place, script
+đặt mục tiêu chặt hơn 0,15 ns, vì placer ngừng cải thiện khi vừa đạt timing. Báo cáo cuối không
+dùng phần siết thêm này.
+
+## Q14. Phép mới và bước mới của scheduler bắt đầu từ thanh ghi
+
+Trước: tín hiệu "xong" đi thẳng qua scheduler tới mảng, FIFO và DMA trong một chu kỳ, dài 11–13
+tầng logic. Sau: phép mới chạy từ thanh ghi ở chu kỳ sau khi được nhận. Các xung hoàn tất cũng qua
+một thanh ghi trước khi scheduler chuyển bước.
+
+Mảng nhận phép kế tiếp ngay trong chu kỳ kết thúc của phép trước, nên hai phép liền nhau không
+mất thêm chu kỳ. Decode một token chỉ tăng 3 chu kỳ.
+
+## Q15. Bộ đệm activation thêm hai tầng, URAM trễ 4 chu kỳ
+
+Trước: `URAM_LAT = 3`, các độ trễ `A_LAT`, `B_LAT`, `W_LAT`, `KV_LAT` là 9. Sau: `URAM_LAT = 4`,
+các độ trễ trên là 12.
+
+Lý do: Q06 chọn 3 từ phép thử một cột URAM đứng riêng với clock lý tưởng. Trong toàn lõi, chín
+bank trải khắp một SLR, nên đường địa chỉ và đường dữ liệu về là nơi xấu nhất khi tính lệch
+clock. Giá phải trả là khoảng 300 FF.
