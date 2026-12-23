@@ -137,6 +137,19 @@ int main() {
         c.rising();
         p.rst_n=1;
         read(8,0);
+
+        p.cmd_fire=1;
+        c.rising();
+        p.cmd_fire=0;
+        p.st_busy=1;
+        p.cmd_state=1;
+        c.rising();
+        c.rising();
+        p.rst_n=0;                         // one-cycle reset of a busy core
+        c.rising();
+        p.rst_n=1;
+        p.st_busy=0;
+        for (unsigned index : {0,10,16,32+4}) read(index,0);
         std::cout << "PASS performance phases, kill priority, queries and saturation\n";
     } catch (const std::exception& e) {
         std::cerr << "FAIL: " << e.what() << '\n';

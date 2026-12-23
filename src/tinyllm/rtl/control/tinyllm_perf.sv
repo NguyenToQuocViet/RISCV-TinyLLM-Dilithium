@@ -113,6 +113,7 @@ module tinyllm_perf #(
                 rd_pending: rd_pending, out_wait: tok_out_valid && !tok_out_ready};
 
         if (!rst_n) begin
+            ev.busy <= 1'b0;  // the last cycle before a reset must not count after it
             query <= 1'b0;
             basic_valid <= 1'b0;
             perf_overflow <= 1'b0;
