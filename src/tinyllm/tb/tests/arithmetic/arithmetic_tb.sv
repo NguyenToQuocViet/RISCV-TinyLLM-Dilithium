@@ -1,87 +1,58 @@
-module arithmetic_tb (
-    input logic clk, rst_n, kill, in_valid,
-    input logic signed [7:0] src_s8,
-    input logic signed [31:0] wide,
-    input logic [6:0] amount,
-    input logic signed [11:0] q,
-    input logic [15:0] scale,
-    input logic [24:0] nonlinear,
-    input logic [5:0] scale_offset, nonlinear_offset,
-    output logic r0_valid, r3_valid, s0_valid, s1_valid, s12_valid, s16_valid,
-    output logic a0_valid, a2_valid, n3_valid, f1_valid, left0_valid,
-    output logic signed [7:0] r0, s0, s1,
-    output logic signed [11:0] s12,
-    output logic signed [15:0] s16,
-    output logic signed [31:0] r3,
-    output logic signed [31:0] a0, a2,
-    output logic signed [41:0] n3,
-    output logic signed [27:0] f1,
-    output logic signed [31:0] left0
+// The arithmetic of the block paths that rounds or saturates a code: the requant lanes
+// with PV normalization, the residual add, the FFN gate and product, and the embedding.
+module arithmetic_tb import tinyllm_pkg::*; (
+    input logic clk, rst_n, clear,
+    output logic [7:0] b_lat, lane_lat,
+    // lanes
+    input logic l_valid, input logic [3:0] l_op,
+    input logic [31:0] l_acc[9], input logic [15:0] l_mul[9], input logic [3:0] l_shift[9],
+    input logic [16:0] l_recip[9], input logic [4:0] l_power[9],
+    output logic l_sat_valid, output logic [15:0] l_sat[9],
+    // branch items
+    input logic s_valid, s_last, input logic [3:0] s_op, input logic s_split,
+    input logic [8:0] s_token, input logic [7:0] s_index, input logic [5:0] s_col,
+    input logic [15:0] s_data[9], input logic [15:0] s_old[9],
+    input logic sc_valid, input logic [8:0] sc_index, input logic [31:0] sc_data,
+    input logic p_valid, input logic [18:0] p_data[3],
+    output logic r_valid, f_valid, output logic [15:0] r_data[9], f_data[9],
+    output logic sum_done, input logic rd_valid, input logic [7:0] rd_row, input logic [1:0] rd_bank,
+    output logic [39:0] rd_sum,
+    output logic [1:0] silu_en, output logic [11:0] silu_addr[2], input logic [11:0] silu_q[2],
+    // embedding
+    input logic e_start, input logic [9:0] e_count, input logic e_write_ready,
+    output logic e_rd, output logic [9:0] e_rd_index, output logic e_rd_slot,
+    input logic e_q_valid, input logic [7:0] e_q, input logic [31:0] e_scale,
+    output logic e_wr, output logic [15:0] e_wr_data, output logic [8:0] e_wr_t, output logic [10:0] e_wr_k,
+    output logic e_done, e_total_valid, output logic [31:0] e_total
 );
-    tinyllm_rshift_rne #(.WIDTH(8), .LAT(0)) round_comb (
-        .clk, .rst_n, .kill, .in_valid, .in_data(src_s8), .shift(amount),
-        .out_valid(r0_valid), .out_data(r0)
-    );
-    tinyllm_rshift_rne #(.WIDTH(32), .LAT(3)) round_reg (
-        .clk, .rst_n, .kill, .in_valid, .in_data(wide), .shift(amount),
-        .out_valid(r3_valid), .out_data(r3)
-    );
-    tinyllm_sat #(.LAT(0)) sat_comb (
-        .clk, .rst_n, .kill, .in_valid, .in_data(wide), .out_valid(s0_valid), .out_data(s0)
-    );
-    tinyllm_sat #(.LAT(1)) sat_reg (
-        .clk, .rst_n, .kill, .in_valid, .in_data(wide), .out_valid(s1_valid), .out_data(s1)
-    );
-    tinyllm_sat #(.OUT_W(12), .LAT(0)) sat_s12 (
-        .clk, .rst_n, .kill, .in_valid, .in_data(wide), .out_valid(s12_valid), .out_data(s12)
-    );
-    tinyllm_sat #(.OUT_W(16), .LAT(1)) sat_s16 (
-        .clk, .rst_n, .kill, .in_valid, .in_data(wide), .out_valid(s16_valid), .out_data(s16)
-    );
-    tinyllm_requant #(.Q_W(12), .S_MIN(-4), .S_MAX(33), .LAT(0)) scale_comb (
-        .clk, .rst_n, .kill, .in_valid, .q, .mul(scale), .shift_offset(scale_offset),
-        .out_valid(a0_valid), .out_data(a0)
-    );
-    tinyllm_requant #(.Q_W(12), .S_MIN(-4), .S_MAX(33), .LAT(2)) scale_reg (
-        .clk, .rst_n, .kill, .in_valid, .q, .mul(scale), .shift_offset(scale_offset),
-        .out_valid(a2_valid), .out_data(a2)
-    );
-    tinyllm_requant #(.Q_W(12), .NONLINEAR(1), .S_MIN(-6), .S_MAX(32), .LAT(3)) nonlinear_reg (
-        .clk, .rst_n, .kill, .in_valid, .q, .mul(nonlinear), .shift_offset(nonlinear_offset),
-        .out_valid(n3_valid), .out_data(n3)
-    );
-    tinyllm_requant_fixed #(.Q_W(12), .SHIFT(2), .LAT(1)) fixed_right (
-        .clk, .rst_n, .kill, .in_valid, .q, .mul(scale), .out_valid(f1_valid), .out_data(f1)
-    );
-    tinyllm_requant_fixed #(.Q_W(12), .SHIFT(-4), .LAT(0)) fixed_left (
-        .clk, .rst_n, .kill, .in_valid, .q, .mul(scale), .out_valid(left0_valid), .out_data(left0)
-    );
-endmodule
-
-module requant_assertions #(
-    parameter int S_MIN = 0,
-    parameter int S_MAX = 0,
-    parameter int SHIFT_W = 1,
-    parameter bit NONLINEAR = 0,
-    parameter int MUL_W = NONLINEAR ? 25 : 16
-) (
-    input logic clk, rst_n, kill, in_valid,
-    input logic [SHIFT_W-1:0] shift_offset,
-    input logic [MUL_W-1:0] mul,
-    input logic [1:0] product_sign
-);
-    always @(posedge clk) if (rst_n && !kill && in_valid) begin
-        assert (S_MIN + int'(shift_offset) <= S_MAX) else $fatal(1, "shift_offset out of range");
-        assert (product_sign[1] == product_sign[0])
-            else $fatal(1, "requant product exceeds the contracted width");
-        if (NONLINEAR)
-            assert (mul != MUL_W'('h1000000)) else $fatal(1, "nonlinear |M| must be < 2**24");
+    logic [8:0][29:0] acc; logic [8:0][15:0] mul, sat_o; logic [8:0][3:0] sh; logic [8:0][16:0] rec; logic [8:0][4:0] pw;
+    assign b_lat=8'(B_LAT); assign lane_lat=8'(PP_LANE_LAT);
+    pp_item_t sat; compute_rsp_t mem, emem; compute_req_t rq, fq, eq; square_t square; total_t total;
+    logic [8:0][15:0] rres, fres, old_in, old_q;
+    logic bv;
+    for (genvar m=0;m<9;++m) begin : g
+        assign acc[m]=l_acc[m][29:0]; assign mul[m]=l_mul[m]; assign sh[m]=l_shift[m];
+        assign rec[m]=l_recip[m]; assign pw[m]=l_power[m]; assign l_sat[m]=sat_o[m];
+        assign sat.data[m]=s_data[m]; assign old_in[m]=s_old[m];
+        assign r_data[m]=rres[m]; assign f_data[m]=fres[m];
     end
+    tinyllm_pp_lanes lanes(.clk,.rst_n,.clear,.valid(l_valid),.op(op_t'(l_op)),.acc,.mul,.shift(sh),.recip(rec),.power(pw),
+        .sat_valid(l_sat_valid),.sat(sat_o));
+    assign sat.tag='{5'd1,op_t'(s_op),s_split,s_token,s_index};
+    assign sat.mask='1; assign sat.col=s_col;
+    wire isr = s_op==OP_O||s_op==OP_DOWN;
+    tinyllm_pipe #(.WIDTH(144),.LAT(B_LAT)) old(.clk,.rst_n,.kill(clear),.in_valid(rq.act_b_valid||fq.act_b_valid),.in_data(old_in),.out_valid(bv),.out_data(old_q));
+    always_comb begin mem='0; mem.old_data=old_q; mem.old_valid=bv; mem.silu_q_data={silu_q[1],silu_q[0]}; end
+    tinyllm_residual #(.B_LAT(B_LAT)) residual(.clk,.rst_n,.clear,.sat_valid(s_valid&&isr),.sat_last(s_last),.sat,
+        .scale_wr_valid(sc_valid),.scale_wr_index(sc_index),.scale_wr_data(sc_data),.mem,.req(rq),.result_valid(r_valid),.result(rres),.square);
+    tinyllm_ffn #(.B_LAT(B_LAT)) ffn(.clk,.rst_n,.clear,.sat_valid(s_valid&&!isr),.sat,.prod_valid(p_valid),
+        .prod({p_data[2],p_data[1],p_data[0]}),.mem,.req(fq),.result_valid(f_valid),.result(fres));
+    assign silu_en=fq.silu_rd_en; assign silu_addr[0]=fq.silu_rd_addr[0]; assign silu_addr[1]=fq.silu_rd_addr[1];
+    tinyllm_square_sum totals(.clk,.rst_n,.clear,.square,.total,.sum_done,.read_valid(rd_valid),.read_row(rd_row),.read_bank(rd_bank),.read_sum(rd_sum));
+    always_comb begin emem='0; emem.model_ok=1; emem.emb_valid=e_start; emem.start_count=e_count; emem.record_ready=2'b11;
+        emem.record_q_valid=e_q_valid; emem.record_q_data=e_q; emem.record_q_scale=e_scale; emem.write_ready=e_write_ready; end
+    tinyllm_embedding emb(.clk,.rst_n,.clear,.mem(emem),.req(eq),.total,.sum_done,.busy());
+    assign e_rd=eq.record_rd_valid; assign e_rd_index=eq.record_rd_index; assign e_rd_slot=eq.record_rd_slot;
+    assign e_wr=eq.write_valid; assign e_wr_data=eq.write_data[0]; assign e_wr_t=eq.write_t[0]; assign e_wr_k=eq.write_k[0];
+    assign e_done=eq.emb_done; assign e_total_valid=total.valid; assign e_total=total.sum;
 endmodule
-
-bind tinyllm_requant_datapath requant_assertions #(
-    .S_MIN(S_MIN), .S_MAX(S_MAX), .SHIFT_W(SHIFT_W), .NONLINEAR(NONLINEAR), .MUL_W(MUL_W)
-) checks (
-    .clk, .rst_n, .kill, .in_valid, .shift_offset, .mul,
-    .product_sign(full_product[PROD_W:PROD_W-1])
-);
