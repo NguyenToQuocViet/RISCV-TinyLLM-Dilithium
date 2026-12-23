@@ -631,7 +631,7 @@ I/O delay theo phạm vi OOC đã duyệt. `HD.CLK_SRC` chưa gán vì vị trí
 
 ## Kiểm lại sau đợt tối ưu lõi
 
-RTL sau tối ưu gồm các commit đến `456009a`. Đợt này đổi độ trễ, thời điểm
+RTL sau tối ưu gồm các commit đến `ad19244`. Đợt này đổi độ trễ, thời điểm
 bắt đầu phép và nhiều tầng thanh ghi, nhưng không đổi số học. Đặc tả đã cập
 nhật đến `0755d39`. Các phép kiểm thêm cho đợt này nằm trong
 [kế hoạch kiểm chứng](../plans/compute_core_verification.md#ca-và-ma-trận-dr-bổ-sung-sau-đợt-tối-ưu-lõi).
@@ -663,36 +663,72 @@ Ca `arithmetic` mới thay kết quả 5B-02 cũ. Kết quả cũ kiểm các mo
 requant dùng chung đã không còn được lõi sử dụng, nên các module đó đã được
 xóa. Ca mới kiểm số học của các đường hậu xử lý đang dùng.
 
-Các ca `pe`, `fifo`, `rope`, `attention`, `argmax`, `performance` và
-`core-segments` chưa có hồ sơ chạy mới ở đây. **TBD-final:** số liệu hồi quy
-toàn bộ suite và các lượt `core-6*` trên RTL cuối.
+### Hồi quy cuối
+
+Mọi ca dưới đây đạt ở lượt chạy được ghi.
+
+| Ca | Kết quả | Hồ sơ |
+|---|---|---|
+| `pe`, `fifo`, `dma-bus`, `rope`, `attention`, `argmax`, `performance`, `sim-runner`, `ddr-*` | Đạt | [hồ sơ](runs/20261223T021934Z-opt-blocks.json) |
+| `core-segments` | Đạt, có bộ kiểm đệm W | [hồ sơ](runs/20261223T023130Z-opt-segments.json) |
+| `core-run` | Đạt chuỗi lệnh ngắn, bốn lượt logits và prefill nối thêm token | [hồ sơ](runs/20261223T023324Z-opt-core-run.json) |
+| 6A-01, 6D-03 với `L_prev=3` | Khớp golden, decode trả ID 824 ở cả bốn cấu hình DDR | [hồ sơ](runs/20261223T003323Z-opt-decode-l3.json) |
+| 6A-03 | Prefill 65 token một lượt và chia 62 + 3 khớp nhau và khớp golden | [hồ sơ](runs/20261223T031616Z-opt-6a-split.json) |
+| 6B-01, 6B-02 | Chuỗi ID 30, 824, 31 và dừng theo EOS | [hồ sơ](runs/20261223T042207Z-opt-6b-generate.json) |
+| 6C-01 đến 6C-06 | Mã lỗi, phục hồi, reset và lượt chạy lại khớp golden | [hồ sơ](runs/20261223T062355Z-opt-6c-recovery.json) |
+| 6D-04 | Ba lượt đo tùy chọn trả ID 198 | [hồ sơ](runs/20261223T060242Z-opt-6d-options.json) |
+| 6D-05 | Prefill 512 token trả ID 19, khớp golden và KV | [hồ sơ](runs/20261223T010604Z-opt-6d-prefill.json) |
+| 6D-03 với `L_prev=511` | Prefill 511 token trả ID 198. Bốn lượt decode trả ID 19, khớp golden, đọc 136.028.800 byte | [hồ sơ](runs/20261223T054320Z-opt-decode-l511.json) |
+
+Ở lượt đầu trên `ce7f837`, ca 6C-06 không đạt: bộ đếm `busy` còn giá trị 1 sau reset dài một chu kỳ
+khi lõi đang bận, trái với DR-10-04. `ad19244` sửa lỗi này và thêm tình huống đó vào ca `performance`.
+Phép kiểm mới không đạt trên RTL cũ. Nhóm 6C, `performance` và `core-interface` đã chạy lại trên
+`ad19244`. Các ca khác trong bảng chạy trên commit trước đó. RTL của các commit đó chỉ khác bản cuối ở lệnh
+reset trên, ở các module không dùng đã xóa và ở độ rộng `BLOCK_W`, vốn không đổi với `L_MAX` = 512.
+
+6A-04 và 6B-03 (`core-6ab-context`) không chạy lại. 6D-05 và 6D-03 với `L_prev=511` đã đối chiếu
+prefill 512, prefill 511 và decode sau 511 token với golden. Phần chưa kiểm lại là chạy liên
+tiếp các lệnh dài đó trên cùng một lõi.
+
+| Số đo, DDR 85% / 150 chu kỳ | Trước tối ưu | Sau tối ưu |
+|---|---:|---:|
+| Decode, `L_prev=3` | 2.500.766 | 2.500.791 |
+| Decode, `L_prev=511` | 2.500.766 | 2.500.791 |
+| Decode, bật logits, `L_prev=0` | 2.500.771 | 2.500.800 |
+| Decode, nạp lại model, `L_prev=0` | 2.516.654 | 2.516.845 |
+| Prefill 512 token | 104.167.824 | 104.692.978 |
 
 ### Đặt và định tuyến trên U200
 
-Hai lượt place & route của `tinyllm_core` (OOC, `xcu200-fsgd2104-2-e`, chu kỳ
-3,333 ns, Vivado 2023.2) dùng cùng RTL. Mỗi lượt chèn một `BUFGCE` thật và đi
-dây clock, chỉ khác vị trí bộ đệm. Lệnh chạy nằm trong
+Ba lượt place & route của `tinyllm_core` (OOC, `xcu200-fsgd2104-2-e`, chu kỳ
+3,333 ns, Vivado 2023.2) đều chèn một `BUFGCE` thật và đi dây clock. Hai lượt
+đầu dùng cùng RTL ở `6364e22` và khác vị trí bộ đệm. Lượt cuối dùng RTL cuối ở
+`ad19244`. Lệnh chạy nằm trong
 [hướng dẫn](../../tb/README.md#tổng-hợp-toàn-lõi-6e).
 
-| Số đo sau route | `BUFGCE_X0Y288` | `BUFGCE_X1Y240` |
-|---|---:|---:|
-| WNS / WHS (ns) | +0,061 / +0,012 | +0,068 / +0,010 |
-| Vi phạm setup / hold | 0 / 0 | 0 / 0 |
-| Fmax suy ra (MHz) | 305,6 | 306,3 |
-| LUT / FF | 23.909 / 41.782 | 23.909 / 41.583 |
+| Số đo sau route | `6364e22`, `BUFGCE_X0Y288` | `6364e22`, `BUFGCE_X1Y240` | `ad19244`, `BUFGCE_X0Y288` |
+|---|---:|---:|---:|
+| WNS / WHS (ns) | +0,061 / +0,012 | +0,068 / +0,010 | +0,074 / +0,009 |
+| Vi phạm setup / hold | 0 / 0 | 0 / 0 | 0 / 0 |
+| Fmax suy ra (MHz) | 305,6 | 306,3 | 306,8 |
+| LUT / FF | 23.909 / 41.782 | 23.909 / 41.583 | 23.876 / 41.687 |
 
-Cả hai lượt dùng 78 BRAM36, 5 BRAM18, 282 URAM và 645 DSP, không có dây lỗi
-và không có dây qua SLR. Công suất ước tính của lượt đầu là 4,28 W khi không
+Cả ba lượt dùng 78 BRAM36, 5 BRAM18, 282 URAM và 645 DSP, không có dây lỗi
+và không có dây qua SLR. Công suất ước tính của lượt cuối là 4,28 W khi không
 có vector hoạt động. `check.py` cùng `inspect.tcl` đạt trên netlist sau tổng
-hợp của lượt đầu. **TBD-final:** lượt route và `check.py` trên RTL cuối.
+hợp của lượt cuối: 576 PE, 645 DSP48E2, 282 URAM288, không có hộp đen.
+
+Để so với bản trước tối ưu, công suất động được ước tính sau tổng hợp cho cả hai
+netlist ở 300 MHz, không dùng vector: 2,605 W trước và 1,744 W sau. Bản trước
+không đạt tần số này, nên hai số chỉ dùng để so tương đối.
 
 Giới hạn của kết quả này:
 
-- Mức dư khoảng 0,06 ns là mỏng. Clock uncertainty chỉ là 0,035 ns mặc định,
+- Mức dư 0,06 đến 0,07 ns là mỏng. Clock uncertainty chỉ là 0,035 ns mặc định,
   chưa tính jitter của MMCM.
 - Lõi đứng riêng và nằm trong một SLR. Khi ghép hệ thống phải kiểm lại.
 - 637 chân vào và 699 chân ra chưa có ràng buộc trễ.
 - Chưa mô phỏng netlist sau route.
 
-Đo lại netlist trước tối ưu (`7caf5df`) với clock đã đi dây cho WNS −0,330 ns.
+Bản `7caf5df`, trước bước đóng timing toàn lõi, cho WNS −0,330 ns khi clock được đi dây.
 Số WNS dương trước đó của cùng netlist được đo với clock lý tưởng.

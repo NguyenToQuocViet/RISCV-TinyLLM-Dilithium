@@ -595,6 +595,7 @@ từng mốc. Mã ca giữ nguyên. Tên trong ngoặc là ca đăng ký ở `tb
 | `5C-05`, `5D-07`, `5E-*` (`linear-kv`, `execution`, `core-*`) | [`weight_buffer_checks.sv`](../../tb/sim/weight_buffer_checks.sv): word W chưa đọc lần cuối không bị ghi đè, chỉ đọc word đang giữ, không ghi lại trong `W_LAT` − 2 chu kỳ sau lệnh đọc. | Trả chỗ đệm W sớm (DR-03-24, DR-03-26). |
 | `5D-01` (`matmul`), `5E-02` (`rmsnorm`), `5E-06`, `5E-07` (`residual-ffn`) | Độ trễ đọc mặc định lấy từ `tinyllm_pkg`. | Khối chỉ đúng ở độ trễ nhỏ của testbench. |
 | `5D-06` (`postprocess`) | Không lấy entry nào trong 5 chu kỳ sau entry của O, down, gate hoặc up. | Ghi đè mã ở tầng `sat` khi residual và FFN còn đọc (DR-06-24, DR-09-42). |
+| `5C-11` (`performance`) | Reset dài đúng một chu kỳ khi lõi đang bận, rồi đọc lại bộ đếm. | Chu kỳ trước reset còn được đếm sau reset (DR-10-04, DR-00-40). |
 | `5F-01` (`scheduler`) | Lệnh có 449 key. Dựng thêm bản `L_MAX` = 500 và chạy cùng tập lệnh. | Số khối key bị cụt bit khi `L_MAX` không chia hết cho 64. |
 
 ### DR đổi hành vi hoặc thời điểm
